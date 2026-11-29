@@ -77,7 +77,7 @@ namespace Attrition.Simulation
             w.SimTierSnapshot = new NativeArray<byte>(n, allocator);
             w.Render = new NativeArray<SoldierRenderState>(n, allocator);
 
-            w.Grid = new SpatialGrid(bp.Width, bp.Depth, 16f, n, allocator);
+            w.Grid = new SpatialGrid(bp.Width, bp.Depth, 20f, n, allocator); // 20 m divides the 1000 m map: mirrored cell boundaries
             w.GridScratch = new NativeArray<int>(w.Grid.Width * w.Grid.Depth, allocator);
             w.Squads = new NativeArray<SquadState>(w.SquadCount, allocator);
             w.SquadContacts = new NativeArray<SquadContact>(w.SquadCount * BattleWorld.SquadContactSlots, allocator);
@@ -102,7 +102,7 @@ namespace Attrition.Simulation
             w.Timeline = new NativeArray<BattleStatsBucket>(720, allocator);
             w.PathScratch = new PathScratch(w.Nav.RegionCount, allocator);
             w.FlowRequests = new NativeArray<FlowRequest>(2 * BattleWorld.DynamicFieldsPerTeam, allocator);
-            w.FlowState = new NativeArray<int>(2, allocator);
+            w.FlowState = new NativeArray<int>(3, allocator);
             w.FlowState[0] = -1;
             w.FlowScratch = new NativeArray<float>(w.Nav.RegionCount, allocator);
 

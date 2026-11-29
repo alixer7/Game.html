@@ -83,7 +83,7 @@ namespace Attrition.Simulation
             }
 
             foreach (var road in bp.Roads)
-                StampSegment(r.Map, road.A, road.B, road.Width * 0.5f, (ref MapCell c) =>
+                StampSegment(r.Map, road.A, road.B, road.Width * 0.5f, false, (ref MapCell c) =>
                 {
                     if ((c.Flags & CellFlags.Water) != 0) return;
                     c.Flags |= CellFlags.Road; c.VegDensity = 0; c.VegTop = 0;
@@ -101,7 +101,7 @@ namespace Attrition.Simulation
             foreach (var forest in bp.Forests) StampForest(r, forest);
 
             foreach (var h in bp.Hedges)
-                StampSegment(r.Map, h.A, h.B, h.Width * 0.5f, (ref MapCell c) =>
+                StampSegment(r.Map, h.A, h.B, h.Width * 0.5f, h.Mirrored, (ref MapCell c) =>
                 {
                     if ((c.Flags & CellFlags.Water) != 0) return;
                     c.VegDensity = ToByte(h.Density); c.VegTop = (byte)math.clamp(h.Height * 10f, 0, 255);
@@ -112,7 +112,7 @@ namespace Attrition.Simulation
             {
                 float half = math.max(w.Thickness * 0.5f, 0.01f);
                 var wall = w;
-                StampSegment(r.Map, w.A, w.B, half, (ref MapCell c) =>
+                StampSegment(r.Map, w.A, w.B, half, w.Mirrored, (ref MapCell c) =>
                 {
                     float g = c.Ground * TacticalMap.HeightScale;
                     AddSolid(ref c, g, g + wall.Height, wall.Material);
@@ -282,7 +282,7 @@ namespace Attrition.Simulation
         }
 
         /// <summary>Marks every cell whose centre lies within `halfWidth` of the segment; thin lines use a sampled walk.</summary>
-        static void StampSegment(TacticalMap map, float2 a, float2 b, float halfWidth, CellRefAction action)
+        static void StampSegment(TacticalMap map, float2 a, float2 b, float halfWidth, bool mirrored, CellRefAction action)
         {
             var visited = new HashSet<int>();
             if (halfWidth <= 0.55f)
@@ -291,7 +291,9 @@ namespace Attrition.Simulation
                 int steps = (int)math.ceil(len / 0.25f) + 1;
                 for (int s = 0; s <= steps; s++)
                 {
-                    float2 p = math.lerp(a, b, steps == 0 ? 0f : (float)s / steps) + new float2(0.01f, 0.01f);
+                    // the sampling bias is flipped for mirrored copies so integer-aligned lines land on mirrored cells
+                    float bias = mirrored ? -0.01f : 0.01f;
+                    float2 p = math.lerp(a, b, steps == 0 ? 0f : (float)s / steps) + new float2(bias, bias);
                     int2 c = map.CellOf(p);
                     if (!map.InBounds(c.x, c.y)) continue;
                     int i = map.Index(c.x, c.y);
@@ -350,7 +352,8 @@ namespace Attrition.Simulation
             int attempts = count * 6;
             while (placed.Count < count && attempts-- > 0)
             {
-                float2 p = f.Center + rng.NextFloat2Direction() * f.Radius * math.sqrt(rng.NextFloat());
+                float2 offset = rng.NextFloat2Direction() * f.Radius * math.sqrt(rng.NextFloat());
+                float2 p = f.Center + (f.Mirrored ? -offset : offset);
                 bool ok = true;
                 foreach (var q in placed) if (math.distancesq(p, q) < 9f) { ok = false; break; }
                 if (!ok) continue;
@@ -378,7 +381,8 @@ namespace Attrition.Simulation
                     int i = map.Index(x, z);
                     var cell = map.Cells[i];
                     if ((cell.Flags & (CellFlags.Road | CellFlags.Water)) != 0 || cell.HasSpan0) continue;
-                    float n = ValueNoise(p / 5f, f.Seed);
+                    float2 rel = (p - f.Center) * (f.Mirrored ? -1f : 1f);
+                    float n = ValueNoise(rel / 5f + new float2(512f, 512f), f.Seed);
                     float dens = math.saturate((n - 0.45f) * 2.2f) * f.UndergrowthDensity * 2f * (1f - d * 0.5f);
                     float baseDens = 0.08f;
                     float total = math.saturate(baseDens + dens);
@@ -417,8 +421,7 @@ namespace Attrition.Simulation
             int storeys = math.clamp(b.Storeys, 1, 2);
             float roofTop = baseH + storeys * sh;
             float wallTop = roofTop + (b.RoofAccessible ? 1.0f : 0.3f);
-            uint seed = MathX.Hash((uint)(x0 * 31 + z0), (uint)(x1 * 17 + z1));
-            var rng = new Random(seed);
+            uint seed = b.PairSeed != 0 ? b.PairSeed : MathX.Hash((uint)(x0 * 31 + z0), (uint)(x1 * 17 + z1));
 
             int sizeX = x1 - x0 + 1, sizeZ = z1 - z0 + 1;
             bool divideAlongX = sizeX >= sizeZ;      // divider wall perpendicular to the longest axis
@@ -441,7 +444,9 @@ namespace Attrition.Simulation
 
                     bool south = z == z0, north = z == z1, west = x == x0, east = x == x1;
                     bool perimeter = south || north || west || east;
-                    int localLong = divideAlongX ? x - x0 : z - z0;
+                    // local coordinates measured from the opposite corner for mirrored buildings (exact mirror image)
+                    int lxL = b.Mirrored ? x1 - x : x - x0, lzL = b.Mirrored ? z1 - z : z - z0;
+                    int localLong = divideAlongX ? lxL : lzL;
                     bool divider = !perimeter && dividerAt > 0 && localLong == dividerAt;
 
                     if (perimeter || divider)
@@ -450,15 +455,18 @@ namespace Attrition.Simulation
                         float top = divider ? roofTop : wallTop;
                         if (b.Ruined && perimeter)
                         {
-                            float k = rng.NextFloat();
-                            top = k < 0.18f ? baseH + 0.6f : (k < 0.55f ? baseH + rng.NextFloat(1.2f, sh) : wallTop - 0.3f);
+                            // deterministic per local cell (mirrored buildings use mirrored local coordinates)
+                            int lx = b.Mirrored ? x1 - x : x - x0, lz = b.Mirrored ? z1 - z : z - z0;
+                            uint hh = MathX.Hash(seed, (uint)(lx * 977 + lz * 131));
+                            float k = (hh & 0xFFFF) / 65535f, k2 = ((hh >> 16) & 0xFFFF) / 65535f;
+                            top = k < 0.18f ? baseH + 0.6f : (k < 0.55f ? baseH + math.lerp(1.2f, sh, k2) : wallTop - 0.3f);
                         }
                         intervals.Add(new float2(baseH, top));
                         bool corner = (south || north) && (west || east);
                         if (divider)
                         {
                             // door gaps in the middle of the divider on every storey
-                            int localShort = divideAlongX ? z - z0 : x - x0;
+                            int localShort = divideAlongX ? lzL : lxL;
                             int shortLen = divideAlongX ? sizeZ : sizeX;
                             if (math.abs(localShort - shortLen / 2) <= 0)
                                 for (int s = 0; s < storeys; s++) CutInterval(intervals, baseH + s * sh, baseH + s * sh + 2.15f);
@@ -502,7 +510,8 @@ namespace Attrition.Simulation
                 int2 bottom = map.CellOf(b.StairsAt);
                 bottom.x = math.clamp(bottom.x, x0 + 1, x1 - 1);
                 bottom.y = math.clamp(bottom.y, z0 + 1, z1 - 1);
-                int2 top = bottom + (bottom.x + 1 < x1 ? new int2(1, 0) : new int2(-1, 0));
+                int2 top = b.Mirrored ? bottom + (bottom.x - 1 > x0 ? new int2(-1, 0) : new int2(1, 0))
+                                      : bottom + (bottom.x + 1 < x1 ? new int2(1, 0) : new int2(-1, 0));
                 MarkFlag(map, bottom, CellFlags.Stairs);
                 MarkFlag(map, top, CellFlags.Stairs);
                 r.Stairs.Add(new StairsLink { Bottom = bottom, Top = top });
@@ -512,12 +521,14 @@ namespace Attrition.Simulation
                 // ladder on the outside wall: bottom cell outside, top cell on the roof just inside the parapet
                 int2 wallCell, outward;
                 float off = b.LadderOffset;
+                // mirrored buildings round the other way so the ladder lands on the exact mirror cell
+                int Along(float v) => b.Mirrored ? (int)math.ceil(v) - 1 : (int)math.floor(v);
                 switch (b.LadderSide)
                 {
-                    case Side.North: wallCell = new int2((int)math.floor(b.Min.x + off), z1); outward = new int2(0, 1); break;
-                    case Side.South: wallCell = new int2((int)math.floor(b.Min.x + off), z0); outward = new int2(0, -1); break;
-                    case Side.East: wallCell = new int2(x1, (int)math.floor(b.Min.y + off)); outward = new int2(1, 0); break;
-                    default: wallCell = new int2(x0, (int)math.floor(b.Min.y + off)); outward = new int2(-1, 0); break;
+                    case Side.North: wallCell = new int2(Along(b.Min.x + off), z1); outward = new int2(0, 1); break;
+                    case Side.South: wallCell = new int2(Along(b.Min.x + off), z0); outward = new int2(0, -1); break;
+                    case Side.East: wallCell = new int2(x1, Along(b.Min.y + off)); outward = new int2(1, 0); break;
+                    default: wallCell = new int2(x0, Along(b.Min.y + off)); outward = new int2(-1, 0); break;
                 }
                 wallCell.x = math.clamp(wallCell.x, x0, x1); wallCell.y = math.clamp(wallCell.y, z0, z1);
                 if (outward.x == 0) wallCell.x = math.clamp(wallCell.x, x0 + 1, x1 - 1); else wallCell.y = math.clamp(wallCell.y, z0 + 1, z1 - 1);

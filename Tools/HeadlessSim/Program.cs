@@ -26,7 +26,7 @@ namespace Attrition.Headless
             public float MaxTime = 2400f;
             public string Json;
             public string Replay;
-            public int ReplayEvery = 6;
+            public int ReplayEvery = 15;
             public bool Profile = true;
             public bool Quiet;
             public bool Diag;
@@ -230,16 +230,41 @@ namespace Attrition.Headless
         }
     }
 
-    /// <summary>Compact replay (positions/states every N ticks + events) for the HTML battle viewer.</summary>
+    /// <summary>
+    /// Compact replay for the HTML battle viewer: 2 m map raster (category + height), soldier frames
+    /// (5 bytes per soldier: x, z in decimetres + packed state) every N ticks, sampled shots and deaths.
+    /// </summary>
     sealed class ReplayWriter
     {
         readonly BattleSession _s;
         readonly int _every;
-        readonly StringBuilder _frames = new StringBuilder();
-        readonly StringBuilder _events = new StringBuilder();
-        int _frameCount;
+        readonly List<string> _frames = new List<string>();
+        readonly List<float> _frameTimes = new List<float>();
+        readonly List<int[]> _alive = new List<int[]>();
+        readonly StringBuilder _shots = new StringBuilder();
+        readonly StringBuilder _deaths = new StringBuilder();
+        readonly byte[] _buf;
+        int _shotCount;
 
-        public ReplayWriter(BattleSession s, int every) { _s = s; _every = every; }
+        public ReplayWriter(BattleSession s, int every)
+        {
+            _s = s; _every = Math.Max(1, every);
+            _buf = new byte[s.World.SoldierCount * 5];
+        }
+
+        static int IntentGroup(Intent i)
+        {
+            switch (i)
+            {
+                case Intent.Engage: case Intent.Suppress: return 1;
+                case Intent.TakeCover: case Intent.HoldPosition: case Intent.Reload: return 2;
+                case Intent.SelfAid: case Intent.BuddyAid: return 3;
+                case Intent.Retreat: case Intent.Pinned: return 4;
+                case Intent.Resupply: case Intent.Scavenge: return 5;
+                case Intent.Flank: case Intent.Investigate: return 6;
+                default: return 0;
+            }
+        }
 
         public void Capture(int tick)
         {
@@ -247,38 +272,94 @@ namespace Attrition.Headless
             for (int e = 0; e < w.Events.Length; e++)
             {
                 var ev = w.Events[e];
-                if (ev.Type != SimEventType.SoldierDied && ev.Type != SimEventType.SoldierIncapacitated && ev.Type != SimEventType.ShotFired) continue;
-                if (ev.Type == SimEventType.ShotFired && (tick % 2) != 0) continue;
-                if (_events.Length > 0) _events.Append(',');
-                _events.Append($"[{_s.SimTime:F2},{(int)ev.Type},{ev.A},{ev.Position.x:F1},{ev.Position.z:F1},{ev.Direction.x:F2},{ev.Direction.z:F2}]");
+                if (ev.Type == SimEventType.SoldierDied)
+                {
+                    if (_deaths.Length > 0) _deaths.Append(',');
+                    _deaths.Append($"[{_s.SimTime:F1},{ev.Position.x:F0},{ev.Position.z:F0},{(int)w.Identity[ev.A].Team}]");
+                }
+                else if (ev.Type == SimEventType.ShotFired && (_shotCount++ % 3) == 0)
+                {
+                    if (_shots.Length > 0) _shots.Append(',');
+                    _shots.Append($"[{_s.SimTime:F1},{ev.Position.x:F0},{ev.Position.z:F0},{ev.Direction.x:F2},{ev.Direction.z:F2},{(int)w.Identity[ev.A].Team}]");
+                }
             }
             if (tick % _every != 0) return;
-            if (_frameCount++ > 0) _frames.Append(',');
-            _frames.Append('[').Append(_s.SimTime.ToString("F1")).Append(",\"");
             for (int i = 0; i < w.SoldierCount; i++)
             {
-                var k = w.Kinematics[i];
-                var h = w.Health[i];
-                int x = (int)math.clamp(k.Position.x * 10f, 0, 10000), z = (int)math.clamp(k.Position.z * 10f, 0, 10000);
-                int state = h.Alive == 0 ? 3 : h.State == HealthState.Incapacitated ? 2 : (h.State >= HealthState.LightInjury ? 1 : 0);
-                int stance = (int)k.Stance;
-                int intent = (int)w.Brain[i].Intent;
-                _frames.Append(x.ToString("X4")).Append(z.ToString("X4")).Append(state).Append(stance).Append(intent.ToString("X1"));
+                var k = w.Kinematics[i]; var h = w.Health[i];
+                int x = (int)math.clamp(k.Position.x * 10f, 0, 65535), z = (int)math.clamp(k.Position.z * 10f, 0, 65535);
+                int hs = h.Alive == 0 ? 3 : h.State == HealthState.Incapacitated ? 2 : (h.State >= HealthState.LightInjury && h.State != HealthState.UnderTreatment ? 1 : 0);
+                if (h.State == HealthState.UnderTreatment) hs = 1;
+                int state = hs | ((int)k.Stance << 2) | (IntentGroup(w.Brain[i].Intent) << 4) | (w.Identity[i].IsPlayer != 0 ? 0x80 : 0);
+                _buf[i * 5] = (byte)(x & 255); _buf[i * 5 + 1] = (byte)(x >> 8);
+                _buf[i * 5 + 2] = (byte)(z & 255); _buf[i * 5 + 3] = (byte)(z >> 8);
+                _buf[i * 5 + 4] = (byte)state;
             }
-            _frames.Append("\"]");
+            _frames.Add(Convert.ToBase64String(_buf));
+            _frameTimes.Add(_s.SimTime);
+            _alive.Add(new[] { w.Teams[0].Alive, w.Teams[1].Alive });
+        }
+
+        byte[] MapRaster(out int size)
+        {
+            var map = _s.World.Map;
+            size = map.Width / 2;
+            var bytes = new byte[size * size * 2];
+            for (int pz = 0; pz < size; pz++)
+                for (int px = 0; px < size; px++)
+                {
+                    int cat = 0; float hsum = 0f;
+                    for (int dz = 0; dz < 2; dz++)
+                        for (int dx = 0; dx < 2; dx++)
+                        {
+                            var c = map.Cells[map.Index(px * 2 + dx, pz * 2 + dz)];
+                            float g = c.Ground * TacticalMap.HeightScale;
+                            hsum += g;
+                            int k = 1; // grass
+                            if (c.HasSpan0)
+                            {
+                                float top = (c.HasSpan1 ? c.S1Hi : c.S0Hi) * TacticalMap.HeightScale - g;
+                                if ((c.Flags & CellFlags.Interior) != 0) k = 9;
+                                else if (c.Material == SurfaceMaterial.Wood && top > 6f) k = 8;
+                                else k = top > 1.8f ? 7 : 6;
+                            }
+                            else if ((c.Flags & CellFlags.Water) != 0) k = 5;
+                            else if (c.GroundMaterial == SurfaceMaterial.Concrete) k = 4;
+                            else if ((c.Flags & CellFlags.Road) != 0) k = 3;
+                            else if (c.VegDensity > 90) k = c.VegTop >= 15 ? 2 : 10;
+                            if (k > cat) cat = k;
+                        }
+                    float h = hsum / 4f;
+                    bytes[(pz * size + px) * 2] = (byte)cat;
+                    bytes[(pz * size + px) * 2 + 1] = (byte)math.clamp((h - 6f) * 6f, 0f, 255f);
+                }
+            return bytes;
         }
 
         public void Write(string path)
         {
             var w = _s.World;
             var sb = new StringBuilder();
-            sb.Append("{\"map\":{\"w\":").Append(w.Map.Width).Append(",\"d\":").Append(w.Map.Depth).Append("},\"n\":").Append(w.SoldierCount);
-            sb.Append(",\"teams\":[");
-            for (int i = 0; i < w.SoldierCount; i++) { if (i > 0) sb.Append(','); sb.Append((int)w.Identity[i].Team); }
-            sb.Append("],\"objectives\":[");
+            var raster = MapRaster(out int size);
+            sb.Append("{\"version\":1,\"mapSize\":").Append(size).Append(",\"cell\":2,\"map\":\"").Append(Convert.ToBase64String(raster)).Append('"');
+            sb.Append(",\"n\":").Append(w.SoldierCount).Append(",\"frameDt\":").Append((_every * _s.Dt).ToString("F3"));
+            var m = _s.Match;
+            sb.Append(",\"result\":{\"winner\":\"").Append(m.Ended != 0 ? m.Winner.ToString() : "none").Append("\",\"duration\":").Append((m.Ended != 0 ? m.EndTime : _s.SimTime).ToString("F1"))
+              .Append(",\"firstContact\":").Append(m.FirstContactTime.ToString("F1")).Append(",\"shots\":").Append(m.TotalShots).Append('}');
+            sb.Append(",\"teams\":\"");
+            for (int i = 0; i < w.SoldierCount; i++) sb.Append((int)w.Identity[i].Team);
+            sb.Append("\",\"roles\":\"");
+            for (int i = 0; i < w.SoldierCount; i++) sb.Append((int)w.Identity[i].Role);
+            sb.Append("\",\"objectives\":[");
             for (int o = 0; o < w.Objectives.Length; o++) { if (o > 0) sb.Append(','); sb.Append($"[{w.Objectives[o].Position.x:F0},{w.Objectives[o].Position.z:F0},{w.Objectives[o].Radius:F0}]"); }
-            sb.Append("],\"frames\":[").Append(_frames).Append("],\"events\":[").Append(_events).Append("]}");
+            sb.Append("],\"crates\":[");
+            for (int c = 0; c < w.Crates.Length; c++) { if (c > 0) sb.Append(','); sb.Append($"[{w.Crates[c].Position.x:F0},{w.Crates[c].Position.z:F0},{(int)w.Crates[c].Team}]"); }
+            sb.Append("],\"times\":[").Append(string.Join(",", _frameTimes.Select(t => t.ToString("F1")))).Append(']');
+            sb.Append(",\"alive\":[").Append(string.Join(",", _alive.Select(a => $"[{a[0]},{a[1]}]"))).Append(']');
+            sb.Append(",\"frames\":[").Append(string.Join(",", _frames.Select(f => "\"" + f + "\""))).Append(']');
+            sb.Append(",\"shots\":[").Append(_shots).Append("],\"deaths\":[").Append(_deaths).Append("]}");
             File.WriteAllText(path, sb.ToString());
+            Console.WriteLine($"replay written: {path} ({new FileInfo(path).Length / 1024} KB, {_frames.Count} frames)");
         }
     }
 }

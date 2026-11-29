@@ -108,7 +108,14 @@ namespace Attrition.Presentation
             Vector3 pos = Vector3.Lerp(ToV3(a.Position), ToV3(b.Position), alpha);
             float yaw = Mathf.LerpAngle(a.Yaw * Mathf.Rad2Deg, b.Yaw * Mathf.Rad2Deg, alpha);
             transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
-            if (Animator == null) return;
+            if (Animator == null)
+            {
+                // placeholder mannequins (no rig): convey stance and death with the transform only
+                bool lying = b.Health == HealthState.Dead || b.Health == HealthState.Incapacitated || b.Stance == Stance.Prone;
+                if (lying) transform.rotation = Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(90f, 0f, 0f);
+                transform.localScale = new Vector3(1f, !lying && b.Stance == Stance.Crouched ? 0.7f : 1f, 1f);
+                return;
+            }
 
             Vector3 vel = Vector3.Lerp(ToV3(a.Velocity), ToV3(b.Velocity), alpha);
             Vector3 local = Quaternion.Inverse(transform.rotation) * vel;

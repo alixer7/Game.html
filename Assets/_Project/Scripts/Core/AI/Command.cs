@@ -174,7 +174,7 @@ namespace Attrition.Simulation
             byte posture;
             bool hadContact = ts.LastContactTime > 0f;
             bool quiet = (hadContact && Time - ts.LastContactTime > 45f) || (!hadContact && Time > 360f);
-            if (es.Alive <= 60 || quiet) posture = 3;
+            if (es.Alive <= 80 || quiet) posture = 3;
             else if (ratio > 1.2f) posture = 1;
             else if (ratio < 0.75f) posture = 2;
             else posture = 0;
@@ -415,10 +415,14 @@ namespace Attrition.Simulation
             Heap.Count = State[1];
             if (active < 0)
             {
-                for (int r = 0; r < Requests.Length; r++)
+                // round-robin over the request slots so neither team's commander is always served first
+                int startSlot = State.Length > 2 ? State[2] : 0;
+                for (int k = 0; k < Requests.Length; k++)
                 {
+                    int r = (startSlot + k) % Requests.Length;
                     if (Requests[r].Active == 0) continue;
                     active = r;
+                    if (State.Length > 2) State[2] = (r + 1) % Requests.Length;
                     var req = Requests[r];
                     for (int n = 0; n < Scratch.Length; n++) Scratch[n] = 1e9f;
                     Heap.Count = 0;

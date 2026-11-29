@@ -39,6 +39,24 @@ namespace Attrition.Headless
 
         static void MapTests(TacticalMap map, RasterizedMap raster)
         {
+            // fairness: the battlefield is an exact 180° mirror image (cell by cell)
+            int mismatch = 0;
+            for (int z = 0; z < map.Depth; z++)
+                for (int x = 0; x < map.Width; x++)
+                {
+                    var ca = map.Cells[map.Index(x, z)];
+                    var cb = map.Cells[map.Index(map.Width - 1 - x, map.Depth - 1 - z)];
+                    ushort mask = unchecked((ushort)~(CellFlags.Base));
+                    if (ca.Ground != cb.Ground || ca.S0Lo != cb.S0Lo || ca.S0Hi != cb.S0Hi || ca.S1Lo != cb.S1Lo || ca.S1Hi != cb.S1Hi
+                        || (ca.Flags & mask) != (cb.Flags & mask) || ca.VegDensity != cb.VegDensity || ca.Material != cb.Material)
+                    {
+                        if (mismatch < 6) Console.WriteLine($"     mirror mismatch at ({x},{z}) flags {ca.Flags:X}/{cb.Flags:X} span {ca.S0Lo}-{ca.S0Hi}/{cb.S0Lo}-{cb.S0Hi} ground {ca.Ground}/{cb.Ground} veg {ca.VegDensity}/{cb.VegDensity}");
+                        mismatch++;
+                    }
+                }
+            float pct = mismatch * 100f / (map.Width * map.Depth);
+            Check("Battlefield is point-symmetric for both teams (cell mismatch < 0.2%)", pct < 0.2f, $"{mismatch} cells ({pct:F3}%)");
+
             // open field visibility (farmland west, far from obstacles)
             float3 a = new float3(150, map.Ground(map.Index(150, 330)) + 1.6f, 330);
             float3 b = new float3(150, map.Ground(map.Index(150, 400)) + 1.3f, 400);

@@ -35,11 +35,14 @@ namespace Attrition.Simulation
         public float LadderOffset = 2f;   // along the side
         public float2 StairsAt;           // interior stairs cell (2 storeys)
         public bool Ruined;               // no roof, partially collapsed walls
+        public bool Mirrored;             // 180° copy of another building (ruins / ladders generated as an exact mirror)
+        public uint PairSeed;             // shared by both buildings of a mirrored pair
         public List<Opening> Openings = new List<Opening>();
     }
 
     public struct WallDef
     {
+        public bool Mirrored;     // set on the 180° copy: rasterised as an exact mirror image
         public float2 A, B;
         public float Height;
         public float Thickness;
@@ -49,6 +52,7 @@ namespace Attrition.Simulation
 
     public struct HedgeDef
     {
+        public bool Mirrored;     // set on the 180° copy: rasterised as an exact mirror image
         public float2 A, B;
         public float Height;
         public float Width;
@@ -64,6 +68,7 @@ namespace Attrition.Simulation
 
     public struct ForestDef
     {
+        public bool Mirrored;     // set on the 180° copy: rasterised as an exact mirror image
         public float2 Center;
         public float Radius;
         public float TreesPerHectare;
@@ -178,9 +183,9 @@ namespace Attrition.Simulation
         public void AddHillPair(HillDef h) { Hills.Add(h); h.Center = Mirror(h.Center); Hills.Add(h); }
         public void AddRoadPair(RoadDef r) { Roads.Add(r); r.A = Mirror(r.A); r.B = Mirror(r.B); Roads.Add(r); }
         public void AddFieldPair(VegetationPatch v) { Fields.Add(v); MirrorRect(v.Min, v.Max, out v.Min, out v.Max); Fields.Add(v); }
-        public void AddForestPair(ForestDef f) { Forests.Add(f); f.Center = Mirror(f.Center); f.Seed ^= 0xA5A5A5A5u; Forests.Add(f); }
-        public void AddHedgePair(HedgeDef h) { Hedges.Add(h); h.A = Mirror(h.A); h.B = Mirror(h.B); Hedges.Add(h); }
-        public void AddWallPair(WallDef w) { Walls.Add(w); w.A = Mirror(w.A); w.B = Mirror(w.B); Walls.Add(w); }
+        public void AddForestPair(ForestDef f) { Forests.Add(f); f.Center = Mirror(f.Center); f.Mirrored = true; Forests.Add(f); }
+        public void AddHedgePair(HedgeDef h) { Hedges.Add(h); h.A = Mirror(h.A); h.B = Mirror(h.B); h.Mirrored = true; Hedges.Add(h); }
+        public void AddWallPair(WallDef w) { Walls.Add(w); w.A = Mirror(w.A); w.B = Mirror(w.B); w.Mirrored = true; Walls.Add(w); }
         public void AddRockPair(RockDef r) { Rocks.Add(r); r.Center = Mirror(r.Center); Rocks.Add(r); }
         public void AddBoxPair(BoxDef b) { Boxes.Add(b); MirrorRect(b.Min, b.Max, out b.Min, out b.Max); Boxes.Add(b); }
         public void AddFlattenPair(FlattenDef f) { Flatten.Add(f); MirrorRect(f.Min, f.Max, out f.Min, out f.Max); Flatten.Add(f); }
@@ -198,7 +203,10 @@ namespace Attrition.Simulation
             {
                 Name = mirroredName, Storeys = b.Storeys, StoreyHeight = b.StoreyHeight, Material = b.Material,
                 RoofAccessible = b.RoofAccessible, LadderSide = Opposite(b.LadderSide), Ruined = b.Ruined,
+                Mirrored = true,
             };
+            b.PairSeed = (uint)(b.Name ?? "building").GetHashCode() | 1u;
+            m.PairSeed = b.PairSeed;
             MirrorRect(b.Min, b.Max, out m.Min, out m.Max);
             float sizeX = b.Max.x - b.Min.x, sizeZ = b.Max.y - b.Min.y;
             m.LadderOffset = (b.LadderSide == Side.North || b.LadderSide == Side.South ? sizeX : sizeZ) - b.LadderOffset;

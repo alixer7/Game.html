@@ -264,8 +264,10 @@ namespace Attrition.Simulation
 
         public void Execute()
         {
-            for (int i = 0; i < W.SoldierCount; i++)
+            int first = (W.Match[0].Tick & 1) * (W.SoldierCount / 2); // alternate team priority each tick
+            for (int k0 = 0; k0 < W.SoldierCount; k0++)
             {
+                int i = (first + k0) % W.SoldierCount;
                 var b = W.Brain[i];
                 bool alive = W.Health[i].Alive != 0 && W.Health[i].State != HealthState.Incapacitated;
                 if (!alive)
@@ -307,8 +309,10 @@ namespace Attrition.Simulation
 
         public void Execute()
         {
-            for (int i = 0; i < W.SoldierCount; i++)
+            int first = (W.Match[0].Tick & 1) * (W.SoldierCount / 2); // alternate team priority each tick
+            for (int k0 = 0; k0 < W.SoldierCount; k0++)
             {
+                int i = (first + k0) % W.SoldierCount;
                 var req = W.Interactions[i];
                 if (req.Type == InteractionType.None) continue;
                 W.Interactions[i] = default;

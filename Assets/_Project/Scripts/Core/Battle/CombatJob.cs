@@ -31,8 +31,11 @@ namespace Attrition.Simulation
             int generation = W.ProjectileCursor[1];
             int cap = W.Projectiles.Length;
             int bucket = math.min((int)(Time / 10f), W.Timeline.Length - 1);
-            for (int i = 0; i < W.SoldierCount; i++)
+            // alternate which team's shots are spawned (and therefore stepped) first each tick
+            int first = (m.Tick & 1) * (W.SoldierCount / 2);
+            for (int k0 = 0; k0 < W.SoldierCount; k0++)
             {
+                int i = (first + k0) % W.SoldierCount;
                 var c = W.Combat[i];
                 if (c.PendingShots == 0) continue;
                 var id = W.Identity[i];
