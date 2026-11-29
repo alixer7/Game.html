@@ -135,7 +135,7 @@ namespace Attrition.EditorTools
             else if (Under(assetPath, "Weapons")) { max = 2048; android = 1024; fmt = normal ? TextureImporterFormat.ASTC_5x5 : TextureImporterFormat.ASTC_6x6; }
             else if (Under(assetPath, "Environment")) { max = 1024; android = 1024; ti.anisoLevel = 4; }
             else if (Under(assetPath, "Effects")) { max = 512; android = 256; fmt = TextureImporterFormat.ASTC_6x6; ti.wrapMode = TextureWrapMode.Clamp; }
-            else if (Under(assetPath, "Sky")) { max = 2048; android = 1024; }
+            else if (Under(assetPath, "Sky")) { max = 2048; android = 2048; fmt = TextureImporterFormat.ASTC_HDR_6x6; ti.wrapModeU = TextureWrapMode.Repeat; ti.wrapModeV = TextureWrapMode.Clamp; ti.streamingMipmaps = false; }
             if (vat)
             {
                 ti.filterMode = FilterMode.Point;

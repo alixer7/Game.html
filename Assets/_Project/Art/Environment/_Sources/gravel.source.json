@@ -1,0 +1,10 @@
+{
+ "id": "gravel",
+ "name": "Gravel",
+ "authors": {
+  "Dimitrios Savva": "All"
+ },
+ "licence": "CC0 1.0",
+ "source": "https://polyhaven.com/a/gravel",
+ "resolution": "1k"
+}

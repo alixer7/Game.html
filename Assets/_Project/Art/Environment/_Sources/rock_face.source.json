@@ -1,0 +1,11 @@
+{
+ "id": "rock_face",
+ "name": "Rock Face",
+ "authors": {
+  "Greg Zaal": "Photography",
+  "Dario Barresi": "Processing"
+ },
+ "licence": "CC0 1.0",
+ "source": "https://polyhaven.com/a/rock_face",
+ "resolution": "1k"
+}

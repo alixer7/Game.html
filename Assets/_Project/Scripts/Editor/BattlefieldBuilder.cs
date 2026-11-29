@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Attrition.Presentation;
 using Attrition.Simulation;
 using Unity.Collections;
@@ -37,15 +38,18 @@ namespace Attrition.EditorTools
             {
                 var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
                 var mats = CreateMaterials();
+                bool art = EnvironmentArt.Available;
+                if (art) mats = EnvironmentArt.StructureMaterials(mats);
                 var world = new GameObject("World").transform;
-                BuildLighting();
+                BuildLighting(art);
                 BuildTerrain(raster, bp, mats, world);
                 var treeCells = new HashSet<int>();
                 foreach (var t in raster.Trees) treeCells.Add(raster.Map.IndexOf(t));
-                BuildStructures(raster.Map, treeCells, mats, world);
+                BuildStructures(raster.Map, bp, treeCells, mats, world, art);
                 BuildVegetation(raster.Map, treeCells, mats, world);
                 BuildWater(bp, raster.Map, mats, world);
-                BuildMarkers(bp, raster, mats, world);
+                BuildMarkers(bp, raster, mats, world, art);
+                if (art) { BuildRocks(bp, raster.Map, world); BuildScatter(raster.Map, treeCells, world); }
                 BuildRig(bp, raster, mats);
                 EditorSceneManager.SaveScene(scene, ScenePath);
                 var scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
@@ -87,7 +91,7 @@ namespace Attrition.EditorTools
             };
         }
 
-        static void BuildLighting()
+        static void BuildLighting(bool art)
         {
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
@@ -103,6 +107,7 @@ namespace Attrition.EditorTools
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogStartDistance = 250f; RenderSettings.fogEndDistance = 1300f;
             RenderSettings.fogColor = new Color(0.66f, 0.7f, 0.74f);
+            if (art) EnvironmentArt.BuildSky(sun);
         }
 
         // ------------------------------------------------------------------ terrain
@@ -134,7 +139,8 @@ namespace Attrition.EditorTools
                     heights[z, x] = Mathf.Clamp01(map.Ground(map.Index(cx, cz)) / maxH);
                 }
             data.SetHeights(0, 0, heights);
-            var layers = new[]
+            bool art = EnvironmentArt.Available;
+            var layers = art ? EnvironmentArt.TerrainLayers() : new[]
             {
                 Layer("Grass", new Color(0.3f, 0.38f, 0.2f)), Layer("Dirt", new Color(0.42f, 0.36f, 0.25f)),
                 Layer("Paving", new Color(0.5f, 0.5f, 0.48f)), Layer("Wheat", new Color(0.62f, 0.55f, 0.3f)), Layer("Mud", new Color(0.25f, 0.22f, 0.17f)),
@@ -148,30 +154,90 @@ namespace Attrition.EditorTools
                 {
                     int cx = Mathf.Clamp((int)(x / (float)aRes * bp.Width), 0, map.Width - 1), cz = Mathf.Clamp((int)(z / (float)aRes * bp.Depth), 0, map.Depth - 1);
                     var c = map.Cells[map.Index(cx, cz)];
+                    float wx = x / (float)aRes * bp.Width, wz = z / (float)aRes * bp.Depth;
+                    float n = Mathf.PerlinNoise(wx * 0.045f, wz * 0.045f), n2 = Mathf.PerlinNoise(wx * 0.17f + 31f, wz * 0.17f + 7f);
                     int l = 0;
                     if ((c.Flags & CellFlags.Water) != 0) l = 4;
                     else if (c.GroundMaterial == SurfaceMaterial.Concrete) l = 2;
-                    else if ((c.Flags & CellFlags.Road) != 0) l = 1;
+                    else if ((c.Flags & CellFlags.Road) != 0) l = art && n2 > 0.62f ? 6 : 1;
                     else if (c.VegDensity > 100 && c.VegTop >= 8 && c.VegTop <= 24) l = 3;
-                    alpha[z, x, l] = 1f;
+                    else if (art && c.GroundMaterial == SurfaceMaterial.Rock) l = 7;
+                    else if (art && c.VegDensity > 60) l = 5;                             // forest floor under undergrowth
+                    if (!art) { alpha[z, x, l] = 1f; continue; }
+                    // natural variation: grass patches mix with dirt / dry ground, slopes show rock
+                    float slope = data.GetSteepness(x / (float)(aRes - 1), z / (float)(aRes - 1));
+                    if (l == 0)
+                    {
+                        alpha[z, x, 0] = 1f - n * 0.45f; alpha[z, x, 1] = Mathf.Max(0f, n2 - 0.55f) * 1.2f; alpha[z, x, 3] = n * 0.35f;
+                        if (slope > 28f) alpha[z, x, 7] = Mathf.Clamp01((slope - 28f) / 12f) * 2f;
+                    }
+                    else alpha[z, x, l] = 1f;
                 }
+            if (art) BlurAlpha(alpha, layers.Length, 2);
             data.SetAlphamaps(0, 0, alpha);
             // trees as terrain tree instances (placeholder prefab with a trunk collider)
-            var treePrefab = TreePrefab(mats);
-            data.treePrototypes = new[] { new TreePrototype { prefab = treePrefab } };
+            GameObject[] protos = EnvironmentArt.Available ? new[] { EnvironmentArt.Tree(0), EnvironmentArt.Tree(1) } : new[] { TreePrefab(mats) };
+            protos = protos.Where(p => p != null).ToArray();
+            if (protos.Length == 0) protos = new[] { TreePrefab(mats) };
+            data.treePrototypes = protos.Select(p => new TreePrototype { prefab = p }).ToArray();
             var instances = new List<TreeInstance>(raster.Trees.Count);
             foreach (var t in raster.Trees)
-                instances.Add(new TreeInstance { position = new Vector3(t.x / bp.Width, t.y / maxH, t.z / bp.Depth), prototypeIndex = 0, widthScale = 1f, heightScale = Random.Range(0.85f, 1.2f), color = Color.white, lightmapColor = Color.white });
+            {
+                // deterministic per position, identical for the mirrored tree of the other half (visual fairness)
+                uint h = Hash(Mathf.Min(t.x, bp.Width - t.x), Mathf.Min(t.z, bp.Depth - t.z));
+                instances.Add(new TreeInstance { position = new Vector3(t.x / bp.Width, t.y / maxH, t.z / bp.Depth), prototypeIndex = (int)(h % (uint)protos.Length),
+                    widthScale = 0.9f + (h >> 8 & 255) / 255f * 0.25f, heightScale = 0.92f + (h >> 16 & 255) / 255f * 0.16f,
+                    rotation = (h >> 4 & 1023) / 1023f * Mathf.PI * 2f, color = Color.white, lightmapColor = Color.white });
+            }
             data.SetTreeInstances(instances.ToArray(), true);
             AssetDatabase.CreateAsset(data, $"{Gen}/TerrainData.asset");
             var go = Terrain.CreateTerrainGameObject(data);
             go.name = "Terrain";
             go.transform.SetParent(parent, false);
             var terrain = go.GetComponent<Terrain>();
-            terrain.basemapDistance = 300f;
+            terrain.basemapDistance = 220f;
             terrain.treeBillboardDistance = 150f;
+            terrain.treeDistance = 1200f;
             terrain.heightmapPixelError = 6f;
+            terrain.drawInstanced = true;
             go.isStatic = true;
+        }
+
+        static uint Hash(float x, float z)
+        {
+            uint h = (uint)(Mathf.RoundToInt(x * 10f) * 73856093) ^ (uint)(Mathf.RoundToInt(z * 10f) * 19349663);
+            h ^= h >> 13; h *= 0x5bd1e995; h ^= h >> 15;
+            return h;
+        }
+
+        static void BlurAlpha(float[,,] a, int layers, int passes)
+        {
+            int w = a.GetLength(1), hgt = a.GetLength(0);
+            var tmp = new float[hgt, w, layers];
+            for (int p = 0; p < passes; p++)
+            {
+                for (int z = 0; z < hgt; z++)
+                    for (int x = 0; x < w; x++)
+                        for (int l = 0; l < layers; l++)
+                        {
+                            float sum = 0f; int n = 0;
+                            for (int dz = -1; dz <= 1; dz++)
+                                for (int dx = -1; dx <= 1; dx++)
+                                {
+                                    int xx = x + dx, zz = z + dz;
+                                    if (xx < 0 || zz < 0 || xx >= w || zz >= hgt) continue;
+                                    sum += a[zz, xx, l]; n++;
+                                }
+                            tmp[z, x, l] = sum / n;
+                        }
+                System.Array.Copy(tmp, a, tmp.Length);
+            }
+            for (int z = 0; z < hgt; z++)
+                for (int x = 0; x < w; x++)
+                {
+                    float t = 0f; for (int l = 0; l < layers; l++) t += a[z, x, l];
+                    if (t > 1e-5f) for (int l = 0; l < layers; l++) a[z, x, l] /= t; else a[z, x, 0] = 1f;
+                }
         }
 
         static TerrainLayer Layer(string name, Color c)
@@ -211,20 +277,31 @@ namespace Attrition.EditorTools
             public readonly List<Vector3> V = new List<Vector3>();
             public readonly List<Vector3> N = new List<Vector3>();
             public readonly List<int> I = new List<int>();
+            public readonly List<Vector2> UV = new List<Vector2>();
+            public float Tile = 2.5f;      // metres per texture repeat (world-space projection)
+
+            Vector2 Project(Vector3 p, Vector3 n)
+            {
+                float ax = Mathf.Abs(n.x), ay = Mathf.Abs(n.y);
+                if (ay > 0.5f) return new Vector2(p.x, p.z) / Tile;
+                return (ax > 0.5f ? new Vector2(p.z, p.y) : new Vector2(p.x, p.y)) / Tile;
+            }
 
             public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n)
             {
                 int s = V.Count;
                 V.Add(a); V.Add(b); V.Add(c); V.Add(d);
                 N.Add(n); N.Add(n); N.Add(n); N.Add(n);
+                UV.Add(Project(a, n)); UV.Add(Project(b, n)); UV.Add(Project(c, n)); UV.Add(Project(d, n));
                 I.Add(s); I.Add(s + 1); I.Add(s + 2); I.Add(s); I.Add(s + 2); I.Add(s + 3);
             }
 
             public Mesh ToMesh(string name)
             {
                 var m = new Mesh { name = name, indexFormat = V.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
-                m.SetVertices(V); m.SetNormals(N); m.SetTriangles(I, 0);
+                m.SetVertices(V); m.SetNormals(N); m.SetUVs(0, UV); m.SetTriangles(I, 0);
                 m.RecalculateBounds();
+                m.RecalculateTangents();
                 return m;
             }
         }
@@ -237,15 +314,30 @@ namespace Attrition.EditorTools
             return false;
         }
 
-        static void BuildStructures(TacticalMap map, HashSet<int> treeCells, Dictionary<SurfaceMaterial, Material> mats, Transform parent)
+        static void BuildStructures(TacticalMap map, MapBlueprint bp, HashSet<int> treeCells, Dictionary<SurfaceMaterial, Material> mats, Transform parent, bool art)
         {
             var root = new GameObject("Structures").transform;
             root.SetParent(parent, false);
+            // per-cell wall variant of masonry buildings (mirrored pairs share PairSeed -> identical look on both halves)
+            var variant = new sbyte[map.Width * map.Depth];
+            Material[] walls = art ? EnvironmentArt.WallVariants() : null;
+            Material floorMat = art ? EnvironmentArt.FloorMaterial() : null;
+            if (art)
+                for (int b = 0; b < bp.Buildings.Count; b++)
+                {
+                    var bd = bp.Buildings[b];
+                    uint seed = bd.PairSeed != 0 ? bd.PairSeed : (uint)(bd.Name ?? "b").GetHashCode();
+                    sbyte v = (sbyte)(seed % (uint)walls.Length);
+                    for (int z = (int)bd.Min.y - 1; z <= (int)bd.Max.y + 1; z++)
+                        for (int x = (int)bd.Min.x - 1; x <= (int)bd.Max.x + 1; x++)
+                            if (map.InBounds(x, z)) variant[map.Index(x, z)] = (sbyte)(v + 1);
+                }
             int sectorsX = Mathf.CeilToInt(map.Width / SectorSize), sectorsZ = Mathf.CeilToInt(map.Depth / SectorSize);
             for (int sz = 0; sz < sectorsZ; sz++)
                 for (int sx = 0; sx < sectorsX; sx++)
                 {
-                    var buffers = new Dictionary<SurfaceMaterial, MeshBuffer>();
+                    var buffers = new Dictionary<string, MeshBuffer>();
+                    MeshBuffer Buf(string k) { if (!buffers.TryGetValue(k, out var bb)) buffers[k] = bb = new MeshBuffer(); return bb; }
                     int x0 = (int)(sx * SectorSize), z0 = (int)(sz * SectorSize);
                     int x1 = Mathf.Min(map.Width, (int)((sx + 1) * SectorSize)), z1 = Mathf.Min(map.Depth, (int)((sz + 1) * SectorSize));
                     for (int z = z0; z < z1; z++)
@@ -256,9 +348,13 @@ namespace Attrition.EditorTools
                             var c = map.Cells[i];
                             if (!c.HasSpan0) continue;
                             var mat = c.Material == SurfaceMaterial.None ? SurfaceMaterial.Concrete : c.Material;
-                            if (!buffers.TryGetValue(mat, out var buf)) buffers[mat] = buf = new MeshBuffer();
-                            EmitSpan(map, x, z, c.S0Lo * TacticalMap.HeightScale, c.S0Hi * TacticalMap.HeightScale, buf);
-                            if (c.HasSpan1) EmitSpan(map, x, z, c.S1Lo * TacticalMap.HeightScale, c.S1Hi * TacticalMap.HeightScale, buf);
+                            string key = mat.ToString();
+                            if (art && mat == SurfaceMaterial.Rock) key = "RockCollider";                       // rock models are placed separately
+                            else if (art && mat == SurfaceMaterial.Brick && variant[i] > 0) key = "Wall" + (variant[i] - 1);
+                            var side = Buf(key);
+                            var top = art && (mat == SurfaceMaterial.Brick || mat == SurfaceMaterial.Concrete) ? Buf("Floor") : side;
+                            EmitSpan(map, x, z, c.S0Lo * TacticalMap.HeightScale, c.S0Hi * TacticalMap.HeightScale, side, top);
+                            if (c.HasSpan1) EmitSpan(map, x, z, c.S1Lo * TacticalMap.HeightScale, c.S1Hi * TacticalMap.HeightScale, side, top);
                         }
                     if (buffers.Count == 0) continue;
                     var sector = new GameObject($"Sector_{sx}_{sz}");
@@ -268,22 +364,28 @@ namespace Attrition.EditorTools
                     {
                         var mesh = kv.Value.ToMesh($"Structure_{sx}_{sz}_{kv.Key}");
                         AssetDatabase.CreateAsset(mesh, $"{Gen}/Mesh_Structure_{sx}_{sz}_{kv.Key}.asset");
-                        var go = new GameObject(kv.Key.ToString());
+                        var go = new GameObject(kv.Key);
                         go.transform.SetParent(sector.transform, false);
                         go.isStatic = true;
+                        go.AddComponent<MeshCollider>().sharedMesh = mesh;     // collision == simulation solids, always
+                        if (kv.Key == "RockCollider") continue;                 // invisible: the boulder model is the visual
                         go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                        go.AddComponent<MeshRenderer>().sharedMaterial = mats[kv.Key];
-                        go.AddComponent<MeshCollider>().sharedMesh = mesh;
+                        Material m;
+                        if (kv.Key == "Floor") m = floorMat;
+                        else if (kv.Key.StartsWith("Wall")) m = walls[int.Parse(kv.Key.Substring(4))];
+                        else m = mats[(SurfaceMaterial)System.Enum.Parse(typeof(SurfaceMaterial), kv.Key)];
+                        go.AddComponent<MeshRenderer>().sharedMaterial = m;
                     }
                 }
         }
 
-        static void EmitSpan(TacticalMap map, int x, int z, float lo, float hi, MeshBuffer b)
+        static void EmitSpan(TacticalMap map, int x, int z, float lo, float hi, MeshBuffer b, MeshBuffer top = null)
         {
+            top = top ?? b;
             Vector3 p000 = new Vector3(x, lo, z), p100 = new Vector3(x + 1, lo, z), p010 = new Vector3(x, hi, z), p110 = new Vector3(x + 1, hi, z);
             Vector3 p001 = new Vector3(x, lo, z + 1), p101 = new Vector3(x + 1, lo, z + 1), p011 = new Vector3(x, hi, z + 1), p111 = new Vector3(x + 1, hi, z + 1);
-            b.Quad(p010, p011, p111, p110, Vector3.up);
-            b.Quad(p000, p100, p101, p001, Vector3.down);
+            top.Quad(p010, p011, p111, p110, Vector3.up);
+            top.Quad(p000, p100, p101, p001, Vector3.down);
             if (!(map.InBounds(x, z - 1) && Covers(map.Cells[map.Index(x, z - 1)], lo, hi))) b.Quad(p000, p010, p110, p100, Vector3.back);
             if (!(map.InBounds(x, z + 1) && Covers(map.Cells[map.Index(x, z + 1)], lo, hi))) b.Quad(p101, p111, p011, p001, Vector3.forward);
             if (!(map.InBounds(x - 1, z) && Covers(map.Cells[map.Index(x - 1, z)], lo, hi))) b.Quad(p001, p011, p010, p000, Vector3.left);
@@ -295,7 +397,7 @@ namespace Attrition.EditorTools
             // hedges and tall crops (concealment, no collision — the simulation lets soldiers push through)
             var root = new GameObject("Vegetation").transform;
             root.SetParent(parent, false);
-            var buf = new MeshBuffer();
+            var buf = new MeshBuffer { Tile = 1.3f };
             for (int z = 0; z < map.Depth; z++)
                 for (int x = 0; x < map.Width; x++)
                 {
@@ -337,24 +439,70 @@ namespace Attrition.EditorTools
             }
         }
 
-        static void BuildMarkers(MapBlueprint bp, RasterizedMap raster, Dictionary<SurfaceMaterial, Material> mats, Transform parent)
+        static void BuildMarkers(MapBlueprint bp, RasterizedMap raster, Dictionary<SurfaceMaterial, Material> mats, Transform parent, bool art)
         {
             var map = raster.Map;
             var root = new GameObject("Markers").transform;
             root.SetParent(parent, false);
+            var cratePrefab = art ? EnvironmentArt.Prop("Props", "wooden_military_crate") : null;
+            var ammoPrefab = art ? EnvironmentArt.Prop("Props", "ammo_box") : null;
             foreach (var c in bp.Crates)
             {
                 var p = BattleFactory.WalkablePoint(map, c.Position);
-                var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                box.name = $"Crate_{c.Team}";
-                box.transform.SetParent(root, false);
-                box.transform.position = new Vector3(p.x, p.y + 0.45f, p.z);
-                box.transform.localScale = new Vector3(1.2f, 0.9f, 0.8f);
-                box.GetComponent<Renderer>().sharedMaterial = mats[SurfaceMaterial.Wood];
+                var pos = new Vector3(p.x, p.y, p.z);
+                GameObject box;
+                if (cratePrefab != null)
+                {
+                    // supply point: two stacked military crates + ammo cans, one solid collider of the same size
+                    box = new GameObject($"Crate_{c.Team}");
+                    box.transform.SetParent(root, false);
+                    box.transform.position = pos;
+                    float yaw = (Hash(Mathf.Min(p.x, bp.Width - p.x), Mathf.Min(p.z, bp.Depth - p.z)) % 360u);
+                    box.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+                    var a = (GameObject)PrefabUtility.InstantiatePrefab(cratePrefab, box.transform);
+                    var b = (GameObject)PrefabUtility.InstantiatePrefab(cratePrefab, box.transform);
+                    b.transform.localPosition = new Vector3(0.02f, 0.46f, 0.02f); b.transform.localRotation = Quaternion.Euler(0f, 4f, 0f);
+                    if (ammoPrefab != null)
+                        for (int k = 0; k < 2; k++)
+                        {
+                            var am = (GameObject)PrefabUtility.InstantiatePrefab(ammoPrefab, box.transform);
+                            am.transform.localPosition = new Vector3(-0.35f + k * 0.3f, 0.92f, 0f); am.transform.localRotation = Quaternion.Euler(0f, 80f + k * 15f, 0f);
+                            am.transform.localScale = Vector3.one * 1.6f;
+                        }
+                    var col = box.AddComponent<BoxCollider>(); col.center = new Vector3(0f, 0.46f, 0f); col.size = new Vector3(0.55f, 0.92f, 1.25f);
+                }
+                else
+                {
+                    box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    box.name = $"Crate_{c.Team}";
+                    box.transform.SetParent(root, false);
+                    box.transform.position = pos + Vector3.up * 0.45f;
+                    box.transform.localScale = new Vector3(1.2f, 0.9f, 0.8f);
+                    box.GetComponent<Renderer>().sharedMaterial = mats[SurfaceMaterial.Wood];
+                }
             }
+            Mesh ladderMesh = null;
             foreach (var l in raster.Ladders)
             {
                 var a = map.CellCenter(l.Bottom.x, l.Bottom.y, 0); var b = map.CellCenter(l.Top.x, l.Top.y, 1);
+                if (art)
+                {
+                    float h = Mathf.Max(0.5f, b.y - a.y) + 1f;
+                    if (ladderMesh == null || Mathf.Abs(ladderMesh.bounds.size.y - h) > 0.01f)
+                    {
+                        ladderMesh = EnvironmentArt.LadderMesh(h);
+                        AssetDatabase.CreateAsset(ladderMesh, $"{Gen}/Mesh_Ladder_{root.childCount}.asset");
+                    }
+                    var go = new GameObject("Ladder");
+                    go.transform.SetParent(root, false);
+                    Vector3 dir = new Vector3(b.x - a.x, 0f, b.z - a.z);
+                    go.transform.position = new Vector3(a.x, a.y, a.z) + dir.normalized * 0.45f;
+                    go.transform.rotation = Quaternion.LookRotation(dir.sqrMagnitude > 1e-4f ? dir.normalized : Vector3.forward) * Quaternion.Euler(-8f, 0f, 0f);
+                    go.AddComponent<MeshFilter>().sharedMesh = ladderMesh;
+                    go.AddComponent<MeshRenderer>().sharedMaterial = mats[SurfaceMaterial.Metal];
+                    go.isStatic = true;
+                    continue;
+                }
                 var rung = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 Object.DestroyImmediate(rung.GetComponent<Collider>());
                 rung.name = "Ladder";
@@ -371,6 +519,60 @@ namespace Attrition.EditorTools
                 var p = BattleFactory.WalkablePoint(map, o.Position);
                 go.transform.position = new Vector3(p.x, p.y, p.z);
             }
+        }
+
+        /// <summary>Boulder models fitted to each rock of the blueprint (the simulation's solid is the half-ellipsoid
+        /// rasterised from the same RockDef; its invisible voxel collider remains the physical shape).</summary>
+        static void BuildRocks(MapBlueprint bp, TacticalMap map, Transform parent)
+        {
+            var root = new GameObject("Rocks").transform; root.SetParent(parent, false);
+            var protos = new[] { EnvironmentArt.Rock(0), EnvironmentArt.Rock(1) };
+            if (protos[0] == null) return;
+            foreach (var r in bp.Rocks)
+            {
+                uint h = Hash(Mathf.Min(r.Center.x, bp.Width - r.Center.x), Mathf.Min(r.Center.y, bp.Depth - r.Center.y));
+                var proto = protos[h % 2] ?? protos[0];
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(proto, root);
+                go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                var rend = go.GetComponentInChildren<Renderer>();
+                var b = rend != null ? rend.bounds : new Bounds(Vector3.zero, Vector3.one);   // instance at the origin, unscaled (origin at the base)
+                var cell = map.CellOf(r.Center);
+                float g = map.InBounds(cell.x, cell.y) ? map.Ground(map.Index(cell.x, cell.y)) : 0f;
+                go.transform.position = new Vector3(r.Center.x, g - 0.15f, r.Center.y);
+                go.transform.rotation = Quaternion.Euler(0f, h % 360u, 0f);
+                float sx = r.Radius * 2.1f / Mathf.Max(0.3f, Mathf.Max(b.size.x, b.size.z)), sy = (r.Height + 0.15f) / Mathf.Max(0.3f, b.size.y);
+                go.transform.localScale = new Vector3(sx, sy, sx);
+                go.isStatic = true;
+            }
+        }
+
+        /// <summary>Ground clutter that never blocks anything the simulation would not block: ferns and weeds in the
+        /// undergrowth (vegetation is passable for everyone), pebbles. Deterministic and mirror-symmetric.</summary>
+        static void BuildScatter(TacticalMap map, HashSet<int> treeCells, Transform parent)
+        {
+            var root = new GameObject("Scatter").transform; root.SetParent(parent, false);
+            var plants = new[] { EnvironmentArt.Plant("fern_02"), EnvironmentArt.Plant("weed_plant_02"), EnvironmentArt.Plant("shrub_03") }.Where(p => p != null).ToArray();
+            var pebbles = new[] { EnvironmentArt.Prop("Rocks", "rock_07"), EnvironmentArt.Prop("Rocks", "stone_01") }.Where(p => p != null).ToArray();
+            int placed = 0, budget = 2400;
+            for (int z = 2; z < map.Depth - 2 && placed < budget; z += 3)
+                for (int x = 2; x < map.Width - 2 && placed < budget; x += 3)
+                {
+                    int i = map.Index(x, z);
+                    var c = map.Cells[i];
+                    if (c.HasSpan0 || (c.Flags & (CellFlags.Water | CellFlags.Road)) != 0 || treeCells.Contains(i)) continue;
+                    uint h = Hash(Mathf.Min(x, map.Width - x), Mathf.Min(z, map.Depth - z));
+                    GameObject proto = null; float scale = 1f;
+                    if (c.VegDensity > 90 && plants.Length > 0 && (h & 7) < 3) { proto = plants[(h >> 3) % (uint)plants.Length]; scale = 0.8f + (h >> 9 & 63) / 63f * 0.6f; }
+                    else if (c.GroundMaterial == SurfaceMaterial.Rock && pebbles.Length > 0 && (h & 3) == 0) { proto = pebbles[(h >> 3) % (uint)pebbles.Length]; scale = 2f + (h >> 9 & 63) / 63f * 2f; }
+                    if (proto == null) continue;
+                    var go = (GameObject)PrefabUtility.InstantiatePrefab(proto, root);
+                    float ox = ((h >> 12) & 255) / 255f * 2.4f, oz = ((h >> 20) & 255) / 255f * 2.4f;
+                    go.transform.position = new Vector3(x + ox, map.Ground(i), z + oz);
+                    go.transform.rotation = Quaternion.Euler(0f, h % 360u, 0f);
+                    go.transform.localScale = Vector3.one * scale;
+                    go.isStatic = true;
+                    placed++;
+                }
         }
 
         // ------------------------------------------------------------------ battle rig + placeholder content
@@ -450,6 +652,7 @@ namespace Attrition.EditorTools
             var rig = player.AddComponent<PlayerCameraRig>();
             var eyes = new GameObject("Eyes").transform; eyes.SetParent(player.transform, false); eyes.localPosition = new Vector3(0, 1.62f, 0);
             var cam = eyes.gameObject.AddComponent<Camera>(); cam.nearClipPlane = 0.05f; cam.farClipPlane = 1400f; cam.fieldOfView = 72f; cam.tag = "MainCamera";
+            if (EnvironmentArt.Available) EnvironmentArt.EnablePost(cam);
             var listener = eyes.gameObject.AddComponent<AudioListener>();
             var localAudio = eyes.gameObject.AddComponent<AudioSource>(); localAudio.spatialBlend = 0f; localAudio.playOnAwake = false;
             var reverb = eyes.gameObject.AddComponent<AudioReverbFilter>(); reverb.reverbPreset = AudioReverbPreset.Plain;
