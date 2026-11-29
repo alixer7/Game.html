@@ -29,7 +29,7 @@ Tools/
 
 ### في Unity
 1. افتح المجلد الجذري بـ **Unity 6000.0 LTS** (يُنصح بأحدث تحديث أمني).
-2. القائمة: `Attrition → Configure Project (Android + URP)` ثم `Attrition → Build Battlefield Scene (greybox)`.
+2. القائمة: `Attrition → Configure Project (Android + URP)` ثم `Attrition → Build Battlefield Scene` — يبني آلياً كل الأصول الحقيقية (مواد، أسلحة، جنود بنسخهم، Ragdolls، Animator، حشود VAT، مؤثرات، أصوات + Mixer) والمشهد الكامل بمنظور الشخص الأول. (يمكن تشغيل `Attrition → Art → Build Art Assets` وحده.)
 3. افتح `Assets/_Project/Scenes/Battlefield.unity` واضغط Play: اختر السلاح والجانب ثم **DEPLOY**.
 4. البناء: `Attrition → Build Android APK` أو سطر الأوامر:
    `Unity -batchmode -quit -projectPath . -executeMethod Attrition.EditorTools.AndroidBuild.Build`
@@ -53,8 +53,13 @@ Tools/fetch-unity-refs.sh
 dotnet build Tools/UnityCompileCheck
 ```
 
+### أصول الفن (إعادة الإنتاج)
+`Tools/ArtPipeline/` — سكربتات Blender/Python لكل أصل (الجنود، الحركة، الأسلحة، البيئة، الصوت، VAT). المصادر والتراخيص: [ASSET_LICENSES.md](ASSET_LICENSES.md). ملخص آخر جلسة: [SESSION_HANDOFF.md](SESSION_HANDOFF.md).
+
 ## الحالة باختصار
 - ✅ محاكاة 500 جندي كاملة: الإدراك، القرار، الملاحة، القتال، الجروح، العلاج، اللياقة، المعنويات، الفرق، القادة، LOD، القواعد، انتقال التحكم — **تعمل وتُختبر فعلياً**.
 - ✅ خريطة متماثلة تماماً بين الفريقين؛ متوسط مدة المباراة في المحاكاة 11.2 دقيقة (الوسيط 10.6) على 32 مباراة — قريب من هدف 10 دقائق.
 - 🟨 طبقة Unity (ECS، العرض، الواجهة، المحرر) مكتوبة؛ العرض والواجهة يُترجمان ضد UnityEngine، ولم تُشغّل داخل المحرر بعد.
-- ❌ لا أصول فنية نهائية، لا APK، لا قياسات على هاتف بعد.
+- ✅ (الجلسة 2) أصول حقيقية مدمجة: 8 جنود بشريين واقعيين (فريقان، LOD)، 26 مقطع Mocap، 8 أسلحة بـ PBR، بيئة PBR وسماء، 174 ملفاً صوتياً، مؤثرات؛ منظور شخص أول بيدين وسلاح وحركة مصقولة؛ IK للجنود؛ حشود VAT؛ شاشة إعدادات.
+- 🟨 كل ما سبق مكتوب ومُتحقق بالترجمة وبالمعاينة في Blender، **لم يُشغَّل داخل Unity بعد**.
+- ❌ لا APK، لا قياسات على هاتف بعد.

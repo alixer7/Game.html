@@ -176,7 +176,60 @@
 
 ---
 
-## 8. خط إنتاج الفن (المطلوب لاستبدال العناصر المؤقتة)
+## 8. خط إنتاج الفن (المواصفات الأصلية — نُفذت في الجلسة 2، انظر §9)
 - **الجنود**: 3 مستويات LOD (≈18k / 6k / 1.5k مثلث)، هيكل كامل (~65 عظمة) + هيكل مخفف (~30)، خامات PBR بدقة 2K/1K بضغط ASTC 6×6، تنويع عبر `_VariationSeed` (وجه، تجهيزات، تمويه). يجب أن تطابق الأبعاد كبسولات `BodyModel`.
 - **الأنيميشن**: Locomotion Blend Trees (Speed/Strafe لكل وضعية)، انتقالات الوضعيات، التلقيم لكل سلاح، العلاج، الاجتياز (Vault/Climb/Ladder/Stairs/Drop)، الإصابة والعرج، الموت؛ وVAT مخبوزة للحالات البعيدة (Idle, Walk, Run, Sprint, Crouch, Prone, Down, Dead).
 - **البيئة**: وحدات معيارية (Modular) للمباني على شبكة 1 م تطابق المخطط، HLOD لكل قطاع، إضاءة مخبوزة + Light Probes + Reflection Probes.
+
+
+---
+
+## 9. خط إنتاج الأصول (الجلسة 2) — `Tools/ArtPipeline`
+كل أصل في `Assets/_Project/Art` يُعاد إنتاجه بسكربت (Blender 4 في وضع الخلفية + Python/Pillow/ffmpeg):
+
+| السكربت | الدخل | الخرج |
+|---|---|---|
+| `soldier_textures.py` | خامات Rocketbox 2048 TGA | أطلس 2048 لكل جندي: BaseColor (Blue=ACU، Red=صحراوي)، Normal، MetalSmooth؛ رقعة محايدة بدل العلم |
+| `soldier_blender.py` | FBX Rocketbox (3ds Max Biped) | FBX: هيكل 54 عظمة، تسلسل Humanoid (الفخذان→الحوض، الترقوتان→Spine2)، **T-pose كوضعية راحة**، مادة واحدة، `_LOD0/1/2`؛ `FP_Arms.fbx` |
+| `anim_blender.py` + `build_anims.sh` | Mocap Rocketbox / CMU BVH | FBX لكل مقطع: هيكل بـ T-pose في الإطار 0 (مرجع الـ Avatar)، 30 fps، متر، اتجاه موحد للأمام، كشف حلقة بلا قطع، `<clip>.json` بالسرعة الأرضية |
+| `prone_crawl.py` | وضعية الانبطاح CMU | زحف عسكري إجرائي |
+| `weapon_kit.py` | — | 6 أسلحة إجرائية + خبز PBR |
+| `import_weapon.py` | AKM (OGA)، بندقية Poly Haven | نفس اصطلاحات الأسلحة |
+| `crowd_vat.py` | جندي + المقاطع | `CrowdHigh/Low.bytes` + `crowd_vat.json` (VAT) |
+| `env_models.py` / `env_textures.py` / `polyhaven_fetch.py` | Poly Haven، ambientCG | صخور/معدات بـ LOD، أشجار إجرائية، خامات PBR |
+| `fx_textures.py` / `audio_build.py` | — / أصوات OGA | خامات المؤثرات / 174 ملفاً صوتياً |
+| `verify_render.py`, `anim_preview.py`, `anim_on_soldier.py`, `weapon_check.py` | — | تحقق بصري (Cycles) |
+
+### 9.1 اصطلاحات المحاور
+- Blender: الشخصية تواجه −Y، اليسار +X، الأعلى +Z. تصدير FBX (−Z forward, Y up) ثم قلب X في Unity → الشخصية تواجه **+Z** في Unity.
+- **الأسلحة**: جذر الـ Prefab = إطار السلاح: +Z سبطانة، +Y أعلى، +X يمين؛ الأصل عند الزناد. نقاط فارغة: `Muzzle`, `Grip_R`, `Grip_L`, `Sight` (خط التصويب)، `MagWell`, `Eject`؛ أجزاء `<ID>_Mag` و`<ID>_Bolt` تُحرَّك في إطار الجذر (لا تعتمد على اتجاهات عقد FBX).
+- **الميل**: المحاكاة موجبة للأعلى (`MathX.YawPitchToDir`)، كاميرا Unity موجبة للأسفل.
+
+## 10. منظور الشخص الأول (`FirstPersonViewmodel`)
+```
+Eyes (PlayerCameraRig.Pivot) ─┬─ Camera (العالم، يستثني طبقة Viewmodel=9)
+                              ├─ ViewmodelCamera (Overlay URP، FOV مستقل، near 0.01)
+                              └─ FirstPerson (FirstPersonViewmodel)
+                                   ├─ FP_Arms (هيكل Biped، بلا Animator، IK)
+                                   ├─ FP_<ID> × 8 (WeaponModel + وميض/دخان/أغلفة/ضوء)
+                                   └─ BandageRoll
+```
+كل إطار (LateUpdate، ترتيب 200): وضعية السلاح في فضاء العين = موضع نقطة `Sight` (Hip ↔ ADS بـ `EyeRelief`) + الركض/الإنزال + **خطوط زمنية للأفعال** (تقدم `ActionTimer/ActionDuration` من المحاكاة: تلقيم مخزن/حزام/خراطيش/طلقات، ترباس، مضخة، تبديل، التقاط، علاج، صندوق) + نوابض حرجة (Sway من دلتا النظر، Inertia من تسارع الجسم، Bob متزامن مع طول الخطوة، تنفس حسب اللياقة، ارتعاش الإصابة، Recoil مرئي، هبوط/وضعيات) + سحب السلاح بـ SphereCast قرب الجدران. ثم `ArmRig.Reach` لكل يد (IK ثنائي العظم + دوران اليد من إطار تشريحي يُقاس من وضعية الربط) و`Curl` للأصابع. لا يغير أي شيء من قواعد الإطلاق (المحاكاة تبقى المرجع).
+
+## 11. الجنود بضمير الغائب
+- `SoldierVisual` (لكل نسخة مُجمّعة): معاملات Animator من اللقطات المستوفاة + أسلحة World (لكل معرف، تُنشأ عند الحاجة) + تغذية `SoldierAimRig`.
+- `AC_Soldier` (يُولَّد بـ `SoldierAnimatorBuilder`): Locomotion = 1D على `StanceValue` → (وقوف: 1D على `Mobility` → شجرتان 2D [Strafe, Speed] عادية/مصابة) | (انحناء 2D) | (انبطاح 2D)؛ حالات Vault/Climb/Ladder/Drop (`Traversal`)، Downed (`HealthState` 4/5)، Dead (1D على `DeathVariant`). العتبات = السرعات المقاسة للمقاطع.
+- `SoldierAimRig` (LateUpdate، ترتيب 100، فقط عند تقييم الـ Animator في نفس الإطار وظهور المجسم): توزيع ميل/انحراف التصويب على العمود الفقري والرأس، السلاح على جيب الكتف (Low-ready ↔ Shouldered، Port-arms عند الركض، معلّق عند الاجتياز/العلاج)، IK لليدين، خطوط زمنية للتلقيم/العلاج، ارتداد، أصابع + تأريض القدمين (Raycast) للقريبين فقط (`FullRigDistance`، يتحكم بها الأداء التكيفي).
+- النسخ: 8 مجسمات × فريقان، يختار `SoldierPresentationManager` النسخة من `VisualSeed` (ثابتة عند تبديل المستوى)؛ مجمّعات لكل نسخة بميزانيات Tier0/Tier1 مشتركة؛ Ragdoll لكل نسخة (نسخ الوضعية بالأسماء).
+
+## 12. الحشود البعيدة (VAT)
+`InstancedCrowdRenderer` يرسم Tier2 (مجسم ~640 مثلثاً) وTier3 (~400) لكل فريق بـ `Graphics.RenderMeshInstanced`. `Attrition/CrowdVAT` يقرأ موضع/ناظم كل رأس من خامتي RGBAHalf (عمود = رأس عبر UV2، صف = إطار) ويستوفي بين إطارين؛ المقطع (`_AnimClip` = idle/walk/run/sprint/crouch/crouch-walk/prone/crawl/down/dead) وطوره (`_AnimFrame` بمعدل يطابق السرعة الأرضية) لكل نسخة. 90 صفاً × 851 رأساً.
+
+## 13. الصوت
+`BattleAudioDirector` (24 صوتاً بأولوية، تأخير سرعة الصوت، حجب من الخريطة، طبقات معركة بعيدة اتجاهية) + الجديد: خطوات الجنود القريبين حسب سطح الخلية، طبقة رياح، مجموعات Mixer. `PlayerFoley`: خطوات اللاعب حسب السطح (مادة المقطع/الأرض)، حفيف التجهيزات، الهبوط، أصوات التلقيم/الترباس/المضخة عند نفس عتبات الخطوط الزمنية للـ Viewmodel. `PlayerWeaponController`: طلقة قريبة + ذيل داخلي/خارجي حسب علم `Interior`.
+
+## 14. توليد المشهد (`BattlefieldBuilder` + `EnvironmentArt`)
+المرئي والتصادم يُبنيان من **نفس** المقاطع الحسابية: شبكات لكل قطاع 125 م بإسقاط UV عالمي (2.5 م/تكرار)، مادة جدران لكل مبنى (بذرة الزوج المتماثل → نفس المظهر في النصفين)، أسطح علوية خرسانية، الصخور الحسابية تصبح **تصادماً غير مرئي** وتُوضع فوقها مجسمات صخور مقاسة على `RockDef`. الأشجار = مجسمات Terrain (نسختان، اختيار حتمي متماثل) مع كبسولة جذع تطابق خلية الجذع الحسابية (9 م). النباتات الأرضية فقط حيث المحاكاة تعتبر المكان نباتاً قابلاً للعبور.
+
+## 15. أدوات المحرر (تُشغَّل كلها من `Attrition → Build Battlefield Scene`)
+`ArtImportRules` (AssetPostprocessor) · `SoldierAnimatorBuilder` · `ArtAssetBuilder` · `CrowdAssets` · `AudioAssets` · `EnvironmentArt` · `ProjectConfigurator` (+ طبقة Viewmodel). كلها قابلة لإعادة التشغيل (Idempotent). التحقق خارج Unity: `Tools/UnityCompileCheck` و`Tools/EditorCompileCheck`.
