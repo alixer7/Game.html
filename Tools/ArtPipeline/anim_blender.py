@@ -173,6 +173,16 @@ for s, x in (("L", 1.0), ("R", -1.0)):
     align(side(N["lhand"], s), side(N["lfing"], s), (x, 0, 0))
 bpy.ops.pose.armature_apply(selected=False)
 bpy.ops.object.mode_set(mode='OBJECT')
+# ground the T-pose: Unity builds each clip's Humanoid avatar from the frame-0 T-pose, so it must stand on the floor
+# like the soldiers' own T-pose (ankles at the clip's lowest ankle height, clamped to 6-11 cm). BVH rests put the
+# hips at the origin and some Rocketbox rests are crouched: without this the reference feet sat 0.4-1.0 m below
+# ground. Moves the whole rest skeleton; the motion below is keyed absolutely against the rest, so it is unchanged.
+feet = [side(N["lfoot"], s) for s in ("L", "R")]
+ank = min(max(min(rec[f][ft][0].z for f in range(a, b + 1) for ft in feet), 0.06), 0.11)
+dz = ank - min(arm.data.bones[ft].head_local.z for ft in feet)
+if abs(dz) > 1e-4:   # rigid shift via the object (editing connected bones' heads would also drag parent tails)
+    arm.location.z += dz
+    bpy.ops.object.transform_apply(location=True, rotation=False, scale=False)
 
 # ------------------------------------------------------------------ re-apply the motion on the T-pose rest
 pbs = arm.pose.bones
@@ -212,7 +222,7 @@ for n in order:
     if arm.data.bones[n].parent is None or IS_BVH or n == "Bip01 Pelvis": pb.keyframe_insert("location", frame=0)
 scn.frame_start, scn.frame_end = 0, b - a + 1
 scn.frame_set(0)
-print(f"CLIP {CLIP} frames={b - a + 1} ({(b - a) / FPS:.2f}s) src_out_range={a}..{b} bones={len(arm.data.bones)}")
+print(f"CLIP {CLIP} frames={b - a + 1} ({(b - a) / FPS:.2f}s) src_out_range={a}..{b} bones={len(arm.data.bones)} tpose_ground_dz={dz:+.3f}")
 
 if STICK:
     # stick-figure check render of a few frames (capsule per bone, rigidly skinned)

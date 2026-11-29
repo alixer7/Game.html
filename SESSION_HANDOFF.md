@@ -22,8 +22,13 @@
 6. **الأداء التكيفي**: يتحكم الآن أيضاً في ميزانيات الجنود الكاملين، مدى IK، مسافة الأشجار.
 7. **إصلاحات**: إشارة ميل التصويب المرسلة من اللاعب إلى المحاكاة كانت معكوسة؛ نسخ وضعية الـ Ragdoll كان يفشل بسبب ترتيب الأبناء.
 
+## إصلاحات أخيرة (بعد `0d5600a`)
+- **رقع العلم**: كاشف العلم القديم (وسيط كل البكسلات الحمراء/الزرقاء) أخطأ رقعتي العلم الأمريكي على Military_Male_04 وMilitary_Male_06 (أزاحت اليدان والقطع الحمراء الوسيط). الكاشف الجديد في `soldier_textures.py` يبحث عن خلايا يجتمع فيها الأحمر والأزرق المشبعان معاً ويستبدل كل عنقود برقعة قماش سادة بلون الفريق (بلا نقل للإضاءة كي لا تبقى الخطوط والنجوم ظاهرة). أُعيد توليد 16 خامة BaseColor؛ الفحص الآلي: 0 عناقيد علم في خلايا الجسم.
+- **وضعية T المرجعية للمقاطع**: Unity يبني Avatar كل مقطع Humanoid من وضعية T في الإطار 0. في مقاطع CMU الـ 15 وفي `A_CrouchIdle` كانت الحوض عند الأصل/ارتفاع القرفصاء فكانت القدمان 0.4–1.0 م تحت الأرض في الوضعية المرجعية. `anim_blender.py` يرفع الهيكل الآن إزاحةً صلبة حتى يقف الكاحلان على الأرض (6–11 سم) — الحركة نفسها لم تتغير (مُقاسة: نفس الارتفاعات ونفس نطاقات الحلقات ونفس ملفات JSON). أُعيد بناء كل المقاطع الـ 25 + الزحف. خبز VAT لا يتأثر (يعتمد على دورانات الراحة وفروق الأطوال فقط).
+- **معاينات** (Blender Cycles، **ليست لقطات من Unity**) في `Docs/Previews/`: صف الجنود الثمانية بالفريقين، الأسلحة الثمانية بنقاط التثبيت، مقاطع Rocketbox وCMU على جندي حقيقي بإعادة استهداف نسبةً لوضعية T (`Tools/ArtPipeline/anim_retarget_preview.py`).
+
 ## الملفات الرئيسية الجديدة/المعدلة
-- جديد: `Presentation/Animation/ArmIK.cs`، `Presentation/Weapons/WeaponModel.cs`، `Presentation/Player/FirstPersonViewmodel.cs`، `Presentation/Soldiers/SoldierAimRig.cs`، `Presentation/Audio/PlayerFoley.cs`، `Presentation/UI/SettingsMenu.cs`، `Shaders/CrowdVAT.shader`، `Editor/{ArtImportRules,SoldierAnimatorBuilder,ArtAssetBuilder,CrowdAssets,AudioAssets,EnvironmentArt}.cs`، `Tools/ArtPipeline/*` (14 سكربت)، `Tools/EditorCompileCheck`.
+- جديد: `Presentation/Animation/ArmIK.cs`، `Presentation/Weapons/WeaponModel.cs`، `Presentation/Player/FirstPersonViewmodel.cs`، `Presentation/Soldiers/SoldierAimRig.cs`، `Presentation/Audio/PlayerFoley.cs`، `Presentation/UI/SettingsMenu.cs`، `Shaders/CrowdVAT.shader`، `Editor/{ArtImportRules,SoldierAnimatorBuilder,ArtAssetBuilder,CrowdAssets,AudioAssets,EnvironmentArt}.cs`، `Tools/ArtPipeline/*` (19 ملفاً)، `Tools/EditorCompileCheck`.
 - معدل: `SoldierVisual`، `SoldierPresentationManager`، `PlayerWeaponController`، `PlayerCameraRig`، `PlayerSoldierController`، `BattleBootstrap`، `BattleHud`، `TouchControls`، `GameSettings`، `ConfigAssets`، `BattleAudioDirector`، `AdaptivePerformanceManager`، `BattlefieldBuilder`، `ProjectConfigurator`.
 
 ## الاختبارات
@@ -33,7 +38,7 @@
 | 6 مباريات كاملة | ✅ (المدة 10.9–11.9 د) |
 | UnityCompileCheck | ✅ 0 أخطاء |
 | EditorCompileCheck | ✅ (خطآن متوقعان موثقان) |
-| تحقق بصري للأصول في Blender (Cycles) | ✅ جنود بالوضعيات، LODs، مقاطع على المجسم، أسلحة بنقاط التثبيت، أشجار/صخور، VAT |
+| تحقق بصري للأصول في Blender (Cycles) | ✅ جنود بالوضعيات، LODs، مقاطع Rocketbox وCMU على المجسم، أسلحة بنقاط التثبيت، أشجار/صخور، VAT (انظر `Docs/Previews`) |
 | تشغيل داخل Unity / EditMode tests / APK / هاتف | ❌ غير ممكن في البيئة |
 
 ## المهمة التالية ذات الأولوية

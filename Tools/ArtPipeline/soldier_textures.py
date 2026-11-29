@@ -77,28 +77,44 @@ def desert_recolour(rgb, part):
     return rgb * (1 - camo_w[..., None]) + out * camo_w[..., None]
 
 def replace_flag(rgb, team):
-    """Finds the saturated red/blue flag patch and paints a neutral team patch over its bounding box."""
+    """Finds every national-flag patch (cells where saturated red AND blue coexist - skin or a red tab alone never
+    qualifies) and paints a neutral subdued team patch over each one."""
     h, s, v = rgb_to_hsv(rgb)
     red = ((h < 12) | (h > 340)) & (s > 0.45) & (v > 0.25)
     blue = (h > 195) & (h < 250) & (s > 0.30) & (v > 0.15)
-    mask = red | blue
-    if mask.sum() < 30: return rgb
-    ys, xs = np.nonzero(mask)
-    # the flag is the densest cluster: take pixels near the median
-    cy, cx = np.median(ys), np.median(xs)
-    sel = (np.abs(ys - cy) < 90) & (np.abs(xs - cx) < 120)
-    if sel.sum() < 30: return rgb
-    y0, y1, x0, x1 = ys[sel].min() - 3, ys[sel].max() + 4, xs[sel].min() - 3, xs[sel].max() + 4
-    y0, x0 = max(y0, 0), max(x0, 0)
-    patch = rgb[y0:y1, x0:x1]
-    lum = patch @ np.array([0.299, 0.587, 0.114])
+    G = 16
+    H, W = red.shape; gh, gw = H // G, W // G
+    rc = red[:gh * G, :gw * G].reshape(gh, G, gw, G).sum((1, 3))
+    bc = blue[:gh * G, :gw * G].reshape(gh, G, gw, G).sum((1, 3))
+    both = (rc >= 3) & (bc >= 3)
+    # flags are made of red/blue cells next to each other: grow 'both' through adjacent coloured cells
+    colour = (rc + bc) >= 6
+    seen = np.zeros_like(both)
     base = np.array([0.20, 0.24, 0.17]) if team == "Blue" else np.array([0.36, 0.27, 0.18])
-    detail = (lum - lum.mean())[..., None] * 0.25
-    new = np.clip(base + detail, 0, 1)
-    # darker stitched border
-    bw = 3
-    new[:bw] *= 0.6; new[-bw:] *= 0.6; new[:, :bw] *= 0.6; new[:, -bw:] *= 0.6
-    rgb[y0:y1, x0:x1] = new
+    for sy, sx in zip(*np.nonzero(both)):
+        if seen[sy, sx]: continue
+        stack = [(sy, sx)]; seen[sy, sx] = True; cells = []
+        while stack:
+            y, x = stack.pop(); cells.append((y, x))
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    ny, nx = y + dy, x + dx
+                    if 0 <= ny < gh and 0 <= nx < gw and not seen[ny, nx] and colour[ny, nx]:
+                        seen[ny, nx] = True; stack.append((ny, nx))
+        ys = [c[0] for c in cells]; xs = [c[1] for c in cells]
+        y0, y1 = max(0, min(ys) * G - 3), min(H, (max(ys) + 1) * G + 3)
+        x0, x1 = max(0, min(xs) * G - 3), min(W, (max(xs) + 1) * G + 3)
+        m = (red | blue)[y0:y1, x0:x1]
+        if m.sum() < 20: continue
+        yy, xx = np.nonzero(m)
+        y0, y1, x0, x1 = y0 + yy.min() - 2, y0 + yy.max() + 3, x0 + xx.min() - 2, x0 + xx.max() + 3
+        patch = rgb[y0:y1, x0:x1]
+        # plain fabric: no luminance carried over from the flag (it would still read as stars and stripes)
+        rng = np.random.default_rng(y0 * 4096 + x0)
+        new = np.clip(base + rng.normal(0, 0.012, patch.shape[:2])[..., None], 0, 1)
+        bw = 3
+        new[:bw] *= 0.6; new[-bw:] *= 0.6; new[:, :bw] *= 0.6; new[:, -bw:] *= 0.6
+        rgb[y0:y1, x0:x1] = new
     return rgb
 
 def load(path, size, mode):
