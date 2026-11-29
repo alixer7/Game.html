@@ -1,0 +1,8 @@
+{
+ "clip": "A_WalkInjured",
+ "frames": 39,
+ "seconds": 1.267,
+ "speed": 0.747,
+ "loop": true,
+ "source": "m_walk_bruised.max.fbx"
+}

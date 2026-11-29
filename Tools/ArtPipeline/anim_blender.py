@@ -109,6 +109,34 @@ if LOOP:
     _, a, b = best
     print(f"LOOP best {a}..{b} ({b - a} frames) dist={best[0]:.3f}")
 
+# ------------------------------------------------------------------ face forward (-Y) + measure ground speed
+# facing from the hip left-right axis (works standing, crouched, prone and lying): F = L x up
+import json
+lthigh, rthigh = side(N["lthigh"], "L"), side(N["lthigh"], "R")
+def facing(f):
+    L = rec[f][lthigh][0] - rec[f][rthigh][0]; L.z = 0
+    if L.length < 1e-4: return Vector((0, -1, 0))
+    F = L.normalized().cross(Vector((0, 0, 1))); return F.normalized()
+acc = Vector((0, 0, 0))
+for f in range(a, b + 1): acc += facing(f)
+if acc.length > 1e-4:
+    ang = math.atan2(acc.y, acc.x) - math.atan2(-1.0, 0.0)          # rotate mean facing onto -Y
+    R = Matrix.Rotation(-ang, 4, 'Z')
+    pivot = rec[a][N["hips"]][0].copy(); pivot.z = 0
+    Rq = R.to_quaternion()
+    for f in range(a, b + 1):
+        for n in rec[f]:
+            loc, rot = rec[f][n]
+            rec[f][n] = (pivot + R @ (loc - pivot), Rq @ rot)
+h0, h1 = rec[a][N["hips"]][0], rec[b][N["hips"]][0]
+dist = math.hypot(h1.x - h0.x, h1.y - h0.y)
+dur = max(1e-3, (b - a) / FPS)
+meta = {"clip": CLIP, "frames": b - a + 1, "seconds": round(dur, 3), "speed": round(dist / dur, 3),
+        "loop": bool(LOOP), "source": os.path.basename(SRC)}
+os.makedirs(os.path.dirname(OUT), exist_ok=True)
+json.dump(meta, open(OUT[:-4] + ".json", "w"), indent=1)
+print(f"META speed={meta['speed']} m/s")
+
 # ------------------------------------------------------------------ rebuild the rest pose
 arm.animation_data.action = None
 for pb in pbs:

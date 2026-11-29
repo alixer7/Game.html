@@ -74,4 +74,7 @@ bpy.ops.export_scene.fbx(filepath=out, use_selection=True, object_types={'ARMATU
                          add_leaf_bones=False, bake_anim=True, bake_anim_use_all_bones=True, bake_anim_use_nla_strips=False,
                          bake_anim_use_all_actions=False, bake_anim_force_startend_keying=True, bake_anim_step=1.0,
                          bake_anim_simplify_factor=0.5, armature_nodetype='NULL')
+import json
+json.dump({"clip": "A_ProneCrawl", "frames": N + 1, "seconds": round(N / 30.0, 3), "speed": 0.45, "loop": True,
+           "source": "procedural on CMU 140_01"}, open(out[:-4] + ".json", "w"), indent=1)
 print("CRAWL", out, N + 1, "frames lsign", lsign)

@@ -1,0 +1,8 @@
+{
+ "clip": "A_CrouchIdle",
+ "frames": 207,
+ "seconds": 6.867,
+ "speed": 0.0,
+ "loop": false,
+ "source": "m_crouch_idle.max.fbx"
+}

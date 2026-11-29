@@ -1,0 +1,8 @@
+{
+ "clip": "A_Idle",
+ "frames": 240,
+ "seconds": 7.967,
+ "speed": 0.002,
+ "loop": false,
+ "source": "m_idle_neutral_01.max.fbx"
+}

@@ -1,0 +1,8 @@
+{
+ "clip": "A_WalkFast",
+ "frames": 33,
+ "seconds": 1.067,
+ "speed": 1.495,
+ "loop": true,
+ "source": "m_walk_fast_01.max.fbx"
+}
