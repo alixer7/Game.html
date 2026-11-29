@@ -41,6 +41,8 @@ namespace Attrition.Presentation
         public bool InTraversal => _traversal != TraversalType.None;
         public float Speed => new Vector2(_velocity.x, _velocity.z).magnitude;
         public bool IsGrounded => _cc != null && _cc.isGrounded;
+        public Vector3 Velocity => _velocity;
+        public TraversalType Traversal => _traversal;
 
         void Awake() => _cc = GetComponent<CharacterController>();
 
@@ -62,7 +64,8 @@ namespace Attrition.Presentation
             _velocity = new Vector3(k.Velocity.x, 0f, k.Velocity.z);
             _traversal = TraversalType.None;
             ApplyHeight(true);
-            if (CameraRig != null) CameraRig.SnapTo(_yaw, k.AimPitch * Mathf.Rad2Deg);
+            // simulation pitch is positive UP (MathX.YawPitchToDir); the camera rig uses Unity Euler X (positive DOWN)
+            if (CameraRig != null) CameraRig.SnapTo(_yaw, -k.AimPitch * Mathf.Rad2Deg);
         }
 
         public void Tick(in PlayerInputState input, float dt)
@@ -271,7 +274,7 @@ namespace Attrition.Presentation
             if (input.InteractPressed) _reqInteract = 1;
             if (input.HealPressed) _reqHeal = ChooseAid();
             var pos = transform.position;
-            float aimPitch = CameraRig != null ? CameraRig.Pitch * Mathf.Deg2Rad : 0f;
+            float aimPitch = CameraRig != null ? -CameraRig.Pitch * Mathf.Deg2Rad : 0f;   // to simulation convention (positive up)
             _bridge.QueueInput(new PlayerInput
             {
                 Active = 1,

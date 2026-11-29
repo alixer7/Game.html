@@ -42,7 +42,12 @@ namespace Attrition.Presentation
 #if ENABLE_LEGACY_INPUT_MANAGER
             if (SystemInfo.supportsGyroscope) Input.gyro.enabled = true;
 #elif ATTRITION_INPUT_SYSTEM
-            if (UnityEngine.InputSystem.Gyroscope.current != null) UnityEngine.InputSystem.InputSystem.EnableDevice(UnityEngine.InputSystem.Gyroscope.current);
+            var gyroDevice = UnityEngine.InputSystem.Gyroscope.current;
+            if (gyroDevice != null)
+            {
+                UnityEngine.InputSystem.InputSystem.EnableDevice(gyroDevice);
+                gyroDevice.samplingFrequency = 60f;   // match the frame rate target
+            }
 #endif
         }
 
@@ -284,7 +289,17 @@ namespace Attrition.Presentation
                 var gyro = UnityEngine.InputSystem.Gyroscope.current;
                 if (gyro != null && gyro.enabled) rate = gyro.angularVelocity.ReadValue();
 #endif
-                look += new Vector2(-rate.y, -rate.x) * Mathf.Rad2Deg * dt * s.GyroSensitivity;
+                // device axes -> look axes depend on how the phone is held (the game runs in landscape)
+                Vector2 g;
+                switch (Screen.orientation)
+                {
+                    case ScreenOrientation.LandscapeLeft: g = new Vector2(-rate.x, rate.y); break;
+                    case ScreenOrientation.LandscapeRight: g = new Vector2(rate.x, -rate.y); break;
+                    default: g = new Vector2(-rate.y, -rate.x); break;
+                }
+                if (s.GyroInvertX) g.x = -g.x;
+                if (s.GyroInvertY) g.y = -g.y;
+                look += g * Mathf.Rad2Deg * dt * s.GyroSensitivity * (AdsActive ? s.AdsSensitivity / Mathf.Max(ZoomFactor, 1f) : 1f);
             }
             var state = new PlayerInputState
             {

@@ -24,6 +24,40 @@ namespace Attrition.Presentation
         float _swayT;
         float _bobPhase;
         Vector2 _sway;
+        Spring3 _shake, _dip;
+        float _downRoll, _travTilt;
+        bool _wasGrounded = true;
+
+        /// <summary>Camera kick of the player's own shot (visual only, scaled by the comfort setting).</summary>
+        public void ShotShake(float amount)
+        {
+            float k = GameSettings.Current.CameraShake;
+            _shake.Impulse(new Vector3(-amount * 9f, Random.Range(-1f, 1f) * amount * 4f, Random.Range(-1f, 1f) * amount * 6f) * k);
+        }
+
+        /// <summary>Flinch when the player is hit: the head is pushed away from the bullet.</summary>
+        public void Flinch(Vector3 bulletDirWorld, float severity)
+        {
+            float k = Mathf.Lerp(0.4f, 1f, GameSettings.Current.CameraShake);
+            Vector3 local = Quaternion.Inverse(transform.rotation) * bulletDirWorld;
+            _shake.Impulse(new Vector3(-12f - local.z * 10f, local.x * 18f, -local.x * 25f) * severity * k);
+        }
+
+        /// <summary>Landing, stance changes: a short vertical dip of the eye.</summary>
+        public void Dip(float metres) => _dip.Impulse(new Vector3(0f, -metres * 9f, 0f));
+
+        public void SetGrounded(bool grounded, float fallSpeed)
+        {
+            if (grounded && !_wasGrounded && fallSpeed > 2f) Dip(Mathf.Clamp(fallSpeed * 0.012f, 0.02f, 0.12f));
+            _wasGrounded = grounded;
+        }
+
+        /// <summary>Incapacitated: the camera lies on the ground (roll), traversal: slight forward tilt.</summary>
+        public void SetBodyState(bool down, bool traversal, float dt)
+        {
+            _downRoll = Mathf.MoveTowards(_downRoll, down ? 1f : 0f, dt * 1.5f);
+            _travTilt = Mathf.MoveTowards(_travTilt, traversal ? 1f : 0f, dt * 4f);
+        }
 
         public float Yaw => _yaw + _recoilYaw;
         public float Pitch => Mathf.Clamp(_pitch + _recoilPitch, MinPitch, MaxPitch);
@@ -73,22 +107,34 @@ namespace Attrition.Presentation
             _sway = new Vector2(Mathf.Sin(_swayT * 2.1f) + Mathf.PerlinNoise(_swayT, 0.3f) - 0.5f,
                                 Mathf.Sin(_swayT * 1.3f + 1.7f) + Mathf.PerlinNoise(0.7f, _swayT) - 0.5f) * amp;
 
+            var settings = GameSettings.Current;
+            if (Mathf.Abs(_eyeHeight - _eyeTarget) > 0.25f) Dip(0.04f);
             _eyeHeight = Mathf.MoveTowards(_eyeHeight, _eyeTarget, dt * 2.2f);
-            _bobPhase += dt * Mathf.Lerp(0f, 9f, Mathf.Clamp01(speed / 5f));
+            // footstep-synchronised head bob (stride length per stance), damped while aiming; limp adds asymmetry
+            float stride = stance == Stance.Prone ? 0.55f : stance == Stance.Crouched ? 1.05f : speed > 4.5f ? 2.1f : 1.5f;
+            _bobPhase += dt * speed / stride * Mathf.PI;
             float limp = 1f + (1f - h.Mobility) * 1.5f;
-            Vector3 bob = new Vector3(Mathf.Cos(_bobPhase * 0.5f) * BobAmount * 0.5f, Mathf.Abs(Mathf.Sin(_bobPhase)) * BobAmount * limp, 0f) * Mathf.Clamp01(speed / 3f) * (1f - ads * 0.8f);
+            float bobK = BobAmount * settings.HeadBob * Mathf.Clamp01(speed / 3f) * (1f - ads * 0.85f);
+            float sb = Mathf.Sin(_bobPhase);
+            Vector3 bob = new Vector3(Mathf.Cos(_bobPhase) * 0.5f, Mathf.Abs(sb) * (sb > 0f ? 1f : limp), 0f) * bobK;
+            float bobRoll = Mathf.Cos(_bobPhase) * 0.6f * bobK / Mathf.Max(BobAmount, 1e-4f);
+            _shake.Step(Vector3.zero, 6f, 0.45f, dt);
+            _dip.Step(Vector3.zero, 3f, 0.6f, dt);
+            float downDrop = _downRoll * (_eyeHeight - 0.18f);
 
             if (Pivot != null)
             {
-                Pivot.localPosition = new Vector3(0f, _eyeHeight, 0f) + bob;
-                Pivot.localRotation = Quaternion.Euler(Pitch + _sway.y, 0f, 0f);
+                Pivot.localPosition = new Vector3(0f, _eyeHeight - downDrop, 0f) + bob + _dip.Value * 0.03f;
+                Pivot.localRotation = Quaternion.Euler(Pitch + _sway.y + _shake.Value.x + _travTilt * 8f, _shake.Value.y, bobRoll + _shake.Value.z + _downRoll * 75f);
                 transform.localRotation = Quaternion.Euler(0f, Yaw + _sway.x, 0f);
             }
             AimDirection = Quaternion.Euler(Pitch + _sway.y, Yaw + _sway.x, 0f) * Vector3.forward;
             if (Camera != null)
             {
-                float zoomFov = BaseFieldOfView / Mathf.Max(1f, w.OpticZoom);
-                Camera.fieldOfView = Mathf.Lerp(BaseFieldOfView, zoomFov, ads);
+                float baseFov = settings.FieldOfView > 30f ? settings.FieldOfView : BaseFieldOfView;
+                // true optical zoom: tan(fov/2) scales with 1/magnification
+                float zoomFov = 2f * Mathf.Atan(Mathf.Tan(baseFov * 0.5f * Mathf.Deg2Rad) / Mathf.Max(1f, w.OpticZoom)) * Mathf.Rad2Deg;
+                Camera.fieldOfView = Mathf.Lerp(baseFov, zoomFov, ads);
             }
         }
     }

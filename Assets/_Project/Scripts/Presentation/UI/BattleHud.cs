@@ -124,6 +124,59 @@ namespace Attrition.Presentation
             _overlay.style.position = Position.Absolute; _overlay.style.left = 0; _overlay.style.right = 0; _overlay.style.top = Length.Percent(28);
             _overlay.style.whiteSpace = WhiteSpace.Normal;
             _root.Add(_overlay);
+            BuildScope(host);
+        }
+
+        // ------------------------------------------------------------------ scope view (high magnification optics)
+        VisualElement _scope;
+        bool _scopeShown;
+        /// <summary>Set every frame by the bootstrap: true while a high-magnification optic is fully aimed.</summary>
+        public bool ScopeView { get; set; }
+
+        void BuildScope(VisualElement host)
+        {
+            _scope = new VisualElement { pickingMode = PickingMode.Ignore };
+            _scope.style.position = Position.Absolute;
+            _scope.style.left = 0; _scope.style.right = 0; _scope.style.top = 0; _scope.style.bottom = 0;
+            _scope.style.flexDirection = FlexDirection.Row;
+            _scope.style.display = DisplayStyle.None;
+            var lens = new VisualElement { pickingMode = PickingMode.Ignore };
+            lens.style.height = Length.Percent(100);
+            // square lens filling the screen height (aspect-ratio style is Unity 2023+; resize callback works everywhere)
+            _scope.RegisterCallback<GeometryChangedEvent>(e => lens.style.width = e.newRect.height);
+            lens.style.backgroundImage = new StyleBackground(ScopeTexture(512));
+            var left = new VisualElement { pickingMode = PickingMode.Ignore }; left.style.flexGrow = 1; left.style.backgroundColor = Color.black;
+            var right = new VisualElement { pickingMode = PickingMode.Ignore }; right.style.flexGrow = 1; right.style.backgroundColor = Color.black;
+            _scope.Add(left); _scope.Add(lens); _scope.Add(right);
+            host.Insert(0, _scope);   // under the HUD widgets (ammo, health stay readable)
+        }
+
+        /// <summary>Procedural optic: black housing with a soft edge, fine crosshair, mil-dots and thick outer posts.</summary>
+        static Texture2D ScopeTexture(int n)
+        {
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "ScopeReticle" };
+            var px = new Color32[n * n];
+            float c = (n - 1) * 0.5f, r = n * 0.48f;
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float dx = x - c, dy = y - c, d = Mathf.Sqrt(dx * dx + dy * dy);
+                    float edge = Mathf.Clamp01((d - r * 0.9f) / (r * 0.1f));       // vignette toward the tube wall
+                    float a = d > r ? 1f : edge * edge * 0.92f;
+                    float line = 0f;
+                    float ax = Mathf.Abs(dx), ay = Mathf.Abs(dy);
+                    if ((ax < 0.9f || ay < 0.9f) && d < r) line = 1f;                                  // fine crosshair
+                    if (((ax < 3.2f && ay > r * 0.42f) || (ay < 3.2f && ax > r * 0.42f)) && d < r) line = 1f; // posts
+                    for (int k = 1; k <= 4; k++)                                                   // mil dots
+                    {
+                        float m = k * r * 0.085f;
+                        if ((ax < 2.2f && Mathf.Abs(ay - m) < 2.2f) || (ay < 2.2f && Mathf.Abs(ax - m) < 2.2f)) line = 1f;
+                    }
+                    a = Mathf.Max(a, line * 0.95f);
+                    px[y * n + x] = new Color32(0, 0, 0, (byte)(a * 255f));
+                }
+            t.SetPixels32(px); t.Apply(false, true);
+            return t;
         }
 
         void AddZone(VisualElement parent, BodyZone zone, float x, float y, float w, float h)
@@ -165,6 +218,12 @@ namespace Attrition.Presentation
         {
             if (_bridge == null) return;
             var view = _bridge.View;
+            if (_scope != null && ScopeView != _scopeShown)
+            {
+                _scopeShown = ScopeView;
+                _scope.style.display = ScopeView ? DisplayStyle.Flex : DisplayStyle.None;
+                if (_dot != null) _dot.style.display = ScopeView ? DisplayStyle.None : DisplayStyle.Flex;
+            }
             if (Time.time >= _overlayUntil) _overlay.text = string.Empty;
 
             // per frame: stamina + action progress + damage indicator

@@ -28,6 +28,7 @@ namespace Attrition.Presentation
         public PlayerSoldierController PlayerBody;
         public PlayerCameraRig CameraRig;
         public PlayerWeaponController PlayerWeapon;
+        public FirstPersonViewmodel Viewmodel;
         public DroppedWeaponPresenter Drops;
         public AdaptivePerformanceManager Performance;
         public WorldStreamingManager Streaming;
@@ -82,6 +83,8 @@ namespace Attrition.Presentation
             Drops?.Initialize(_bridge);
             PlayerBody.Initialize(_bridge);
             PlayerWeapon.Initialize(_bridge);
+            PlayerWeapon.OnLocalShot += (o, d) => { if (CameraRig != null) CameraRig.ShotShake(0.35f + _session.World.Weapons[_bridge.View.PlayerCombat.WeaponId].RecoilVertical * 0.08f); };
+            _bridge.OnEvent += OnPlayerEvent;
             Possess(_bridge.View.PlayerSoldier);
             Debug.Log($"Battle ready in {Time.unscaledTime - _loadStart:F1}s: {_session.World.SoldierCount} soldiers, " +
                       $"{_session.World.Nav.RegionCount} nav regions, {_session.World.Cover.Count} cover points");
@@ -96,6 +99,13 @@ namespace Attrition.Presentation
                 var stats = def.Stats; stats.Id = (byte)w;
                 s.World.Weapons[w] = stats;
             }
+        }
+
+        void OnPlayerEvent(SimEvent e)
+        {
+            if (_bridge == null || e.A != _bridge.View.PlayerSoldier || e.A < 0) return;
+            if (e.Type == SimEventType.SoldierHit && CameraRig != null)
+                CameraRig.Flinch(new Vector3(e.Direction.x, e.Direction.y, e.Direction.z), Mathf.Clamp(0.5f + e.Value * 0.01f, 0.5f, 1.5f));
         }
 
         void Possess(int soldier)
@@ -147,6 +157,24 @@ namespace Attrition.Presentation
                 CameraRig.Tick(w, view.PlayerStamina, view.PlayerHealth, view.PlayerMorale, PlayerBody.Stance, view.PlayerCombat.Ads,
                     PlayerBody.Speed, _session.World.Config.Stamina, dt);
                 if (Touch != null) { Touch.AdsActive = view.PlayerCombat.Ads > 0.5f; Touch.ZoomFactor = w.OpticZoom; }
+                var pk = view.Current[_possessed];
+                bool down = view.PlayerHealth.State == HealthState.Incapacitated || view.PlayerHealth.State == HealthState.Dead;
+                CameraRig.SetBodyState(down, PlayerBody.InTraversal, dt);
+                CameraRig.SetGrounded(PlayerBody.IsGrounded, -PlayerBody.Velocity.y);
+                if (Viewmodel != null)
+                {
+                    var combat = view.PlayerCombat;
+                    Viewmodel.SetInput(new ViewmodelInput
+                    {
+                        WeaponId = combat.WeaponId, Ads = combat.Ads, Action = combat.Action,
+                        ActionProgress = combat.ActionDuration > 1e-3f ? Mathf.Clamp01(combat.ActionTimer / combat.ActionDuration) : 0f,
+                        Mag = PlayerWeapon.PredictedMag >= 0 ? PlayerWeapon.PredictedMag : combat.Mag,
+                        Velocity = PlayerBody.Velocity, Grounded = PlayerBody.IsGrounded, Mode = PlayerBody.Mode, Stance = PlayerBody.Stance,
+                        Traversal = PlayerBody.Traversal, LookDelta = input.LookDelta, Breath = view.PlayerStamina.Breath,
+                        Mobility = view.PlayerHealth.Mobility, Health = view.PlayerHealth.State, Team = pk.Team, Alive = !down,
+                    });
+                    if (Hud != null) Hud.ScopeView = Viewmodel.ScopeView;
+                }
                 float zoom = Mathf.Lerp(1f, w.OpticZoom, view.PlayerCombat.Ads);
                 Effects?.SetZoom(zoom);
                 Streaming?.SetZoom(zoom);
@@ -192,7 +220,7 @@ namespace Attrition.Presentation
 
         void OnDestroy()
         {
-            if (_bridge != null) { _bridge.Dispose(); BattleRuntime.Bridge = null; }
+            if (_bridge != null) { _bridge.OnEvent -= OnPlayerEvent; _bridge.Dispose(); BattleRuntime.Bridge = null; }
             _session?.Dispose();
         }
     }

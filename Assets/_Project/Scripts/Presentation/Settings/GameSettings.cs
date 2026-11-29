@@ -30,6 +30,7 @@ namespace Attrition.Presentation
         public bool Gyroscope;
         public float GyroSensitivity = 1f;
         public bool GyroOnlyWhileAiming = true;
+        public bool GyroInvertX, GyroInvertY;     // device-dependent sensor conventions (verify on hardware)
         public bool AdsToggle = true;
         public bool CrouchToggle = true;
         public bool SprintToggle = false;
@@ -38,6 +39,13 @@ namespace Attrition.Presentation
         public bool ShowPerformanceOverlay;
         public float MasterVolume = 1f, EffectsVolume = 1f, AmbienceVolume = 0.8f, VoiceVolume = 1f;
         public float HudOpacity = 0.9f;
+        // first-person comfort (all 0..1 multipliers unless noted) - reduce to avoid motion sickness
+        public float ViewmodelFov = 52f;      // degrees, field of view of the arms / weapon camera
+        public float WeaponSway = 1f;
+        public float WeaponBob = 1f;
+        public float HeadBob = 0.7f;
+        public float CameraShake = 0.8f;
+        public float FieldOfView = 72f;       // world camera (hip)
         public ButtonLayout[] Buttons = DefaultLayout();
 
         static GameSettings _current;

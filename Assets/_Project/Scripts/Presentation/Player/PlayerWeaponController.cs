@@ -16,6 +16,8 @@ namespace Attrition.Presentation
         public WeaponDefinition[] Definitions = new WeaponDefinition[WeaponCatalog.Count];
         public Transform ViewmodelRoot;
         public AudioSource LocalAudio;
+        [Tooltip("Arms + weapon first-person rig. When present it replaces the legacy offset-only viewmodel.")]
+        public FirstPersonViewmodel Viewmodel;
 
         BattleBridge _bridge;
         float _predictedNextShot;
@@ -82,6 +84,7 @@ namespace Attrition.Presentation
         void EnsureViewmodel(int weaponId)
         {
             if (weaponId == _viewmodelWeapon) return;
+            if (Viewmodel != null) { _viewmodelWeapon = weaponId; _def = weaponId < Definitions.Length ? Definitions[weaponId] : null; return; }
             _viewmodelWeapon = weaponId;
             _def = weaponId < Definitions.Length ? Definitions[weaponId] : null;
             if (_viewmodel != null) _viewmodel.SetActive(false);
@@ -99,7 +102,15 @@ namespace Attrition.Presentation
 
         void PlayLocalEffects(in WeaponStats w, float heat)
         {
+            if (Viewmodel != null) Viewmodel.OnShot(w, heat);
             if (_def == null) return;
+            if (Viewmodel != null)
+            {
+                if (LocalAudio != null && _def.ShotNear != null && _def.ShotNear.Length > 0)
+                    LocalAudio.PlayOneShot(_def.ShotNear[Random.Range(0, _def.ShotNear.Length)], GameSettings.Current.EffectsVolume * GameSettings.Current.MasterVolume);
+                if (LocalAudio != null && _def.ShotTailOutdoor != null) LocalAudio.PlayOneShot(_def.ShotTailOutdoor, 0.6f * GameSettings.Current.EffectsVolume);
+                return;
+            }
             if (_def.MuzzleFlash != null) _def.MuzzleFlash.Play(true);
             if (_def.ShellEject != null) _def.ShellEject.Play(true);
             if (_def.MuzzleSmoke != null && heat > _def.SmokeHeatThreshold) _def.MuzzleSmoke.Play(true);
@@ -110,7 +121,7 @@ namespace Attrition.Presentation
         void LateUpdate()
         {
             // viewmodel follows ADS blend (offsets authored per weapon)
-            if (_viewmodel == null || _def == null || _bridge == null) return;
+            if (Viewmodel != null || _viewmodel == null || _def == null || _bridge == null) return;
             float ads = _bridge.View.PlayerCombat.Ads;
             _viewmodel.transform.localPosition = Vector3.Lerp(_def.ViewOffset, _def.AdsOffset, ads);
         }
