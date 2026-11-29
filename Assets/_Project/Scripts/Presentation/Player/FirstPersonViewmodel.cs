@@ -144,6 +144,8 @@ namespace Attrition.Presentation
                 _models[id].name = WeaponPrefabs[id].name;
                 _models[id].Capture();
                 _models[id].SetLayer(ViewmodelLayer);
+                // the muzzle-flash light must light the WORLD: lights on a layer the world camera culls are skipped
+                if (_models[id].FlashLight != null) _models[id].FlashLight.gameObject.layer = 0;
                 _models[id].SetShadows(UnityEngine.Rendering.ShadowCastingMode.Off);
                 _models[id].gameObject.SetActive(false);
             }
