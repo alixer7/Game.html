@@ -136,6 +136,8 @@ namespace Attrition.Simulation
             if (ctx.ThreatCount > 0 && ctx.CoverQuality < 0.55f)
             {
                 float s = 0.25f + 0.45f * math.saturate(ctx.ThreatLevel) * (1f - ctx.CoverQuality) + 0.3f * fear + 0.35f * supp + (ctx.UnderFire ? 0.2f : 0f);
+                if (brain.CoverId >= 0 && ctx.CoverQuality > 0.15f && Time - brain.IntentStart < 6f) s -= 0.25f;
+                if (ctx.Target >= 0 && ctx.RangeSuit > 0.5f && !ctx.UnderFire) s -= 0.15f;
                 Consider(ref best, ref bestIntent, Intent.TakeCover, s, brain, noise);
             }
             // ---- Reload
@@ -184,7 +186,7 @@ namespace Attrition.Simulation
                 float d = math.distance(ctx.LostContactPos, Kin[i].Position);
                 if (d > 30f && d < 220f)
                 {
-                    float s = 0.18f + 0.35f * skill.Aggression * conf - fear * 0.3f;
+                    float s = 0.18f + 0.35f * skill.Aggression * conf - fear * 0.3f + (squad.Order == SquadOrder.Sweep ? 0.12f : 0f);
                     Consider(ref best, ref bestIntent, Intent.Flank, s, brain, noise);
                 }
             }
@@ -194,7 +196,8 @@ namespace Attrition.Simulation
                 float d = math.distance(ctx.LostContactPos, Kin[i].Position);
                 if (d < 260f)
                 {
-                    float s = 0.26f + 0.2f * conf - 0.22f * fear + 0.1f * skill.Aggression + (squad.Order == SquadOrder.Sweep ? 0.15f : 0f);
+                    float s = 0.26f + 0.2f * conf - 0.22f * fear + 0.1f * skill.Aggression + (squad.Order == SquadOrder.Sweep ? 0.22f : 0f)
+                              + (squad.Order == SquadOrder.Assault ? 0.08f : 0f);
                     Consider(ref best, ref bestIntent, Intent.Investigate, s, brain, noise);
                 }
             }
@@ -265,7 +268,8 @@ namespace Attrition.Simulation
                 if (c.SoldierId < 0) continue;
                 float age = Time - c.LastSeen;
                 float d = math.distance(c.Position, k.Position);
-                if (c.Visible != 0 || (age < 10f && c.Accuracy > 0.25f))
+                bool immediate = c.Visible != 0 || (age < 6f && c.Accuracy >= 0.4f && d < 260f) || (age < 2.5f && c.Source == ContactSource.Damage);
+                if (immediate)
                 {
                     ctx.ThreatCount++;
                     ctx.ThreatLevel += c.Threat;
@@ -441,7 +445,7 @@ namespace Attrition.Simulation
                     // prefer a cover point near the slot when the enemy is expected
                     int cp = -1;
                     if (ctx.SlotDist < 70f) cp = FindCover(i, new SoldierKinematics { Position = slot, Level = k.Level }, slot + new float3(squad.Facing.x, 0, squad.Facing.y) * 60f, 10f, ref brain);
-                    MoveMode mode = threats ? MoveMode.Run : (st.Current > 45f ? MoveMode.Run : MoveMode.Walk);
+                    MoveMode mode = threats ? MoveMode.Run : (st.Current > 30f ? MoveMode.Run : MoveMode.Walk);
                     if (threats && canSprint && ctx.Safety < 0.5f) mode = MoveMode.Sprint;
                     if (cp >= 0)
                     {
@@ -471,7 +475,9 @@ namespace Attrition.Simulation
                 case Intent.Investigate:
                 {
                     float3 me = k.Position;
-                    float3 goal = math.lerp(me, ctx.LostContactPos, 0.55f);
+                    // late in the battle (sweep) soldiers close in all the way instead of stopping half way
+                    float closeIn = squad.Order == SquadOrder.Sweep || squad.Order == SquadOrder.Assault ? 0.85f : 0.55f;
+                    float3 goal = math.lerp(me, ctx.LostContactPos, closeIn);
                     int cp = FindCover(i, new SoldierKinematics { Position = goal, Level = 0 }, ctx.LostContactPos, 14f, ref brain);
                     if (cp >= 0) { brain.DesiredCoverId = cp; goal = Cover.Points[cp].Position; }
                     SetGoal(ref brain, ref nav, goal, 0, math.distance(me, ctx.LostContactPos) > 80f ? MoveMode.Run : MoveMode.CrouchWalk, -1);

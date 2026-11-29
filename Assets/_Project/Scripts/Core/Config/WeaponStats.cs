@@ -7,6 +7,7 @@ namespace Attrition.Simulation
     /// Authoring happens in WeaponDefinition ScriptableObjects (Unity) which bake into this struct;
     /// <see cref="WeaponCatalog.CreateDefault"/> provides the shipped v1 tuning.
     /// </summary>
+    [System.Serializable]
     public struct WeaponStats
     {
         public byte Id;

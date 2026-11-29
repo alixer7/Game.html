@@ -4,6 +4,7 @@ namespace Attrition.Simulation
     /// Every gameplay tunable of the simulation, blittable so jobs can read it by value.
     /// Unity authoring: BattleConfigAsset (ScriptableObject) serialises the same fields and bakes into this struct.
     /// </summary>
+    [System.Serializable]
     public struct SimConfig
     {
         public BattleRules Battle;
@@ -31,6 +32,7 @@ namespace Attrition.Simulation
         }
     }
 
+    [System.Serializable]
     public struct BattleRules
     {
         public int SoldiersPerTeam;          // 250
@@ -57,6 +59,7 @@ namespace Attrition.Simulation
         };
     }
 
+    [System.Serializable]
     public struct MovementConfig
     {
         public float WalkSpeed, RunSpeed, SprintSpeed, CrouchSpeed, CrawlSpeed;
@@ -78,6 +81,7 @@ namespace Attrition.Simulation
         };
     }
 
+    [System.Serializable]
     public struct StaminaConfig
     {
         public float Max;
@@ -99,7 +103,7 @@ namespace Attrition.Simulation
         public static StaminaConfig Default() => new StaminaConfig
         {
             Max = 100f,
-            DrainWalk = 0.35f, DrainRun = 1.6f, DrainSprint = 6.5f, DrainCrouchWalk = 0.7f, DrainCrawl = 2.2f, DrainClimb = 5f,
+            DrainWalk = 0.35f, DrainRun = 1.05f, DrainSprint = 6.5f, DrainCrouchWalk = 0.7f, DrainCrawl = 2.2f, DrainClimb = 5f,
             CostJump = 7f, CostVault = 9f, CostClimb = 16f, CostLadder = 12f,
             RecoverRest = 7f, RecoverWalk = 1.25f, RecoverCrouchIdle = 6.2f, RecoverProne = 7.5f,
             RecoveryDelay = 1.2f,
@@ -109,6 +113,7 @@ namespace Attrition.Simulation
         };
     }
 
+    [System.Serializable]
     public struct MedicalConfig
     {
         public float BloodVolume;            // ml
@@ -131,8 +136,8 @@ namespace Attrition.Simulation
             IncapacitationBloodLoss = 1700f,
             LethalBloodLoss = 2600f,
             ShockPainThreshold = 1.15f,
-            IncapacitatedDeteriorationPerSec = 1f / 150f,
-            IncapacitatedMaxTime = 150f,
+            IncapacitatedDeteriorationPerSec = 1f / 80f,
+            IncapacitatedMaxTime = 80f,
             BandageTime = 5.5f, TourniquetTime = 3.8f, MorphineTime = 2.5f, BuddyAidTime = 11f, StabiliseRecoverTime = 6f,
             MedicSpeedMul = 1.6f,
             NaturalClotRate = 0.012f,
@@ -143,6 +148,7 @@ namespace Attrition.Simulation
         };
     }
 
+    [System.Serializable]
     public struct MoraleConfig
     {
         public float StressDecay, StressDecayInCover;
@@ -167,6 +173,7 @@ namespace Attrition.Simulation
         };
     }
 
+    [System.Serializable]
     public struct PerceptionConfig
     {
         public float MaxVisualRange;         // naked eye / iron sights
@@ -207,6 +214,7 @@ namespace Attrition.Simulation
         };
     }
 
+    [System.Serializable]
     public struct AiConfig
     {
         public float CommitmentBonus;
@@ -235,7 +243,7 @@ namespace Attrition.Simulation
             ResupplyMaxDistance = 260f,
             AimTurnRateDeg = 140f,
             ReactionTimeMin = 0.22f, ReactionTimeMax = 0.75f,
-            AimErrorBaseDeg = 0.75f,
+            AimErrorBaseDeg = 0.62f,
             BurstPauseMin = 0.35f, BurstPauseMax = 1.1f,
             SquadSlotSpacing = 9f,
             PathRequestsPerTick = 10,
@@ -245,6 +253,7 @@ namespace Attrition.Simulation
         };
     }
 
+    [System.Serializable]
     public struct LodConfig
     {
         // Distance bands (metres) – initial values, all tunable.

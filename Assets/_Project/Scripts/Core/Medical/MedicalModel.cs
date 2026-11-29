@@ -23,7 +23,7 @@ namespace Attrition.Simulation
             {
                 case BodyZone.Head: return new ZoneProfile { Lethal = 0.86f, Bleed = 5f, Pain = 0.7f, Incap = 1.0f, Arterial = 0f, ArterialBleed = 0f };
                 case BodyZone.Neck: return new ZoneProfile { Lethal = 0.45f, Bleed = 9f, Pain = 0.6f, Incap = 0.6f, Arterial = 0.5f, ArterialBleed = 22f };
-                case BodyZone.Thorax: return new ZoneProfile { Lethal = 0.32f, Bleed = 8f, Pain = 0.55f, Incap = 0.4f, Arterial = 0.2f, ArterialBleed = 14f };
+                case BodyZone.Thorax: return new ZoneProfile { Lethal = 0.38f, Bleed = 8f, Pain = 0.55f, Incap = 0.4f, Arterial = 0.2f, ArterialBleed = 14f };
                 case BodyZone.Abdomen: return new ZoneProfile { Lethal = 0.12f, Bleed = 6.5f, Pain = 0.55f, Incap = 0.3f, Arterial = 0.15f, ArterialBleed = 12f };
                 case BodyZone.Pelvis: return new ZoneProfile { Lethal = 0.06f, Bleed = 6f, Pain = 0.5f, Incap = 0.35f, Arterial = 0.15f, ArterialBleed = 13f };
                 case BodyZone.LeftArm:
@@ -181,11 +181,16 @@ namespace Attrition.Simulation
                 if (h.Stabilised != 0)
                 {
                     h.StabiliseTimer -= dt;
-                    if (h.StabiliseTimer <= 0f && h.BleedRate < 1.5f)
+                    if (h.StabiliseTimer <= 0f)
                     {
-                        h.State = HealthState.SevereInjury; // conscious again, can move and fight poorly
-                        h.Shock = 0f;
-                        h.Pain = math.min(h.Pain, 0.9f);
+                        if (h.BleedRate < 3f && h.BloodLoss < cfg.IncapacitationBloodLoss + 300f)
+                        {
+                            h.State = HealthState.SevereInjury; // conscious again, can move and fight poorly
+                            h.Shock = 0f;
+                            h.Pain = math.min(h.Pain, 0.9f);
+                            h.BloodLoss = math.min(h.BloodLoss, cfg.IncapacitationBloodLoss - 100f); // fluids from the medic
+                        }
+                        else h.Stabilised = 0; // stabilisation failed: the soldier keeps deteriorating
                     }
                 }
                 else if (h.TreatedBy < 0)
@@ -275,7 +280,13 @@ namespace Attrition.Simulation
                 wounds[wi] = w;
             }
             if (medic.Morphine > 0 && patient.MorphineLevel < 0.3f && patient.Pain > 0.6f) { medic.Morphine--; patient.MorphineLevel = 1f; any = true; }
-            if (patient.State == HealthState.Incapacitated && patient.BloodLoss < cfg.StabiliseMaxBloodLoss)
+            float remaining = 0f;
+            for (int z = 0; z < Zones; z++)
+            {
+                var w = wounds[patientId * Zones + z];
+                remaining += w.Treatment == 2 ? 0f : (w.Treatment == 1 ? w.Bleed * (w.Arterial != 0 ? 0.35f : 0.08f) : w.Bleed);
+            }
+            if (patient.State == HealthState.Incapacitated && patient.BloodLoss < cfg.StabiliseMaxBloodLoss && remaining < 3f)
             {
                 patient.Stabilised = 1;
                 patient.StabiliseTimer = cfg.StabiliseRecoverTime;

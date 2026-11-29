@@ -174,10 +174,13 @@ namespace Attrition.Simulation
             byte posture;
             bool hadContact = ts.LastContactTime > 0f;
             bool quiet = (hadContact && Time - ts.LastContactTime > 45f) || (!hadContact && Time > 360f);
-            if (es.Alive <= 30 || quiet) posture = 3;
-            else if (ratio > 1.3f) posture = 1;
-            else if (ratio < 0.72f) posture = 2;
+            if (es.Alive <= 60 || quiet) posture = 3;
+            else if (ratio > 1.2f) posture = 1;
+            else if (ratio < 0.75f) posture = 2;
             else posture = 0;
+            // battle tempo: the longer the battle, the further forward the balanced commander looks for objectives
+            float tempo = math.saturate((Time - 60f) / 420f);
+            float focus = 0.5f + 0.28f * tempo;
             ts.Posture = posture;
             W.Teams[t] = ts;
 
@@ -205,7 +208,11 @@ namespace Attrition.Simulation
                     case 1: wgt = op.Value * (0.45f + front * 0.9f) + math.min(k, 8f) * 0.06f; break;
                     case 2: wgt = op.Value * (1.35f - front) + (front < 0.35f ? 0.4f : 0f) + math.min(k, 8f) * 0.04f; break;
                     case 3: wgt = op.Value * (0.3f + front) + math.min(k, 8f) * 0.15f; break;
-                    default: wgt = op.Value * (1f - math.abs(front - 0.5f) * 0.9f) + math.min(k, 8f) * 0.07f; break;
+                    default:
+                        // opening phase: both commanders race for the contested centre; later the focus moves forward
+                        float spread = Time < 90f ? 1.5f : 0.9f;
+                        wgt = op.Value * math.max(0.05f, 1f - math.abs(front - focus) * spread) + math.min(k, 8f) * 0.07f;
+                        break;
                 }
                 if (o == ownBaseObj && posture != 2) wgt *= 0.25f;
                 if (o == enemyBaseObj && posture != 3 && posture != 1) wgt *= 0.15f;
@@ -230,9 +237,40 @@ namespace Attrition.Simulation
                         if (used) continue;
                         bestT = si.LastSeen; bestP = si.LastPos;
                     }
-                    if (bestT < 0f) bestP = W.Objectives[(slot * 7 + t * 3 + (int)(Time / 60f)) % objCount].Position;
+                    if (bestT < 0f)
+                    {
+                        // no fresh intel: search enemy-side objectives in rotation (enemy base last)
+                        int pick = (slot * 5 + (int)(Time / 45f)) % objCount;
+                        for (int tries = 0; tries < objCount; tries++)
+                        {
+                            int o = (pick + tries) % objCount;
+                            float dOwn = math.distance(W.Objectives[o].Position.xz, ownBase.xz), dEn = math.distance(W.Objectives[o].Position.xz, enemyBase.xz);
+                            if (dOwn / math.max(dOwn + dEn, 1f) > 0.45f) { pick = o; break; }
+                        }
+                        bestP = W.Objectives[pick].Position;
+                    }
                     RequestField(dynBase + slot, t * BattleWorld.DynamicFieldsPerTeam + slot, bestP);
                     dynCount++;
+                }
+            }
+
+            // sweeping squads that reached their target without contact mark the area as checked
+            if (posture == 3)
+            {
+                for (int s = 0; s < W.SquadCount; s++)
+                {
+                    var sq = W.Squads[s];
+                    if (sq.Team != team || sq.Able == 0 || sq.Order != SquadOrder.Sweep) continue;
+                    if (math.distance(sq.Centroid.xz, sq.Anchor.xz) > 35f || Time - sq.LastContactTime < 15f) continue;
+                    for (int sec = 0; sec < sectors; sec++)
+                    {
+                        var si = W.Intel[t * sectors + sec];
+                        if (si.LastSeen > 0f && math.distance(si.LastPos.xz, sq.Anchor.xz) < 90f)
+                        {
+                            si.LastSeen = 0f; si.EnemyEstimate = 0f;
+                            W.Intel[t * sectors + sec] = si;
+                        }
+                    }
                 }
             }
 
@@ -277,7 +315,12 @@ namespace Attrition.Simulation
                         for (int o = 0; o < objCount; o++)
                         {
                             float d = math.distance(sq.Centroid.xz, W.Objectives[o].Position.xz);
-                            float score = weight[o] / (1f + assigned[o] * 0.9f) - d / 700f + (o == sq.Objective ? 0.25f : 0f);
+                            // a squad that has held a quiet objective for a while moves on (keeps pressure on the enemy)
+                            bool current = o == sq.Objective;
+                            bool quietHere = current && Time - sq.OrderTime > 35f && Time - sq.LastContactTime > 30f
+                                             && math.distance(sq.Centroid.xz, W.Objectives[o].Position.xz) < W.Objectives[o].Radius + 30f;
+                            float stick = current ? (quietHere ? -0.35f : 0.25f) : 0f;
+                            float score = weight[o] / (1f + assigned[o] * 0.9f) - d / 700f + stick;
                             if (score > bestScore) { bestScore = score; bestO = o; }
                         }
                     }
@@ -290,9 +333,9 @@ namespace Attrition.Simulation
                     sq.FlowField = op.FlowField;
                     sq.Anchor = op.Position;
                     sq.UpperLevel = op.PreferUpper;
-                    if (posture == 2) sq.Order = SquadOrder.Defend;
-                    else if (front > 0.56f || posture == 1) sq.Order = SquadOrder.Assault;
-                    else if (known[bestO] > 0.5f) sq.Order = SquadOrder.Hold;
+                    if (posture == 2) sq.Order = front < 0.45f ? SquadOrder.Defend : SquadOrder.FallBack;
+                    else if (front > 0.5f || posture == 1) sq.Order = SquadOrder.Assault;
+                    else if (known[bestO] > 0.5f && front < 0.4f) sq.Order = SquadOrder.Hold;
                     else sq.Order = SquadOrder.Advance;
                 }
                 if (sq.Objective >= 0) assigned[sq.Objective] = assigned[sq.Objective] + 1;

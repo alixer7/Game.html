@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Compile-only check of Attrition.Core + Attrition.Presentation against the UnityEngine 2021.3 reference
+    assemblies (NuGet "UnityEngine.Modules"), using the REAL NativeArray / job types from UnityEngine.CoreModule
+    and shims only for package types (Unity.Mathematics, Unity.Burst, NativeList). It catches API misuse without
+    a Unity editor. It does NOT check Unity 6-only code paths (#if UNITY_2022_1_OR_NEWER), ECS code, URP or
+    editor scripts — those must be compiled inside Unity.
+    Setup: Tools/fetch-unity-refs.sh downloads the reference assemblies into Tools/.unityrefs (not committed).
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <OutputType>Library</OutputType>
+    <DefineConstants>UNITY_ENGINE_REFS;ENABLE_LEGACY_INPUT_MANAGER;UNITY_5_3_OR_NEWER;UNITY_2021_3_OR_NEWER</DefineConstants>
+    <NoWarn>CS0649;CS0414;CS0169;CS8981</NoWarn>
+    <DisableImplicitFrameworkReferences>false</DisableImplicitFrameworkReferences>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Assets/_Project/Scripts/Core/**/*.cs" />
+    <Compile Include="../../Assets/_Project/Scripts/Presentation/**/*.cs" />
+    <Compile Include="../HeadlessSim/Shims/MathematicsShim.cs" />
+    <Compile Include="../HeadlessSim/Shims/NativeListShim.cs" />
+    <Compile Include="../HeadlessSim/Shims/CollectionsJobsBurstShim.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(MSBuildThisFileDirectory)../.unityrefs/lib/netstandard2.0/UnityEngine.*.dll" Exclude="$(MSBuildThisFileDirectory)../.unityrefs/lib/netstandard2.0/UnityEngine.dll">
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

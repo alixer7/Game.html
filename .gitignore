@@ -35,3 +35,4 @@ mono_crash.*
 Tools/**/bin/
 Tools/**/obj/
 Tools/HeadlessSim/out/
+/Tools/.unityrefs/

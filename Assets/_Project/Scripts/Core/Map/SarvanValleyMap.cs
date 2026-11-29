@@ -141,8 +141,9 @@ namespace Attrition.Simulation
             m.AddWallPair(new WallDef { A = new float2(96, 468), B = new float2(96, 490), Height = 1.1f, Thickness = 1f, Material = SurfaceMaterial.Sandbag });
             m.AddWallPair(new WallDef { A = new float2(96, 510), B = new float2(96, 532), Height = 1.1f, Thickness = 1f, Material = SurfaceMaterial.Sandbag });
             m.AddWallPair(new WallDef { A = new float2(104, 494), B = new float2(104, 506), Height = 1.1f, Thickness = 1f, Material = SurfaceMaterial.Sandbag });
-            m.SpawnZones.Add(new SpawnZoneDef { Team = TeamId.Blue, Min = new float2(22, 425), Max = new float2(118, 575), FacingYaw = MathX.PI * 0.5f });
-            m.SpawnZones.Add(new SpawnZoneDef { Team = TeamId.Red, Min = new float2(1000 - 118, 1000 - 575), Max = new float2(1000 - 22, 1000 - 425), FacingYaw = -MathX.PI * 0.5f });
+            // deployment area: the base plus the edge of the farmland (forward assembly area)
+            m.SpawnZones.Add(new SpawnZoneDef { Team = TeamId.Blue, Min = new float2(95, 420), Max = new float2(195, 580), FacingYaw = MathX.PI * 0.5f });
+            m.SpawnZones.Add(new SpawnZoneDef { Team = TeamId.Red, Min = new float2(1000 - 195, 1000 - 580), Max = new float2(1000 - 95, 1000 - 420), FacingYaw = -MathX.PI * 0.5f });
 
             // ------------------------------------------------------------------ north-west industrial yard
             var wh1 = B("Warehouse NW1", 140, 800, 180, 824, 1, SurfaceMaterial.Metal, roof: true, ladder: Side.South, ladderOffset: 30);

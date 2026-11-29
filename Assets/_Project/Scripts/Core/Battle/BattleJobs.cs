@@ -513,6 +513,18 @@ namespace Attrition.Simulation
                 ProcessDeath(i, h, ref m, bucket);
             }
 
+            // treatment ownership must always point to a soldier actually treating (medic may have been hit)
+            for (int i = 0; i < W.SoldierCount; i++)
+            {
+                var h = W.Health[i];
+                if (h.TreatedBy < 0) continue;
+                int t = h.TreatedBy;
+                var tc = W.Combat[t];
+                bool valid = W.Health[t].Alive != 0 && W.Health[t].State != HealthState.Incapacitated
+                             && tc.Action == ActionState.TreatingOther && tc.ActionTarget == i;
+                if (!valid) { h.TreatedBy = -1; W.Health[i] = h; }
+            }
+
             // player hand-over while incapacitated
             if (m.PlayerSoldier >= 0 && W.Brain[m.PlayerSoldier].InteractId == -2)
             {

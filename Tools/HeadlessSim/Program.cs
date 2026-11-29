@@ -29,11 +29,13 @@ namespace Attrition.Headless
             public int ReplayEvery = 6;
             public bool Profile = true;
             public bool Quiet;
+            public bool Diag;
         }
 
         public static int Main(string[] args)
         {
             CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+            if (Array.IndexOf(args, "--selftest") >= 0) return SelfTests.Run();
             var o = Parse(args);
             Console.WriteLine($"Attrition headless — {o.Matches} match(es), {o.PerTeam * 2} soldiers, seed {o.Seed}");
             var results = new List<MatchResult>();
@@ -69,6 +71,7 @@ namespace Attrition.Headless
                     case "--replay-every": o.ReplayEvery = int.Parse(a[++i]); break;
                     case "--no-profile": o.Profile = false; break;
                     case "--quiet": o.Quiet = true; break;
+                    case "--diag": o.Diag = true; break;
                 }
             }
             return o;
@@ -156,6 +159,7 @@ namespace Attrition.Headless
                     var t = session.World.Teams;
                     Console.WriteLine($"  t={session.SimTime / 60f:F1} min  Blue {t[0].Alive} ({t[0].Able} able)  Red {t[1].Alive} ({t[1].Able} able)  posture B{t[0].Posture} R{t[1].Posture}  shots {session.Match.TotalShots}");
                 }
+                if (o.Diag && ticks % (int)(120f / session.Dt) == 0) Diagnostics.Print(session);
                 if (session.Match.Ended != 0) break;
             }
             SimulationPipeline.HeadlessStageHook = null;
@@ -275,6 +279,60 @@ namespace Attrition.Headless
             for (int o = 0; o < w.Objectives.Length; o++) { if (o > 0) sb.Append(','); sb.Append($"[{w.Objectives[o].Position.x:F0},{w.Objectives[o].Position.z:F0},{w.Objectives[o].Radius:F0}]"); }
             sb.Append("],\"frames\":[").Append(_frames).Append("],\"events\":[").Append(_events).Append("]}");
             File.WriteAllText(path, sb.ToString());
+        }
+    }
+}
+
+namespace Attrition.Headless
+{
+    static class Diagnostics
+    {
+        public static void Print(BattleSession s)
+        {
+            var w = s.World;
+            var intents = new Dictionary<Intent, int>();
+            int stuck = 0, noContacts = 0, able = 0, farFromEnemy = 0, waitingPath = 0, moving = 0;
+            double sumNearest = 0;
+            var orders = new Dictionary<SquadOrder, int>();
+            for (int q = 0; q < w.SquadCount; q++) if (w.Squads[q].Able > 0) { var o = w.Squads[q].Order; orders.TryGetValue(o, out int c); orders[o] = c + 1; }
+            for (int i = 0; i < w.SoldierCount; i++)
+            {
+                var h = w.Health[i];
+                if (h.Alive == 0 || h.State == HealthState.Incapacitated) continue;
+                able++;
+                var b = w.Brain[i]; var k = w.Kinematics[i]; var nav = w.NavState[i];
+                intents.TryGetValue(b.Intent, out int ic); intents[b.Intent] = ic + 1;
+                if (b.HasMoveGoal != 0 && k.Speed < 0.1f && w.Combat[i].Action == ActionState.None && k.Traversal == TraversalType.None) stuck++;
+                if (b.HasMoveGoal != 0 && nav.PathRequested != 0) waitingPath++;
+                if (k.Speed > 0.3f) moving++;
+                bool any = false;
+                for (int c = 0; c < BattleWorld.MaxContacts; c++) if (w.Contacts[i * BattleWorld.MaxContacts + c].SoldierId >= 0) any = true;
+                if (!any) noContacts++;
+                float best = 1e9f;
+                for (int j = 0; j < w.SoldierCount; j++)
+                {
+                    if (w.Identity[j].Team == w.Identity[i].Team || w.Health[j].Alive == 0) continue;
+                    best = Math.Min(best, math.distance(w.Kinematics[j].Position, k.Position));
+                }
+                sumNearest += best;
+                if (best > 300f) farFromEnemy++;
+            }
+            Console.WriteLine($"    [diag] able {able} moving {moving} stuck {stuck} waitingPath {waitingPath} noContacts {noContacts} nearestEnemy avg {sumNearest / Math.Max(1, able):F0} m, >300m {farFromEnemy}");
+            Console.WriteLine("    [diag] intents " + string.Join(", ", intents.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value}")));
+            Console.WriteLine("    [diag] orders  " + string.Join(", ", orders.Select(kv => $"{kv.Key} {kv.Value}")));
+            int shown = 0;
+            for (int i = 0; i < w.SoldierCount && shown < 6; i++)
+            {
+                var h = w.Health[i];
+                if (h.Alive == 0) continue;
+                var b = w.Brain[i]; var k = w.Kinematics[i]; var nav = w.NavState[i];
+                bool stuckNow = b.HasMoveGoal != 0 && k.Speed < 0.1f && w.Combat[i].Action == ActionState.None && k.Traversal == TraversalType.None;
+                if (!stuckNow && !(w.Teams[(int)w.Identity[i].Team].Alive <= 3)) continue;
+                shown++;
+                int region = w.Nav.RegionAt(k.Position, k.Level);
+                float fd = nav.Mode == 1 && region >= 0 ? w.Flow.DistanceAt(nav.FlowField, region) : -1;
+                Console.WriteLine($"      #{i} {w.Identity[i].Team} {h.State} pos {k.Position} L{k.Level} intent {b.Intent} mode {nav.Mode} field {nav.FlowField} region {region} fdist {fd:F0} goal {nav.FinalGoal} path {nav.PathIndex}/{nav.PathLength} req {nav.PathRequested} fail {nav.PathFailed} stamina {w.Stamina[i].Current:F0} cell walk0 {w.Map.IsWalkable(w.Map.IndexOf(k.Position),0)} treatedBy {h.TreatedBy} stab {h.Stabilised} stabT {h.StabiliseTimer:F1} shock {h.Shock:F2} bleed {h.BleedRate:F2} loss {h.BloodLoss:F0} pain {h.Pain:F2} morph {h.MorphineLevel:F2}");
+            }
         }
     }
 }

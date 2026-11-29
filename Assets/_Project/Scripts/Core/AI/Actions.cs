@@ -206,8 +206,10 @@ namespace Attrition.Simulation
                     {
                         if (edge.Link != TraversalType.Walk && math.distance(k.Position.xz, edge.From.xz) < 0.9f)
                         {
-                            if (TryStartTraversal(ref k, ref st, ref c, edge.ToPos, Nav.Regions[edge.To].Level, edge.Link, h)) return;
+                            int ts = TryStartTraversal(ref k, ref st, ref c, edge.ToPos, Nav.Regions[edge.To].Level, edge.Link, h);
+                            if (ts > 0) return;
                             moving = false;
+                            if (ts == 0) { b.ProgressTime = Time; b.ProgressPos = k.Position; } // catching breath, not stuck
                         }
                         target = edge.From;
                         // look one region ahead to smooth the path around crossing points
@@ -239,8 +241,10 @@ namespace Attrition.Simulation
                         if (p.Link != TraversalType.Walk)
                         {
                             nav.PathIndex++;
-                            if (TryStartTraversal(ref k, ref st, ref c, p.Position, p.Level, p.Link, h)) return;
+                            int ts = TryStartTraversal(ref k, ref st, ref c, p.Position, p.Level, p.Link, h);
+                            if (ts > 0) return;
                             nav.PathIndex--; moving = false;
+                            if (ts == 0) { b.ProgressTime = Time; b.ProgressPos = k.Position; }
                         }
                         else
                         {
@@ -266,7 +270,8 @@ namespace Attrition.Simulation
             // ---- desired speed
             MoveMode mode = moving ? b.DesiredMode : MoveMode.Idle;
             if (mode == MoveMode.Sprint && !StaminaModel.CanSprint(st, h, Config.Stamina)) mode = MoveMode.Run;
-            if (mode == MoveMode.Run && st.Current < 4f) mode = MoveMode.Walk;
+            // hysteresis: an exhausted soldier walks until he has recovered a little before jogging again
+            if (mode == MoveMode.Run && (st.Current < 4f || (k.Mode != MoveMode.Run && st.Current < 14f))) mode = MoveMode.Walk;
             if (c.Action == ActionState.Reloading && mode == MoveMode.Sprint) mode = MoveMode.Run;
             if (h.Mobility < 0.3f && (mode == MoveMode.Run || mode == MoveMode.Sprint)) mode = MoveMode.Walk;
             bool water = (Map.FlagsAt(k.Position) & CellFlags.Water) != 0;
@@ -294,6 +299,9 @@ namespace Attrition.Simulation
             if (c.Action == ActionState.Reloading) speed *= 0.75f;
             if (k.StanceBlend < 1f) speed *= 0.5f;
 
+            // regions can be non-convex: route around walls on the fine grid when the straight line is blocked
+            if (moving && !LocalSteering.LineWalkable(Map, k.Position, target, k.Level))
+                target = LocalSteering.NextStep(Map, k.Position, target, k.Level);
             float2 dir = float2.zero;
             float2 toT = target.xz - k.Position.xz;
             float dist = math.length(toT);
@@ -339,6 +347,8 @@ namespace Attrition.Simulation
                 else if (CanMove(pos, nz, k.Level)) { next = nz; vel.x = 0; }
                 else { next = pos; vel = float2.zero; }
             }
+            // keep a small clearance from cell faces so soldiers never sit exactly on a wall boundary
+            next = KeepClearOfWalls(next, k.Level);
             next.y = Map.SampleSurface(next, k.Level);
             k.Position = next;
             k.Velocity = new float3(vel.x, 0, vel.y);
@@ -372,6 +382,18 @@ namespace Attrition.Simulation
             else { b.ProgressPos = k.Position; b.ProgressTime = Time; }
         }
 
+        float3 KeepClearOfWalls(float3 p, byte level)
+        {
+            const float margin = 0.18f;
+            int cx = (int)math.floor(p.x), cz = (int)math.floor(p.z);
+            float fx = p.x - cx, fz = p.z - cz;
+            if (fx < margin && !Map.IsWalkable(cx - 1, cz, level)) p.x = cx + margin;
+            else if (fx > 1f - margin && !Map.IsWalkable(cx + 1, cz, level)) p.x = cx + 1f - margin;
+            if (fz < margin && !Map.IsWalkable(cx, cz - 1, level)) p.z = cz + margin;
+            else if (fz > 1f - margin && !Map.IsWalkable(cx, cz + 1, level)) p.z = cz + 1f - margin;
+            return p;
+        }
+
         static float NoiseFor(MoveMode m)
         {
             switch (m)
@@ -403,7 +425,8 @@ namespace Attrition.Simulation
             if (b.DesiredCoverId >= 0) { b.CoverId = b.DesiredCoverId; }
         }
 
-        bool TryStartTraversal(ref SoldierKinematics k, ref SoldierStamina st, ref SoldierCombat c, float3 to, byte toLevel, TraversalType t, in SoldierHealth h)
+        /// <summary>1 = started, 0 = must rest first (not stuck), -1 = impossible (injuries) or not a traversal.</summary>
+        int TryStartTraversal(ref SoldierKinematics k, ref SoldierStamina st, ref SoldierCombat c, float3 to, byte toLevel, TraversalType t, in SoldierHealth h)
         {
             var sc = Config.Stamina; var mv = Config.Movement;
             float cost = 0f, duration = 0f;
@@ -414,9 +437,10 @@ namespace Attrition.Simulation
                 case TraversalType.Ladder: cost = sc.CostLadder; duration = mv.LadderDuration; break;
                 case TraversalType.Stairs: cost = 3f; duration = mv.StairsDuration; break;
                 case TraversalType.Drop: cost = 2f; duration = mv.DropDuration; break;
-                default: k.Level = toLevel; return false;
+                default: k.Level = toLevel; return -1;
             }
-            if (!StaminaModel.CanAfford(st, cost) || h.Mobility < 0.25f) return false; // rest first
+            if (h.Mobility < 0.25f) return -1;
+            if (!StaminaModel.CanAfford(st, cost)) return 0; // rest first
             StaminaModel.SpendOnce(ref st, cost, sc);
             float slow = (1f + (1f - h.Mobility) * 1.2f) * (st.Current < sc.ExhaustedThreshold ? 1.3f : 1f);
             k.Traversal = t;
@@ -432,7 +456,7 @@ namespace Attrition.Simulation
             k.Yaw = MathX.DirToYaw(math.normalizesafe(to.xz - k.Position.xz, MathX.YawToDir(k.Yaw)));
             c.Ads = 0f;
             if (c.Action == ActionState.Reloading) { c.Action = ActionState.None; c.ActionTimer = 0f; }
-            return true;
+            return 1;
         }
 
         void AdvanceTraversal(ref SoldierKinematics k, ref SoldierCombat c)
