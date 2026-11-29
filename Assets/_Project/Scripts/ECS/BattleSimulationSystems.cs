@@ -99,9 +99,11 @@ namespace Attrition.ECS
         protected override void OnUpdate()
         {
             var bridge = BattleRuntime.Bridge;
-            if (bridge == null || bridge.Session.Match.Ended != 0) return;
-            // A second fixed step in the same frame must wait for the first one.
+            if (bridge == null) return;
+            // A second fixed step in the same frame must wait for the first one (and nothing may read
+            // BattleWorld while a tick is in flight).
             if (!bridge.InFlight.IsCompleted) bridge.Sync();
+            if (bridge.View.Match.Ended != 0) return;
             bridge.ScheduleTick(Dependency);
             Dependency = bridge.InFlight;
         }

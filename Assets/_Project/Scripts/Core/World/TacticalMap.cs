@@ -39,7 +39,7 @@ namespace Attrition.Simulation
     {
         public int Width;                  // cells along X
         public int Depth;                  // cells along Z
-        [NativeDisableParallelForRestriction] public NativeArray<MapCell> Cells;
+        [ReadOnly] public NativeArray<MapCell> Cells;   // static after load: read-only in every job
 
         public const float CellSize = 1f;
         public const float HeightScale = 0.01f;

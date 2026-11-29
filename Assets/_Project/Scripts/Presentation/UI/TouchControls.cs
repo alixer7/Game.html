@@ -41,6 +41,8 @@ namespace Attrition.Presentation
             Build(Document.rootVisualElement);
 #if ENABLE_LEGACY_INPUT_MANAGER
             if (SystemInfo.supportsGyroscope) Input.gyro.enabled = true;
+#elif ATTRITION_INPUT_SYSTEM
+            if (UnityEngine.InputSystem.Gyroscope.current != null) UnityEngine.InputSystem.InputSystem.EnableDevice(UnityEngine.InputSystem.Gyroscope.current);
 #endif
         }
 
@@ -273,13 +275,17 @@ namespace Attrition.Presentation
             var s = GameSettings.Current;
             Vector2 look = _lookDelta;
             _lookDelta = Vector2.zero;
-#if ENABLE_LEGACY_INPUT_MANAGER
-            if (s.Gyroscope && SystemInfo.supportsGyroscope && (!s.GyroOnlyWhileAiming || AdsActive))
+            if (s.Gyroscope && (!s.GyroOnlyWhileAiming || AdsActive))
             {
-                Vector3 rate = Input.gyro.rotationRateUnbiased; // rad/s, device space (landscape)
+                Vector3 rate = Vector3.zero; // rad/s, device space (landscape)
+#if ENABLE_LEGACY_INPUT_MANAGER
+                if (SystemInfo.supportsGyroscope) rate = Input.gyro.rotationRateUnbiased;
+#elif ATTRITION_INPUT_SYSTEM
+                var gyro = UnityEngine.InputSystem.Gyroscope.current;
+                if (gyro != null && gyro.enabled) rate = gyro.angularVelocity.ReadValue();
+#endif
                 look += new Vector2(-rate.y, -rate.x) * Mathf.Rad2Deg * dt * s.GyroSensitivity;
             }
-#endif
             var state = new PlayerInputState
             {
                 Move = _stickVector,

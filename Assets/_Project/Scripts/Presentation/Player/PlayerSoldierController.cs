@@ -51,12 +51,13 @@ namespace Attrition.Presentation
         {
             _soldier = soldier;
             if (_bridge == null || soldier < 0) return;
-            var k = _bridge.Session.World.Kinematics[soldier];
+            // read from the published snapshot: BattleWorld may be in use by the next tick's jobs
+            var k = _bridge.View.Current[soldier];
             _cc.enabled = false;
             transform.position = new Vector3(k.Position.x, k.Position.y, k.Position.z);
             _cc.enabled = true;
             _yaw = k.AimYaw * Mathf.Rad2Deg;
-            _stance = k.Stance;
+            _stance = k.TargetStance;
             _level = k.Level;
             _velocity = new Vector3(k.Velocity.x, 0f, k.Velocity.z);
             _traversal = TraversalType.None;

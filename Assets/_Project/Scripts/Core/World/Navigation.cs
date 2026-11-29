@@ -32,11 +32,11 @@ namespace Attrition.Simulation
     {
         public const int CoarseSize = 4;
         public int FineW, FineD, CW, CD;
-        [NativeDisableParallelForRestriction] public NativeArray<byte> Local0, Local1;      // per fine cell: local region index in its coarse cell (255 = none)
-        [NativeDisableParallelForRestriction] public NativeArray<int> First0, First1;       // per coarse cell: first region id (-1 none)
-        [NativeDisableParallelForRestriction] public NativeArray<NavRegion> Regions;
-        [NativeDisableParallelForRestriction] public NativeArray<int> EdgeStart;            // CSR, Regions.Length + 1
-        [NativeDisableParallelForRestriction] public NativeArray<NavEdge> Edges;
+        [ReadOnly] public NativeArray<byte> Local0, Local1;      // per fine cell: local region index in its coarse cell (255 = none)
+        [ReadOnly] public NativeArray<int> First0, First1;       // per coarse cell: first region id (-1 none)
+        [ReadOnly] public NativeArray<NavRegion> Regions;
+        [ReadOnly] public NativeArray<int> EdgeStart;            // CSR, Regions.Length + 1
+        [ReadOnly] public NativeArray<NavEdge> Edges;
 
         public int RegionCount => Regions.Length;
 

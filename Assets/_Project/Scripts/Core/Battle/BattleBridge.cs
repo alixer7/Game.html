@@ -21,6 +21,7 @@ namespace Attrition.Simulation
         public NativeArray<SoldierRenderState> Previous;
         public NativeArray<SoldierRenderState> Current;
         public NativeArray<DroppedWeapon> Drops;
+        public NativeArray<SoldierIdentity> Identity;    // squads can be merged during the battle
         public readonly List<SimEvent> Events = new List<SimEvent>(2048);
         public float PreviousTickTime, CurrentTickTime;
         public MatchState Match;
@@ -39,6 +40,7 @@ namespace Attrition.Simulation
             Previous = new NativeArray<SoldierRenderState>(soldiers, Allocator.Persistent);
             Current = new NativeArray<SoldierRenderState>(soldiers, Allocator.Persistent);
             Drops = new NativeArray<DroppedWeapon>(drops, Allocator.Persistent);
+            Identity = new NativeArray<SoldierIdentity>(soldiers, Allocator.Persistent);
         }
 
         /// <summary>Interpolation factor between the last two ticks for a presentation time.</summary>
@@ -53,6 +55,7 @@ namespace Attrition.Simulation
             if (Previous.IsCreated) Previous.Dispose();
             if (Current.IsCreated) Current.Dispose();
             if (Drops.IsCreated) Drops.Dispose();
+            if (Identity.IsCreated) Identity.Dispose();
         }
     }
 
@@ -96,10 +99,12 @@ namespace Attrition.Simulation
             var w = Session.World;
             if (Session.TickIndex != _lastPublishedTick)
             {
+                bool first = _lastPublishedTick < 0;
                 _lastPublishedTick = Session.TickIndex;
-                View.Previous.CopyFrom(View.Current);
+                View.Previous.CopyFrom(first ? w.Render : View.Current);
                 View.Current.CopyFrom(w.Render);
                 View.Drops.CopyFrom(w.Drops);
+                View.Identity.CopyFrom(w.Identity);
                 View.PreviousTickTime = View.CurrentTickTime;
                 View.CurrentTickTime = Session.SimTime;
                 View.Events.Clear();

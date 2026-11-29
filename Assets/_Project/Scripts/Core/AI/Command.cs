@@ -24,7 +24,6 @@ namespace Attrition.Simulation
         public BattleWorld W;
         public float Time;
         public float Dt;
-        public NativeArray<FlowRequest> FlowRequests;   // 2 * DynamicFieldsPerTeam
 
         public void Execute()
         {
@@ -388,9 +387,9 @@ namespace Attrition.Simulation
         void RequestField(int field, int requestSlot, float3 goal)
         {
             if (W.Flow.Valid[field] != 0 && math.distance(W.Flow.Goal[field].xz, goal.xz) < 40f) return;
-            var r = FlowRequests[requestSlot];
+            var r = W.FlowRequests[requestSlot];
             if (r.Active != 0 && math.distance(r.Goal.xz, goal.xz) < 40f) return;
-            FlowRequests[requestSlot] = new FlowRequest { Active = 1, Field = (short)field, Goal = goal, Radius = 25f };
+            W.FlowRequests[requestSlot] = new FlowRequest { Active = 1, Field = (short)field, Goal = goal, Radius = 25f };
         }
     }
 

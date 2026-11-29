@@ -7,7 +7,7 @@
 2. أصلح أي خطأ ترجمة في `Attrition.ECS` و`Attrition.Editor` (لم يُترجما خارج Unity). المرشحون: توقيعات `IRateManager`، `SystemAPI.SetSingleton`، خصائص `UniversalRenderPipelineAsset`.
 3. نفّذ `Attrition → Configure Project (Android + URP)` ثم `Attrition → Build Battlefield Scene (greybox)`.
 4. شغّل المشهد `Assets/_Project/Scenes/Battlefield.unity` في المحرر: اختر سلاحاً → DEPLOY. **معيار الإنجاز**: 500 جندي يتحركون ويتقاتلون، اللاعب يتحرك ويطلق، HUD يعمل، المعركة تنتهي.
-5. فعّل `Jobs → Burst → Safety Checks` و`Leak Detection` وتأكد من غياب أخطاء الأمان (KNOWN_ISSUES #6).
+5. فعّل `Jobs → Burst → Safety Checks` و`Leak Detection` وشغّل `Window → General → Test Runner → EditMode` (اختبارات `Attrition.Tests.EditMode`): يجب أن تنجح الخمسة، وتأكد من غياب أخطاء الأمان (KNOWN_ISSUES #6).
 
 ## 2. أول بناء Android وقياس حقيقي (2–3 أيام)
 1. `Attrition → Build Android APK` (أو `-executeMethod Attrition.EditorTools.AndroidBuild.Build -development`).
@@ -36,6 +36,7 @@
 1. اختبار عدالة واسع: `dotnet run -c Release -- --matches 100 --quiet --json fairness.json` (يُفضّل في CI ليلياً). الهدف: نسبة فوز 50% ± 10% بثقة 95%.
 2. جعل ترتيب المعالجة في الـ Jobs أحادية الخيط متناوباً كل Tick (Blue أولاً ثم Red أولاً) لإزالة آخر مصدر لعدم التماثل.
 3. ضبط شدة الذروة الأولى (KNOWN_ISSUES #13) وتقليل تباين المدة (الهدف: 80% من المباريات بين 8 و13 دقيقة).
+4. **خفض المتوسط من 11.2–11.6 إلى 10 دقائق**: الرافعات المرشحة بالترتيب: (أ) تمشيط أكثر منهجية للناجين الأخيرين (تقسيم القطاعات بين الفرق بدلاً من آخر مشاهدة فقط)، (ب) بدء التمشيط عند ≤ 100 جندي، (ج) تقليل `ContactForgetTime` لتجنب ملاحقة معلومات قديمة، (د) نشر أقرب قليلاً. قِس كل تغيير بـ 12+ مباراة.
 4. اختبار اللعب مع لاعب حقيقي: هل يشعر اللاعب بقيمة حياته؟ هل الانتقال بعد الموت مفهوم؟ هل التحكم دقيق بالإبهام؟
 
 ## 6. ميزات ناقصة صغيرة

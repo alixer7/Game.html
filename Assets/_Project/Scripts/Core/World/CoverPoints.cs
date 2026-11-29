@@ -18,10 +18,10 @@ namespace Attrition.Simulation
     /// </summary>
     public struct CoverDatabase
     {
-        [NativeDisableParallelForRestriction] public NativeArray<CoverPoint> Points;
+        [ReadOnly] public NativeArray<CoverPoint> Points;
         [NativeDisableParallelForRestriction] public NativeArray<int> Owner;          // soldier id or -1
-        [NativeDisableParallelForRestriction] public NativeArray<int> CellStart;      // CSR over grid cells
-        [NativeDisableParallelForRestriction] public NativeArray<int> Items;
+        [ReadOnly] public NativeArray<int> CellStart;      // CSR over grid cells
+        [ReadOnly] public NativeArray<int> Items;
         public float CellSize;
         public int GridW, GridD;
         public int Count;

@@ -22,7 +22,7 @@ namespace Attrition.Simulation
         public int SquadCount;
 
         // ---- static world
-        public NativeArray<WeaponStats> Weapons;
+        [ReadOnly] public NativeArray<WeaponStats> Weapons;   // static after load
         public TacticalMap Map;
         public NavGraph Nav;
         public FlowFieldSet Flow;

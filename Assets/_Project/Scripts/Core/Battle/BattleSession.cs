@@ -29,6 +29,7 @@ namespace Attrition.Simulation
             var raster = MapRasterizer.Rasterize(blueprint, allocator);
             var s = new BattleSession { Raster = raster };
             s.World = BattleFactory.Create(raster, config, setup, allocator);
+            SimulationPipeline.PublishInitialSnapshot(ref s.World);
             s.Dt = 1f / math.max(config.Battle.TickRate, 1f);
             Current = s;
             return s;

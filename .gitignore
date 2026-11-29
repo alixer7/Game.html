@@ -36,3 +36,4 @@ Tools/**/bin/
 Tools/**/obj/
 Tools/HeadlessSim/out/
 /Tools/.unityrefs/
+Tools/ReplayViewer/replay.json

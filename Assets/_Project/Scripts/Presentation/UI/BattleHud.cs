@@ -155,7 +155,7 @@ namespace Attrition.Presentation
 
         string RoleName(int soldier)
         {
-            var id = _bridge.Session.World.Identity[soldier];
+            var id = _bridge.View.Identity[soldier];
             return $"{id.Role} — squad {id.Squad % 25 + 1}";
         }
 

@@ -132,7 +132,7 @@ namespace Attrition.Presentation
                 _possessAt = Time.time + TransferDelay;
                 if (_pendingPossess >= 0 && Streaming != null)
                 {
-                    var p = _session.World.Kinematics[_pendingPossess].Position;
+                    var p = view.Current[_pendingPossess].Position;
                     Streaming.Prewarm(new Vector3(p.x, p.y, p.z));
                 }
             }

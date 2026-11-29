@@ -27,6 +27,16 @@ namespace Attrition.Simulation
             if (hook != null) { h.Complete(); hook(index); }
         }
 
+        /// <summary>Fills the render snapshot from the initial state so presentation has valid data before the first tick.</summary>
+        public static void PublishInitialSnapshot(ref BattleWorld w)
+        {
+            new RenderSnapshotJob
+            {
+                Time = 0f, Identity = w.Identity, Kin = w.Kinematics, Health = w.Health, Combat = w.Combat, Stamina = w.Stamina, Lod = w.Lod,
+                StaminaMax = w.Config.Stamina.Max, Render = w.Render
+            }.Run(w.SoldierCount);
+        }
+
         public static JobHandle Schedule(ref BattleWorld w, float time, float dt, JobHandle deps)
         {
             int n = w.SoldierCount;
@@ -52,7 +62,7 @@ namespace Attrition.Simulation
                 Brain = w.Brain, Contacts = w.Contacts
             }.Schedule(n, 8, h);
             Stage(3, h);
-            h = new CommandJob { W = w, Time = time, Dt = dt, FlowRequests = w.FlowRequests }.Schedule(h);
+            h = new CommandJob { W = w, Time = time, Dt = dt }.Schedule(h);
             Stage(4, h);
             h = new IncrementalFlowJob
             {
