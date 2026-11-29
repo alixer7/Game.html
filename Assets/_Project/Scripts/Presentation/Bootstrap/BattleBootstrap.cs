@@ -29,6 +29,7 @@ namespace Attrition.Presentation
         public PlayerCameraRig CameraRig;
         public PlayerWeaponController PlayerWeapon;
         public FirstPersonViewmodel Viewmodel;
+        public PlayerFoley Foley;
         public DroppedWeaponPresenter Drops;
         public AdaptivePerformanceManager Performance;
         public WorldStreamingManager Streaming;
@@ -83,7 +84,13 @@ namespace Attrition.Presentation
             Drops?.Initialize(_bridge);
             PlayerBody.Initialize(_bridge);
             PlayerWeapon.Initialize(_bridge);
-            PlayerWeapon.OnLocalShot += (o, d) => { if (CameraRig != null) CameraRig.ShotShake(0.35f + _session.World.Weapons[_bridge.View.PlayerCombat.WeaponId].RecoilVertical * 0.08f); };
+            PlayerWeapon.OnLocalShot += (o, d) =>
+            {
+                int wid = _bridge.View.PlayerCombat.WeaponId;
+                if (CameraRig != null) CameraRig.ShotShake(0.35f + _session.World.Weapons[wid].RecoilVertical * 0.08f);
+                if (Foley != null) Foley.OnShotCycle(wid);
+            };
+            Foley?.Initialize(_bridge);
             _bridge.OnEvent += OnPlayerEvent;
             Possess(_bridge.View.PlayerSoldier);
             Debug.Log($"Battle ready in {Time.unscaledTime - _loadStart:F1}s: {_session.World.SoldierCount} soldiers, " +
@@ -161,6 +168,7 @@ namespace Attrition.Presentation
                 bool down = view.PlayerHealth.State == HealthState.Incapacitated || view.PlayerHealth.State == HealthState.Dead;
                 CameraRig.SetBodyState(down, PlayerBody.InTraversal, dt);
                 CameraRig.SetGrounded(PlayerBody.IsGrounded, -PlayerBody.Velocity.y);
+                Foley?.Tick(PlayerBody, dt);
                 if (Viewmodel != null)
                 {
                     var combat = view.PlayerCombat;

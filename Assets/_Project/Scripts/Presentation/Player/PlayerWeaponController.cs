@@ -108,7 +108,11 @@ namespace Attrition.Presentation
             {
                 if (LocalAudio != null && _def.ShotNear != null && _def.ShotNear.Length > 0)
                     LocalAudio.PlayOneShot(_def.ShotNear[Random.Range(0, _def.ShotNear.Length)], GameSettings.Current.EffectsVolume * GameSettings.Current.MasterVolume);
-                if (LocalAudio != null && _def.ShotTailOutdoor != null) LocalAudio.PlayOneShot(_def.ShotTailOutdoor, 0.6f * GameSettings.Current.EffectsVolume);
+                // tail: indoor (dense short reflections) or outdoor (slap-back from terrain / tree lines)
+                var eye = CameraRig != null ? CameraRig.EyePosition : transform.position;
+                bool indoor = (_bridge.Session.World.Map.FlagsAt(new float3(eye.x, eye.y, eye.z)) & CellFlags.Interior) != 0;
+                var tail = indoor ? _def.ShotTailIndoor : _def.ShotTailOutdoor;
+                if (LocalAudio != null && tail != null) LocalAudio.PlayOneShot(tail, 0.65f * GameSettings.Current.EffectsVolume * GameSettings.Current.MasterVolume);
                 return;
             }
             if (_def.MuzzleFlash != null) _def.MuzzleFlash.Play(true);

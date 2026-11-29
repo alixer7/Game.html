@@ -1,0 +1,75 @@
+{
+ "rows": 90,
+ "clips": [
+  {
+   "key": 0,
+   "clip": "A_Idle",
+   "row": 0,
+   "frames": 8,
+   "loop": true
+  },
+  {
+   "key": 2,
+   "clip": "A_Walk",
+   "row": 8,
+   "frames": 16,
+   "loop": true
+  },
+  {
+   "key": 4,
+   "clip": "A_Run",
+   "row": 24,
+   "frames": 12,
+   "loop": true
+  },
+  {
+   "key": 5,
+   "clip": "A_Sprint",
+   "row": 36,
+   "frames": 10,
+   "loop": true
+  },
+  {
+   "key": 6,
+   "clip": "A_CrouchIdle",
+   "row": 46,
+   "frames": 6,
+   "loop": true
+  },
+  {
+   "key": 7,
+   "clip": "A_CrouchWalk",
+   "row": 52,
+   "frames": 16,
+   "loop": true
+  },
+  {
+   "key": 8,
+   "clip": "A_ProneIdle",
+   "row": 68,
+   "frames": 4,
+   "loop": true
+  },
+  {
+   "key": 9,
+   "clip": "A_ProneCrawl",
+   "row": 72,
+   "frames": 16,
+   "loop": true
+  },
+  {
+   "key": 10,
+   "clip": "A_ProneIdle",
+   "row": 88,
+   "frames": 1,
+   "loop": false
+  },
+  {
+   "key": 12,
+   "clip": "A_DeathForward",
+   "row": 89,
+   "frames": 1,
+   "loop": false
+  }
+ ]
+}

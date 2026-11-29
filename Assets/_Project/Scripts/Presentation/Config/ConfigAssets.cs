@@ -40,6 +40,8 @@ namespace Attrition.Presentation
         public AudioClip[] ShotFar;              // distant report (> 150 m), mixed by distance
         public AudioClip ShotTailOutdoor, ShotTailIndoor;
         public AudioClip ReloadClip, EmptyClick, BoltCycle;
+        [Tooltip("Reload / handling layers, triggered by the first-person action timeline")]
+        public AudioClip MagOut, MagIn, Charge, ShellIn, Pump, Equip;
 
         [Header("First person (camera space: +Z forward, +Y up, +X right)")]
         [Tooltip("Where the weapon's Sight point sits relative to the eye when firing from the hip")]
@@ -80,6 +82,7 @@ namespace Attrition.Presentation
         [Tooltip("Third-person weapon models, index = weapon id")] public WeaponModel[] WeaponModels = new WeaponModel[WeaponCatalog.Count];
         public WeaponDefinition[] WeaponDefinitions = new WeaponDefinition[WeaponCatalog.Count];
         [Tooltip("Far crowd material per team (vertex animation texture shader), index = TeamId")] public Material[] CrowdMaterials;
+        [Tooltip("Tier-3 crowd material per team (low mesh VAT), index = TeamId")] public Material[] CrowdMaterialsLow;
         [Tooltip("Arm / foot IK and finger curl for tier 0 within this distance (m)")] public float FullRigDistance = 35f;
 
         public SoldierVisual[] Variants(TeamId team) => team == TeamId.Blue ? BlueVariants : RedVariants;

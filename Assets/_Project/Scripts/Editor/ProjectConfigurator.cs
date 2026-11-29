@@ -29,8 +29,21 @@ namespace Attrition.EditorTools
         }
 
         [MenuItem("Attrition/Configure Project (Android + URP)", priority = 1)]
+        /// <summary>Names the layers the game uses (TagManager): 9 Viewmodel (first-person arms + weapon, overlay camera).</summary>
+        public static void ConfigureLayers()
+        {
+            var assets = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset");
+            if (assets == null || assets.Length == 0) return;
+            var so = new SerializedObject(assets[0]);
+            var layers = so.FindProperty("layers");
+            if (layers == null || layers.arraySize <= 9) return;
+            var l9 = layers.GetArrayElementAtIndex(9);
+            if (string.IsNullOrEmpty(l9.stringValue)) { l9.stringValue = "Viewmodel"; so.ApplyModifiedProperties(); }
+        }
+
         public static void Configure()
         {
+            ConfigureLayers();
             var android = NamedBuildTarget.Android;
             PlayerSettings.companyName = "Attrition Studio";
             PlayerSettings.productName = "Attrition";

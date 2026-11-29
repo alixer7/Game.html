@@ -377,26 +377,34 @@ namespace Attrition.EditorTools
         static void BuildRig(MapBlueprint bp, RasterizedMap raster, Dictionary<SurfaceMaterial, Material> mats)
         {
             var config = LoadOrCreate<BattleConfigAsset>($"{Gen}/BattleConfig.asset");
-            var weaponModel = WeaponPlaceholderPrefab(mats);
-            var defs = new WeaponDefinition[WeaponCatalog.Count];
-            var stats = WeaponCatalog.CreateDefault(Allocator.Temp);
-            for (int i = 0; i < defs.Length; i++)
+            // realistic art (soldiers, weapons, animation, effects, audio) when present, placeholders otherwise
+            var art = ArtAssetBuilder.BuildAll();
+            WeaponDefinition[] defs;
+            SoldierVisualProfile profile;
+            if (art.Valid) { defs = art.Weapons; profile = art.Profile; }
+            else
             {
-                var d = LoadOrCreate<WeaponDefinition>($"{Gen}/Weapon_{i}_{WeaponNames[i].Replace(' ', '_')}.asset");
-                d.WeaponId = i; d.DisplayName = WeaponNames[i]; d.WorldPrefab = weaponModel; d.FirstPersonPrefab = weaponModel;
-                d.Stats = stats[i];
-                d.AdsFieldOfView = 70f / Mathf.Max(1f, stats[i].OpticZoom);
-                EditorUtility.SetDirty(d);
-                defs[i] = d;
+                var weaponModel = WeaponPlaceholderPrefab(mats);
+                defs = new WeaponDefinition[WeaponCatalog.Count];
+                var stats = WeaponCatalog.CreateDefault(Allocator.Temp);
+                for (int i = 0; i < defs.Length; i++)
+                {
+                    var d = LoadOrCreate<WeaponDefinition>($"{Gen}/Weapon_{i}_{WeaponNames[i].Replace(' ', '_')}.asset");
+                    d.WeaponId = i; d.DisplayName = WeaponNames[i]; d.WorldPrefab = weaponModel; d.FirstPersonPrefab = weaponModel;
+                    d.Stats = stats[i];
+                    d.AdsFieldOfView = 70f / Mathf.Max(1f, stats[i].OpticZoom);
+                    EditorUtility.SetDirty(d);
+                    defs[i] = d;
+                }
+                stats.Dispose();
+                profile = LoadOrCreate<SoldierVisualProfile>($"{Gen}/SoldierVisuals.asset");
+                var soldierPrefab = SoldierPlaceholderPrefab(mats);
+                profile.Tier0Prefab = soldierPrefab.GetComponent<SoldierVisual>();
+                profile.Tier1Prefab = soldierPrefab.GetComponent<SoldierVisual>();
+                profile.CrowdMesh = soldierPrefab.GetComponentInChildren<MeshFilter>().sharedMesh;
+                profile.CrowdMaterial = mats[SurfaceMaterial.Flesh];
+                EditorUtility.SetDirty(profile);
             }
-            stats.Dispose();
-            var profile = LoadOrCreate<SoldierVisualProfile>($"{Gen}/SoldierVisuals.asset");
-            var soldierPrefab = SoldierPlaceholderPrefab(mats);
-            profile.Tier0Prefab = soldierPrefab.GetComponent<SoldierVisual>();
-            profile.Tier1Prefab = soldierPrefab.GetComponent<SoldierVisual>();
-            profile.CrowdMesh = soldierPrefab.GetComponentInChildren<MeshFilter>().sharedMesh;
-            profile.CrowdMaterial = mats[SurfaceMaterial.Flesh];
-            EditorUtility.SetDirty(profile);
             var panel = LoadOrCreate<PanelSettings>($"{Gen}/PanelSettings.asset");
             panel.scaleMode = PanelScaleMode.ScaleWithScreenSize;
             panel.referenceResolution = new Vector2Int(1920, 1080);
@@ -414,6 +422,25 @@ namespace Attrition.EditorTools
             var perf = battle.AddComponent<AdaptivePerformanceManager>();
             var streaming = battle.AddComponent<WorldStreamingManager>(); streaming.Enabled = false;
             var overlay = battle.AddComponent<PerformanceOverlay>();
+            if (art.Valid && art.Effects != null)
+            {
+                var fx = art.Effects;
+                effects.BloodSprayPrefab = fx.BloodSpray; effects.BloodMistPrefab = fx.BloodMist; effects.DustPuffPrefab = fx.Dust;
+                effects.MuzzleFlashFarPrefab = fx.MuzzleFlashFar; effects.BloodDecalMaterial = fx.BloodDecal; effects.BloodPoolMaterial = fx.BloodPool;
+                effects.TracerPrefab = fx.Tracer;
+                effects.Surfaces = new[]
+                {
+                    new SurfaceEffect { Material = SurfaceMaterial.Earth, Particles = fx.Dust, DecalMaterial = fx.HoleEarth, DecalSize = 0.14f },
+                    new SurfaceEffect { Material = SurfaceMaterial.Concrete, Particles = fx.Dust, DecalMaterial = fx.HoleConcrete, DecalSize = 0.12f },
+                    new SurfaceEffect { Material = SurfaceMaterial.Brick, Particles = fx.Dust, DecalMaterial = fx.HoleConcrete, DecalSize = 0.12f },
+                    new SurfaceEffect { Material = SurfaceMaterial.Rock, Particles = fx.Sparks, DecalMaterial = fx.HoleConcrete, DecalSize = 0.1f },
+                    new SurfaceEffect { Material = SurfaceMaterial.Wood, Particles = fx.WoodChips, DecalMaterial = fx.HoleWood, DecalSize = 0.1f },
+                    new SurfaceEffect { Material = SurfaceMaterial.Metal, Particles = fx.Sparks, DecalMaterial = fx.HoleMetal, DecalSize = 0.08f },
+                    new SurfaceEffect { Material = SurfaceMaterial.Sandbag, Particles = fx.Dust, DecalMaterial = fx.HoleEarth, DecalSize = 0.12f },
+                    new SurfaceEffect { Material = SurfaceMaterial.Water, Particles = fx.Water, DecalMaterial = null, DecalSize = 0f },
+                    new SurfaceEffect { Material = SurfaceMaterial.Foliage, Particles = fx.Dust, DecalMaterial = null, DecalSize = 0f },
+                };
+            }
 
             // player body + first person camera
             var player = new GameObject("Player");
@@ -422,9 +449,10 @@ namespace Attrition.EditorTools
             var body = player.AddComponent<PlayerSoldierController>();
             var rig = player.AddComponent<PlayerCameraRig>();
             var eyes = new GameObject("Eyes").transform; eyes.SetParent(player.transform, false); eyes.localPosition = new Vector3(0, 1.62f, 0);
-            var cam = eyes.gameObject.AddComponent<Camera>(); cam.nearClipPlane = 0.05f; cam.farClipPlane = 1400f; cam.fieldOfView = 70f; cam.tag = "MainCamera";
+            var cam = eyes.gameObject.AddComponent<Camera>(); cam.nearClipPlane = 0.05f; cam.farClipPlane = 1400f; cam.fieldOfView = 72f; cam.tag = "MainCamera";
             var listener = eyes.gameObject.AddComponent<AudioListener>();
-            var localAudio = eyes.gameObject.AddComponent<AudioSource>(); localAudio.spatialBlend = 0f;
+            var localAudio = eyes.gameObject.AddComponent<AudioSource>(); localAudio.spatialBlend = 0f; localAudio.playOnAwake = false;
+            var reverb = eyes.gameObject.AddComponent<AudioReverbFilter>(); reverb.reverbPreset = AudioReverbPreset.Plain;
             var viewmodelRoot = new GameObject("Viewmodel").transform; viewmodelRoot.SetParent(eyes, false);
             rig.Camera = cam; rig.Pivot = eyes;
             body.CameraRig = rig;
@@ -432,6 +460,44 @@ namespace Attrition.EditorTools
             weapon.CameraRig = rig; weapon.Definitions = defs; weapon.ViewmodelRoot = viewmodelRoot; weapon.LocalAudio = localAudio;
             var blueSpawn = BattleFactory.WalkablePoint(raster.Map, new Unity.Mathematics.float2(150, 500));
             player.transform.position = new Vector3(blueSpawn.x, blueSpawn.y, blueSpawn.z);
+
+            if (art.Valid)
+            {
+                // arms + weapon viewmodel rendered by an overlay camera on its own layer
+                var fpRoot = new GameObject("FirstPerson").transform; fpRoot.SetParent(eyes, false);
+                var vm = fpRoot.gameObject.AddComponent<FirstPersonViewmodel>();
+                vm.Eye = eyes; vm.WorldCamera = cam; vm.ViewmodelLayer = ArtAssetBuilder.ViewmodelLayer;
+                vm.RetractMask = ~((1 << ArtAssetBuilder.ViewmodelLayer) | (1 << 2));
+                var vcam = new GameObject("ViewmodelCamera").AddComponent<Camera>();
+                vcam.transform.SetParent(eyes, false);
+                vcam.clearFlags = CameraClearFlags.Depth; vcam.nearClipPlane = 0.01f; vcam.farClipPlane = 4f; vcam.fieldOfView = 52f;
+                vm.ViewCamera = vcam;
+                var arms = (GameObject)PrefabUtility.InstantiatePrefab(art.ArmsPrefab);
+                arms.transform.SetParent(fpRoot, false);
+                arms.transform.localPosition = new Vector3(0f, -1.62f, -0.1f);   // eye of the arms' T-pose skeleton on the camera
+                vm.ArmsRoot = arms.transform;
+                vm.ArmsRenderers = arms.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                vm.ArmsTeamMaterials = art.ArmsMaterials;
+                vm.Definitions = defs; vm.WeaponPrefabs = art.FirstPersonWeapons;
+                if (art.MedicalProp != null)
+                {
+                    var prop = (GameObject)PrefabUtility.InstantiatePrefab(art.MedicalProp);
+                    prop.transform.SetParent(fpRoot, false); prop.SetActive(false);
+                    vm.MedicalProp = prop.transform;
+                }
+                weapon.Viewmodel = vm; boot.Viewmodel = vm;
+                // foley (own 2D source so pitch variation never touches the gunshots)
+                var foleySrc = new GameObject("Foley").AddComponent<AudioSource>();
+                foleySrc.transform.SetParent(eyes, false); foleySrc.spatialBlend = 0f; foleySrc.playOnAwake = false;
+                var foley = player.AddComponent<PlayerFoley>();
+                foley.Source = foleySrc; foley.Definitions = defs;
+                AudioAssets.ApplyFoley(foley, localAudio);
+                boot.Foley = foley;
+                var breathing = new GameObject("Breathing").AddComponent<AudioSource>();
+                breathing.transform.SetParent(eyes, false);
+                AudioAssets.ApplyDirector(audio, breathing);
+                audio.ListenerReverb = reverb;
+            }
 
             // UI documents (touch < HUD < loadout)
             UIDocument Doc(string name, int order)
@@ -449,6 +515,7 @@ namespace Attrition.EditorTools
             audio.Listener = listener;
             drops.Viewer = eyes;
             streaming.Viewer = eyes;
+            soldiers.Viewer = eyes;
             overlay.Performance = perf; overlay.Soldiers = soldiers; overlay.Audio = audio; overlay.Effects = effects;
             boot.Loadout = loadout; boot.Soldiers = soldiers; boot.Effects = effects; boot.BattleAudio = audio; boot.Hud = hud; boot.Touch = touch;
             boot.PlayerBody = body; boot.CameraRig = rig; boot.PlayerWeapon = weapon; boot.Drops = drops; boot.Performance = perf; boot.Streaming = streaming;

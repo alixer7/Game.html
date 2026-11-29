@@ -112,8 +112,9 @@ namespace Attrition.Presentation
             for (int t = 0; t < 2; t++)
             {
                 var mat = Profile.CrowdMaterials != null && t < Profile.CrowdMaterials.Length && Profile.CrowdMaterials[t] != null ? Profile.CrowdMaterials[t] : Profile.CrowdMaterial;
+                var low = Profile.CrowdMaterialsLow != null && t < Profile.CrowdMaterialsLow.Length && Profile.CrowdMaterialsLow[t] != null ? Profile.CrowdMaterialsLow[t] : mat;
                 _crowd[t].Begin(Profile.CrowdMesh, mat);
-                _crowdLow[t].Begin(Profile.CrowdMeshLow != null ? Profile.CrowdMeshLow : Profile.CrowdMesh, mat);
+                _crowdLow[t].Begin(Profile.CrowdMeshLow != null ? Profile.CrowdMeshLow : Profile.CrowdMesh, Profile.CrowdMeshLow != null ? low : mat);
             }
             _t0 = 0; _t1 = 0;
             for (int i = 0; i < _bound.Length; i++)

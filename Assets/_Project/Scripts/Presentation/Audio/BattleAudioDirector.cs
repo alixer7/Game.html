@@ -20,6 +20,13 @@ namespace Attrition.Presentation
         public int Voices = 24;
         public AudioClip[] NearMissCracks, BodyImpacts, SurfaceImpacts;
         public AudioClip DistantBattleLoop;
+        [Header("Environment and nearby soldiers")]
+        public AudioClip AmbienceLoop;                       // wind / nature bed (2D, follows settings volume)
+        public PlayerFoley.SurfaceSteps[] Footsteps;          // soldiers' footsteps by surface (3D)
+        public AudioClip[] DefaultFootsteps;
+        public float FootstepRange = 28f;
+        [Header("Mixer (optional)")]
+        public UnityEngine.Audio.AudioMixerGroup OutputGroup, AmbienceGroup;
         public AudioSource BreathingSource;
         public AudioReverbFilter ListenerReverb;
         public float SpeedOfSound = 343f;
@@ -50,6 +57,7 @@ namespace Attrition.Presentation
                 src.minDistance = 4f; src.maxDistance = 900f;
                 _voices[i] = src;
                 _lowpass[i] = src.gameObject.GetComponent<AudioLowPassFilter>() ?? src.gameObject.AddComponent<AudioLowPassFilter>();
+                if (OutputGroup != null) src.outputAudioMixerGroup = OutputGroup;
             }
             for (int b = 0; b < 4; b++)
             {
@@ -57,10 +65,58 @@ namespace Attrition.Presentation
                 bed.transform.SetParent(transform, false);
                 bed.clip = DistantBattleLoop; bed.loop = true; bed.spatialBlend = 1f; bed.minDistance = 50f; bed.maxDistance = 2000f;
                 bed.volume = 0f;
+                if (AmbienceGroup != null) bed.outputAudioMixerGroup = AmbienceGroup;
                 if (DistantBattleLoop != null) bed.Play();
                 _beds[b] = bed;
             }
             bridge.OnEvent += OnEvent;
+            if (AmbienceLoop != null)
+            {
+                _ambience = new GameObject("Ambience").AddComponent<AudioSource>();
+                _ambience.transform.SetParent(transform, false);
+                _ambience.clip = AmbienceLoop; _ambience.loop = true; _ambience.spatialBlend = 0f; _ambience.volume = 0f;
+                if (AmbienceGroup != null) _ambience.outputAudioMixerGroup = AmbienceGroup;
+                _ambience.Play();
+            }
+            _stride = new float[bridge.Session.World.SoldierCount];
+        }
+
+        AudioSource _ambience;
+        float[] _stride;
+
+        /// <summary>Footsteps of nearby soldiers (both teams): a cue for the player who listens before moving.
+        /// Stride-based, surface-aware, low priority in the voice budget, quieter when crouched, none when prone.</summary>
+        void NearbyFootsteps(float dt)
+        {
+            if (_stride == null || (Footsteps == null && DefaultFootsteps == null)) return;
+            var view = _bridge.View; var lp = ListenerPos; var map = _bridge.Session.World.Map;
+            float r2 = FootstepRange * FootstepRange;
+            for (int i = 0; i < _stride.Length; i++)
+            {
+                if (i == view.PlayerSoldier) continue;
+                var st = view.Current[i];
+                if (st.Health >= HealthState.Incapacitated || st.Stance == Stance.Prone) continue;
+                float dx = st.Position.x - lp.x, dz = st.Position.z - lp.z;
+                if (dx * dx + dz * dz > r2) { _stride[i] = 0f; continue; }
+                float speed = math.sqrt(st.Velocity.x * st.Velocity.x + st.Velocity.z * st.Velocity.z);
+                if (speed < 0.3f) continue;
+                _stride[i] += speed * dt;
+                float stride = st.Stance == Stance.Crouched ? 0.6f : speed > 4.5f ? 1.05f : 0.78f;
+                if (_stride[i] < stride) continue;
+                _stride[i] = 0f;
+                var p = new Vector3(st.Position.x, st.Position.y, st.Position.z);
+                int idx = map.IndexOf(st.Position);
+                var clips = DefaultFootsteps;
+                if (idx >= 0 && Footsteps != null)
+                {
+                    var mat = map.Cells[idx].GroundMaterial;
+                    foreach (var f in Footsteps) if (f != null && f.Material == mat && f.Clips != null && f.Clips.Length > 0) { clips = f.Clips; break; }
+                }
+                if (clips == null || clips.Length == 0) continue;
+                float dist = Mathf.Sqrt(dx * dx + dz * dz);
+                float loud = (st.Stance == Stance.Crouched ? 0.35f : Mathf.Lerp(0.55f, 1f, speed / 5.5f)) * 0.7f;
+                PlayAt(clips[Random.Range(0, clips.Length)], p, 2f / Mathf.Max(dist, 1f), 0f, Occluded(p), loud);
+            }
         }
 
         void OnDestroy() { if (_bridge != null) _bridge.OnEvent -= OnEvent; }
@@ -146,6 +202,8 @@ namespace Attrition.Presentation
                 float target = Mathf.Clamp01(Mathf.Log10(1f + _bedIntensity[b] * 3f)) * GameSettings.Current.AmbienceVolume * GameSettings.Current.MasterVolume;
                 _beds[b].volume = Mathf.MoveTowards(_beds[b].volume, target, Time.deltaTime * 0.5f);
             }
+            NearbyFootsteps(Time.deltaTime);
+            if (_ambience != null) _ambience.volume = Mathf.MoveTowards(_ambience.volume, 0.35f * GameSettings.Current.AmbienceVolume * GameSettings.Current.MasterVolume, Time.deltaTime * 0.3f);
             int active = 0;
             for (int i = 0; i < _voices.Length; i++) if (Time.time < _voiceEnd[i]) active++;
             ActiveVoices = active;
