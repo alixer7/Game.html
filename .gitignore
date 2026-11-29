@@ -1,0 +1,37 @@
+# Unity generated
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+/Assets/Plugins/Editor/JetBrains*
+*.apk
+*.aab
+*.unitypackage
+*.app
+crashlytics-build.properties
+sysinfo.txt
+mono_crash.*
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.csproj
+!Tools/**/*.csproj
+*.sln
+!Tools/**/*.sln
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+
+# Headless tool outputs
+Tools/**/bin/
+Tools/**/obj/
+Tools/HeadlessSim/out/
