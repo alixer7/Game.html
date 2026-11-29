@@ -289,7 +289,7 @@ def build(wid):
         else:
             body += scope("Opt", -0.07, 0.22, 0.105, 0.016, 0.027, dark, glass, metal); S["Sight"] = (-0.16, 0.105, 0)
             body.append(box("Bipod", 0.175 + long_ * 0.6, 0.175 + long_ * 0.66, -0.005, 0.012, 0.03, metal))
-        S["Grip_R"] = (0.0, -0.05, 0); S["Grip_L"] = (0.175 + long_ * 0.42, 0.0, 0); S["Eject"] = (0.035, 0.04, -0.018)
+        S["Grip_R"] = (0.0, -0.05, 0); S["Grip_L"] = ({"BR7": 0.25, "CB4": 0.23, "DMR8": 0.26}[wid], 0.0, 0); S["Eject"] = (0.035, 0.04, -0.018)
     elif wid == "SMG9":
         body.append(profile("Receiver", [(-0.12, 0.0), (0.20, 0.0), (0.20, 0.03), (0.17, 0.065), (-0.12, 0.065)], 0.034, metal))
         slots(body[-1], 0.03, 0.08, 0.045, 1, 0.045, 0.014, 0.012, x=-0.018)
@@ -344,7 +344,7 @@ def build(wid):
         bolt.append(box("ChargingHandle", 0.1, 0.13, 0.03, 0.045, 0.075, metal))
         body.append(box("RearSight", -0.09, -0.07, 0.095, 0.115, 0.03, metal)); body.append(box("FrontPost", 0.68, 0.69, 0.05, 0.085, 0.006, metal))
         S["Sight"] = (-0.14, 0.11, 0)
-        S["Grip_R"] = (0.0, -0.055, 0); S["Grip_L"] = (0.30, -0.005, 0); S["Eject"] = (0.05, 0.03, -0.026)
+        S["Grip_R"] = (0.0, -0.055, 0); S["Grip_L"] = (0.20, -0.005, 0); S["Eject"] = (0.05, 0.03, -0.026)
     elif wid == "SG12":
         wood = M("wood")
         body.append(profile("Receiver", [(-0.10, -0.005), (0.17, -0.005), (0.17, 0.055), (-0.06, 0.06), (-0.10, 0.05)], 0.032, metal))
@@ -359,15 +359,15 @@ def build(wid):
         body.append(profile("Guard", [(-0.005, -0.005), (0.07, -0.005), (0.07, -0.028), (0.0, -0.032)], 0.012, metal))
         slots(body[-1], 0.006, 0.065, -0.017, 1, 0.055, 0.01, 0.03)
         body.append(box("Trigger", 0.018, 0.026, -0.026, 0.0, 0.006, metal, 0.0008))
-        pump = profile("Pump", [(0.22, -0.012), (0.40, -0.012), (0.40, 0.036), (0.22, 0.036)], 0.05, wood, bevel=0.005, segs=3)
-        for i in range(6): slots(pump, 0.24, 0.38, -0.012 + 0.008 * i, 6, 0.012, 0.003, 0.06)
+        pump = profile("Pump", [(0.18, -0.012), (0.34, -0.012), (0.34, 0.036), (0.18, 0.036)], 0.05, wood, bevel=0.005, segs=3)
+        for i in range(6): slots(pump, 0.20, 0.32, -0.012 + 0.008 * i, 6, 0.012, 0.003, 0.06)
         bolt.append(pump)
         mag.append(cyl("Shell", 0.0, 0.07, 0.0095, M("polymer", col=(0.35, 0.05, 0.04), rough=0.5), u=0.0))
         mag.append(cyl("ShellBase", -0.012, 0.0, 0.0105, M("brass"), u=0.0))
         S["MagWell"] = (0.07, -0.01, 0)
         body.append(cyl("RearSight", -0.06, -0.04, 0.003, metal, u=0.062))
         S["Sight"] = (-0.12, 0.058, 0)
-        S["Grip_R"] = (-0.05, -0.04, 0); S["Grip_L"] = (0.31, 0.01, 0); S["Eject"] = (0.06, 0.03, -0.016)
+        S["Grip_R"] = (-0.05, -0.04, 0); S["Grip_L"] = (0.26, 0.01, 0); S["Eject"] = (0.06, 0.03, -0.016)
     return body, mag, bolt, S
 
 body, mag, bolt, SPTS = build(WID)

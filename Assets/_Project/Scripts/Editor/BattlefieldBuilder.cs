@@ -677,7 +677,9 @@ namespace Attrition.EditorTools
                 vm.ViewCamera = vcam;
                 var arms = (GameObject)PrefabUtility.InstantiatePrefab(art.ArmsPrefab);
                 arms.transform.SetParent(fpRoot, false);
-                arms.transform.localPosition = new Vector3(0f, -1.62f, -0.1f);   // eye of the arms' T-pose skeleton on the camera
+                // shoulders ~0.17 m below and level with the eye: typical first-person framing that keeps every support
+                // grip (<= 0.52 m ahead of the eye when aiming) within the arms' reach (~0.6 m shoulder to palm)
+                arms.transform.localPosition = new Vector3(0f, -1.6f, 0.03f);
                 vm.ArmsRoot = arms.transform;
                 vm.ArmsRenderers = arms.GetComponentsInChildren<SkinnedMeshRenderer>(true);
                 vm.ArmsTeamMaterials = art.ArmsMaterials;

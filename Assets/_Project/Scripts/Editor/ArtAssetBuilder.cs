@@ -317,11 +317,12 @@ namespace Attrition.EditorTools
             d.AdsFieldOfView = 70f / Mathf.Max(1f, stats.OpticZoom);
             // presentation tuning (feel), per weapon: mass, eye relief to the sight point, kick, reload / cycle style
             float[] mass = { 3.6f, 4.4f, 2.7f, 3.2f, 4.8f, 4.2f, 8.5f, 3.6f };
-            float[] relief = { 0.33f, 0.085f, 0.13f, 0.15f, 0.085f, 0.085f, 0.14f, 0.16f };
+            float[] relief = { 0.26f, 0.085f, 0.13f, 0.15f, 0.085f, 0.085f, 0.14f, 0.16f };
             float[] kickBack = { 0.035f, 0.045f, 0.024f, 0.03f, 0.05f, 0.075f, 0.04f, 0.085f };
             float[] kickPitch = { 3.2f, 4.2f, 2.2f, 2.8f, 4.6f, 6.5f, 2.8f, 7.5f };
             d.Mass = mass[i]; d.EyeRelief = relief[i];
-            d.HipSightOffset = new Vector3(0.1f, -0.115f, relief[i] + 0.12f);
+            // hip: lower-right and only slightly further than the aiming position, so the support hand stays within arm's reach
+            d.HipSightOffset = new Vector3(0.105f, -0.12f, relief[i] + 0.05f);
             d.ViewKickBack = kickBack[i]; d.ViewKickPitch = kickPitch[i]; d.ViewKickRoll = kickPitch[i] * 0.45f;
             d.ScopeOverlay = id == "DMR8" || id == "SR3";
             d.Reload = id == "LMG6" ? ReloadStyle.Belt : id == "SG12" ? ReloadStyle.Shells : id == "SR3" ? ReloadStyle.Rounds : ReloadStyle.Magazine;
