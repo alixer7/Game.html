@@ -39,6 +39,12 @@ namespace Attrition.Presentation
         Transform _root;
         float _presentationSimTime;
         int _t0, _t1;
+        int _budget0 = -1, _budget1 = -1;
+
+        /// <summary>Adaptive quality: how many soldiers get a full / reduced rig (the rest use the crowd renderer).</summary>
+        public void SetBudgets(int tier0, int tier1) { _budget0 = tier0; _budget1 = tier1; }
+        int Budget0 => _budget0 > 0 ? Mathf.Min(_budget0, Profile.Tier0Budget) : Profile.Tier0Budget;
+        int Budget1 => _budget1 > 0 ? Mathf.Min(_budget1, Profile.Tier1Budget) : Profile.Tier1Budget;
 
         public int ActiveTier0 { get; private set; }
         public int ActiveTier1 { get; private set; }
@@ -193,8 +199,8 @@ namespace Attrition.Presentation
         SoldierVisual Acquire(int soldier, byte tier, in SoldierRenderState s)
         {
             // hard budgets across all variants: tier 0 first, degrade to tier 1, then to the crowd renderer
-            if (tier == 0 && _t0 >= Profile.Tier0Budget) tier = 1;
-            if (tier == 1 && _t1 >= Profile.Tier1Budget) return null;
+            if (tier == 0 && _t0 >= Budget0) tier = 1;
+            if (tier == 1 && _t1 >= Budget1) return null;
             GameObject go = null;
             short poolId = -1;
             if (UseVariants)

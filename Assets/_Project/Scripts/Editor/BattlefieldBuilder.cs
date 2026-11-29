@@ -621,7 +621,7 @@ namespace Attrition.EditorTools
             var effects = battle.AddComponent<ImpactEffectsManager>();
             var audio = battle.AddComponent<BattleAudioDirector>(); audio.Definitions = defs;
             var drops = battle.AddComponent<DroppedWeaponPresenter>(); drops.Definitions = defs;
-            var perf = battle.AddComponent<AdaptivePerformanceManager>();
+            var perf = battle.AddComponent<AdaptivePerformanceManager>(); perf.Soldiers = soldiers;
             var streaming = battle.AddComponent<WorldStreamingManager>(); streaming.Enabled = false;
             var overlay = battle.AddComponent<PerformanceOverlay>();
             if (art.Valid && art.Effects != null)
@@ -713,6 +713,7 @@ namespace Attrition.EditorTools
             var touchDoc = Doc("TouchControls", 0); var touch = touchDoc.gameObject.AddComponent<TouchControls>(); touch.Document = touchDoc;
             var hudDoc = Doc("HUD", 1); var hud = hudDoc.gameObject.AddComponent<BattleHud>(); hud.Document = hudDoc; hud.Definitions = defs;
             var loadDoc = Doc("Loadout", 2); var loadout = loadDoc.gameObject.AddComponent<LoadoutMenu>(); loadout.Document = loadDoc;
+            var setDoc = Doc("Settings", 3); var settings = setDoc.gameObject.AddComponent<SettingsMenu>(); settings.Document = setDoc; settings.Touch = touch; settings.Performance = perf;
 
             effects.ViewCamera = cam;
             audio.Listener = listener;

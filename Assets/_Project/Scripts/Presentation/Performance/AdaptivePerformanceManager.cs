@@ -26,17 +26,21 @@ namespace Attrition.Presentation
             public int ParticleBudget;
             public int AudioVoices;
             public float SimLodPressure;   // 0..1 → ViewContext.PerfPressure
+            public int Tier0Budget, Tier1Budget;   // full-rig / reduced-rig soldiers (presentation only)
+            public float FullRigDistance;          // arm + foot IK and finger curl range (m)
+            public float TreeDistance;             // terrain tree draw distance (m)
         }
 
         public QualityStep[] Ladder =
         {
-            new QualityStep { Name = "Ultra",  RenderScale = 1.0f,  ShadowDistance = 90f, ShadowCascades = 2, LodBias = 1.4f, ParticleBudget = 32, AudioVoices = 28, SimLodPressure = 0f },
-            new QualityStep { Name = "High",   RenderScale = 0.9f,  ShadowDistance = 70f, ShadowCascades = 2, LodBias = 1.2f, ParticleBudget = 28, AudioVoices = 24, SimLodPressure = 0.1f },
-            new QualityStep { Name = "Medium", RenderScale = 0.8f,  ShadowDistance = 50f, ShadowCascades = 1, LodBias = 1.0f, ParticleBudget = 22, AudioVoices = 20, SimLodPressure = 0.3f },
-            new QualityStep { Name = "Low",    RenderScale = 0.7f,  ShadowDistance = 35f, ShadowCascades = 1, LodBias = 0.8f, ParticleBudget = 16, AudioVoices = 16, SimLodPressure = 0.6f },
-            new QualityStep { Name = "Minimum",RenderScale = 0.6f,  ShadowDistance = 20f, ShadowCascades = 1, LodBias = 0.6f, ParticleBudget = 10, AudioVoices = 12, SimLodPressure = 1f },
+            new QualityStep { Name = "Ultra",  RenderScale = 1.0f,  ShadowDistance = 90f, ShadowCascades = 2, LodBias = 1.4f, ParticleBudget = 32, AudioVoices = 28, SimLodPressure = 0f, Tier0Budget = 24, Tier1Budget = 64, FullRigDistance = 35f, TreeDistance = 1200f },
+            new QualityStep { Name = "High",   RenderScale = 0.9f,  ShadowDistance = 70f, ShadowCascades = 2, LodBias = 1.2f, ParticleBudget = 28, AudioVoices = 24, SimLodPressure = 0.1f, Tier0Budget = 20, Tier1Budget = 56, FullRigDistance = 30f, TreeDistance = 1000f },
+            new QualityStep { Name = "Medium", RenderScale = 0.8f,  ShadowDistance = 50f, ShadowCascades = 1, LodBias = 1.0f, ParticleBudget = 22, AudioVoices = 20, SimLodPressure = 0.3f, Tier0Budget = 16, Tier1Budget = 48, FullRigDistance = 24f, TreeDistance = 800f },
+            new QualityStep { Name = "Low",    RenderScale = 0.7f,  ShadowDistance = 35f, ShadowCascades = 1, LodBias = 0.8f, ParticleBudget = 16, AudioVoices = 16, SimLodPressure = 0.6f, Tier0Budget = 12, Tier1Budget = 40, FullRigDistance = 16f, TreeDistance = 600f },
+            new QualityStep { Name = "Minimum",RenderScale = 0.6f,  ShadowDistance = 20f, ShadowCascades = 1, LodBias = 0.6f, ParticleBudget = 10, AudioVoices = 12, SimLodPressure = 1f, Tier0Budget = 8, Tier1Budget = 32, FullRigDistance = 10f, TreeDistance = 450f },
         };
 
+        public SoldierPresentationManager Soldiers;
         public float TargetFrameMs = 16.67f;
         [Tooltip("Step down when the smoothed frame time exceeds target * this")] public float DownThreshold = 1.06f;
         [Tooltip("Step up when the smoothed frame time is below target * this")] public float UpThreshold = 0.78f;
@@ -128,6 +132,11 @@ namespace Attrition.Presentation
 #else
             QualitySettings.shadowCascades = s.ShadowCascades;
 #endif
+            // presentation-only detail: never changes what any soldier can see, hear or hit
+            if (Soldiers != null && s.Tier0Budget > 0) Soldiers.SetBudgets(s.Tier0Budget, s.Tier1Budget);
+            if (s.FullRigDistance > 0f) SoldierVisual.FullRigDistanceOverride = s.FullRigDistance;
+            var terrain = Terrain.activeTerrain;
+            if (terrain != null && s.TreeDistance > 0f) terrain.treeDistance = s.TreeDistance;
             OnStepChanged?.Invoke(s);
         }
     }

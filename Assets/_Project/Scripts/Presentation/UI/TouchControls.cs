@@ -211,7 +211,7 @@ namespace Attrition.Presentation
         void OnButtonDown(string id, VisualElement b, PointerDownEvent e)
         {
             b.CapturePointer(e.pointerId);
-            if (_editMode) { _dragging = id; return; }
+            if (_editMode) { _dragging = id; SelectedButton = id; return; }
             _held[id] = true;
             _pressedThisFrame[id] = true;
             var layout = GameSettings.Current.Button(id);
@@ -250,6 +250,8 @@ namespace Attrition.Presentation
         }
 
         public void SetEditMode(bool on) { _editMode = on; if (!on) GameSettings.Current.Save(); }
+        /// <summary>Button last touched in edit mode (its size / opacity are edited from the settings screen).</summary>
+        public string SelectedButton { get; private set; }
 
         public void ApplyLayout()
         {

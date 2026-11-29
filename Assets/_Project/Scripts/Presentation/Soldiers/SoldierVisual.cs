@@ -29,6 +29,8 @@ namespace Attrition.Presentation
         /// <summary>Animator evaluated this frame (tier 1 animates every other frame).</summary>
         public bool AnimatedThisFrame { get; set; } = true;
         public static Vector3 ViewerPosition;
+        /// <summary>Set by the adaptive performance manager (&lt;= 0: use the profile value).</summary>
+        public static float FullRigDistanceOverride = -1f;
 
         static readonly int SpeedId = Animator.StringToHash("Speed");
         static readonly int StrafeId = Animator.StringToHash("Strafe");
@@ -191,7 +193,7 @@ namespace Attrition.Presentation
                 AimRig.Speed = vel.magnitude;
                 AimRig.Breath = b.Breath;
                 AimRig.AnimatedThisFrame = AnimatedThisFrame;
-                float full = Profile != null ? Profile.FullRigDistance : 35f;
+                float full = FullRigDistanceOverride > 0f ? FullRigDistanceOverride : Profile != null ? Profile.FullRigDistance : 35f;
                 AimRig.FullDetail = Tier == 0 && (pos - ViewerPosition).sqrMagnitude < full * full;
                 if (firedThisTick) AimRig.OnFire();
             }
