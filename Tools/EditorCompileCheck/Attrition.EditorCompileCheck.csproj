@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Compile-only check of the EDITOR tooling (Assets/_Project/Scripts/Editor) together with Core + Presentation,
+    against UnityEngine 2021.3 module reference assemblies (Tools/.unityrefs, NuGet "UnityEngine.Modules") and the
+    UnityEditor.dll of NuGet "Unity3D.SDK" 2021.1. Catches API misuse in the generators without a Unity editor.
+    It cannot see Unity 6-only editor APIs (reported as errors here, listed in KNOWN_ISSUES) nor URP code paths
+    (UNITY_2022_1_OR_NEWER is not defined). Setup: Tools/fetch-unity-refs.sh
+    Expected: 2 errors in ProjectConfigurator.cs (NamedBuildTarget, Android.optimizedFramePacing: Unity 2021.2+ APIs
+    absent from the 2021.1 UnityEditor.dll). Any other error is real.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <OutputType>Library</OutputType>
+    <DefineConstants>UNITY_ENGINE_REFS;UNITY_EDITOR;ENABLE_LEGACY_INPUT_MANAGER;UNITY_5_3_OR_NEWER;UNITY_2021_3_OR_NEWER</DefineConstants>
+    <NoWarn>CS0649;CS0414;CS0169;CS8981;CS0618;CS1701;CS1702</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Assets/_Project/Scripts/Core/**/*.cs" />
+    <Compile Include="../../Assets/_Project/Scripts/Presentation/**/*.cs" />
+    <Compile Include="../../Assets/_Project/Scripts/Editor/**/*.cs" />
+    <Compile Include="../HeadlessSim/Shims/MathematicsShim.cs" />
+    <Compile Include="../HeadlessSim/Shims/NativeListShim.cs" />
+    <Compile Include="../HeadlessSim/Shims/CollectionsJobsBurstShim.cs" />
+    <Compile Include="Shims/URPShim.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(MSBuildThisFileDirectory)../.unityrefs/lib/netstandard2.0/UnityEngine.*.dll">
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="$(MSBuildThisFileDirectory)../.unityrefs/lib/netstandard2.0/UnityEngine.dll"><Private>false</Private></Reference>
+    <Reference Include="$(MSBuildThisFileDirectory)../.unityrefs/editor/UnityEditor.dll"><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>
