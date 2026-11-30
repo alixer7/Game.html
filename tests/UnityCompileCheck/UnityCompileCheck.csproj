@@ -15,6 +15,11 @@
     <IsPackable>false</IsPackable>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <NoWarn>$(NoWarn);CS0649;CS0414</NoWarn>
+    <!-- Unity defines one or both, depending on Player Settings > Active Input Handling:
+         dotnet build                       -> the Input System paths
+         dotnet build -p:InputBackend=legacy -> the legacy input manager paths -->
+    <DefineConstants Condition="'$(InputBackend)' != 'legacy'">$(DefineConstants);ENABLE_INPUT_SYSTEM</DefineConstants>
+    <DefineConstants Condition="'$(InputBackend)' == 'legacy'">$(DefineConstants);ENABLE_LEGACY_INPUT_MANAGER</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
@@ -22,6 +27,7 @@
     <Compile Include="../../UnityProject/Assets/GameplayFootball/Runtime/**/*.cs" LinkBase="Runtime" />
     <Compile Include="../../UnityProject/Assets/GameplayFootball/Editor/**/*.cs" LinkBase="Editor" />
     <Compile Include="UnityEditorApiStubs.cs" />
+    <Compile Include="InputSystemApiStubs.cs" />
   </ItemGroup>
 
   <ItemGroup>

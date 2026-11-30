@@ -20,7 +20,9 @@ namespace GameplayFootball.Runtime
 
         public SkinnedMeshRenderer Renderer => skinnedRenderer;
 
-        public void Build(FullbodyModel model, GeometryData hairstyle, TextureLibrary textures)
+        /// <param name="diffuseOverride">per original material: the texture to use instead (kit, skin, hair colour)</param>
+        public void Build(FullbodyModel model, GeometryData hairstyle, TextureLibrary textures,
+                          System.Func<MaterializedTriangleMesh, Texture2D> diffuseOverride = null)
         {
             this.model = model;
 
@@ -38,7 +40,7 @@ namespace GameplayFootball.Runtime
             skinnedRenderer.bones = bones;
             skinnedRenderer.rootBone = bones[0];
             skinnedRenderer.updateWhenOffscreen = true; // bounds follow the animated bones
-            skinnedRenderer.sharedMaterials = GeometryMeshBuilder.BuildMaterials(model.GetGeometryData(), textures, "fullbody");
+            skinnedRenderer.sharedMaterials = GeometryMeshBuilder.BuildMaterials(model.GetGeometryData(), textures, "fullbody", diffuseOverride);
 
             if (hairstyle != null)
             {
@@ -46,7 +48,7 @@ namespace GameplayFootball.Runtime
                 hair = hairObject.transform;
                 hair.SetParent(transform, false);
                 hairObject.AddComponent<MeshFilter>().sharedMesh = GeometryMeshBuilder.Build(hairstyle, "hairstyle");
-                hairObject.AddComponent<MeshRenderer>().sharedMaterials = GeometryMeshBuilder.BuildMaterials(hairstyle, textures, "hairstyle");
+                hairObject.AddComponent<MeshRenderer>().sharedMaterials = GeometryMeshBuilder.BuildMaterials(hairstyle, textures, "hairstyle", diffuseOverride);
             }
         }
 

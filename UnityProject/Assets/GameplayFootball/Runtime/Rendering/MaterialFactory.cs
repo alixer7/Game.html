@@ -24,10 +24,15 @@ namespace GameplayFootball.Runtime
             return shader;
         }
 
-        public static UMaterial Create(BMaterial material, TextureLibrary textures, string name)
+        /// <summary>The shader used for game materials (URP/Lit, or Standard without a render pipeline).</summary>
+        public static Shader Shader => GetShader();
+
+        /// <param name="diffuseOverride">replaces the diffuse texture (the original swaps kit, skin, hair, adboard
+        /// and generated pitch textures by resource name); null keeps the material's own texture</param>
+        public static UMaterial Create(BMaterial material, TextureLibrary textures, string name, Texture2D diffuseOverride = null)
         {
             var result = new UMaterial(GetShader()) { name = name };
-            Texture2D diffuse = textures != null && material != null ? textures.Find(material.diffuseTexture) : null;
+            Texture2D diffuse = diffuseOverride != null ? diffuseOverride : (textures != null && material != null ? textures.Find(material.diffuseTexture) : null);
             if (diffuse != null)
             {
                 result.mainTexture = diffuse;

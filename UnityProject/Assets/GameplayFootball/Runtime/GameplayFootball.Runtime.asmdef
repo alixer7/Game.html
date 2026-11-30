@@ -2,7 +2,8 @@
     "name": "GameplayFootball.Runtime",
     "rootNamespace": "GameplayFootball.Runtime",
     "references": [
-        "GameplayFootball.Core"
+        "GameplayFootball.Core",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

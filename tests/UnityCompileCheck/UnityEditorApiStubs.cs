@@ -64,6 +64,7 @@ namespace UnityEditor
         public static T LoadAssetAtPath<T>(string assetPath) where T : UnityEngine.Object { return null; }
         public static void StartAssetEditing() { }
         public static void StopAssetEditing() { }
+        public static string CreateFolder(string parentFolder, string newFolderName) { return ""; }
     }
 }
 
@@ -76,4 +77,29 @@ namespace UnityEditor.Build
 namespace UnityEditor.Build.Reporting
 {
     public sealed class BuildReport { }
+}
+
+namespace UnityEditor
+{
+    public sealed class EditorBuildSettingsScene
+    {
+        public EditorBuildSettingsScene(string path, bool enabled) { }
+    }
+
+    public static class EditorBuildSettings
+    {
+        public static EditorBuildSettingsScene[] scenes { get; set; }
+    }
+}
+
+namespace UnityEditor.SceneManagement
+{
+    public enum NewSceneSetup { EmptyScene, DefaultGameObjects }
+    public enum NewSceneMode { Single, Additive }
+
+    public static class EditorSceneManager
+    {
+        public static UnityEngine.SceneManagement.Scene NewScene(NewSceneSetup setup, NewSceneMode mode) { return default; }
+        public static bool SaveScene(UnityEngine.SceneManagement.Scene scene, string dstScenePath) { return true; }
+    }
 }
