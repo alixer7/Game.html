@@ -1,0 +1,19 @@
+{
+    "name": "GameplayFootball.Editor",
+    "rootNamespace": "GameplayFootball.EditorTools",
+    "references": [
+        "GameplayFootball.Core",
+        "GameplayFootball.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
