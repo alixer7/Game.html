@@ -195,6 +195,25 @@ namespace GameplayFootball
         e_PlayerRole_CF,
     }
 
+    /// <summary>src/main.hpp</summary>
+    public enum e_DebugMode
+    {
+        e_DebugMode_Off,
+        e_DebugMode_Tactical,
+        e_DebugMode_AI
+    }
+
+    /// <summary>src/onthepitch/humangamer.hpp</summary>
+    public enum e_PlayerColor
+    {
+        e_PlayerColor_Blue,
+        e_PlayerColor_Green,
+        e_PlayerColor_Red,
+        e_PlayerColor_Yellow,
+        e_PlayerColor_Purple,
+        e_PlayerColor_Default
+    }
+
     public enum e_DecayType
     {
         e_DecayType_Constant,

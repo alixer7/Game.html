@@ -4,18 +4,35 @@
 // A mental image is a snapshot of the match the AI 'sees' (players + ball predictions). The match takes one
 // every step and keeps the last 30; a player looks at the one that is (reaction time) old.
 //
-// Phase 3 ports the ball part (all the humanoid uses). The player snapshot (PlayerImage list,
-// GetPlayerImage, GetTeamPlayerImages) is ported with Player/Team (phase 4): TakeSnapshot() will then
-// gather the active players first, exactly like the original.
+// The player part needs the real Match (phase 4); with the humanoid test stubs (IHumanoidMatch only) the image
+// holds the ball predictions only, which is all the humanoid reads.
 
+using System.Collections.Generic;
 using GameplayFootball.Blunted;
 using static GameplayFootball.GameDefines;
 
 namespace GameplayFootball
 {
+    /// <summary>src/gamedefines.hpp PlayerImage</summary>
+    public struct PlayerImage
+    {
+        public int teamID;
+        public int side;
+        public int playerID;
+        public Player player;
+        public Vector3 position;
+        public Vector3 directionVec;
+        public Vector3 bodyDirectionVec;
+        public float velocity;
+        public Vector3 movement;
+        public FormationEntry formationEntry;
+        public FormationEntry dynamicFormationEntry;
+    }
+
     public sealed class MentalImage
     {
         private readonly IHumanoidMatch match;
+        private readonly List<PlayerImage> players = new List<PlayerImage>();
         private readonly Vector3[] ballPredictions = new Vector3[ballPredictionSize_ms / 10];
         private uint timeStampNeg_ms;
         private readonly float maxDistanceDeviation;
@@ -31,8 +48,67 @@ namespace GameplayFootball
 
         public void TakeSnapshot()
         {
-            // players.clear(); gather active players of both teams ... (phase 4)
+            players.Clear();
+            if (match is Match realMatch)
+            {
+                var allPlayers = new List<Player>();
+                realMatch.GetTeam(0).GetActivePlayers(allPlayers);
+                realMatch.GetTeam(1).GetActivePlayers(allPlayers);
+                for (int playerCounter = 0; playerCounter < allPlayers.Count; playerCounter++)
+                {
+                    Player player = allPlayers[playerCounter];
+                    PlayerImage playerImage = new PlayerImage();
+                    playerImage.teamID = player.GetTeamID();
+                    playerImage.side = player.GetTeam().GetSide();
+                    playerImage.playerID = player.GetID();
+                    playerImage.player = player;
+                    playerImage.position = player.GetPosition();
+                    playerImage.directionVec = player.GetDirectionVec();
+                    playerImage.bodyDirectionVec = player.GetBodyDirectionVec();
+                    playerImage.velocity = player.GetFloatVelocity();
+                    playerImage.movement = player.GetMovement();
+                    playerImage.formationEntry = player.GetFormationEntry();
+                    playerImage.dynamicFormationEntry = player.GetDynamicFormationEntry();
+                    players.Add(playerImage);
+                }
+            }
             UpdateBallPredictions();
+        }
+
+        public PlayerImage GetPlayerImage(int playerID)
+        {
+            for (int playerCounter = 0; playerCounter < players.Count; playerCounter++)
+            {
+                if (players[playerCounter].playerID == playerID)
+                {
+                    PlayerImage newImage = players[playerCounter];
+                    Vector3 extrapolation = players[playerCounter].movement * GetTimeStampNeg_ms() * 0.001f;
+                    newImage.position = players[playerCounter].position + extrapolation;
+                    newImage.position = newImage.position.EnforceMaximumDeviation(newImage.player.GetPosition(), maxDistanceDeviation);
+                    newImage.movement = newImage.movement.EnforceMaximumDeviation(newImage.player.GetMovement(), maxMovementDeviation);
+                    return newImage;
+                }
+            }
+            // failsafe
+            return players[0];
+        }
+
+        public void GetTeamPlayerImages(int teamID, int exceptPlayerID, List<PlayerImage> playerImages)
+        {
+            Match realMatch = (Match)match;
+            for (int playerCounter = 0; playerCounter < players.Count; playerCounter++)
+            {
+                Player player = realMatch.GetPlayer(players[playerCounter].playerID);
+                if (player.IsActive() && player.GetTeamID() == teamID && player.GetID() != exceptPlayerID)
+                {
+                    PlayerImage newImage = players[playerCounter];
+                    Vector3 extrapolation = players[playerCounter].movement * GetTimeStampNeg_ms() * 0.001f;
+                    newImage.position = players[playerCounter].position + extrapolation;
+                    newImage.position = newImage.position.EnforceMaximumDeviation(newImage.player.GetPosition(), maxDistanceDeviation);
+                    newImage.movement = newImage.movement.EnforceMaximumDeviation(newImage.player.GetMovement(), maxMovementDeviation);
+                    playerImages.Add(newImage);
+                }
+            }
         }
 
         public void UpdateBallPredictions()

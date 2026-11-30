@@ -13,6 +13,7 @@ namespace GameplayFootball.Blunted
     {
         bool Exists(string path);
         string ReadAllText(string path);
+        byte[] ReadAllBytes(string path);
 
         /// <summary>
         /// All files below <paramref name="directory"/> whose extension (last dot) equals <paramref name="extension"/>
@@ -41,6 +42,13 @@ namespace GameplayFootball.Blunted
             string full = Full(path);
             if (!File.Exists(full)) Log.Fatal("DirectoryFileSystem", "ReadAllText", "file not found or empty: " + path);
             return File.ReadAllText(full);
+        }
+
+        public byte[] ReadAllBytes(string path)
+        {
+            string full = Full(path);
+            if (!File.Exists(full)) Log.Fatal("DirectoryFileSystem", "ReadAllBytes", "file not found: " + path);
+            return File.ReadAllBytes(full);
         }
 
         public IEnumerable<string> ListFiles(string directory, string extension, bool recurse)

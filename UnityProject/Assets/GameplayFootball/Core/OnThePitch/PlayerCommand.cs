@@ -23,9 +23,9 @@ namespace GameplayFootball
         public Vector3 desiredDirection;
         public float desiredPower = 0;
         /// <summary>null == do not use</summary>
-        public IHumanoidPlayer targetPlayer = null;
+        public Player targetPlayer = null;
         /// <summary>null == do not use</summary>
-        public IHumanoidPlayer forcedTargetPlayer = null;
+        public Player forcedTargetPlayer = null;
 
         public TouchInfo Clone()
         {

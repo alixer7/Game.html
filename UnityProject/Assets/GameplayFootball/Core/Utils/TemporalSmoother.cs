@@ -84,6 +84,11 @@ namespace GameplayFootball.Utils
             return new TemporalSmoother<Vector3>((data1, data2, bias) => data1 * (1.0f - bias) + data2 * bias, new Vector3(0));
         }
 
+        public static TemporalSmoother<float> CreateFloat()
+        {
+            return new TemporalSmoother<float>((data1, data2, bias) => data1 * (1.0f - bias) + data2 * bias, 0.0f);
+        }
+
         public static TemporalSmoother<Quaternion> CreateQuaternion()
         {
             return new TemporalSmoother<Quaternion>((data1, data2, bias) => data1.GetLerped(bias, data2), Quaternion.Identity);
