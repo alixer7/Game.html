@@ -82,3 +82,14 @@ histories). Iteration order and capacity semantics stay identical.
 | fastapprox | `MathGoldenTests` | **bit-exact** |
 | mt19937 + uniform_real | `MathGoldenTests` (2000 draws) | **bit-exact** |
 | Ball physics (8 scenarios: roll, lob + backspin, curler, post, crossbar, net, high bounce, touch) | `BallGoldenTests` | **bit-exact** (positions, momentum, spin, orientation, 300-entry predictions) |
+| `.anim` loader: Animation + FootballAnimationExtension + XMLLoader + string utils (296 files × plain/mirrored) | `AnimationGoldenTests` | **bit-exact** (frame counts, touch frames/positions, all derived velocities/angles/directions/feet, variables incl. `%f` round-trips, 131k interpolated keyframe samples incl. extrapolation) |
+
+## 8. Data loading notes
+
+* `Animation.Load(name, contents)` takes the file *contents*: Core never touches the file system, so the
+  Runtime layer can feed it from TextAssets, Addressables or StreamingAssets on Android.
+* `StringUtils.FormatFixed6` reproduces glibc `printf("%f")` exactly (round half to even on the exact binary
+  value). .NET's `"F6"` rounds ties away from zero, which would change the stored variables for exact ties.
+* Like the original, `ConvertToStartFacingForwardIfIdle` and `Mirror` turn the missing `balldirection`,
+  `incomingballdirection` and `bumpdirection` variables into `"0.000000, 0.000000, 0.000000"` (or `-0.000000`).
+  Game code that tests `GetVariable(...) != ""` sees exactly what it saw in C++.

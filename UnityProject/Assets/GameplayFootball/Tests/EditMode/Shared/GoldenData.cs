@@ -12,25 +12,44 @@ namespace GameplayFootball.Tests
     {
         public static string Path(string fileName)
         {
+            return Find(System.IO.Path.Combine("tests", "golden", fileName), false);
+        }
+
+        /// <summary>Directory tests/fixtures/&lt;name&gt;.</summary>
+        public static string FixtureDirectory(string name)
+        {
+            return Find(System.IO.Path.Combine("tests", "fixtures", name), true);
+        }
+
+        static string Find(string relative, bool directory)
+        {
             foreach (string start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
             {
                 DirectoryInfo dir = new DirectoryInfo(start);
                 while (dir != null)
                 {
-                    string candidate = System.IO.Path.Combine(dir.FullName, "tests", "golden", fileName);
-                    if (File.Exists(candidate)) return candidate;
+                    string candidate = System.IO.Path.Combine(dir.FullName, relative);
+                    if (directory ? Directory.Exists(candidate) : File.Exists(candidate)) return candidate;
                     dir = dir.Parent;
                 }
             }
-            throw new FileNotFoundException("golden file not found (run tools/reference/build.sh): " + fileName);
+            throw new FileNotFoundException("not found (run tools/reference/build.sh): " + relative);
         }
 
         public static IEnumerable<string[]> Records(string fileName)
         {
-            foreach (string line in File.ReadLines(Path(fileName)))
+            string path = Path(fileName);
+            TextReader reader = path.EndsWith(".gz")
+                ? (TextReader)new StreamReader(new System.IO.Compression.GZipStream(File.OpenRead(path), System.IO.Compression.CompressionMode.Decompress))
+                : new StreamReader(File.OpenRead(path));
+            using (reader)
             {
-                if (line.Length == 0) continue;
-                yield return line.Split(';');
+                string line;
+                while ((line = reader.ReadLine()) != null)
+                {
+                    if (line.Length == 0) continue;
+                    yield return line.Split(';');
+                }
             }
         }
 
