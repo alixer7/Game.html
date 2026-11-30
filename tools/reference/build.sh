@@ -205,6 +205,43 @@ for f in "${ENG_SRCS[@]}"; do ENG_LIB_SRCS+=("$f"); done
    -o "$OUT/fullbody_ref" -lboost_filesystem -lboost_thread -lpthread)
 (cd "$FIXTURE_DATA" && "$OUT/fullbody_ref") | gzip -9n > "$GOLDEN/fullbody.txt.gz"
 
+# ---- phase 3: the humanoid = ORIGINAL humanoidbase.cpp, humanoid.cpp, humanoid_utils.cpp, mentalimage.cpp (+ the
+#      engine mirror above); match/team/player/ball surroundings are stubs (tools/reference/humanoid_stubs) driven by
+#      scripted scenarios (humanoid_ref.cpp). Built with clang++ (the Android NDK compiler): C++ leaves the evaluation
+#      order of function arguments unspecified, GCC evaluates right-to-left, clang (and C#) left-to-right, which
+#      matters for e.g. Vector3(random(), random(), random()) in GetShotVector.
+HUM="$OUT/hum"
+HS="$G/onthepitch/player/humanoid"
+rm -rf "$HUM"
+cp -r "$ENG" "$HUM"
+cp "$HS/humanoidbase.hpp" "$HS/humanoidbase.cpp" "$HS/humanoid.hpp" "$HS/humanoid.cpp" \
+   "$HS/humanoid_utils.hpp" "$HS/humanoid_utils.cpp" "$HUM/onthepitch/player/humanoid/"
+mkdir -p "$HUM/onthepitch/AIsupport"
+cp "$G/onthepitch/AIsupport/mentalimage.hpp" "$G/onthepitch/AIsupport/mentalimage.cpp" "$HUM/onthepitch/AIsupport/"
+cp "$G/utils.hpp" "$HUM/utils.hpp"
+grep -v 'SDL' "$G/gamedefines.hpp" > "$HUM/gamedefines.hpp"   # full original minus the SDL key table
+cp -r "$HERE/humanoid_stubs/." "$HUM/"
+cp "$OUT/ball_extracted.inc" "$HUM/"
+extract "$G/onthepitch/player/playerbase.cpp" "float PlayerBase::GetLastTouchBias(int decay_ms, unsigned long time_ms) {" > "$HUM/playerbase_extracted.inc"
+{
+  extract "$G/onthepitch/match.cpp" "const MentalImage *Match::GetMentalImage(int history_ms) {"
+  extract "$G/onthepitch/match.cpp" "void Match::UpdateLatestMentalImageBallPredictions() {"
+} > "$HUM/match_extracted.inc"
+{
+  awk 'index($0, "template <> TemporalValue<Quaternion>::TemporalValue() {") == 1 { p = 1 } p { print } p && index($0, "template class TemporalSmoother<int>;") == 1 { exit }' "$G/utils.cpp"
+  extract "$G/gamedefines.cpp" "e_FunctionType StringToFunctionType(const std::string &fun) {"
+} > "$HUM/gpf_humanoid_extracted.inc"
+for inc in playerbase_extracted.inc match_extracted.inc gpf_humanoid_extracted.inc; do
+  [ -s "$HUM/$inc" ] || { echo "extraction failed: $inc" >&2; exit 1; }
+done
+grep -q "TemporalSmoother<int>" "$HUM/gpf_humanoid_extracted.inc" || { echo "extraction failed: TemporalSmoother" >&2; exit 1; }
+HUM_SRCS=()
+while IFS= read -r f; do HUM_SRCS+=("$f"); done < <(cd "$HUM" && find . -name '*.cpp' | LC_ALL=C sort)
+(cd "$HUM" && "${CLANGXX:-clang++}" -std=c++11 -O2 -ffp-contract=off -w -Wno-c++11-narrowing -I . -include "$HERE/stubs/libc_semantics.hpp" \
+   "${HUM_SRCS[@]}" "$HERE/stubs/log_stub.cpp" "$HERE/harness_support.cpp" "$HERE/humanoid_ref.cpp" \
+   -o "$OUT/humanoid_ref" -lboost_filesystem -lboost_thread -lpthread)
+(cd "$FIXTURE_DATA" && "$OUT/humanoid_ref") | gzip -9n > "$GOLDEN/humanoid.txt.gz"
+
 echo "golden data written:"
 wc -l "$GOLDEN"/*.txt
 ls -l "$GOLDEN"/*.gz

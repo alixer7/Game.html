@@ -78,6 +78,28 @@ namespace GameplayFootball
 
         /// <summary>The simulation step. The original runs the game task sequence at physics_frametime_ms = 10.</summary>
         public const int timeStep_ms = 10;
+
+        /// <summary>src/gamedefines.cpp</summary>
+        public static e_FunctionType StringToFunctionType(string fun)
+        {
+            switch (fun)
+            {
+                case "movement": return e_FunctionType.e_FunctionType_Movement;
+                case "ballcontrol": return e_FunctionType.e_FunctionType_BallControl;
+                case "trap": return e_FunctionType.e_FunctionType_Trap;
+                case "shortpass": return e_FunctionType.e_FunctionType_ShortPass;
+                case "longpass": return e_FunctionType.e_FunctionType_LongPass;
+                case "highpass": return e_FunctionType.e_FunctionType_HighPass;
+                case "shot": return e_FunctionType.e_FunctionType_Shot;
+                case "deflect": return e_FunctionType.e_FunctionType_Deflect;
+                case "catch": return e_FunctionType.e_FunctionType_Catch;
+                case "interfere": return e_FunctionType.e_FunctionType_Interfere;
+                case "trip": return e_FunctionType.e_FunctionType_Trip;
+                case "sliding": return e_FunctionType.e_FunctionType_Sliding;
+                case "special": return e_FunctionType.e_FunctionType_Special;
+                default: return e_FunctionType.e_FunctionType_None;
+            }
+        }
     }
 
     public enum e_Side

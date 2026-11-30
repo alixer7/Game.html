@@ -72,7 +72,7 @@ namespace GameplayFootball
             return ((Geometry)fullbodyNode.GetObject("fullbody")).GetGeometryData();
         }
 
-        static void ApplyUtilityAnim(IGameFileSystem fileSystem, string file, Dictionary<string, Node> nodeMap)
+        public static void ApplyUtilityAnim(IGameFileSystem fileSystem, string file, Dictionary<string, Node> nodeMap)
         {
             Animation anim = new Animation();
             anim.Load(file, fileSystem.ReadAllText(file));
