@@ -33,9 +33,16 @@ namespace blunted {
     }
   }
 
+  // same as the original ObjectFactory::CopyObject for the object types the game's .object files use
   boost::intrusive_ptr<Object> ObjectFactory::CopyObject(boost::intrusive_ptr<Object> source, std::string postfix) {
-    Log(e_FatalError, "ObjectFactory", "CopyObject", "not needed by the harness");
-    return boost::intrusive_ptr<Object>();
+    boost::intrusive_ptr<Object> bla;
+    switch (source->GetObjectType()) {
+      case e_ObjectType_Geometry: bla = new Geometry(*static_cast<Geometry*>(source.get()), postfix); break;
+      case e_ObjectType_Light: bla = new Light(*static_cast<Light*>(source.get())); break;
+      case e_ObjectType_Joint: bla = new Joint(*static_cast<Joint*>(source.get())); break;
+      default: Log(e_FatalError, "ObjectFactory", "CopyObject", "Object type not supported by the harness"); break;
+    }
+    return bla;
   }
 
   // ---- verbatim from blunted2/src/base/utils.cpp (extracted by build.sh)

@@ -187,6 +187,24 @@ while IFS= read -r f; do ENG_SRCS+=("$f"); done < <(cd "$ENG" && find . -name '*
    -o "$OUT/scene_ref" -lboost_filesystem -lboost_thread -lpthread)
 (cd "$FIXTURE_DATA" && "$OUT/scene_ref") | gzip -9n > "$GOLDEN/scene.txt.gz"
 
+# ---- skinned fullbody model: PrepareFullbodyModel/UpdateFullbodyModel verbatim from humanoidbase.cpp
+H="$G/onthepitch/player/humanoid/humanoidbase.hpp"
+{
+  for st in "struct Joint {" "struct WeightedBone {" "struct WeightedVertex {" "struct FloatArray {" "struct AnimApplyBuffer {"; do
+    awk -v sig="$st" 'index($0, sig) == 1 { p = 1 } p { print } p && /^};/ { exit }' "$H"
+  done
+} > "$ENG/humanoidbase_structs.inc"
+{
+  extract "$G/onthepitch/player/humanoid/humanoidbase.cpp" "void HumanoidBase::PrepareFullbodyModel(std::map<Vector3, Vector3> &colorCoords) {"
+  extract "$G/onthepitch/player/humanoid/humanoidbase.cpp" "void HumanoidBase::UpdateFullbodyModel(bool updateSrc) {"
+} > "$ENG/humanoidbase_fullbody.inc"
+ENG_LIB_SRCS=()
+for f in "${ENG_SRCS[@]}"; do ENG_LIB_SRCS+=("$f"); done
+(cd "$ENG" && "$CXX" -std=c++11 -O2 -ffp-contract=off -w -I . -include "$HERE/stubs/libc_semantics.hpp" \
+   "${ENG_LIB_SRCS[@]}" "$HERE/stubs/log_stub.cpp" "$HERE/harness_support.cpp" "$HERE/fullbody_ref.cpp" \
+   -o "$OUT/fullbody_ref" -lboost_filesystem -lboost_thread -lpthread)
+(cd "$FIXTURE_DATA" && "$OUT/fullbody_ref") | gzip -9n > "$GOLDEN/fullbody.txt.gz"
+
 echo "golden data written:"
 wc -l "$GOLDEN"/*.txt
 ls -l "$GOLDEN"/*.gz

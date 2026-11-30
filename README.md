@@ -16,6 +16,8 @@ C++) to **Unity 6 / C#**. The goal is identical gameplay: same assets, same logi
 | `UnityProject/Assets/GameplayFootball/Tests` | Tests, runnable in Unity's Test Runner **and** with `dotnet test` |
 | `tools/reference` | Builds the **original C++** code and generates golden data |
 | `tests/Core.Tests` | `dotnet test` project that compiles Core and compares it with the golden data |
+| `tests/UnityCompileCheck` | type-checks Runtime + Editor code against Unity's API reference assemblies (no Unity needed) |
+| `UnityProject/GameData/` | the ORIGINAL game data (created by the importer; outside `Assets` on purpose) |
 
 ## Verify the port
 
@@ -25,14 +27,26 @@ tools/reference/build.sh
 
 # 2. run the C# port against it
 cd tests/Core.Tests && dotnet test
+
+# 3. type-check the Unity layer (Runtime + Editor) without Unity
+cd tests/UnityCompileCheck && dotnet build
 ```
 
-## Try it in Unity (phase-1 sandbox)
+## Try it in Unity
 
 1. Open `UnityProject/` in Unity 6000.0 LTS.
-2. When asked, enable the new **Input System** (Project Settings → Player → Active Input Handling → *Input System Package* or *Both*).
-3. Create an empty scene, add an empty GameObject, attach `BallSandbox`, then press Play.
-   Keys: Space / 1 / 2 / 3 / 4 shoot, R resets.
+2. Menu **Gameplay Football → Import Game Data...**, then select the game's data folder (the folder that
+   *contains* `media/`, e.g. from `League-Soccer-Android-Source.zip`). Files are copied unchanged:
+   textures become Unity textures, everything else goes to `UnityProject/GameData/`.
+3. Create an empty scene, add an empty GameObject, then attach one of:
+   * `AnimationSandbox` plays any of the 1452 animations on the skinned player at 100 Hz. For kicks, passes and
+     traps, the ball waits at the animation's touch position and leaves exactly at its touch frame
+     (use 1/4x or 1/20x speed to watch it).
+   * `BallSandbox` runs the ported ball physics (shots, curl, post, crossbar).
+4. Press Play. Everything is driven by on-screen buttons (mouse or touch).
+
+Player builds (Android etc.) get the data through `Resources/GameDataPack.bytes`, generated automatically
+before every build.
 
 ## Licences
 

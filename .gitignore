@@ -25,3 +25,7 @@ tests/**/TestResults/
 # C++ reference harness (upstream sources are fetched, not committed)
 tools/reference/.upstream/
 tools/reference/build/
+
+# generated before every Unity build from UnityProject/GameData (Editor/GameDataPack.cs)
+UnityProject/Assets/GameplayFootball/Resources/GameDataPack.bytes
+UnityProject/Assets/GameplayFootball/Resources/GameDataPack.bytes.meta

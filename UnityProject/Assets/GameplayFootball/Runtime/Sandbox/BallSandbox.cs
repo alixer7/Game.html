@@ -2,15 +2,13 @@
 // Unity so the behaviour can be checked visually. Add this component to an empty GameObject in an
 // empty scene and press Play.
 //
-//   Space  : low driven shot towards the right goal      1 : curler      2 : lob with backspin
-//   3      : shot at the post                            4 : crossbar    R : reset
+// On-screen buttons (mouse or touch): driven shot, curler, lob with backspin, post, crossbar, reset.
 //
 // Rendering interpolates between the last two simulation steps (the original renders 20 ms in the
 // past through TemporalSmoother; this is purely visual and never feeds back into the simulation).
 
 using GameplayFootball.Utils;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using BVector3 = GameplayFootball.Blunted.Vector3;
 using BQuaternion = GameplayFootball.Blunted.Quaternion;
 
@@ -32,7 +30,6 @@ namespace GameplayFootball.Runtime.Sandbox
         Transform ballView;
         BVector3 prevPos, curPos;
         BQuaternion prevRot = BQuaternion.Identity, curRot = BQuaternion.Identity;
-        AudioSource touchAudio;
 
         void Awake()
         {
@@ -68,17 +65,6 @@ namespace GameplayFootball.Runtime.Sandbox
 
         void Update()
         {
-            Keyboard kb = Keyboard.current;
-            if (kb != null)
-            {
-                if (kb.rKey.wasPressedThisFrame) ResetBall();
-                if (kb.spaceKey.wasPressedThisFrame) Kick(new BVector3(28, 0.5f, 1.2f), new BVector3(0, 0, 0), 0.9f);
-                if (kb.digit1Key.wasPressedThisFrame) Kick(new BVector3(24, -6, 4), new BVector3(5, 3, 60), 0.9f);
-                if (kb.digit2Key.wasPressedThisFrame) Kick(new BVector3(14, 0, 11), new BVector3(-40, 0, 0), 0.9f);
-                if (kb.digit3Key.wasPressedThisFrame) { ball.SetPosition(new BVector3(45, 3.6f, 0.4f)); Kick(new BVector3(28, 0.2f, 1), 0, 1); }
-                if (kb.digit4Key.wasPressedThisFrame) { ball.SetPosition(new BVector3(46, 0.5f, 2.4f)); Kick(new BVector3(30, 0, 2.4f), new BVector3(0, 10, 0), 1); }
-            }
-
             int steps = clock.Advance(Time.deltaTime);
             for (int i = 0; i < steps; i++)
             {
@@ -95,6 +81,20 @@ namespace GameplayFootball.Runtime.Sandbox
             float a = clock.Alpha;
             ballView.position = Vector3.Lerp(prevPos.ToUnity(), curPos.ToUnity(), a);
             ballView.rotation = Quaternion.Slerp(prevRot.ToUnity(), curRot.ToUnity(), a);
+        }
+
+        void OnGUI()
+        {
+            float scale = Mathf.Max(1.0f, Screen.dpi / 160.0f);
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
+            GUILayout.BeginArea(new Rect(10, 10, 220, 400));
+            if (GUILayout.Button("Driven shot")) Kick(new BVector3(28, 0.5f, 1.2f), new BVector3(0, 0, 0), 0.9f);
+            if (GUILayout.Button("Curler")) Kick(new BVector3(24, -6, 4), new BVector3(5, 3, 60), 0.9f);
+            if (GUILayout.Button("Lob with backspin")) Kick(new BVector3(14, 0, 11), new BVector3(-40, 0, 0), 0.9f);
+            if (GUILayout.Button("Shot at the post")) { ball.SetPosition(new BVector3(45, 3.6f, 0.4f)); Kick(new BVector3(28, 0.2f, 1), 0, 1); }
+            if (GUILayout.Button("Crossbar")) { ball.SetPosition(new BVector3(46, 0.5f, 2.4f)); Kick(new BVector3(30, 0, 2.4f), new BVector3(0, 10, 0), 1); }
+            if (GUILayout.Button("Reset")) ResetBall();
+            GUILayout.EndArea();
         }
 
         void BuildPitchMarkers()

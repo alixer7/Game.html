@@ -51,7 +51,10 @@ namespace GameplayFootball.Blunted
         /// <summary>Base Object::RecursiveUpdateSpatialData is empty; subclasses override.</summary>
         public override void RecursiveUpdateSpatialData(e_SpatialDataType spatialDataType) { }
 
-        /// <summary>ObjectFactory::CopyObject</summary>
+        /// <summary>
+        /// ObjectFactory::CopyObject: the copy keeps the object's NAME (only node names get the postfix);
+        /// the postfix only names copied resources (Geometry deep-copies its GeometryData).
+        /// </summary>
         public abstract SceneObject Copy(string postfix);
     }
 
@@ -96,6 +99,26 @@ namespace GameplayFootball.Blunted
             aabb.Reset();
             aabbDirty = false;
             isDynamic = false;
+        }
+
+        /// <summary>C++ GeometryData copy constructor (deep copy of the vertex arrays).</summary>
+        public GeometryData Clone(string identString)
+        {
+            var copy = new GeometryData { IdentString = identString, isDynamic = isDynamic };
+            for (int i = 0; i < triangleMeshes.Count; i++)
+            {
+                MaterializedTriangleMesh m = triangleMeshes[i];
+                copy.triangleMeshes.Add(new MaterializedTriangleMesh
+                {
+                    material = m.material,
+                    vertices = (float[])m.vertices.Clone(),
+                    verticesDataSize = m.verticesDataSize,
+                    indices = (int[])m.indices.Clone()
+                });
+            }
+            copy.aabb = GetAABB();
+            copy.aabbDirty = false;
+            return copy;
         }
 
         public void SetDynamic(bool dynamic) { isDynamic = dynamic; }
@@ -178,17 +201,19 @@ namespace GameplayFootball.Blunted
 
         public Geometry(string name) : base(name, e_ObjectType.e_ObjectType_Geometry) { }
 
-        Geometry(Geometry src) : base(src)
+        /// <summary>C++ Geometry(const Geometry &amp;src, postfix): the geometry data is copied (ResourceManager::FetchCopy).</summary>
+        Geometry(Geometry src, string postfix) : base(src)
         {
-            geometryData = src.geometryData;
+            if (src.geometryData != null)
+            {
+                geometryData = src.geometryData.Clone(src.geometryData.IdentString + postfix);
+            }
             InvalidateBoundingVolume();
         }
 
         public override SceneObject Copy(string postfix)
         {
-            var copy = new Geometry(this);
-            copy.SetName(GetName() + postfix);
-            return copy;
+            return new Geometry(this, postfix);
         }
 
         public override void Exit()

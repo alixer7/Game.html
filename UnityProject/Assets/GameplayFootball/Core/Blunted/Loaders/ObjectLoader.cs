@@ -36,9 +36,7 @@ namespace GameplayFootball.Blunted
 
         public override SceneObject Copy(string postfix)
         {
-            var copy = new LightObject(this);
-            copy.SetName(GetName() + postfix);
-            return copy;
+            return new LightObject(this);
         }
 
         public override void RecursiveUpdateSpatialData(e_SpatialDataType spatialDataType)

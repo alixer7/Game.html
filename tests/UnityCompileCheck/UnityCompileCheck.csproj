@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    COMPILE CHECK ONLY (nothing runs): type-checks the Unity-facing code (Runtime + Editor) against Unity's
+    API reference assemblies from NuGet (UnityEngine.Modules, 2021.3 API surface - a subset of Unity 6 for
+    everything used here), so the Unity layer can be verified without a Unity installation.
+    The real build happens inside Unity.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>$(NoWarn);CS0649;CS0414</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../UnityProject/Assets/GameplayFootball/Core/**/*.cs" LinkBase="Core" />
+    <Compile Include="../../UnityProject/Assets/GameplayFootball/Runtime/**/*.cs" LinkBase="Runtime" />
+    <Compile Include="../../UnityProject/Assets/GameplayFootball/Editor/**/*.cs" LinkBase="Editor" />
+    <Compile Include="UnityEditorApiStubs.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="UnityEngine.Modules" Version="2021.3.33" />
+  </ItemGroup>
+
+</Project>
