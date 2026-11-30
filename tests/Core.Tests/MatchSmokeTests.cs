@@ -46,7 +46,8 @@ namespace GameplayFootball.Tests
         }
 
         /// <summary>Globals as the original sets them up before a match (database, configuration, data).</summary>
-        public static Match CreateMatch(int team1, int team2, uint seed, Properties config = null)
+        public static Match CreateMatch(int team1, int team2, uint seed, Properties config = null,
+                                        List<IHIDevice> controllers = null, List<SideSelection> controllerSetup = null)
         {
             IGameFileSystem fs = FileSystem();
             GameGlobals.SetFileSystem(fs);
@@ -59,7 +60,7 @@ namespace GameplayFootball.Tests
 
             MatchAssets assets = Assets();
             var matchData = new MatchData(team1, team2);
-            var match = new Match(matchData, new List<IHIDevice>(), assets, null);
+            var match = new Match(matchData, controllers ?? new List<IHIDevice>(), assets, controllerSetup);
             // the original's menu shows the replay and then unpauses; headless: continue right away
             match.OnExtendedReplayMoment += m => m.Pause(false);
             return match;

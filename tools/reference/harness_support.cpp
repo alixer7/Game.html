@@ -1,6 +1,7 @@
 // Implementations behind the engine stubs (tools/reference/engine_stubs) plus game functions that are
 // extracted VERBATIM from the original sources by build.sh (see the #include lines at the bottom).
 
+#define HARNESS_SUPPORT_TU
 #include "defines.hpp"
 #include "base/log.hpp"
 #include "base/utils.hpp"
@@ -11,6 +12,9 @@
 #include "scene/objects/light.hpp"
 #include "scene/objects/joint.hpp"
 #include "scene/objectfactory.hpp"
+#ifdef HARNESS_HAS_SOUND
+#include "scene/objects/sound.hpp"
+#endif
 #include "loaders/aseloader.hpp"
 #include "gamedefines.hpp"
 #include "main.hpp"
@@ -20,6 +24,7 @@
 namespace blunted {
 
   void HarnessLoader<GeometryData>::Load(const std::string &filename, boost::intrusive_ptr< Resource<GeometryData> > resource) {
+    if (!boost::filesystem::exists(filename)) return; // assets the fixtures do not have (e.g. referee cards) stay empty
     ASELoader loader;
     loader.Load(filename, resource);
   }
@@ -29,6 +34,9 @@ namespace blunted {
       case e_ObjectType_Geometry: return boost::intrusive_ptr<Object>(new Geometry(name, objectType));
       case e_ObjectType_Light: return boost::intrusive_ptr<Object>(new Light(name));
       case e_ObjectType_Joint: return boost::intrusive_ptr<Object>(new Joint(name));
+#ifdef HARNESS_HAS_SOUND
+      case e_ObjectType_Sound: return boost::intrusive_ptr<Object>(new Sound(name));
+#endif
       default: Log(e_FatalError, "ObjectFactory", "CreateObject", "unsupported object type in harness"); return boost::intrusive_ptr<Object>();
     }
   }

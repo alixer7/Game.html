@@ -1,0 +1,3 @@
+#ifndef _HPP_TYPES_MESSAGEQUEUE
+#define _HPP_TYPES_MESSAGEQUEUE
+#endif

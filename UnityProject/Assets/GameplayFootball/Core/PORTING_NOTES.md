@@ -70,6 +70,13 @@ even though the pitch is only used by audio).
 | `Humanoid.Process` (interfere) | `SetRotation(x, y, 0.3f * ...)` passes the bias as the z rotation (bias stays 1) | Changes the ball spin. |
 | `Humanoid.Process` (shot) | the AI-refined shot direction is computed but `GetShotVector` reads `touchInfo.desiredDirection` | Faithfulness. |
 | `HumanoidBase.AddTripCommandToQueue` / `GetBasicMovementCommand` | ignore their direction argument (use member / current direction) | Faithfulness. |
+| `Match.CheckBallCollisions` | the body-part list is declared outside the player loop and never cleared: a player near the ball is also tested against earlier players' body parts | Changes deflections. |
+| `TeamAIController.Process` | the "slacking teammate" offside line is computed for the team itself (`abs(team->GetID())`); the opponent check adds `movement * 0.15` but stores `movement * 0.1` | Changes the defensive line. |
+| `DefaultMidfieldStrategy` / `DefaultOffenseStrategy` | `attackBias` is clamped to 0.7 / 0.6 but runs need `> 0.9` / `> 0.7`: `makeRun` is never true | Faithfulness. |
+| `TeamAIController.CalculateDynamicRoles` | the goalie-removal loop never advances: hangs unless the goalie is the first active player. The port removes nothing instead of hanging | Only differs where the original freezes. |
+| `ValueHistory.GetAverage` (possession side) | on an empty list the original dereferences the list sentinel (undefined; reads the size field = 0) | The port returns 0, what both libstdc++ and libc++ produce. |
+| `Referee.TripNotice` | severity divides by the touch frame (0 gives NaN/inf, which clamps through) | Faithfulness. |
+| `ElizaController.Reset` | does not call `PlayerController::Reset` | Faithfulness. |
 
 ## 6. Allocation
 
@@ -96,6 +103,8 @@ histories). Iteration order and capacity semantics stay identical.
 | Unity GPU skinning setup vs original CPU skinning (posed player) | `SkinningEquivalenceTests` | < 1 µm |
 | `HumanoidBase` + `Humanoid` + `humanoid_utils` + `MentalImage` (ball part): 7 scenarios - run, dribble, trap, short pass, high pass, shot, goalkeeper deflect + retain - 2650 steps, built with **clang++** | `HumanoidGoldenTests` | **bit-exact** every step: anim id/frame/touch frame/type, position, angle, movement, body direction, ball position/momentum, smuggles, retainer, last touch, hash of the whole skeleton pose after `Put()`, RNG state |
 | Unity humanoid sandbox world (not original code) | `SandboxWorldSmokeTests` (dotnet only) | 2400 steps without errors, touches + shot happen |
+| **Full match** (phases 4-5): Match, Team, TeamAIController, Referee, Officials, Player/PlayerBase/PlayerOfficial, Eliza/Human/Referee controllers + strategies, AIfunctions, MentalImage, HumanGamer, data classes + database (original SQLite 3.7.3), libhungarian, plus all of the above. 3 matches × 18000 steps: AI vs AI (4-4-2 vs 4-3-3) and twice a scripted human gamepad vs AI; goals + replay pause, corners, free kicks after fouls, throw-ins, goal kicks, kick-offs | `MatchGoldenTests` (dotnet only) | **bit-exact** every step: times, phase, play/set piece, possession player, referee buffer, ball, team possession amounts, camera, hash over every active player and official (anim, frame, function, position, movement, directions, time to ball, possession, marking, dynamic role); RNG state at the end. A 0.2 % change of one tactics constant fails at step 239 |
+| Match with the real classes (not a comparison) | `MatchSmokeTests` (dotnet only) | 12000 steps; Release ≈ 660 steps/s, identical results in Debug and Release |
 
 ## 8. Data loading notes
 
@@ -135,3 +144,24 @@ histories). Iteration order and capacity semantics stay identical.
   the release path (e.g. "no applicable anim" -> `ResetPosition` instead of `exit(1)`).
 * **Not ported (debug only):** debug pilons, `printf`/`Verbose()` output, the commented-out / `#if 0` code.
   `Humanoid.AdaptLegToTouchPos` is ported although the original disables it (`adaptLegToTouchPos = false`).
+
+## 10. Match notes (phases 4-5)
+
+* **Database.** `SqliteFile` reads the original `database.sqlite` (table b-trees, overflow pages, records) without
+  native code; `Database.Query` interprets the SELECTs the game issues and returns text like `sqlite3_get_table`.
+* **Random numbers.** The presentation code of the original shares the gameplay generator: `SetRandomSunParams`
+  (7 draws at match start), `RandomizeAdboards` (one per adboard mesh), `GeneratePitch` (one draw: the mowing stripe
+  width), the camera shudder in `UpdateIngameCamera`
+  (2 per step, also while paused), `Ball::TriggerBallTouchSound` (only when the gain is audible, so the audio
+  volume setting changes the sequence), `Player::SendOff`. All are kept, in the original order. Adboard files are
+  sorted (the original uses file-system order). Adboard meshes are found by texture **file name** (`ad_placeholder*`):
+  the original's resource manager names resources with `get_file_name`, not the full path.
+* **Pause.** The match pauses itself 6 s after a goal (`OnExtendedReplayMoment`); the original's menu shows the
+  replay and unpauses. Paused steps still draw camera random numbers, so the length of the pause is part of the
+  result (the golden tests unpause right away, on both sides).
+* **Input order.** `GameTask::ProcessPhase`: every HID device's `Process()` runs before `Match::Process()`.
+* **Sorting.** `std::sort` of the tactical opponent list (danger factor) is a stable sort here; this can only
+  differ for exactly equal danger factors.
+* **Presentation outside Core.** Scene nodes, stadium, pitch texture, goal netting, GUI, sounds, replays and the
+  referee's card geometry live in the Runtime layer, which reads the match state (camera, sun, excitement,
+  messages, sound events, phase/replay signals).

@@ -92,6 +92,16 @@ namespace GameplayFootball.Blunted
             return FormatFixed6(vec.x) + ", " + FormatFixed6(vec.y) + ", " + FormatFixed6(vec.z);
         }
 
+        /// <summary>base/utils.cpp get_file_name (resources are identified by this name; note that the second step
+        /// uses the index found in the unchopped string, as in the original).</summary>
+        public static string get_file_name(string filename)
+        {
+            string chompedFilename = filename.Substring(filename.LastIndexOf('\\') + 1);
+            int slash = filename.LastIndexOf('/');
+            chompedFilename = chompedFilename.Substring(Math.Min(slash + 1, chompedFilename.Length));
+            return chompedFilename;
+        }
+
         public static Vector3 GetVectorFromString(string vecString)
         {
             if (vecString == "")
