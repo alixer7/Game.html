@@ -57,7 +57,7 @@ LAST_NAMES = ["Abbing", "Brouwer", "Castro", "Dekker", "Eriksen", "Faber", "Gome
               "Kovac", "Lindqvist", "Mertens", "Nunes", "Okafor", "Petrov", "Quist", "Rossi", "Silva", "Tahiri",
               "Ueda", "Vermeer", "Weber", "Yilmaz", "Zanetti"]
 HAIRSTYLES = ["bald", "short01", "short02", "medium01", "medium02", "long01", "long02"]
-HAIRCOLORS = ["black", "darkblonde", "blonde", "darkred"]
+HAIRCOLORS = ["black", "darkblonde", "blonde", "brown"]  # media/objects/players/textures/hair
 
 # stat emphasis per role (added to a common base)
 ROLE_FOCUS = {

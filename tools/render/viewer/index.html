@@ -1,0 +1,147 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Match frame</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+  canvas { display: block; }
+  #hud { position: absolute; left: 24px; top: 20px; font: 600 22px/1 "DejaVu Sans", Arial, sans-serif; color: #fff;
+         display: flex; align-items: stretch; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+  #hud div { padding: 8px 12px; background: rgba(10, 14, 22, .82); }
+  #hud .team { display: flex; align-items: center; gap: 8px; }
+  #hud .chip { width: 6px; align-self: stretch; }
+  #hud .score { background: rgba(255,255,255,.92); color: #111; min-width: 52px; text-align: center; }
+  #hud .time { background: rgba(30, 36, 48, .9); font-variant-numeric: tabular-nums; }
+  #msg { position: absolute; left: 0; right: 0; top: 64px; text-align: center; font: 600 24px "DejaVu Sans", Arial, sans-serif;
+         color: #fff; text-shadow: 0 2px 4px #000; }
+  #tag { position: absolute; right: 18px; bottom: 14px; font: 13px "DejaVu Sans", Arial, sans-serif; color: rgba(255,255,255,.75);
+         text-shadow: 0 1px 2px #000; }
+</style>
+</head>
+<body>
+<div id="hud"></div>
+<div id="msg"></div>
+<div id="tag"></div>
+<script type="module">
+import * as THREE from './three.module.min.js';
+
+const params = new URLSearchParams(location.search);
+const frameName = params.get('frame');
+const base = '../frames/';
+
+async function loadPair(name) {
+  const [json, bin] = await Promise.all([
+    fetch(base + name + '.json').then(r => r.json()),
+    fetch(base + name + '.bin').then(r => r.arrayBuffer()),
+  ]);
+  return { json, bin };
+}
+
+const loader = new THREE.TextureLoader();
+const texCache = new Map();
+let pending = 0;
+function texture(name) {
+  if (!name) return null;
+  const key = name.replace(/\.[^.]*$/, '');
+  if (texCache.has(key)) return texCache.get(key);
+  pending++;
+  const t = loader.load('../tex/' + key + '.png', () => { pending--; }, undefined, () => { pending--; });
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  texCache.set(key, t);
+  return t;
+}
+
+function buildMesh(m, bin, castShadow, receiveShadow) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(bin, m.pos[0], m.pos[1]), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(bin, m.nrm[0], m.nrm[1]), 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(bin, m.uv[0], m.uv[1]), 2));
+  g.setIndex(new THREE.BufferAttribute(new Uint32Array(bin, m.idx[0], m.idx[1]), 1));
+  const map = texture(m.tex);
+  const mat = new THREE.MeshPhongMaterial({
+    map, color: map ? 0xffffff : 0xcccccc, side: params.get('side') === 'double' ? THREE.DoubleSide : THREE.FrontSide, alphaTest: 0.35, // the original culls back faces
+    shininess: 4 + m.shininess * 60, specular: new THREE.Color(m.specular * 0.35, m.specular * 0.35, m.specular * 0.35),
+  });
+  if (m.selfIllum && (m.selfIllum[0] + m.selfIllum[1] + m.selfIllum[2]) > 0) {
+    mat.emissive = new THREE.Color(m.selfIllum[0], m.selfIllum[1], m.selfIllum[2]);
+    mat.emissiveMap = map;
+  }
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.castShadow = castShadow;
+  mesh.receiveShadow = receiveShadow;
+  return mesh;
+}
+
+const W = window.innerWidth, H = window.innerHeight;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setSize(W, H);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b1220);
+THREE.Object3D.DEFAULT_UP.set(0, 0, 1); // the game is z-up
+
+const [stat, frame] = await Promise.all([loadPair('static'), loadPair(frameName)]);
+const f = frame.json;
+
+for (const m of stat.json.meshes) scene.add(buildMesh(m, stat.bin, false, true));
+
+// players, officials, ball
+for (const b of f.bodies) for (const m of b.meshes) scene.add(buildMesh(m, frame.bin, true, true));
+const ball = new THREE.Group();
+for (const m of f.ball.meshes) ball.add(buildMesh(m, frame.bin, true, false));
+ball.position.set(...f.ball.position);
+ball.quaternion.set(...f.ball.rotation);
+scene.add(ball);
+
+// light: the match's random sun (Match::SetRandomSunParams), plus ambient like the original lighting shader
+const sunPos = new THREE.Vector3(...f.sun.position).normalize();
+const sunColor = new THREE.Color(...f.sun.color.map(c => Math.min(c / 1.4, 1.0)));
+const sun = new THREE.DirectionalLight(sunColor, 2.2);
+sun.position.copy(sunPos.clone().multiplyScalar(120));
+sun.target.position.set(0, 0, 0);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+sun.shadow.camera.left = -75; sun.shadow.camera.right = 75; sun.shadow.camera.top = 50; sun.shadow.camera.bottom = -50;
+sun.shadow.camera.near = 10; sun.shadow.camera.far = 300;
+sun.shadow.bias = -0.0004;
+scene.add(sun, sun.target);
+scene.add(new THREE.HemisphereLight(0xcfd8e8, 0x3a4a2a, 1.1));
+
+// camera: Match::GetCamera (node position, node orientation * camera orientation, vertical fov in degrees)
+const cam = new THREE.PerspectiveCamera(f.camera.fov, W / H, Math.max(0.5, f.camera.near * 0.5), Math.max(f.camera.far, 260));
+cam.up.set(0, 1, 0);
+cam.position.set(...f.camera.position);
+cam.quaternion.set(...f.camera.rotation);
+cam.updateMatrixWorld();
+
+// HUD (the original's scoreboard: team short names, score, clock)
+const css = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+document.getElementById('hud').innerHTML =
+  `<div class="team"><span class="chip" style="background:${css(f.hud.color0)}"></span>${f.hud.team0}</div>` +
+  `<div class="score">${f.hud.score0} - ${f.hud.score1}</div>` +
+  `<div class="team">${f.hud.team1}<span class="chip" style="background:${css(f.hud.color1)}"></span></div>` +
+  `<div class="time">${f.hud.time}</div>`;
+document.getElementById('msg').textContent = f.hud.message || '';
+document.getElementById('tag').textContent = 'C# port, original camera - step ' + f.step + ' (three.js preview, not the Unity renderer)';
+
+function waitTextures() {
+  return new Promise(resolve => {
+    const check = () => (pending <= 0 ? resolve() : setTimeout(check, 50));
+    check();
+  });
+}
+await waitTextures();
+renderer.render(scene, cam);
+window.__ready = true;
+</script>
+</body>
+</html>

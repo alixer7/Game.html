@@ -29,3 +29,9 @@ tools/reference/build/
 # generated before every Unity build from UnityProject/GameData (Editor/GameDataPack.cs)
 UnityProject/Assets/GameplayFootball/Resources/GameDataPack.bytes
 UnityProject/Assets/GameplayFootball/Resources/GameDataPack.bytes.meta
+
+# screenshot renderer (tools/render): generated data, frames and the fetched three.js build
+tools/render/build/
+tools/render/viewer/three.module.min.js
+tools/render/RenderExport/bin/
+tools/render/RenderExport/obj/

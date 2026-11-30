@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Screenshot exporter (tools/render/render.sh): runs the ported Core (the real match) and writes frames
+    (camera, stadium, skinned players, ball, procedural pitch) for the three.js viewer. Not part of the game.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Optimize>true</Optimize>
+    <NoWarn>$(NoWarn);CS0067</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../../UnityProject/Assets/GameplayFootball/Core/**/*.cs" LinkBase="Core" />
+    <Compile Include="../../../tests/Core.Tests/ScriptedHIDevice.cs" LinkBase="Tests" />
+  </ItemGroup>
+
+</Project>
