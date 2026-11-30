@@ -64,7 +64,6 @@ even though the pitch is only used by audio).
 | Where | Bug | Why it is kept |
 |---|---|---|
 | `Quaternion operator !=` | compares `fac.x` with `y` in the 2nd term | Faithfulness. Any later fix goes behind a flag. |
-| `Vector3.Rotate(q)` | rotates by the inverse of `q` (cross product order) | Game code depends on it. |
 | `Ball` net code | `woodworkTensionBiasInv` uses momentum.x instead of position.x | Changes the net feel. |
 | `Quaternion.GetInverse` | divides by the norm, not the norm² | Same results for unit quaternions. |
 

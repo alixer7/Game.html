@@ -280,8 +280,8 @@ namespace GameplayFootball.Blunted
         }
 
         /// <summary>
-        /// FAITHFUL: this computes (v x q.xyz) instead of (q.xyz x v), so it rotates by the
-        /// INVERSE of quat compared to Quaternion * Vector3. Kept as-is; game code relies on it.
+        /// Rotates by quat (standard q * v * q^-1, same result as Quaternion * Vector3 up to float rounding:
+        /// the operations are ordered differently, which is kept for bit-exactness).
         /// </summary>
         public void Rotate(Quaternion quat)
         {

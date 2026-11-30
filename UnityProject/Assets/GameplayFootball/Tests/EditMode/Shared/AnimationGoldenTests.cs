@@ -34,7 +34,7 @@ namespace GameplayFootball.Tests
         [Test]
         public void AnimationLoaderMatchesOriginalCpp()
         {
-            string root = GoldenData.FixtureDirectory("animations");
+            string root = GoldenData.FixtureDirectory("data") + "/media/animations";
             var tracker = new DeviationTracker();
             var loaded = new Dictionary<string, Loaded>();
             int anims = 0, touches = 0, keys = 0, vars = 0;

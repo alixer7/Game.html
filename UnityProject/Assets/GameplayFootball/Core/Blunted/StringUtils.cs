@@ -109,6 +109,20 @@ namespace GameplayFootball.Blunted
             return vector;
         }
 
+        public static Quaternion GetQuaternionFromString(string quatString)
+        {
+            List<string> tokenizedString = tokenize(quatString, ",");
+            System.Diagnostics.Debug.Assert(tokenizedString.Count == 4);
+            float angle = (float)(atof(tokenizedString[0]) / 360.0 * 2.0 * BluntMath.pi); // degrees in the file
+            Vector3 vector;
+            vector.x = (float)atof(tokenizedString[1]);
+            vector.y = (float)atof(tokenizedString[2]);
+            vector.z = (float)atof(tokenizedString[3]);
+            Quaternion quaternion = Quaternion.Identity;
+            quaternion.SetAngleAxis(angle, vector);
+            return quaternion;
+        }
+
         // ------------------------------------------------------------------ C runtime
 
         static bool IsCSpace(char c)

@@ -10,6 +10,7 @@
 //   extension,football,<frame>,<x>,<y>,<z>,...     ball touch frames + ball position (see FootballAnimationExtension)
 //   <tag>value</tag>...                            variables (type, balldirection, steps, ...)
 
+using System;
 using System.Collections.Generic;
 using GameplayFootball.Utils;
 using static GameplayFootball.Blunted.BluntMath;
@@ -44,6 +45,24 @@ namespace GameplayFootball.Blunted
     {
         e_Foot_Left,
         e_Foot_Right
+    }
+
+    /// <summary>C++ BiasedOffset (a value type: Apply writes the modified entry back into the dictionary, as C++ does through the map iterator).</summary>
+    public struct BiasedOffset
+    {
+        public float bias; // 0 .. 1
+        public Quaternion orientation;
+        public bool isRelative;
+
+        public static BiasedOffset Default => new BiasedOffset { bias = 0.0f, orientation = Quaternion.Identity, isRelative = false };
+    }
+
+    public struct MovementHistoryEntry
+    {
+        public string nodeName;
+        public Vector3 position;
+        public Quaternion orientation;
+        public int timeDiff_ms;
     }
 
     /// <summary>
@@ -395,6 +414,179 @@ namespace GameplayFootball.Blunted
                     kf.orientation = rotX * rotY * rotZ;
                 }
             }
+        }
+
+        /// <summary>
+        /// Applies the pose of <paramref name="frame"/> to the skeleton nodes (C++ Animation::Apply).
+        /// Joint rotations and the root ("player") position are set WITHOUT spatial updates; a single
+        /// RecursiveUpdateSpatialData from the root follows when updateSpatial is true.
+        /// Only the original's active smoothing path (simpleMethod == true) is ported; the other branch is dead code.
+        /// </summary>
+        public void Apply(Dictionary<string, Node> nodeMap, int frame, int timeOffset_ms = 0, bool smooth = true, float smoothFactor = 1.0f,
+                          Vector3 basePos = default(Vector3), float baseRot = 0, Dictionary<string, BiasedOffset> offsets = null,
+                          List<MovementHistoryEntry> movementHistory = null, int timeDiff_ms = 10, bool noPos = false, bool updateSpatial = true)
+        {
+            // simple keyframe-to-keyframe version
+            int animSize = nodeAnimations.Count;
+            for (int i = 0; i < animSize; i++)
+            {
+                NodeAnimation nodeAnimation = nodeAnimations[i];
+
+                float bias = 0.5f;
+                if (timeOffset_ms != -1) bias = clamp(timeOffset_ms / 10.0f, 0.0f, 1.0f);
+                const int smoothFrames = 0; // (original: "if (smooth && 1 == 2)" - disabled)
+
+                GetInterpolatedValues(nodeAnimation.animation, frame - smoothFrames, out Quaternion orientation_pre, out Vector3 position_pre);
+                GetInterpolatedValues(nodeAnimation.animation, frame + 1 + smoothFrames, out Quaternion orientation_post, out Vector3 position_post);
+                orientation_pre.MakeSameNeighborhood(orientation_post);
+                Quaternion orientation = orientation_pre.GetLerped(bias, orientation_post).GetNormalized();
+                Vector3 position = position_pre * (1.0f - bias) + position_post * bias;
+
+                if (!nodeMap.TryGetValue(nodeAnimation.nodeName, out Node node))
+                {
+                    throw new KeyNotFoundException("Animation::Apply: node not found: " + nodeAnimation.nodeName); // C++: assert
+                }
+
+                if (nodeAnimation.nodeName == "player")
+                {
+                    if (noPos)
+                    {
+                        position.x = 0;
+                        position.y = 0;
+                    }
+                    else
+                    {
+                        position.Rotate2D(baseRot);
+                    }
+                }
+
+                if (nodeAnimation.nodeName == "body")
+                {
+                    Quaternion rotZ = Quaternion.Identity;
+                    rotZ.SetAngleAxis(baseRot, new Vector3(0, 0, 1));
+                    orientation = rotZ * orientation;
+                    orientation.Normalize();
+                }
+
+                // offset
+                if (offsets != null && offsets.TryGetValue(nodeAnimation.nodeName, out BiasedOffset offset))
+                {
+                    offset.orientation.MakeSameNeighborhood(orientation);
+                    offsets[nodeAnimation.nodeName] = offset; // (C++ modifies the map entry through the iterator)
+                    if (offset.isRelative)
+                    {
+                        orientation = orientation.GetLerped(offset.bias, offset.orientation * orientation).GetNormalized();
+                    }
+                    else
+                    {
+                        orientation = orientation.GetLerped(offset.bias, offset.orientation).GetNormalized();
+                    }
+                }
+
+                // SMOOTHING
+                if (smooth)
+                {
+                    // keep track of old limb positions/movements so we can extrapolate those and use that for rotation change limit calculations
+                    if (movementHistory == null) throw new System.ArgumentNullException(nameof(movementHistory)); // C++: assert
+                    int entryIndex = -1;
+                    for (int n = 0; n < movementHistory.Count; n++)
+                    {
+                        if (movementHistory[n].nodeName == nodeAnimation.nodeName) entryIndex = n; // (no break: last match, as in C++)
+                    }
+                    if (entryIndex == -1)
+                    { // not in movementhistory yet; add
+                        movementHistory.Add(new MovementHistoryEntry
+                        {
+                            nodeName = nodeAnimation.nodeName,
+                            position = position,
+                            orientation = orientation,
+                            timeDiff_ms = 10
+                        });
+                        entryIndex = movementHistory.Count - 1;
+                    }
+                    MovementHistoryEntry movementHistoryEntry = movementHistory[entryIndex];
+
+                    float beginBias = MathF.Pow(curve(1.0f - NormalizedClamp(frame, 0, 8), 1.0f), 0.5f);
+                    float currentBias = 0.0f + beginBias * smoothFactor * 0.5f;
+
+                    if (nodeAnimation.nodeName != "player")
+                    {
+                        Quaternion previousOrientation = movementHistoryEntry.orientation;
+                        Quaternion currentOrientation = node.GetRotation();
+                        currentOrientation.MakeSameNeighborhood(previousOrientation);
+
+                        if (timeDiff_ms > 0)
+                        {
+                            // simpleMethod == true (the only active path in the original)
+                            orientation = orientation.GetSlerped(currentBias, currentOrientation).GetNormalized();
+
+                            // maximum rotational velocity
+                            float dot = orientation.MakeSameNeighborhood(currentOrientation);
+                            float angle_per_second = 2.0f * MathF.Acos(clamp(dot, -1.0f, 1.0f)) / ((float)timeDiff_ms * 0.001f);
+                            float maxAngle_per_second = 7.5f * pi; //5.5f * pi;
+                            if (nodeAnimation.nodeName == "left_elbow") maxAngle_per_second *= 1.2f;
+                            else if (nodeAnimation.nodeName == "right_elbow") maxAngle_per_second *= 1.2f;
+                            else if (nodeAnimation.nodeName == "left_knee") maxAngle_per_second *= 1.2f;
+                            else if (nodeAnimation.nodeName == "right_knee") maxAngle_per_second *= 1.2f;
+                            else if (nodeAnimation.nodeName == "left_ankle") maxAngle_per_second *= 1.6f;
+                            else if (nodeAnimation.nodeName == "right_ankle") maxAngle_per_second *= 1.6f;
+                            maxAngle_per_second = (0.3f + 0.7f * (1.0f - beginBias)) * maxAngle_per_second;
+                            if (angle_per_second > maxAngle_per_second)
+                            {
+                                float allowFraction = maxAngle_per_second / angle_per_second;
+                                Quaternion desiredRotation = currentOrientation.GetRotationTo(orientation).GetNormalized();
+                                orientation = (desiredRotation.GetRotationMultipliedBy(allowFraction) * currentOrientation).GetNormalized();
+                            }
+                        }
+
+                        movementHistoryEntry.orientation = currentOrientation;
+                        movementHistoryEntry.timeDiff_ms = timeDiff_ms;
+                    }
+                    else
+                    {
+                        Vector3 currentPosition = node.GetPosition();
+                        if (timeDiff_ms > 0 && beginBias > 0.01f)
+                        {
+                            // (the original also computes an unused currentMovement here)
+
+                            // smooth
+                            position.z = position.z * (1.0f - currentBias) + currentPosition.z * currentBias;
+
+                            // old version, use for now, until new version above is finished
+                            float maxMetersPerSec = 2.8f; //1.8f
+                            if (GetVariable("outgoing_special_state") != "") maxMetersPerSec = 6.0f;
+                            float allowedDistance = maxMetersPerSec * ((float)timeDiff_ms * 0.001f);
+                            float newZ = position.z + basePos.z;
+                            float desiredDistance = Math.Abs(newZ - currentPosition.z);
+                            float zBias = 1.0f;
+                            if (desiredDistance > allowedDistance) zBias = allowedDistance / desiredDistance;
+                            newZ = (newZ * zBias + currentPosition.z * (1.0f - zBias)) * beginBias +
+                                   newZ * (1.0f - beginBias); // dual biasses ^_^ works like this: currentPosition influence only effective when beginbias > 0
+
+                            // only height
+                            position = position.Get2D() + new Vector3(0, 0, newZ);
+                        }
+
+                        movementHistoryEntry.position = currentPosition;
+                        movementHistoryEntry.timeDiff_ms = timeDiff_ms;
+                    }
+
+                    movementHistory[entryIndex] = movementHistoryEntry;
+                } // smoothing
+
+                if (nodeAnimation.nodeName != "player")
+                {
+                    Quaternion currentOrientation = node.GetRotation();
+                    orientation.MakeSameNeighborhood(currentOrientation);
+                    node.SetRotation(orientation, false);
+                }
+                else
+                {
+                    node.SetPosition(position + basePos, false);
+                }
+            }
+
+            if (updateSpatial) nodeMap[nodeAnimations[0].nodeName].RecursiveUpdateSpatialData(e_SpatialDataType.e_SpatialDataType_Both);
         }
 
         /// <summary>todo (original): offset does not yet work</summary>
