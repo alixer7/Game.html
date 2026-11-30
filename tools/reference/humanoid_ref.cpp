@@ -6,7 +6,7 @@
 // dummy, a scripted controller per scenario, and deterministic stand-ins for AI_GetPass / AI_GetShotDirection.
 // The C# test (HumanoidGoldenTests + HumanoidTestWorld) implements exactly the same world and compares every step.
 //
-// Step order (Match::Process, then the put cycle once per step - see MIGRATION_PLAN decision D7):
+// Step order (Match::Process, then the put cycle once per step - see MIGRATION_PLAN.md §3.12):
 //   ball->Process(); mental image snapshot; humanoid->Process(); actualTime += 10;
 //   PreparePutBuffers(snapshot); previousPutTime = snapshot; FetchPutBuffers(snapshot); Put();
 //

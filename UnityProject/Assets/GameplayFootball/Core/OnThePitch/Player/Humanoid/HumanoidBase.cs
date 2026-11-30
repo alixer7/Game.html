@@ -12,7 +12,7 @@
 //    humanoid. The skeleton still receives the same base/straight preparation poses.
 //  * The original runs PreparePutBuffers / FetchPutBuffers / Put on the render thread at the display rate, so the
 //    node pose (which ball retaining and collisions read) depended on the frame rate. The port's match calls them
-//    once after every simulation step (see MIGRATION_PLAN.md, decision D7): deterministic, and identical to the
+//    once after every simulation step (see MIGRATION_PLAN.md §3.12): deterministic, and identical to the
 //    original running at an ideal 100 fps.
 //  * Configuration values (gameplay_agilityfactor / gameplay_accelerationfactor) come from HumanoidSettings.
 //  * Debug printf's are left out.

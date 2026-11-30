@@ -22,7 +22,7 @@ C++) to **Unity 6 / C#**. The goal is identical gameplay: same assets, same logi
 ## Verify the port
 
 ```bash
-# 1. (optional) regenerate golden data from the original C++ sources (needs g++ and Boost headers)
+# 1. (optional) regenerate golden data from the original C++ sources (needs g++, clang++ and Boost)
 tools/reference/build.sh
 
 # 2. run the C# port against it
@@ -39,6 +39,10 @@ cd tests/UnityCompileCheck && dotnet build
    *contains* `media/`, e.g. from `League-Soccer-Android-Source.zip`). Files are copied unchanged:
    textures become Unity textures, everything else goes to `UnityProject/GameData/`.
 3. Create an empty scene, add an empty GameObject, then attach one of:
+   * `HumanoidSandbox` - the ported player (animation selection, physics, ball touches) with the ported ball on a
+     pitch with goals. Drag the on-screen joystick (or WASD/arrows, Shift = sprint) to run and dribble; buttons (or
+     Space / E / F) for pass, high pass and shot; "Roll ball in" / "Cross" to receive a ball. "Pause at touch" stops on
+     the exact frame the foot touches the ball, "Step 10 ms" advances one frame.
    * `AnimationSandbox` plays any of the 1452 animations on the skinned player at 100 Hz. For kicks, passes and
      traps, the ball waits at the animation's touch position and leaves exactly at its touch frame
      (use 1/4x or 1/20x speed to watch it).

@@ -19,6 +19,8 @@
   <ItemGroup>
     <Compile Include="../../UnityProject/Assets/GameplayFootball/Core/**/*.cs" LinkBase="Core" />
     <Compile Include="../../UnityProject/Assets/GameplayFootball/Tests/EditMode/Shared/**/*.cs" LinkBase="Shared" />
+    <!-- the engine-free part of the Unity sandboxes (smoke-tested here, no Unity needed) -->
+    <Compile Include="../../UnityProject/Assets/GameplayFootball/Runtime/Sandbox/SandboxWorld.cs" LinkBase="Runtime" />
   </ItemGroup>
 
   <ItemGroup>
