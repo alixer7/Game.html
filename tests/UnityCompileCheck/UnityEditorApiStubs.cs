@@ -103,3 +103,36 @@ namespace UnityEditor.SceneManagement
         public static bool SaveScene(UnityEngine.SceneManagement.Scene scene, string dstScenePath) { return true; }
     }
 }
+
+namespace UnityEditor
+{
+    public enum UIOrientation { Portrait = 0, PortraitUpsideDown = 1, LandscapeRight = 2, LandscapeLeft = 3, AutoRotation = 4 }
+    public enum ScriptingImplementation { Mono2x = 0, IL2CPP = 1, WinRTDotNET = 2 }
+    [Flags] public enum AndroidArchitecture : uint { None = 0, ARMv7 = 1, ARM64 = 2, X86 = 4, X86_64 = 8, All = 0xffffffff }
+
+    public static class PlayerSettings
+    {
+        public static UIOrientation defaultInterfaceOrientation { get; set; }
+        public static bool allowedAutorotateToPortrait { get; set; }
+        public static bool allowedAutorotateToPortraitUpsideDown { get; set; }
+        public static bool allowedAutorotateToLandscapeLeft { get; set; }
+        public static bool allowedAutorotateToLandscapeRight { get; set; }
+        public static void SetScriptingBackend(UnityEditor.Build.NamedBuildTarget buildTarget, ScriptingImplementation backend) { }
+
+        public static class Android
+        {
+            public static AndroidArchitecture targetArchitectures { get; set; }
+            public static bool optimizedFramePacing { get; set; }
+            public static bool startInFullscreen { get; set; }
+            public static bool renderOutsideSafeArea { get; set; }
+        }
+    }
+}
+
+namespace UnityEditor.Build
+{
+    public readonly struct NamedBuildTarget
+    {
+        public static readonly NamedBuildTarget Android;
+    }
+}

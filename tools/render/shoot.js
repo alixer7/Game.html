@@ -6,6 +6,7 @@ const path = require('path');
 const { chromium } = require('playwright');
 
 const [viewerDir, buildDir, framesDir, outDir] = process.argv.slice(2);
+const mobile = process.argv.includes('--mobile'); // phone preview: 1560 x 720 CSS px at 2x = 3120 x 1440
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.bin': 'application/octet-stream' };
 
 const server = http.createServer((req, res) => {
@@ -23,13 +24,13 @@ const server = http.createServer((req, res) => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const port = server.address().port;
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 });
+  const page = await browser.newPage({ viewport: mobile ? { width: 1560, height: 720 } : { width: 1280, height: 720 }, deviceScaleFactor: 2 });
   page.on('console', m => { if (m.type() === 'error') console.error('page:', m.text()); });
   page.on('pageerror', e => console.error('page error:', e.message));
   const frames = fs.readdirSync(framesDir).filter(f => /^frame_\d+\.json$/.test(f)).sort((a, b) => parseInt(a.slice(6)) - parseInt(b.slice(6)));
   for (const f of frames) {
     const name = f.replace('.json', '');
-    await page.goto(`http://127.0.0.1:${port}/viewer/index.html?frame=${name}`);
+    await page.goto(`http://127.0.0.1:${port}/viewer/index.html?frame=${name}${mobile ? '&mobile=1' : ''}`);
     await page.waitForFunction(() => window.__ready === true, null, { timeout: 600000 });
     const out = path.join(outDir, name + '.png');
     await page.screenshot({ path: out });

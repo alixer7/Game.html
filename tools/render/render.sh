@@ -2,7 +2,8 @@
 # Renders screenshots of a match played by the ported C# Core, using the original data (stadium, players, ball,
 # textures) and the original in-game camera. Not Unity: a three.js viewer (viewer/index.html) in headless Chromium.
 #
-#   tools/render/render.sh <out dir> <team1> <team2> <seed> <human side -1|0|1> <step>[,<step>...]
+#   tools/render/render.sh <out dir> <team1> <team2> <seed> <human side -1|0|1> <step>[,<step>...] [mobile]
+#   mobile: phone preview (3120 x 1440, modern gameplay profile, touch controls and the control overlay drawn)
 #
 # Needs: the full public data (tools/reference/.upstream/gfdata, see below), dotnet 8, python3 + Pillow, node +
 # playwright with Chromium.
@@ -67,4 +68,6 @@ dotnet run -c Release --project "$HERE/RenderExport/RenderExport.csproj" -- "$BU
 cp "$FRAMES"/pitch_0*.png "$BUILD/tex/"
 
 # render
-node "$HERE/shoot.js" "$HERE/viewer" "$BUILD" "$FRAMES" "$OUTDIR"
+MOBILE_FLAG=""
+for a in "$@"; do [ "$a" = "mobile" ] && MOBILE_FLAG="--mobile"; done
+node "$HERE/shoot.js" "$HERE/viewer" "$BUILD" "$FRAMES" "$OUTDIR" $MOBILE_FLAG

@@ -153,11 +153,21 @@ namespace GameplayFootball
 
         public virtual float GetStat(string name) { return playerData.GetStat(name); }
 
+        public Match GetMatch() { return match; }
+
         /// <summary>see humanoidbase's physics function (original comment)</summary>
         public float GetMaxVelocity() { return sprintVelocity * GetVelocityMultiplier(); }
 
         /// <summary>see humanoid_utils' physics function (original comment)</summary>
-        public float GetVelocityMultiplier() { return 0.9f + GetStat("physical_velocity") * 0.1f; }
+        public float GetVelocityMultiplier()
+        {
+            GameplayProfile profile = match.GetGameplayProfile();
+            if (!profile.IsModern) return 0.9f + GetStat("physical_velocity") * 0.1f;
+            return profile.VelocityBase + GetStat("physical_velocity") * profile.VelocityStatRange;
+        }
+
+        /// <summary>Body mass (kg) from the height with a footballer's build (not in the original).</summary>
+        public float GetMass() { return GameplayProfile.MassFromHeight(playerData.GetHeight()); }
 
         public Anim GetCurrentAnim() { return humanoid.GetCurrentAnim(); }
         public Anim GetPreviousAnim() { return humanoid.GetPreviousAnim(); }

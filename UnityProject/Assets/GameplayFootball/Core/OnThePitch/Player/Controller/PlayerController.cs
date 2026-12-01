@@ -407,6 +407,9 @@ namespace GameplayFootball
             }
         }
 
+        /// <summary>Upper bound of the automatic movement (towards the ball) in _MovementCommand; 1 = the original.</summary>
+        protected virtual float MovementAutoBiasCap() { return 1.0f; }
+
         protected virtual void _MovementCommand(PlayerCommandQueue commandQueue, bool forceMagnet = false, bool extraHaste = false)
         {
             int defaultLookAtTime_ms = 40;
@@ -546,6 +549,10 @@ namespace GameplayFootball
                     }
                 }
             }
+
+            // not in the original: the modern profile lets the stick win over the automatic run to the ball
+            float autoBiasCap = MovementAutoBiasCap();
+            if (autoBiasCap < 1.0f && !hasBestPossession && match.GetBallRetainer() != player) autoBias = Math.Min(autoBias, autoBiasCap);
 
             {
                 Vector3 autoMovement = autoDirection * autoVelocityFloat;

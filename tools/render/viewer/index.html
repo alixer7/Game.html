@@ -23,6 +23,7 @@
 <div id="hud"></div>
 <div id="msg"></div>
 <div id="tag"></div>
+<canvas id="ui" style="position:absolute;left:0;top:0;pointer-events:none"></canvas>
 <script type="module">
 import * as THREE from './three.module.min.js';
 
@@ -133,6 +134,130 @@ document.getElementById('hud').innerHTML =
 document.getElementById('msg').textContent = f.hud.message || '';
 document.getElementById('tag').textContent = 'C# port, original camera - step ' + f.step + ' (three.js preview, not the Unity renderer)';
 
+// ---------------------------------------------------------------------------------------------- phone preview
+// ?mobile=1: a mock-up of the Unity phone overlay (Runtime/Match/ControlOverlay.cs, Runtime/Input/TouchControls.cs,
+// MatchRunner.DrawHud) with the same millimetre layout, for a 6.8" 19.5:9 phone (157.6 x 72.6 mm, 3120 x 1440).
+function drawPhoneUi() {
+  document.getElementById('hud').style.display = 'none';
+  document.getElementById('msg').style.display = 'none';
+  document.getElementById('tag').style.display = 'none';
+  const ui = document.getElementById('ui');
+  const dpr = window.devicePixelRatio;
+  ui.width = W * dpr; ui.height = H * dpr; ui.style.width = W + 'px'; ui.style.height = H + 'px';
+  const g = ui.getContext('2d');
+  g.scale(dpr, dpr);
+  const mm = W / 157.6;                                   // CSS px per millimetre
+  const safe = { x: 5 * mm, y: 0, w: W - 5 * mm, h: H };   // camera hole on the left in landscape
+  const rgba = (r, gg, b, a) => `rgba(${Math.round(r * 255)},${Math.round(gg * 255)},${Math.round(b * 255)},${a})`;
+  const gamer = [0.25, 0.8, 1.0];
+  const c = f.control;
+
+  const proj = p => { const v = new THREE.Vector3(p[0], p[1], p[2]).project(cam); return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H, ok: v.z < 1 }; };
+  const add = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+
+  if (c) {
+    const pos = [c.position[0], c.position[1], 0];
+    const feet = proj(pos);
+    // ring
+    const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
+    let right = [camRight.x, camRight.y, 0]; const rl = Math.hypot(right[0], right[1]) || 1; right = [right[0] / rl, right[1] / rl, 0];
+    const depth = [-right[1], right[0], 0];
+    const r1 = proj(add(pos, right, 0.65)), r2 = proj(add(pos, right, -0.65)), d1 = proj(add(pos, depth, 0.65)), d2 = proj(add(pos, depth, -0.65));
+    const rw = Math.hypot(r1.x - r2.x, r1.y - r2.y), rh = Math.max(Math.abs(d1.y - d2.y), rw * 0.15);
+    g.strokeStyle = rgba(...gamer, 0.85); g.lineWidth = rw * 0.07;
+    g.beginPath(); g.ellipse(feet.x, feet.y, rw / 2 - g.lineWidth / 2, rh / 2 - g.lineWidth / 2 * rh / rw, 0, 0, Math.PI * 2); g.stroke();
+    // arrow
+    const st = c.stick, defl = Math.min(1, Math.hypot(st[0], st[1]));
+    if (defl > 0.15) {
+      const dir = [st[0] / defl, st[1] / defl, 0];
+      const len = 1.1 + 1.3 * defl;
+      const a = proj(add(pos, dir, 0.75)), b = proj(add(pos, dir, 0.75 + len));
+      const L = Math.max(Math.hypot(b.x - a.x, b.y - a.y), 4 * mm), T = 3.2 * mm, ang = Math.atan2(b.y - a.y, b.x - a.x);
+      const shape = (ox, oy, style) => {
+        g.save(); g.translate(a.x + ox, a.y + oy); g.rotate(ang); g.fillStyle = style; g.beginPath();
+        const hs = 0.62 * L, sh = 0.13 * T, hh = 0.48 * T;
+        g.moveTo(0.02 * L, -sh); g.lineTo(hs, -sh); g.lineTo(hs, -hh); g.lineTo(0.985 * L, 0); g.lineTo(hs, hh); g.lineTo(hs, sh); g.lineTo(0.02 * L, sh);
+        g.closePath(); g.fill(); g.restore();
+      };
+      shape(0.4 * mm, 0.4 * mm, 'rgba(0,0,0,0.35)');
+      shape(0, 0, `rgba(255,255,255,${0.55 + 0.4 * defl})`);
+    }
+    // marker + name
+    const head = proj([pos[0], pos[1], c.height + 0.45]);
+    const size = 4.2 * mm;
+    const tri = (x, y, w, h, style) => { g.fillStyle = style; g.beginPath(); g.moveTo(x, y + 0.08 * h); g.lineTo(x + w, y + 0.08 * h); g.lineTo(x + w / 2, y + 0.92 * h); g.closePath(); g.fill(); };
+    const tx = head.x - size / 2, ty = head.y - size;
+    tri(tx - 0.35 * mm, ty - 0.35 * mm, size + 0.7 * mm, size + 0.7 * mm, 'rgba(0,0,0,0.45)');
+    tri(tx, ty, size, size, rgba(...gamer, 1));
+    g.font = `bold ${2.3 * mm}px Arial, "DejaVu Sans", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'bottom';
+    g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillText(c.name, head.x + 0.25 * mm, ty - 0.15 * mm);
+    g.fillStyle = '#fff'; g.fillText(c.name, head.x, ty - 0.4 * mm);
+    // power bar
+    if (c.actionMode === 2) {
+      const fill = { Shot: [1, 0.35, 0.3], HighPass: [1, 0.62, 0.2], LongPass: [1, 0.85, 0.25] }[c.button.replace('e_ButtonFunction_', '')] || [0.3, 0.9, 0.4];
+      const bw = 17 * mm, bh = 2.4 * mm, bx = feet.x - bw / 2, by = feet.y + 3.5 * mm;
+      const rr = (x, y, w, h, style) => { g.fillStyle = style; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.fill(); };
+      rr(bx - 0.4 * mm, by - 0.4 * mm, bw + 0.8 * mm, bh + 0.8 * mm, 'rgba(0,0,0,0.6)');
+      if (c.gauge > 0.001) rr(bx, by, Math.max(bw * c.gauge, bh), bh, rgba(...fill, 1));
+      g.fillStyle = 'rgba(255,255,255,0.55)';
+      for (let i = 1; i <= 3; i++) g.fillRect(bx + bw * i / 4 - 0.15 * mm, by, 0.3 * mm, bh);
+    }
+  }
+
+  // touch controls
+  const disc = (x, y, r, style) => { g.fillStyle = style; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
+  const ring = (x, y, r, style) => { g.strokeStyle = style; g.lineWidth = r * 0.14; g.beginPath(); g.arc(x, y, r * 0.93, 0, Math.PI * 2); g.stroke(); };
+  const reach = 13 * mm, knob = 6.5 * mm;
+  const sc = { x: safe.x + 26 * mm, y: safe.y + safe.h - 24 * mm };
+  const stick = c ? c.stick : [0, 0];
+  disc(sc.x, sc.y, reach + knob * 0.3, 'rgba(0,0,0,0.22)');
+  ring(sc.x, sc.y, reach, 'rgba(255,255,255,0.35)');
+  disc(sc.x + stick[0] * reach, sc.y - stick[1] * reach, knob, 'rgba(255,255,255,0.75)');
+  const attacking = !c || c.attacking;
+  const charging = c && c.actionMode === 2 ? c.button.replace('e_ButtonFunction_', '') : '';
+  const buttons = [
+    ['PASS', 'PRESS', [-30, -14], 7.5, [0.30, 0.85, 0.40], 'ShortPass'],
+    ['SHOOT', 'TEAM\nPRESS', [-13, -27], 7.5, [0.95, 0.35, 0.30], 'Shot'],
+    ['LOB', 'SLIDE', [-12, -10], 6.2, [1.00, 0.62, 0.20], 'HighPass'],
+    ['THROUGH', 'KEEPER', [-30, -32], 6.2, [1.00, 0.85, 0.25], 'LongPass'],
+    ['SPRINT', 'SPRINT', [-48, -12], 7.0, [0.40, 0.75, 1.00], 'Sprint'],
+    ['SKILL', 'JOCKEY', [-48, -29], 5.2, [0.75, 0.75, 0.80], 'Dribble'],
+    ['SWITCH', 'SWITCH', [-13, -44], 5.2, [0.75, 0.75, 0.80], 'Switch'],
+  ];
+  const corner = { x: safe.x + safe.w - 2 * mm, y: safe.y + safe.h - 2 * mm };
+  for (const [att, def, off, rmm, col, fn] of buttons) {
+    const down = fn === charging;
+    const x = corner.x + off[0] * mm, y = corner.y + off[1] * mm, r = rmm * mm * (down ? 0.93 : 1);
+    disc(x, y, r, down ? rgba(col[0] * 0.55, col[1] * 0.55, col[2] * 0.55, 0.85) : 'rgba(5,8,13,0.32)');
+    ring(x, y, r, rgba(...col, down ? 1 : 0.9));
+    const text = attacking ? att : def;
+    const lines = text.split('\n');
+    const fontMm = lines.length > 1 ? 1.8 : text.length > 6 ? 1.9 : 2.3;
+    g.font = `bold ${fontMm * mm * Math.min(1, rmm / 6.2)}px Arial, "DejaVu Sans", sans-serif`;
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const lh = 2.0 * mm;
+    lines.forEach((l, i) => g.fillText(l, x, y + (i - (lines.length - 1) / 2) * lh));
+  }
+
+  // HUD (MatchRunner.DrawHud: virtual units, 400 per screen height on phones)
+  const u = H / 400;
+  let x = safe.x + 12 * u; const y = safe.y + 8 * u;
+  const panel = (w, style) => { g.fillStyle = style; g.fillRect(x, y, w * u, 36 * u); x += w * u; };
+  const label = (w, text, color) => { g.fillStyle = color; g.font = `bold ${24 * u}px Arial, "DejaVu Sans", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x - w * u / 2, y + 18 * u); };
+  const col = v => `rgb(${v[0]},${v[1]},${v[2]})`;
+  panel(6, col(f.hud.color0)); panel(80, 'rgba(10,15,26,0.85)'); label(80, f.hud.team0, '#fff');
+  panel(80, 'rgba(255,255,255,0.92)'); label(80, f.hud.score0 + ' - ' + f.hud.score1, '#121212');
+  panel(80, 'rgba(10,15,26,0.85)'); label(80, f.hud.team1, '#fff'); panel(6, col(f.hud.color1));
+  panel(84, 'rgba(31,38,51,0.9)'); label(84, f.hud.time, '#fff');
+  const px = safe.x + safe.w - 12 * u - 44 * u;
+  g.fillStyle = 'rgba(70,70,70,0.85)'; g.beginPath(); g.roundRect(px, y - 2 * u, 44 * u, 40 * u, 4 * u); g.fill();
+  g.fillStyle = '#e8e8e8'; g.font = `bold ${18 * u}px Arial, "DejaVu Sans", sans-serif`; g.fillText('II', px + 22 * u, y + 18 * u);
+  if (f.hud.message) { g.font = `bold ${24 * u}px Arial, "DejaVu Sans", sans-serif`; g.fillStyle = '#fff'; g.fillText(f.hud.message, W / 2, y + 66 * u); }
+
+  g.font = `${1.7 * mm}px Arial, "DejaVu Sans", sans-serif`; g.fillStyle = 'rgba(255,255,255,0.7)'; g.textAlign = 'center';
+  g.fillText('Phone preview 3120 x 1440 - three.js mock-up of the Unity overlay, not the Unity renderer - step ' + f.step, W / 2, H - 2 * mm);
+}
+
 function waitTextures() {
   return new Promise(resolve => {
     const check = () => (pending <= 0 ? resolve() : setTimeout(check, 50));
@@ -141,6 +266,7 @@ function waitTextures() {
 }
 await waitTextures();
 renderer.render(scene, cam);
+if (params.get('mobile') === '1') drawPhoneUi();
 window.__ready = true;
 </script>
 </body>

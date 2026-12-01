@@ -92,7 +92,7 @@ namespace GameplayFootball
         public override void Activate(Node humanoidSourceNode, Node fullbodySourceNode, SortedDictionary<Vector3, Vector3> colorCoords, AnimCollection animCollection)
         {
             isActive = true;
-            humanoid = new Humanoid(this, humanoidSourceNode, fullbodySourceNode, colorCoords, animCollection, GameGlobals.GetFileSystem(), null, GetTeam().GetID());
+            humanoid = new Humanoid(this, humanoidSourceNode, fullbodySourceNode, colorCoords, animCollection, GameGlobals.GetFileSystem(), match.GetHumanoidSettings(), GetTeam().GetID());
             controller = new ElizaController(match);
             CastController().SetPlayer(this);
             CastController().LoadStrategies();

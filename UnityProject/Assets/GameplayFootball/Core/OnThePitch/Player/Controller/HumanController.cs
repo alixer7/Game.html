@@ -31,6 +31,12 @@ namespace GameplayFootball
         Vector3 steadyDirection;
         int lastSteadyDirectionSnapshotTime_ms;
 
+        // not in the original (modern profile): the last stick direction that was pushed, for aiming a pass or shot
+        // released just after the stick was let go
+        Vector3 lastAimDirection = new Vector3(0, -1, 0);
+        ulong lastAimTime_ms;
+        bool hasAim;
+
         public HumanController(Match match, IHIDevice hid) : base(match)
         {
             this.hid = hid;
@@ -39,6 +45,30 @@ namespace GameplayFootball
 
         public IHIDevice GetHIDevice() { return hid; }
         public int GetActionMode() { return actionMode; }
+
+        // not in the original: for the power bar of the user interface
+        /// <summary>The pass / shot button being charged (only meaningful while GetActionMode() == 2).</summary>
+        public e_ButtonFunction GetActionButton() { return actionButton; }
+        /// <summary>0..1: how full the power bar is (the same factor the pass / shot power is computed from).</summary>
+        public float GetGaugeFactor()
+        {
+            if (actionMode != 2) return 0.0f;
+            const int baseTime_ms = 60;
+            return clamp((gauge_ms - baseTime_ms) * (1.0f / (float)(1000 - baseTime_ms)), 0.0f, 1.0f);
+        }
+
+        GameplayProfile Profile => match.GetGameplayProfile();
+
+        /// <summary>The direction to aim a pass / shot with: the stick, or (modern profile) the direction it was
+        /// pushed in during the last AimMemory_ms when it has just been let go.</summary>
+        Vector3 AimDirection(Vector3 fallback)
+        {
+            GameplayProfile profile = Profile;
+            if (!profile.IsModern || profile.AimMemory_ms <= 0) return fallback;
+            if (hid.GetDirection().GetLength() >= profile.StickDeadzone) return fallback;
+            if (hasAim && unchecked(match.GetActualTime_ms() - lastAimTime_ms) <= (ulong)profile.AimMemory_ms) return lastAimDirection;
+            return fallback;
+        }
 
         public override void SetPlayer(PlayerBase player)
         {
@@ -159,10 +189,10 @@ namespace GameplayFootball
                         command.useDesiredLookAt = false;
 
                         float inputPower = clamp(MathF.Pow(gaugeFactor, 0.7f), 0.01f, 1.0f);
-                        command.touchInfo.inputDirection = inputDirection;
+                        command.touchInfo.inputDirection = AimDirection(inputDirection);
                         command.touchInfo.inputPower = inputPower;
-                        command.touchInfo.autoDirectionBias = GameGlobals.GetConfiguration().GetReal("gameplay_shortpass_autodirection", _default_ShortPass_AutoDirection);
-                        command.touchInfo.autoPowerBias = GameGlobals.GetConfiguration().GetReal("gameplay_shortpass_autopower", _default_ShortPass_AutoPower);
+                        command.touchInfo.autoDirectionBias = Profile.Assist(Profile.ShortPassAutoDirection, "gameplay_shortpass_autodirection", _default_ShortPass_AutoDirection);
+                        command.touchInfo.autoPowerBias = Profile.Assist(Profile.ShortPassAutoPower, "gameplay_shortpass_autopower", _default_ShortPass_AutoPower);
                         AI_GetPass(CastPlayer(), command.desiredFunctionType, command.touchInfo.inputDirection, command.touchInfo.inputPower, command.touchInfo.autoDirectionBias, command.touchInfo.autoPowerBias, ref command.touchInfo.desiredDirection, ref command.touchInfo.desiredPower, ref command.touchInfo.targetPlayer);
 
                         commandQueue.Add(command);
@@ -175,10 +205,10 @@ namespace GameplayFootball
                         command.useDesiredLookAt = false;
 
                         float inputPower = clamp(MathF.Pow(gaugeFactor, 0.65f), 0.01f, 1.0f);
-                        command.touchInfo.inputDirection = inputDirection;
+                        command.touchInfo.inputDirection = AimDirection(inputDirection);
                         command.touchInfo.inputPower = inputPower;
-                        command.touchInfo.autoDirectionBias = GameGlobals.GetConfiguration().GetReal("gameplay_throughpass_autodirection", _default_ThroughPass_AutoDirection);
-                        command.touchInfo.autoPowerBias = GameGlobals.GetConfiguration().GetReal("gameplay_throughpass_autopower", _default_ThroughPass_AutoPower);
+                        command.touchInfo.autoDirectionBias = Profile.Assist(Profile.ThroughPassAutoDirection, "gameplay_throughpass_autodirection", _default_ThroughPass_AutoDirection);
+                        command.touchInfo.autoPowerBias = Profile.Assist(Profile.ThroughPassAutoPower, "gameplay_throughpass_autopower", _default_ThroughPass_AutoPower);
                         AI_GetPass(CastPlayer(), command.desiredFunctionType, command.touchInfo.inputDirection, command.touchInfo.inputPower, command.touchInfo.autoDirectionBias, command.touchInfo.autoPowerBias, ref command.touchInfo.desiredDirection, ref command.touchInfo.desiredPower, ref command.touchInfo.targetPlayer);
 
                         commandQueue.Add(command);
@@ -191,10 +221,10 @@ namespace GameplayFootball
                         command.useDesiredLookAt = false;
 
                         float inputPower = clamp(MathF.Pow(gaugeFactor, 0.55f), 0.01f, 1.0f);
-                        command.touchInfo.inputDirection = inputDirection;
+                        command.touchInfo.inputDirection = AimDirection(inputDirection);
                         command.touchInfo.inputPower = inputPower;
-                        command.touchInfo.autoDirectionBias = GameGlobals.GetConfiguration().GetReal("gameplay_highpass_autodirection", _default_HighPass_AutoDirection);
-                        command.touchInfo.autoPowerBias = GameGlobals.GetConfiguration().GetReal("gameplay_highpass_autopower", _default_HighPass_AutoPower);
+                        command.touchInfo.autoDirectionBias = Profile.Assist(Profile.HighPassAutoDirection, "gameplay_highpass_autodirection", _default_HighPass_AutoDirection);
+                        command.touchInfo.autoPowerBias = Profile.Assist(Profile.HighPassAutoPower, "gameplay_highpass_autopower", _default_HighPass_AutoPower);
                         AI_GetPass(CastPlayer(), command.desiredFunctionType, command.touchInfo.inputDirection, command.touchInfo.inputPower, command.touchInfo.autoDirectionBias, command.touchInfo.autoPowerBias, ref command.touchInfo.desiredDirection, ref command.touchInfo.desiredPower, ref command.touchInfo.targetPlayer);
 
                         commandQueue.Add(command);
@@ -206,8 +236,8 @@ namespace GameplayFootball
                         command.useDesiredMovement = false;
                         command.useDesiredLookAt = false;
                         command.desiredVelocityFloat = inputVelocityFloat; // this is so we can use sprint/dribble buttons as shot modifiers
-                        command.touchInfo.inputDirection = inputDirection;
-                        command.touchInfo.autoDirectionBias = GameGlobals.GetConfiguration().GetReal("gameplay_shot_autodirection", _default_Shot_AutoDirection);
+                        command.touchInfo.inputDirection = AimDirection(inputDirection);
+                        command.touchInfo.autoDirectionBias = Profile.Assist(Profile.ShotAutoDirection, "gameplay_shot_autodirection", _default_Shot_AutoDirection);
                         if (GetHIDevice().GetDeviceType() == e_HIDeviceType.e_HIDeviceType_Keyboard) command.touchInfo.autoDirectionBias = 1.0f;
                         command.touchInfo.desiredDirection = AI_GetShotDirection(CastPlayer(), command.touchInfo.inputDirection, command.touchInfo.autoDirectionBias);
                         command.touchInfo.desiredPower = clamp(MathF.Pow(gaugeFactor, 0.6f), 0.01f, 1.0f);
@@ -355,6 +385,17 @@ namespace GameplayFootball
             float angle = MathF.Abs(currentDirection.GetAngle2D(previousDirection));
             previousDirection = currentDirection;
 
+            if (Profile.IsModern)
+            {
+                Vector3 stick = hid.GetDirection();
+                if (stick.GetLength() >= Profile.StickDeadzone)
+                {
+                    lastAimDirection = stick.GetNormalized(lastAimDirection);
+                    lastAimTime_ms = match.GetActualTime_ms();
+                    hasAim = true;
+                }
+            }
+
             // only set steadydirection if angle is small (= human probably reaching his intended direction)
             // or very large (= maybe the stick has been in deadzone space; humans can't move this fast)
             if (enableSteadyDirectionSystem)
@@ -494,9 +535,26 @@ namespace GameplayFootball
             if (hid.GetButton(e_ButtonFunction_Switch) && hasPossession) team.GetController().ApplyAttackingRun();
         }
 
+        protected override float MovementAutoBiasCap()
+        {
+            GameplayProfile profile = Profile;
+            if (!profile.IsModern) return 1.0f;
+            if (actionMode == 2) return 1.0f;                                 // a pass / shot is queued: go and kick the ball (the stick aims)
+            if (hid.GetButton(e_ButtonFunction_Pressure)) return 1.0f;        // pressing: chase on purpose
+            if (hid.GetDirection().GetLength() < profile.StickDeadzone) return 1.0f; // stick released: meet the ball (auto receive)
+            return profile.MovementAssist;
+        }
+
         public override Vector3 GetDirection()
         {
             Vector3 direction = CastPlayer().GetDirectionVec();
+            if (Profile.IsModern)
+            {
+                // the analog stick reports its deflection: below the dead zone it counts as released
+                Vector3 stick = hid.GetDirection();
+                if (stick.GetLength() < Profile.StickDeadzone) return AimDirection(direction);
+                return stick.GetNormalized(direction);
+            }
             return hid.GetDirection().GetNormalized(direction);
         }
 
@@ -534,7 +592,9 @@ namespace GameplayFootball
         {
             rawInputDirection = hid.GetDirection();
 
-            if (rawInputDirection.GetLength() < analogStickDeadzone)
+            GameplayProfile profile = Profile;
+            float deflection = rawInputDirection.GetLength();
+            if (profile.IsModern ? deflection < profile.StickDeadzone : deflection < analogStickDeadzone)
             {
                 rawInputDirection = CastPlayer().GetDirectionVec();
                 rawInputVelocityFloat = idleVelocity;
@@ -544,6 +604,7 @@ namespace GameplayFootball
                 if (hid.GetButton(e_ButtonFunction_Sprint)) rawInputVelocityFloat = sprintVelocity;
                 else if (hid.GetButton(e_ButtonFunction_Dribble)) rawInputVelocityFloat = dribbleVelocity;
                 else if (hid.GetButton(e_ButtonFunction_Switch) && match.GetDesignatedPossessionPlayer() == CastPlayer()) rawInputVelocityFloat = idleVelocity;
+                else if (profile.IsModern && profile.AnalogSlowThreshold > 0.0f && deflection < profile.AnalogSlowThreshold) rawInputVelocityFloat = dribbleVelocity; // half pushed stick (not in the original)
                 else rawInputVelocityFloat = walkVelocity;
                 rawInputDirection.Normalize(); // hid should do this, but still
             }

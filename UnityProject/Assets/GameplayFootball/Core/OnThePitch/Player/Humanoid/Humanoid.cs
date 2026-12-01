@@ -97,6 +97,18 @@ namespace GameplayFootball
             return true;
         }
 
+        /// <summary>Modern profile: a re-selection within the same direction class is still worth it when its bent
+        /// outgoing movement is clearly closer to the wanted movement than the current animation's.</summary>
+        bool SameQuadrantReQueueWorthIt(List<Vector3> newPositions, Vector3 wantedDirection)
+        {
+            Vector3 current = currentAnim.outgoingMovement;
+            Vector3 next = CalculateOutgoingMovement(newPositions);
+            if (current.GetLength() < idleDribbleSwitch || next.GetLength() < idleDribbleSwitch) return false;
+            float currentError = Math.Abs(current.GetNormalized(0).GetAngle2D(wantedDirection));
+            float nextError = Math.Abs(next.GetNormalized(0).GetAngle2D(wantedDirection));
+            return nextError + 0.06f * pi < currentError;
+        }
+
         static ulong AddMs(ulong time_ms, int offset_ms) { return unchecked(time_ms + (ulong)(long)offset_ms); } // C++: unsigned long + int
 
         // ------------------------------------------------------------------------------------------- process
@@ -143,8 +155,16 @@ namespace GameplayFootball
                 }
             }
 
+            // not in the original: the modern profile re-selects the human controlled player's animation more often
+            GameplayProfile profile = settings.Profile;
+            bool modernControl = profile.IsModern && player.GetExternalController() != null;
+
             // only requeue on some frames, to save cpu (and to make the players less 'twitchy')
-            if (mayReQueue)
+            if (mayReQueue && modernControl && profile.ReQueueInterval_ms > 0)
+            {
+                if ((AddMs(match.GetActualTime_ms(), team.GetID() * 10) % (ulong)profile.ReQueueInterval_ms) != 0) mayReQueue = false;
+            }
+            else if (mayReQueue)
             {
                 bool frameNumPredicate = false;
                 float actionDistance = ((spatialState.position + spatialState.movement * 0.1f) - match.GetBall().Predict(100).Get2D()).GetLength();
@@ -175,7 +195,7 @@ namespace GameplayFootball
             if (mayReQueue)
             {
                 float ballDistance = (currentMentalImage.GetBallPrediction(500).Get2D() - spatialState.position).GetLength();
-                if (((currentAnim.functionType == e_FunctionType_Movement && !CastPlayer().HasPossession() && ballDistance < 16.0f) ||
+                if (((currentAnim.functionType == e_FunctionType_Movement && !CastPlayer().HasPossession() && (ballDistance < 16.0f || (modernControl && profile.ReQueueAnywhere))) ||
                      (currentAnim.functionType == e_FunctionType_Movement && CastPlayer().HasPossession()) || // passes / shot
                      (currentAnim.functionType == e_FunctionType_Trap && TouchPending()) ||
                      (currentAnim.functionType == e_FunctionType_BallControl && TouchPending())) &&
@@ -260,7 +280,7 @@ namespace GameplayFootball
 
                     if (interruptAnim == e_InterruptAnim_ReQueue && previousAnim.functionType == currentAnim.functionType)
                     {
-                        reQueueDelayFrames = initialReQueueDelayFrames; // don't try requeueing (some types of anims, see selectanim()) too often
+                        reQueueDelayFrames = modernControl ? profile.ReQueueDelayFrames : initialReQueueDelayFrames; // don't try requeueing (some types of anims, see selectanim()) too often
                     }
                 }
             }
@@ -951,13 +971,19 @@ namespace GameplayFootball
                 if ((currentMentalImage.GetBallPrediction(1000) - match.GetBall().Predict(1000)).GetLength() > 2.0f) return false;
             }
 
+            // not in the original: the modern profile lets the human controlled player re-select more freely
+            GameplayProfile profile = settings.Profile;
+            bool modernControl = profile.IsModern && player.GetExternalController() != null;
+
             if (localInterruptAnim == e_InterruptAnim_ReQueue)
             {
                 float focusDistance = (match.GetDesignatedPossessionPlayer().GetPosition() - spatialState.position).GetLength();
+                bool farFromFocus = focusDistance > 12.0f && !(modernControl && profile.ReQueueAnywhere);
+                int minRemainingFrames = modernControl ? profile.MinRemainingMovementReQueueFrames : minRemainingMovementReQueueFrames;
 
                 if (currentAnim.functionType != e_FunctionType_Movement && command.desiredFunctionType == e_FunctionType_Movement) return false;
-                if (currentAnim.functionType == e_FunctionType_Movement && command.desiredFunctionType == e_FunctionType_Movement && (CastPlayer().HasPossession() || focusDistance > 12.0f)) return false;
-                if (currentAnim.functionType == e_FunctionType_Movement && command.desiredFunctionType == e_FunctionType_Movement && currentAnim.frameNum + minRemainingMovementReQueueFrames > currentAnim.anim.GetEffectiveFrameCount()) return false;
+                if (currentAnim.functionType == e_FunctionType_Movement && command.desiredFunctionType == e_FunctionType_Movement && (CastPlayer().HasPossession() || farFromFocus)) return false;
+                if (currentAnim.functionType == e_FunctionType_Movement && command.desiredFunctionType == e_FunctionType_Movement && currentAnim.frameNum + minRemainingFrames > currentAnim.anim.GetEffectiveFrameCount()) return false;
                 if (currentAnim.functionType == e_FunctionType_Movement && command.desiredFunctionType == e_FunctionType_Movement && (!allowMovementReQueue || reQueueDelayFrames > 0)) return false;
                 if (currentAnim.functionType == e_FunctionType_BallControl && command.desiredFunctionType == e_FunctionType_BallControl && (!allowBallControlReQueue || currentAnim.frameNum > maxBallControlReQueueFrame || reQueueDelayFrames > 0)) return false;
                 if (currentAnim.functionType == e_FunctionType_BallControl && command.desiredFunctionType == e_FunctionType_Trap) return false;
@@ -966,7 +992,7 @@ namespace GameplayFootball
 
                 // same command as before? nothing to requeue
                 if (currentAnim.originatingCommand.desiredFunctionType == command.desiredFunctionType &&
-                    ((currentAnim.originatingCommand.desiredDirection * currentAnim.originatingCommand.desiredVelocityFloat) - (command.desiredDirection * command.desiredVelocityFloat)).GetLength() < 1.5f)
+                    ((currentAnim.originatingCommand.desiredDirection * currentAnim.originatingCommand.desiredVelocityFloat) - (command.desiredDirection * command.desiredVelocityFloat)).GetLength() < (modernControl ? profile.ReQueueCommandThreshold : 1.5f))
                 {
                     return false;
                 }
@@ -1299,7 +1325,8 @@ namespace GameplayFootball
                 }
             }
 
-            if (localInterruptAnim == e_InterruptAnim_ReQueue && selectedAnimID != -1 && currentAnim.positions.Count > 1 && positions_tmp.Count > 1)
+            if (localInterruptAnim == e_InterruptAnim_ReQueue && selectedAnimID != -1 && currentAnim.positions.Count > 1 && positions_tmp.Count > 1 &&
+                !(modernControl && profile.ReQueueSameQuadrant && SameQuadrantReQueueWorthIt(positions_tmp, command.desiredDirection)))
             {
                 // don't requeue to same quadrant
                 if (currentAnim.functionType == command.desiredFunctionType &&

@@ -70,8 +70,23 @@ namespace GameplayFootball.Runtime
             Texture2D t = library != null ? library.Find(path) : null;
             if (t != null) return t;
             string name = System.IO.Path.GetFileNameWithoutExtension(path);
-            if (path.Replace('\\', '/').Contains("images_teams/")) return Resources.Load<Texture2D>(ResourceFolder + "images_teams/" + name);
+            string p = path.Replace('\\', '/');
+            if (p.Contains("images_teams/")) return Resources.Load<Texture2D>(ResourceFolder + "images_teams/" + name);
+            if (p.Contains("adboards/generic_")) return Resources.Load<Texture2D>(ResourceFolder + "adboards/" + name);
             return null;
+        }
+
+        /// <summary>
+        /// The pitch-side boards the match picks from: the built-in generic boards (football slogans, no brands;
+        /// tools/data/make_default_adboards.py). The original data's boards show real companies and web addresses,
+        /// which a published game must not use without their permission.
+        /// </summary>
+        public static List<string> AdboardPaths()
+        {
+            var paths = new List<string>();
+            foreach (Texture2D t in Resources.LoadAll<Texture2D>(ResourceFolder + "adboards")) paths.Add("databases/default/adboards/" + t.name + ".png");
+            paths.Sort(System.StringComparer.Ordinal);
+            return paths;
         }
     }
 }

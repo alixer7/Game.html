@@ -1013,6 +1013,16 @@ namespace GameplayFootball
                 }
             }
 
+            // not in the original: the modern profile caps the help a human gets (the proximity bonus above can
+            // otherwise raise a 10% assist to 80% next to a team mate). Keyboards keep their full auto direction:
+            // eight digital directions cannot aim.
+            GameplayProfile profile = player.GetMatch().GetGameplayProfile();
+            if (profile.IsModern && player.GetExternalController() != null && forcedTargetPlayer == null)
+            {
+                if (!fullAutoDirection) adaptedAutoDirectionBias = Math.Min(adaptedAutoDirectionBias, profile.MaxAssist);
+                if (!fullAutoPower) adaptedAutoPowerBias = Math.Min(adaptedAutoPowerBias, profile.MaxAssist);
+            }
+
             Vector3 offset;
             if (passType == e_FunctionType_LongPass)
             {

@@ -7,7 +7,9 @@
 // Texture names are file names (as the original's resource manager uses them); render.sh converts the data's images
 // to PNG next to the output.
 //
-// usage: RenderExport <data dir> <out dir> <team1> <team2> <seed> <human side -1|0|1> <step>[,<step>...]
+// usage: RenderExport <data dir> <out dir> <team1> <team2> <seed> <human side -1|0|1> <step>[,<step>...] [mobile]
+//   mobile: the modern gameplay profile, a showcase stick (any angle, analog) and the control overlay state per frame
+//           (controlled player, stick, power bar) for the viewer's phone preview; prints steps with a charging bar.
 
 using System;
 using System.Collections.Generic;
@@ -20,6 +22,47 @@ using GameplayFootball.Blunted;
 using GameplayFootball.Tests;
 using BVector3 = GameplayFootball.Blunted.Vector3;
 using BQuaternion = GameplayFootball.Blunted.Quaternion;
+
+/// <summary>Mobile preview: an analog stick sweeping smoothly through the angles towards the opponent goal, sprint
+/// on and off, pass / shot buttons held long enough to see the power bar, taps to restart set pieces.</summary>
+sealed class ShowcaseHIDevice : IHIDevice
+{
+    int step;
+    readonly bool[] state = new bool[(int)e_ButtonFunction.e_ButtonFunction_Size];
+    readonly bool[] previous = new bool[(int)e_ButtonFunction.e_ButtonFunction_Size];
+    BVector3 direction;
+    public Func<bool> inSetPiece = () => false;
+    public float attackDirection = 1; // +1: the opponent goal is at +x
+
+    public ShowcaseHIDevice() { deviceType = e_HIDeviceType.e_HIDeviceType_Gamepad; identifier = "showcase"; }
+    public BVector3 Stick => direction;
+
+    public override void LoadConfig() { }
+    public override void SaveConfig() { }
+    public override void Process()
+    {
+        step++;
+        for (int i = 0; i < state.Length; i++) previous[i] = state[i];
+        Array.Clear(state, 0, state.Length);
+        if (inSetPiece())
+        {
+            direction = new BVector3(0);
+            state[(int)e_ButtonFunction.e_ButtonFunction_ShortPass] = step % 60 < 8;
+            return;
+        }
+        double angle = (attackDirection > 0 ? 0 : Math.PI) + 1.2 * Math.Sin(step / 130.0) + 0.35 * Math.Sin(step / 47.0);
+        float deflection = 0.75f + 0.2f * (float)Math.Sin(step / 90.0);
+        direction = new BVector3((float)Math.Cos(angle), (float)Math.Sin(angle), 0) * deflection;
+        state[(int)e_ButtonFunction.e_ButtonFunction_Sprint] = (step / 400) % 2 == 1;
+        state[(int)e_ButtonFunction.e_ButtonFunction_ShortPass] = step % 350 >= 280;           // 0.7 s holds: the bar fills
+        state[(int)e_ButtonFunction.e_ButtonFunction_Shot] = step % 1300 >= 1230 && step % 350 < 280;
+    }
+    public override bool GetButton(e_ButtonFunction b) { return state[(int)b]; }
+    public override float GetButtonValue(e_ButtonFunction b) { return state[(int)b] ? 1.0f : 0.0f; }
+    public override void SetButton(e_ButtonFunction b, bool s) { state[(int)b] = s; }
+    public override bool GetPreviousButtonState(e_ButtonFunction b) { return previous[(int)b]; }
+    public override BVector3 GetDirection() { return direction; }
+}
 
 static class Program
 {
@@ -211,6 +254,7 @@ static class Program
         int humanSide = int.Parse(args[5]);
         var captureSteps = new SortedSet<int>();
         foreach (string s in args[6].Split(',')) captureSteps.Add(int.Parse(s));
+        bool mobile = args.Length > 7 && args[7] == "mobile";
         Directory.CreateDirectory(outDir);
 
         var fs = new DirectoryFileSystem(dataDir);
@@ -218,7 +262,9 @@ static class Program
         var db = new Database();
         if (!db.Load(fs.ReadAllBytes("databases/default/database.sqlite"))) throw new Exception("database");
         GameGlobals.SetDB(db);
-        GameGlobals.SetConfiguration(new Properties());
+        var config = new Properties();
+        if (mobile) config.Set("gameplay_profile", "modern");
+        GameGlobals.SetConfiguration(config);
         PlayerBase.ResetPlayerCount();
 
         Console.WriteLine("loading animations and models...");
@@ -248,10 +294,15 @@ static class Program
 
         BluntMath.randomseed(seed);
         var matchData = new MatchData(team1, team2);
-        var controllers = new List<IHIDevice> { new ScriptedHIDevice() };
+        var showcase = new ShowcaseHIDevice();
+        var controllers = new List<IHIDevice> { mobile ? showcase : new ScriptedHIDevice() };
         var setup = new List<SideSelection>();
         if (humanSide != 0) setup.Add(new SideSelection { controllerID = 0, side = humanSide });
         var match = new Match(matchData, controllers, assets, setup);
+        showcase.inSetPiece = () => !match.IsInPlay() || match.IsInSetPiece();
+        HumanGamer gamer = null;
+        if (humanSide != 0 && match.GetTeam(humanSide < 0 ? 0 : 1).GetHumanGamers().Count > 0) gamer = match.GetTeam(humanSide < 0 ? 0 : 1).GetHumanGamers()[0];
+        if (gamer != null) showcase.attackDirection = -match.GetTeam(humanSide < 0 ? 0 : 1).GetSide();
         var paused = 0;
         match.OnExtendedReplayMoment += m => { paused = 1; m.Pause(false); };
 
@@ -310,12 +361,33 @@ static class Program
             match.Step();
             int score = match.GetScore(0) + match.GetScore(1);
             if (score != lastScore) { Console.WriteLine($"goal at step {step}: {match.GetScore(0)}-{match.GetScore(1)}"); lastScore = score; }
+            if (mobile && gamer != null && gamer.GetHumanController().GetActionMode() == 2 && step % 5 == 0)
+            {
+                float g = gamer.GetHumanController().GetGaugeFactor();
+                if (g > 0.3f && g < 0.75f) Console.WriteLine($"charging at step {step}: {gamer.GetHumanController().GetActionButton()} {g:F2}");
+            }
             if (!captureSteps.Contains(step)) continue;
 
             var json = new StringBuilder();
             var bin = new BinWriter();
             match.GetCamera(out BQuaternion camOrientation, out BQuaternion camNodeOrientation, out BVector3 camPos, out float fov, out float nearCap, out float farCap);
-            json.Append("{\"step\":").Append(step)
+            if (mobile && gamer != null && gamer.GetSelectedPlayer() != null)
+            {
+                Player sp = gamer.GetSelectedPlayer();
+                HumanController hc = gamer.GetHumanController();
+                json.Append("{\"control\":{\"position\":").Append(V(sp.GetPosition()))
+                    .Append(",\"height\":").Append(F(sp.GetPlayerData().GetHeight()))
+                    .Append(",\"name\":").Append(S(sp.GetPlayerData().GetLastName()))
+                    .Append(",\"stick\":").Append(V(showcase.Stick))
+                    .Append(",\"actionMode\":").Append(hc.GetActionMode())
+                    .Append(",\"gauge\":").Append(F(hc.GetGaugeFactor()))
+                    .Append(",\"button\":").Append(S(hc.GetActionButton().ToString()))
+                    .Append(",\"attacking\":").Append(sp.GetTeam().GetFadingTeamPossessionAmount() >= 1.0f ? "true" : "false")
+                    .Append("},");
+                json.Append("\"step\":").Append(step);
+            }
+            else json.Append("{\"step\":").Append(step);
+            json
                 .Append(",\"camera\":{\"position\":").Append(V(camPos))
                 .Append(",\"rotation\":").Append(Q(camNodeOrientation * camOrientation))
                 .Append(",\"fov\":").Append(F(fov)).Append(",\"near\":").Append(F(nearCap)).Append(",\"far\":").Append(F(farCap)).Append('}')

@@ -42,6 +42,8 @@ namespace GameplayFootball
         public float AgilityFactor = _default_AgilityFactor;
         /// <summary>"gameplay_accelerationfactor"</summary>
         public float AccelerationFactor = _default_AccelerationFactor;
+        /// <summary>"gameplay_profile" (not in the original: classic = the original behaviour)</summary>
+        public GameplayProfile Profile = GameplayProfile.Classic;
 
         public static readonly HumanoidSettings Default = new HumanoidSettings();
     }
@@ -1368,16 +1370,35 @@ namespace GameplayFootball
 
             float physicsBias = 1.0f;
 
+            // not in the original: the modern profile gives the human controlled player a freer bend
+            GameplayProfile profile = settings.Profile;
+            bool modernControl = profile.IsModern && player.GetExternalController() != null;
+
             float maxAngleMod_underAnimAngle = 0.125f * pi;
             float maxAngleMod_overAnimAngle = 0.125f * pi;
             float maxAngleMod_straightAnimAngle = 0.125f * pi;
+            if (modernControl)
+            {
+                maxAngleMod_underAnimAngle = profile.BendAngle;
+                maxAngleMod_overAnimAngle = profile.BendAngle;
+                maxAngleMod_straightAnimAngle = profile.BendAngle;
+            }
             if (touch)
             {
                 float bonus = 1.0f - MathF.Pow(NormalizedClamp((adaptedCurrentMovement + predictedOutgoingMovement).GetLength() * 0.5f, 0, sprintVelocity), 0.8f) * 0.8f;
                 bonus *= 0.6f + 0.4f * player.GetStat("technical_ballcontrol"); // todo: shouldn't this be agility? (original)
-                maxAngleMod_underAnimAngle = 0.2f * pi * bonus;
-                maxAngleMod_overAnimAngle = 0;
-                maxAngleMod_straightAnimAngle = 0.1f * pi * bonus;
+                if (modernControl)
+                {
+                    maxAngleMod_underAnimAngle = profile.BendAngleTouchUnder * bonus;
+                    maxAngleMod_overAnimAngle = profile.BendAngleTouchOver * bonus;
+                    maxAngleMod_straightAnimAngle = profile.BendAngleTouchStraight * bonus;
+                }
+                else
+                {
+                    maxAngleMod_underAnimAngle = 0.2f * pi * bonus;
+                    maxAngleMod_overAnimAngle = 0;
+                    maxAngleMod_straightAnimAngle = 0.1f * pi * bonus;
+                }
             }
             if (animType == "sliding")
             {
@@ -1421,7 +1442,8 @@ namespace GameplayFootball
                 if (FloatToEnumVelocity(adaptedDesiredMovement.GetLength()) == e_Velocity_Idle) desiredVector = desiredBodyDirectionRel.GetRotated2D(spatialState.angle);
                 float toDesiredAngle = desiredVector.GetAngle2D(animOutgoingVector);
 
-                if (Math.Abs(toDesiredAngle) <= 0.5f * pi || animType == "sliding")
+                float maxDesiredAngle = modernControl ? profile.BendMaxDesiredAngle : 0.5f * pi;
+                if (Math.Abs(toDesiredAngle) <= maxDesiredAngle || animType == "sliding")
                 { // if we want > x degrees, just skip it to next anim, it'll only look weird otherwise (original)
                     float animChange = animOutgoingVector.GetAngle2D(spatialState.directionVec);
                     if (Math.Abs(animChange) > 0.06f * pi)
@@ -1530,7 +1552,8 @@ namespace GameplayFootball
                 }
 
                 Vector3 resultingPhysicsMovement = adaptedAnimMovement;
-                resultingPhysicsMovement = resultingPhysicsMovement.GetRotated2D(toDesiredAngle_capped * frameBias);
+                float bendBias = modernControl ? MathF.Pow(frameBias, profile.BendRampExponent) : frameBias;
+                resultingPhysicsMovement = resultingPhysicsMovement.GetRotated2D(toDesiredAngle_capped * bendBias);
                 resultingPhysicsMovement = resultingPhysicsMovement * physicsBias + animMovement * (1.0f - physicsBias);
 
                 // PHYSICS
@@ -1604,6 +1627,7 @@ namespace GameplayFootball
                 {
                     float veloExp = 1.8f;
                     float accelPower = 11.0f * accelerationMultiplier;
+                    if (profile.UseBodyMass) accelPower *= GameplayProfile.AccelerationMassFactor(GameplayProfile.MassFromHeight(player.GetPlayerHeight()));
                     float falloffStartVelo = idleDribbleSwitch;
                     if ((temporalMovement + toDesired).GetLength() > falloffStartVelo)
                     {

@@ -157,6 +157,12 @@ namespace GameplayFootball
         public event Action<string, float> SoundEvent;
         public event Action<string, int> MessageEvent;
 
+        readonly GameplayProfile gameplayProfile;
+        readonly HumanoidSettings humanoidSettings;
+
+        public GameplayProfile GetGameplayProfile() { return gameplayProfile; }
+        public HumanoidSettings GetHumanoidSettings() { return humanoidSettings; }
+
         public Match(MatchData matchData, List<IHIDevice> controllers, MatchAssets assets, List<SideSelection> controllerSetup)
         {
             this.matchData = matchData;
@@ -170,6 +176,10 @@ namespace GameplayFootball
 
             matchDurationFactor = GameGlobals.GetConfiguration().GetReal("match_duration", 1.0f) * 0.2f + 0.05f;
             matchDifficulty = GameGlobals.GetConfiguration().GetReal("match_difficulty", 0.8f);
+
+            // not in the original: the gameplay profile (classic = original behaviour)
+            gameplayProfile = GameplayProfile.FromConfiguration();
+            humanoidSettings = new HumanoidSettings { Profile = gameplayProfile };
 
             // ball
             ball = new Ball(this);
@@ -1164,6 +1174,7 @@ namespace GameplayFootball
 
                     bounceBias += p1.GetStat("physical_balance") * 1.0f;
                     bounceBias -= p2.GetStat("physical_balance") * 1.0f;
+                    if (gameplayProfile.UseBodyMass) bounceBias += clamp((p1.GetMass() - p2.GetMass()) / 40.0f, -0.35f, 0.35f); // not in the original: heavier wins the shoulder
 
                     bounceBias = clamp(bounceBias, -1.0f, 1.0f);
                     bounceBias *= 0.5f;
@@ -1234,6 +1245,7 @@ namespace GameplayFootball
 
                     similarBias += p1.GetStat("physical_balance") * 1.0f;
                     similarBias -= p2.GetStat("physical_balance") * 1.0f;
+                    if (gameplayProfile.UseBodyMass) similarBias += clamp((p1.GetMass() - p2.GetMass()) / 40.0f, -0.35f, 0.35f); // not in the original
 
                     similarBias = clamp(similarBias, -1.0f, 1.0f);
                     similarBias *= 0.9f;
@@ -1280,6 +1292,12 @@ namespace GameplayFootball
 
                     p1sensitivity += clamp(p1.GetDecayingPositionOffsetLength() * 10.0f, 0.0f, 1.0f);
                     p2sensitivity += clamp(p2.GetDecayingPositionOffsetLength() * 10.0f, 0.0f, 1.0f);
+
+                    if (gameplayProfile.UseBodyMass)
+                    { // not in the original: lighter players are knocked over a little easier
+                        p1sensitivity += clamp((GameplayProfile.ReferenceMass - p1.GetMass()) / 30.0f, -0.4f, 0.4f);
+                        p2sensitivity += clamp((GameplayProfile.ReferenceMass - p2.GetMass()) / 30.0f, -0.4f, 0.4f);
+                    }
 
                     // penetration
                     float penetrationWeight = 6.0f;
