@@ -280,7 +280,9 @@ static class Program
         Node goalsNode = loader.LoadObject("media/objects/stadiums/goals.object");
         Node ballNode = loader.LoadObject("media/objects/balls/generic.object");
         var adboards = new List<string>();
-        foreach (string ext in new[] { "png", "bmp", "jpg" }) adboards.AddRange(fs.ListFiles("media/textures/adboards", ext, false));
+        // the generic boards the game uses (tools/data/make_default_adboards.py; the original ones show real companies)
+        if (fs.Exists("databases/default/adboards/generic_adboard_01.png")) adboards.AddRange(fs.ListFiles("databases/default/adboards", "png", false));
+        else foreach (string ext in new[] { "png", "bmp", "jpg" }) adboards.AddRange(fs.ListFiles("media/textures/adboards", ext, false));
 
         var assets = new MatchAssets
         {

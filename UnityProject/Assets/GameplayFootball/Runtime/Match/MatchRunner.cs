@@ -22,7 +22,7 @@ namespace GameplayFootball.Runtime
 {
     public sealed class MatchRunner : MonoBehaviour
     {
-        enum State { Menu, Loading, Playing, Paused, FullTime, Error }
+        enum State { Menu, Loading, Playing, Paused, FullTime, Error, Licences }
 
         [Tooltip("High quality pitch textures (the original release size; slower to generate on phones)")]
         public bool highQualityPitch = true;
@@ -124,6 +124,7 @@ namespace GameplayFootball.Runtime
                 {
                     if (e.texture != null && e.path.Replace('\\', '/').StartsWith("media/textures/adboards/")) adboards.Add(e.path);
                 }
+                if (adboards.Count == 0) adboards = DefaultGameData.AdboardPaths(); // not imported (skipped as real brands)
             }
 
             assets = new MatchAssets
@@ -323,6 +324,11 @@ namespace GameplayFootball.Runtime
                 GUI.Label(new Rect(0, h * 0.45f, w, 60), "Loading...", title);
                 return;
             }
+            if (state == State.Licences)
+            {
+                DrawLicences(w, h);
+                return;
+            }
 
             // ---- start screen: two columns inside the safe area (fits a 400 unit tall phone screen and a desktop)
             Rect safe = DeviceLayout.SafeAreaGui;
@@ -364,12 +370,41 @@ namespace GameplayFootball.Runtime
                 state = State.Loading;
                 loadingFrames = 0;
             }
+            if (GUI.Button(new Rect(area.xMax - 120, area.yMax - 40, 120, 38), "Licences", button)) { state = State.Licences; licencesScroll = Vector2.zero; }
             if (!DeviceLayout.IsPhoneSized)
             {
                 GUI.Label(new Rect(area.x, by + 62, area.width, 60),
                     "Keyboard: arrows move · S pass / press · A lob / slide · D shoot / team press · W through ball / keeper · E sprint · C dribble · Q switch · Esc pause\n" +
                     "Gamepad: A pass · B lob · X shoot · Y through · RB sprint · RT dribble · LB switch", new GUIStyle(normal) { wordWrap = true, fontSize = 13, alignment = TextAnchor.UpperCenter });
             }
+        }
+
+        // ------------------------------------------------------------------------------------------- licences
+
+        string licencesText;
+        Vector2 licencesScroll;
+
+        /// <summary>Third-party notices (Resources/DefaultData/licenses.txt; the fastapprox licence requires them in
+        /// binary distributions). Scrolls by dragging with a finger.</summary>
+        void DrawLicences(float w, float h)
+        {
+            if (licencesText == null)
+            {
+                TextAsset t = Resources.Load<TextAsset>("DefaultData/licenses");
+                licencesText = t != null ? t.text : "Licences file missing (Resources/DefaultData/licenses.txt).";
+            }
+            Rect safe = DeviceLayout.SafeAreaGui;
+            Rect area = new Rect(safe.x / guiScale + 16, safe.y / guiScale + 8, safe.width / guiScale - 32, safe.height / guiScale - 16);
+            GUI.Label(new Rect(area.x, area.y, area.width, 40), "Licences", big);
+            var style = new GUIStyle(normal) { wordWrap = true, fontSize = 12, alignment = TextAnchor.UpperLeft };
+            Rect view = new Rect(area.x, area.y + 44, area.width, area.height - 44 - 50);
+            float contentH = style.CalcHeight(new GUIContent(licencesText), view.width - 24);
+            Event e = Event.current;
+            if (e.type == EventType.MouseDrag && view.Contains(e.mousePosition)) { licencesScroll.y -= e.delta.y; e.Use(); }
+            licencesScroll = GUI.BeginScrollView(view, licencesScroll, new Rect(0, 0, view.width - 24, contentH));
+            GUI.Label(new Rect(0, 0, view.width - 24, contentH), licencesText, style);
+            GUI.EndScrollView();
+            if (GUI.Button(new Rect(area.center.x - 100, area.yMax - 44, 200, 42), "Back", button)) state = State.Menu;
         }
 
         /// <summary>"-" label "+" in steps (0..1): sliders are too fiddly under a thumb.</summary>

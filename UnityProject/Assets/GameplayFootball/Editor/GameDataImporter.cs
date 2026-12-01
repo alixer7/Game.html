@@ -5,6 +5,12 @@
 //   * images (bmp/png/jpg/tga)  -> Assets/GameplayFootball/GameData/Textures/<same relative path>  (Unity textures)
 //   * everything else           -> <UnityProject>/GameData/<same relative path>                     (raw, read by Core)
 // and builds Resources/TextureLibrary.asset (original texture path -> Unity texture).
+//
+// Real brands are skipped by default ("Skip real brands", recommended for a published game): the original data
+// has real club logos / kits (databases/default/images_teams/primeradivision: FC Barcelona, Real Madrid) and
+// advertising boards of real companies with web addresses (media/textures/adboards/ad_*). Everything in the texture
+// library ends up in the build, so they are neither copied nor listed. The game has its own generic boards and
+// fictional default teams (Resources/DefaultData).
 // The raw folder lives OUTSIDE Assets on purpose: Unity would import the game's .anim files as AnimationClips.
 
 using System;
@@ -21,6 +27,27 @@ namespace GameplayFootball.EditorTools
         public const string TextureFolder = "Assets/GameplayFootball/GameData/Textures";
         public const string ResourcesFolder = "Assets/GameplayFootball/Resources";
         const string PrefKey = "GameplayFootball.GameDataSource";
+        const string SkipBrandsPrefKey = "GameplayFootball.SkipRealBrands";
+
+        /// <summary>File name parts of real clubs found in football data sets (lower case).</summary>
+        static readonly string[] realClubNames = { "barcelona", "barca", "realmadrid", "real_madrid", "madrid" };
+
+        /// <summary>Assets with real brands: real club logos / kits and the original sponsor boards.</summary>
+        public static bool IsRealBrandAsset(string relativePath)
+        {
+            string rel = relativePath.Replace('\\', '/').ToLowerInvariant();
+            if (rel.Contains("/primeradivision/")) return true;
+            if (rel.StartsWith("media/textures/adboards/ad_")) return true;
+            string name = Path.GetFileName(rel);
+            foreach (string club in realClubNames) if (name.Contains(club)) return true;
+            return false;
+        }
+
+        public static bool SkipRealBrands
+        {
+            get { return EditorPrefs.GetBool(SkipBrandsPrefKey, true); }
+            set { EditorPrefs.SetBool(SkipBrandsPrefKey, value); }
+        }
 
         static readonly HashSet<string> imageExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".bmp", ".png", ".jpg", ".jpeg", ".tga" };
 
@@ -43,6 +70,8 @@ namespace GameplayFootball.EditorTools
                                     "Files are copied unchanged. Images become Unity textures, everything else goes to " +
                                     GameDataLocator.RawFolderName + "/ next to Assets (read by the ported game code).", MessageType.Info);
             source = EditorGUILayout.TextField("Data folder", source);
+            SkipRealBrands = EditorGUILayout.Toggle("Skip real brands", SkipRealBrands);
+            if (!SkipRealBrands) EditorGUILayout.HelpBox("Real club logos / kits and company ad boards will be imported and end up in builds. Only for private use: a published game needs the owners' permission.", MessageType.Warning);
             if (GUILayout.Button("Browse..."))
             {
                 string picked = EditorUtility.OpenFolderPanel("Game data folder (contains 'media')", source, "");
@@ -70,7 +99,8 @@ namespace GameplayFootball.EditorTools
             string raw = GameDataLocator.RawFolder;
             string textures = Path.GetFullPath(Path.Combine(Application.dataPath, "..", TextureFolder));
             string[] files = Directory.GetFiles(sourceFolder, "*", SearchOption.AllDirectories);
-            int copiedRaw = 0, copiedTextures = 0;
+            int copiedRaw = 0, copiedTextures = 0, skippedBrands = 0;
+            bool skipBrands = SkipRealBrands;
             try
             {
                 for (int i = 0; i < files.Length; i++)
@@ -81,6 +111,7 @@ namespace GameplayFootball.EditorTools
                     if (i % 50 == 0) EditorUtility.DisplayProgressBar("Importing game data", rel, (float)i / files.Length);
 
                     bool image = imageExtensions.Contains(Path.GetExtension(file));
+                    if (image && skipBrands && IsRealBrandAsset(rel)) { skippedBrands++; continue; }
                     string target = Path.Combine(image ? textures : raw, rel);
                     Directory.CreateDirectory(Path.GetDirectoryName(target));
                     File.Copy(file, target, true);
@@ -95,7 +126,8 @@ namespace GameplayFootball.EditorTools
             AssetDatabase.Refresh();
             BuildTextureLibrary();
             GameDataLocator.Reset();
-            Debug.Log("Game data imported: " + copiedRaw + " data files -> " + raw + ", " + copiedTextures + " textures -> " + TextureFolder);
+            Debug.Log("Game data imported: " + copiedRaw + " data files -> " + raw + ", " + copiedTextures + " textures -> " + TextureFolder +
+                      (skippedBrands > 0 ? ", skipped " + skippedBrands + " images with real brands (club logos / kits, company ad boards)" : ""));
         }
 
         public static void BuildTextureLibrary()
@@ -109,6 +141,7 @@ namespace GameplayFootball.EditorTools
             foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { TextureFolder }))
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
+                if (SkipRealBrands && IsRealBrandAsset(path.Substring(TextureFolder.Length + 1))) continue; // imported earlier: keep it out of builds
                 var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
                 if (texture == null) continue;
                 library.entries.Add(new TextureLibrary.Entry { path = path.Substring(TextureFolder.Length + 1), texture = texture });

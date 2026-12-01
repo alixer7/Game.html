@@ -133,8 +133,8 @@ namespace GameplayFootball
             HighPassAutoPower = 0.10f,
             ShotAutoDirection = 0.08f,
             MaxAssist = 0.10f,
-            // 7.6 .. 9.6 m/s (27 .. 35 km/h): an average squad player tops out around 8.5 m/s (31 km/h), the
-            // fastest around 34-35 km/h (measured top speeds in professional leagues)
+            // 6.9 .. 9.3 m/s (25 .. 33 km/h) over the whole stat range; squad players (physical_velocity ~0.8-0.95)
+            // reach 30-33 km/h, like measured top speeds in professional leagues (average ~31-32 km/h)
             VelocityBase = 0.86f,
             VelocityStatRange = 0.3f,
             UseBodyMass = true,

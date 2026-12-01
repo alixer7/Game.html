@@ -49,6 +49,8 @@ namespace UnityEditor
     {
         public static string GetString(string key, string defaultValue) { return defaultValue; }
         public static void SetString(string key, string value) { }
+        public static bool GetBool(string key, bool defaultValue) { return defaultValue; }
+        public static void SetBool(string key, bool value) { }
     }
 
     public static class AssetDatabase

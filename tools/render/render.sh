@@ -31,6 +31,9 @@ KIT_TEMPLATE=$(ls "$GFDATA/media/objects/players/textures/"referee_kit.* | head 
 [ -f "$BUILD/data/databases/default/images_teams/1_kit_01.png" ] || \
   python3 "$REPO/tools/data/make_default_kits.py" "$KIT_TEMPLATE" "$BUILD/data/databases/default/database.sqlite" "$BUILD/data/databases/default/images_teams"
 
+# the generic pitch-side boards (the original boards show real companies; the game uses these instead)
+python3 "$REPO/tools/data/make_default_adboards.py" "$BUILD/data/databases/default/adboards" >/dev/null
+
 # textures for the browser: every image as <file name without extension>.png (the original names resources by file name)
 mkdir -p "$BUILD/tex"
 if [ ! -f "$BUILD/tex/.done" ]; then
@@ -56,6 +59,8 @@ for root in sys.argv[1:-1]:
 PY
   touch "$BUILD/tex/.done"
 fi
+
+mkdir -p "$BUILD/tex" && cp "$BUILD/data/databases/default/adboards/"*.png "$BUILD/tex/"
 
 # three.js
 [ -f "$HERE/viewer/three.module.min.js" ] || (cd "$HERE/viewer" && npm pack three@0.160.0 --silent >/dev/null && \

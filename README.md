@@ -41,21 +41,39 @@ cd tests/UnityCompileCheck && dotnet build && dotnet build -p:InputBackend=legac
 3. Menu **Gameplay Football → Import Game Data...**, select that data folder (the one that *contains* `media/`) and
    press Import. Images become Unity textures, everything else goes to `UnityProject/GameData/`.
 4. Menu **Gameplay Football → Create Match Scene**, then press **Play**.
-5. Pick the teams, your side (or watch AI vs AI), difficulty and match length, then **Kick off**.
+5. Pick the teams, your side (or watch AI vs AI), the gameplay (**Modern** or **Classic**), difficulty and match
+   length, then **Kick off**.
+
+### Gameplay: Modern and Classic
+
+* **Modern** (default) is made for phones: free 360-degree control of your player, faster response, an analog
+  stick (half pushed = jog), at most 10% aim assistance for passes and shots (the power bar and the stick decide),
+  realistic top speeds and body masses. Details and measurements: `Core/PORTING_NOTES.md` §11.
+* **Classic** is the original game, bit for bit.
+
+### Phone build (Android)
+
+1. Menu **Gameplay Football → Configure Android Phone Build** (landscape, IL2CPP ARM64, frame pacing, full screen).
+2. File → Build Settings → Android → Build. Set your package name, icon and signing first.
+
+The layout is measured in millimetres inside the screen's safe area, so buttons have the same size under the thumb
+on every phone (made for 19.5:9 / 120 Hz phones such as a 6.8" 3120 x 1440 display). On the pitch: a marker with
+the name above your player, a ring at his feet, an arrow showing where the stick points, and the power bar while
+a pass / shot button is held. Before publishing see [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md).
 
 Controls (the original defaults):
 
 | | Keyboard | Gamepad (Xbox layout) | Phone |
 |---|---|---|---|
-| move | arrows | left stick / d-pad | floating stick (left half) |
+| move | arrows | left stick / d-pad | floating analog stick (left half) |
 | short pass / press | S | A | PASS |
 | high pass / slide | A | B | LOB |
 | shoot / team press | D | X | SHOOT |
 | through ball / keeper rush | W | Y | THROUGH |
 | sprint | E | RB | SPRINT |
-| dribble (+ sprint: knock on) | C | RT | DRIBBLE |
+| dribble / jockey (+ sprint: knock on) | C | RT | SKILL / JOCKEY |
 | switch player | Q | LB | SWITCH |
-| pause | Esc | | back button |
+| pause | Esc | | II button / back button |
 
 Hold a pass/shot button longer for more power. Without a League Soccer database the game uses a small built-in
 database with four fictional teams (`tools/data/make_default_db.py`).
@@ -77,8 +95,12 @@ before every build.
 
 `tools/render/render.sh <out dir> <team1> <team2> <seed> <human side> <steps>` plays a match with the C# port and
 draws chosen steps with the original camera, stadium, kits and skinned players (three.js in headless Chromium).
+Add `mobile` for a 3120 x 1440 phone preview with the modern gameplay and a mock-up of the touch controls and the
+on-pitch overlay.
 
 ## Licences
 
 The original game and the Blunted2 engine are public domain (Unlicense).
-`fastapprox` is © Paul Mineiro (BSD); its licence text is kept in `Core/Blunted/FastApprox.cs`.
+`fastapprox` is © Paul Mineiro (BSD); its licence text is kept in `Core/Blunted/FastApprox.cs` and shown in the game
+(menu > Licences). Full list: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). The original data's real club logos
+/ kits and sponsor boards are not used (the importer skips them by default).

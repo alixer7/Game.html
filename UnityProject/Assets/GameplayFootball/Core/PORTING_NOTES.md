@@ -165,3 +165,39 @@ histories). Iteration order and capacity semantics stay identical.
 * **Presentation outside Core.** Scene nodes, stadium, pitch texture, goal netting, GUI, sounds, replays and the
   referee's card geometry live in the Runtime layer, which reads the match state (camera, sun, excitement,
   messages, sound events, phase/replay signals).
+
+## 11. Gameplay profiles (not in the original)
+
+`GameplayProfile` (`Core/GameplayProfile.cs`), chosen with the configuration key `gameplay_profile` when the `Match`
+is created (`Match.GetGameplayProfile()`, also in `HumanoidSettings.Profile`):
+
+* **classic** (the Core default): the original game. Every change below is behind `profile.IsModern`, and the classic
+  path computes exactly the original expressions; the golden matches (two with a human player) stay bit-exact.
+* **modern** (the Unity game's default, menu "Gameplay"): the mobile release.
+
+What modern changes, and where:
+
+| Area | Original | Modern | Code |
+|---|---|---|---|
+| bend of an animation towards the stick | 22.5 deg (touch 36 / 0 / 18 deg x bonus), only if the stick is < 90 deg away, linear over the anim | 45 deg (touch 50 / 18 / 36 deg x bonus), stick up to 135 deg away, `frameBias^0.55` (felt earlier) | `HumanoidBase.CalculatePhysicsVector` |
+| re-selecting the animation | every 20-80 ms near the ball, never > 10 m away; movement only within 12 m of the ball carrier | every 20 ms anywhere | `Humanoid.Process`, `Humanoid.SelectAnim` |
+| re-selection limits | 22 frames between re-selections, 6 frames before the end, 1.5 m/s command change, never the same direction class | 8 frames, 3 frames, 0.9 m/s, the same class when it bends clearly closer to the stick | `Humanoid.SelectAnim` |
+| automatic run to the ball | up to 100% (the closest player runs to the ball whatever the stick says) | at most 10% while the stick is pushed; with the stick released he still meets the ball (auto receive); not limited while pressing or with a pass / shot queued | `PlayerController.MovementAutoBiasCap`, `HumanController` |
+| stick | normalized direction, dead zone 0.75 | analog: dead zone 0.18, below 55% deflection dribble pace | `HumanController._GetHidInput` |
+| aiming a pass / shot released just after the stick | the player's direction | the stick's direction of the last 180 ms | `HumanController.AimDirection` |
+| pass / shot assistance | short pass 40% direction / 70% power (a team mate nearby raises direction help up to ~80%), through 20/70, lob 20/50, shot 20% | 10% each, also capped after the proximity bonus (shot 8%) | `HumanController`, `AIfunctions.AI_GetPass` |
+| top speed | 7.2-8.0 m/s (26-29 km/h) | `sprintVelocity * (0.86 + 0.3 * physical_velocity)`: 6.9-9.3 m/s (25-33 km/h); with the default database 30-32 km/h, median 31.7 | `PlayerBase.GetVelocityMultiplier` |
+| body mass | - | `23.5 * height^2` (68-87 kg for 1.70-1.92 m): acceleration `(75 / mass)^0.3`, shoulder duels and trips | `GameplayProfile`, `HumanoidBase`, `Match` collisions |
+
+Keyboards keep the original full auto direction for shots and passes (eight digital directions cannot aim); the
+mobile game uses the analog touch stick.
+
+Measured by `tests/Core.Tests/ModernControlTests.cs` (random stick directions, 1.2 s each, in a live match):
+
+| | classic | modern (run) | modern (sprint) |
+|---|---|---|---|
+| time until running within 20 deg of the stick, median | 590 ms | 320 ms | 320 ms |
+| same, turns < 60 deg | 230 ms | 110 ms | 150 ms |
+| same, slowest 10% | 1180 ms | 560 ms | 1000 ms |
+| direction error after 0.8 s, median / p90 | 3.6 / 55.7 deg | 0.1 / 7.0 deg | 0.2 / 13.7 deg |
+| pass pulled towards a team mate, max | 81% | 10% | |
