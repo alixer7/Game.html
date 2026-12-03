@@ -85,7 +85,7 @@ func shot_threat(team: Team) -> Dictionary:
 
 func _try_save(k: Footballer, team: Team, threat: Dictionary) -> bool:
 	var t_cross: float = threat["t"]
-	var reach := 0.3 + 0.55 * k.keeping
+	var reach := 0.4 + 0.65 * k.keeping
 	var plan: Dictionary = m.actions.plan_contact(k, ["deflect"], {"max_t": t_cross + 0.02, "max_warp": reach, "h_tol": 0.5, "exclude": []})
 	if plan.is_empty():
 		return false
@@ -102,7 +102,7 @@ func _save_contact(k: Footballer, clip: AnimLib.Clip) -> void:
 		return
 	var cw := k.contact_world()
 	var d := ball.position.distance_to(cw)
-	var hand_r := 0.32 + 0.3 * k.keeping
+	var hand_r := 0.36 + 0.32 * k.keeping
 	if d > hand_r:
 		return
 	var spd := ball.vel.length()
@@ -110,7 +110,7 @@ func _save_contact(k: Footballer, clip: AnimLib.Clip) -> void:
 	# at full stretch often beats the keeper anyway (or only gets fingertips)
 	var ease := 1.0 - d / hand_r
 	var stretch := clampf((_flat(cw - k.act_origin).length() - 1.0) / 1.6, 0.0, 1.0)
-	var p_save := clampf(0.5 + 0.5 * ease + 0.3 * (k.keeping - 0.5) - maxf(0.0, spd - 18.0) * 0.025 - stretch * 0.3, 0.1, 0.97)
+	var p_save := clampf(0.62 + 0.4 * ease + 0.3 * (k.keeping - 0.5) - maxf(0.0, spd - 20.0) * 0.02 - stretch * 0.2, 0.12, 0.97)
 	if randf() > p_save:
 		if randf() < 0.35:
 			# fingertips: slows it and changes its path a little

@@ -6,6 +6,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_disabled;
 
 uniform float excitement : hint_range(0.0, 1.0) = 0.0;
+uniform float brightness = 1.0;
 uniform float wave_phase = 0.0;
 
 varying vec4 data;
@@ -55,6 +56,6 @@ void fragment() {
 	} else if (min(arm_l, arm_r) < 0.0 && torso > 0.0) {
 		col = mix(data.rgb, skin, step(0.55, fract(rnd * 2.7)) * step(p.y, 0.25 + lift));
 	}
-	ALBEDO = col * 0.9;
+	ALBEDO = col * 0.9 * brightness;
 	ROUGHNESS = 1.0;
 }

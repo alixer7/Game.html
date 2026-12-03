@@ -223,7 +223,7 @@ func _team_label(ti: int) -> String:
 func _on_event(kind: String, data: Dictionary) -> void:
 	match kind:
 		"goal":
-			var sub: String = "%s %s'" % [data.get("name", ""), data.get("minute", "")]
+			var sub: String = "%s %s" % [data.get("name", ""), data.get("minute", "")]
 			if data.get("own_goal", false):
 				sub = "%s (%s)" % [sub, Game.t("own_goal")]
 			banner(Game.t("goal"), sub, UIKit.ACCENT, 3.2)
@@ -343,7 +343,7 @@ func show_break_panel(full_time: bool) -> void:
 		var lines: Array = []
 		for s in r["scorers"]:
 			if int(s["team"]) == ti:
-				lines.append("%s %s'%s" % [s["name"], s["minute"], " (OG)" if s["own_goal"] else ""])
+				lines.append("%s %s%s" % [s["name"], s["minute"], " (%s)" % Game.t("own_goal") if s["own_goal"] else ""])
 		var l := UIKit.label("\n".join(lines), 18, UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_RIGHT if ti == 0 else HORIZONTAL_ALIGNMENT_LEFT)
 		l.custom_minimum_size = Vector2(300, 0)
 		sc_row.add_child(l)

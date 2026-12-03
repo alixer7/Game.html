@@ -41,6 +41,9 @@ func build(quality: int, cfg: Dictionary, p_night: bool) -> void:
 	var seat_mat := _seat_material()
 	var concrete := _mat(Color(0.42, 0.43, 0.46), 0.95)
 	var dark := _mat(Color(0.12, 0.13, 0.15), 0.8)
+	if night:
+		seat_mat.albedo_color = Color(0.6, 0.6, 0.65)
+		concrete.albedo_color = Color(0.25, 0.26, 0.29)
 	# tiers
 	_add(_tier_mesh(0.0, LOWER_H0, LOWER_ROWS, LOWER_RISE), seat_mat, "LowerTier")
 	_add(_tier_mesh(lower_end, upper_h0, UPPER_ROWS, UPPER_RISE), seat_mat, "UpperTier")
@@ -278,25 +281,8 @@ func _floodlights(off: float, h: float) -> void:
 
 
 func _ad_atlas() -> Texture2D:
-	# sponsor names rendered once into a texture (one row per sponsor)
-	var vp := SubViewport.new()
-	vp.size = Vector2i(1024, 64 * SPONSORS.size())
-	vp.transparent_bg = true
-	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-	var font: Font = load("res://assets/fonts/Anton.ttf")
-	for i in SPONSORS.size():
-		var l := Label.new()
-		l.text = SPONSORS[i]
-		l.add_theme_font_override("font", font)
-		l.add_theme_font_size_override("font_size", 44)
-		l.add_theme_color_override("font_color", Color.WHITE)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.position = Vector2(0, 64 * i)
-		l.size = Vector2(1024, 64)
-		vp.add_child(l)
-	add_child(vp)
-	return vp.get_texture()
+	# sponsor names pre-rendered by tools/textures/make_ad_atlas.py (one row each)
+	return load("res://assets/textures/ad_atlas.png")
 
 
 func _boards() -> void:
@@ -416,6 +402,8 @@ func _crowd(quality: int, cfg: Dictionary, lower_end: float, upper_h0: float) ->
 	crowd_mm.multimesh = mm
 	crowd_mat = ShaderMaterial.new()
 	crowd_mat.shader = CROWD_SHADER
+	# under floodlights the stands sit in relative darkness next to the pitch
+	crowd_mat.set_shader_parameter("brightness", 0.55 if night else 1.0)
 	crowd_mm.material_override = crowd_mat
 	crowd_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(crowd_mm)

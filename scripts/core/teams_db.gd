@@ -53,7 +53,12 @@ const LAST := [["Haddad", "حداد"], ["Mansour", "منصور"], ["Khalil", "خ
 	["Shami", "شامي"], ["Masri", "مصري"], ["Moreau", "مورو"], ["Alvarez", "ألفاريز"], ["Bellini", "بيليني"],
 	["Weber", "فيبر"], ["Mensah", "منساه"], ["Petrov", "بيتروف"], ["Lopes", "لوبيز"], ["Santos", "سانتوس"],
 	["Kovac", "كوفاتش"], ["Diallo", "ديالو"], ["Yilmaz", "يلماز"], ["Okafor", "أوكافور"], ["Ferreira", "فيريرا"],
-	["Benali", "بن علي"], ["Toure", "توريه"], ["Haidar", "حيدر"]]
+	["Benali", "بن علي"], ["Toure", "توريه"], ["Haidar", "حيدر"], ["Suleiman", "سليمان"], ["Youness", "يونس"],
+	["Karam", "كرم"], ["Ashour", "عاشور"], ["Rashed", "راشد"], ["Hilal", "هلال"], ["Ibrahim", "إبراهيم"],
+	["Mostafa", "مصطفى"], ["Othman", "عثمان"], ["Ghanem", "غانم"], ["Silva", "سيلفا"], ["Costa", "كوستا"],
+	["Novak", "نوفاك"], ["Keller", "كيلر"], ["Rossi", "روسي"], ["Duarte", "دوارتي"], ["Mbeki", "مبيكي"],
+	["Osei", "أوسي"], ["Laurent", "لوران"], ["Hansen", "هانسن"], ["Ortega", "أورتيغا"], ["Sahin", "شاهين"],
+	["Fadel", "فاضل"], ["Wahbi", "وهبي"], ["Bouzid", "بوزيد"], ["Amrani", "العمراني"]]
 
 const SKIN_TINTS := [Color(1.0, 1.0, 1.0), Color(0.95, 0.86, 0.76), Color(0.85, 0.72, 0.6), Color(0.7, 0.56, 0.44)]
 

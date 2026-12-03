@@ -24,6 +24,7 @@ run() {  # name, expected marker, command...
 run scripts   "all scripts OK" bash tools/check_scripts.sh
 run controls  "CONTROLS OK"    timeout 600 $GODOT --headless --path . -s res://tests/controls_test.gd
 run setpieces "SET PIECES OK"  timeout 900 $GODOT --headless --path . -s res://tests/setpiece_test.gd -- 6 3
+run ui_flow   "UI FLOW OK"     timeout 600 $GODOT --headless --fixed-fps 60 --path . -s res://tests/ui_flow_test.gd
 run human     "HUMAN TEST OK"  timeout 900 $GODOT --headless --fixed-fps 60 --path . -s res://tests/human_test.gd -- $HALF 4
 for s in 11 7; do
   run "sim_$s" "SANITY OK" timeout 900 $GODOT --headless --path . -s res://tests/sim_test.gd -- $HALF $((s % 12)) $(((s + 5) % 12)) $s

@@ -101,6 +101,12 @@ func _update_blocks() -> void:
 		out *= randf_range(0.25, 0.5)
 		out = out.rotated(Vector3.UP, randf_range(-0.5, 0.5))
 		out.y = absf(out.y) * 0.4 + randf_range(0.0, 2.5)
+		# a shot charged down in the box often loops away sideways / behind
+		var lp: Dictionary = m.last_play
+		var own_goal_x: float = -m.teams[p.team].attack_dir * Pitch.HALF_LENGTH
+		if String(lp.get("kind", "")) in ["shot", "header_shot"] and absf(b.x - own_goal_x) < 22.0 and randf() < 0.55:
+			out = v.rotated(Vector3.UP, randf_range(0.7, 1.4) * (1.0 if randf() < 0.5 else -1.0)) * randf_range(0.3, 0.55)
+			out.y = randf_range(1.0, 4.5)
 		ball.kick(out, ball.spin * 0.2, p)
 		ball.position += n * (body_r + Ball.RADIUS - d)
 		block_claim(p, 0.15)
@@ -283,6 +289,9 @@ func parry(k: Footballer, at: Vector3) -> void:
 	var away := Vector3(float(t.attack_dir), 0.0, 0.0)
 	var side := signf(at.z + randf_range(-0.5, 0.5))
 	var dir := (away * randf_range(0.4, 1.0) + Vector3(0.0, 0.0, side) * randf_range(0.6, 1.2)).normalized()
+	# shots near the posts are often turned round the post / over: a corner
+	if absf(at.z) > 1.6 and randf() < 0.5:
+		dir = (-away * randf_range(0.5, 0.9) + Vector3(0.0, 0.0, side) * randf_range(0.7, 1.0)).normalized()
 	var spd := ball.vel.length() * randf_range(0.22, 0.4) + 2.0
 	var out := dir * spd
 	out.y = randf_range(1.5, 5.0)

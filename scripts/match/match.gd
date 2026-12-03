@@ -102,6 +102,7 @@ func setup(p_cfg: Dictionary) -> void:
 		stats.append(_empty_stats())
 	teams[0].opponent = teams[1]
 	teams[1].opponent = teams[0]
+	_unique_names()
 	for ti in 2:
 		var t: Team = teams[ti]
 		var plist: Array = t.data["players"]
@@ -129,6 +130,33 @@ func setup(p_cfg: Dictionary) -> void:
 	clock_scale = HALF_SECONDS / (maxf(1.0, float(cfg.get("half_minutes", 4))) * 60.0)
 	# everybody at the kick-off positions straight away
 	set_piece.setup({"type": "kickoff", "team": 0, "pos": Vector3.ZERO})
+
+
+## no two players on the pitch share a surname (the tag above the controlled
+## player must be unambiguous)
+func _unique_names() -> void:
+	var used := {}
+	for pd in teams[0].data["players"]:
+		used[pd["name"]] = true
+	var free: Array = []
+	for e in TeamsDB.LAST:
+		if not used.has(e[0]):
+			free.append(e)
+	for pd in teams[1].data["players"]:
+		if used.has(pd["name"]):
+			for k in free.size():
+				var e: Array = free[k]
+				var taken := false
+				for q in teams[1].data["players"]:
+					if q["name"] == e[0]:
+						taken = true
+						break
+				if not taken:
+					pd["name"] = e[0]
+					pd["name_ar"] = e[1]
+					free.remove_at(k)
+					break
+		used[pd["name"]] = true
 
 
 static func _color_dist(a: Color, b: Color) -> float:
@@ -433,6 +461,11 @@ func on_ball_played(p: Footballer, kind: String, receiver, target: Vector3) -> v
 	var restart_kind := set_piece.kind
 	if phase != Phase.PLAYING and not from_restart:
 		return
+	# a team-mate playing the ball on first time completes the previous pass
+	if not _pass_pending.is_empty() and int(_pass_pending["team"]) == p.team and _pass_pending.get("passer") != p:
+		stats[p.team]["passes_ok"] += 1
+		team_ai[p.team].on_pass_received(p, _pass_pending.get("passer"))
+		_pass_pending = {}
 	if not from_restart and offside_snapshot.has(p) and offside_team == p.team:
 		_offside(p)
 		return
@@ -447,7 +480,8 @@ func on_ball_played(p: Footballer, kind: String, receiver, target: Vector3) -> v
 		for q in t.players:
 			if q != p and is_offside_position(q, t):
 				offside_snapshot[q] = true
-	if kind in ["pass", "through", "lob", "cross", "throw_in", "throw", "punt", "header"]:
+	# a header only counts as a pass when it was meant for a team-mate
+	if kind in ["pass", "through", "lob", "cross", "throw_in", "throw", "punt"] or (kind == "header" and receiver != null):
 		stats[p.team]["passes"] += 1
 		_pass_pending = {"team": p.team, "receiver": receiver, "time": ball.sim_time, "passer": p}
 	else:

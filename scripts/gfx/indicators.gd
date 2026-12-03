@@ -70,8 +70,13 @@ func _process(delta: float) -> void:
 	if p != _last_player:
 		_last_player = p
 		_arrow_len = 0.0
-	# marker above the head (bobbing gently)
+	# marker above the head (bobbing gently), same size on screen at any distance
 	marker.global_position = pos + Vector3(0.0, 2.32 + sin(_t * 4.0) * 0.05, 0.0)
+	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		var dist := cam.global_position.distance_to(marker.global_position)
+		var sc := clampf(dist / 42.0, 0.55, 2.4)
+		marker.scale = Vector3(sc, sc, sc)
 	ring.global_position = Vector3(pos.x, 0.03, pos.z)
 	# analog arrow: follows the stick, not the player's facing
 	var want := human.move_mag if human.move_dir != Vector3.ZERO and m.phase == Match.Phase.PLAYING else 0.0

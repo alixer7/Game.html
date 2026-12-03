@@ -41,7 +41,7 @@ var poss_t := 0.0         # how long this spell of possession has lasted
 
 ## a long ball gives up control (second balls, aerial duels, isolated receiver):
 ## teams only go long when it is clearly better than building through midfield
-const LONG_BALL_COST := 0.07
+const LONG_BALL_COST := 0.09
 
 
 func setup(p_team: Team, p_game, difficulty: int) -> void:
@@ -688,7 +688,7 @@ func evaluate_options(p: Footballer, pressure: float) -> Array:
 		var kind := "pass"
 		var ltgt := Pitch.clamp_to_pitch(rp + Vector3(r.vel.x, 0.0, r.vel.z) * clampf(dist / 17.0, 1.2, 3.0) * 0.8, -1.0)
 		# long balls in the air only as an outlet under pressure or to switch play
-		if dist > 26.0 and (pressure > 0.6 or absf(ltgt.z - pos.z) > 22.0):
+		if dist > 26.0 and (pressure > 0.7 or absf(ltgt.z - pos.z) > 24.0):
 			var flight := clampf(dist / 17.0, 1.2, 3.0)
 			var lok := _lob_safety(ltgt, r, flight) * (1.0 - dist * (1.0 - p.passing) * 0.008)
 			var lval := zone_value(ltgt) * 0.9 * (1.0 - 0.3 * _pressure_at(ltgt))
@@ -833,7 +833,8 @@ func _cross_option(p: Footballer, ft: Vector2, loss_cost: float) -> Dictionary:
 	var tgt: Vector3 = best_r.position + Vector3(best_r.vel.x, 0.0, best_r.vel.z) * 0.9
 	tgt.x = clampf(tgt.x * team.attack_dir, Pitch.HALF_LENGTH - 15.0, Pitch.HALF_LENGTH - 4.5) * team.attack_dir
 	tgt.z = clampf(tgt.z, -9.0, 9.0)
-	var score := win * 0.6 - (1.0 - win) * loss_cost * 0.5 + 0.05 * clampf((ft.x - 0.58) * 4.0, 0.0, 1.0)
+	# a ball into the box from the flank is the natural end of wide play
+	var score := win * 0.75 - (1.0 - win) * loss_cost * 0.4 + 0.08 * clampf((ft.x - 0.55) * 4.0, 0.0, 1.0) + 0.04 * clampf((absf(ft.y) - 0.45) * 3.0, 0.0, 1.0)
 	return {"kind": "cross", "target": tgt, "receiver": best_r, "score": score, "power": clampf(0.5 + absf(ft.y) * 0.3, 0.5, 0.9)}
 
 
