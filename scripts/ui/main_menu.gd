@@ -295,8 +295,14 @@ func show_how_to() -> void:
 	v.add_child(UIKit.label(Game.t("how_to"), 34, UIKit.ACCENT, HORIZONTAL_ALIGNMENT_CENTER, "ar" if Game.is_ar() else "title"))
 	var txt := UIKit.label(Game.t("how_to_text"), 21, UIKit.TEXT, HORIZONTAL_ALIGNMENT_RIGHT if Game.is_ar() else HORIZONTAL_ALIGNMENT_LEFT)
 	txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	txt.custom_minimum_size = Vector2(1120, 0)
-	v.add_child(txt)
+	txt.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	txt.custom_minimum_size = Vector2(1090, 0)
+	# the guide is longer than the screen is tall: it scrolls
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(1120, 440)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.add_child(txt)
+	v.add_child(sc)
 	var bc := CenterContainer.new()
 	bc.add_child(_btn(Game.t("back"), show_home, Vector2(260, 62), true))
 	v.add_child(bc)

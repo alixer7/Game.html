@@ -4,7 +4,9 @@ extends Node3D
 ##  - a small marker floating above the controlled player's head
 ##  - a ring at his feet and an arrow in front of it pointing where the analog
 ##    stick points (length follows how far the stick is pushed)
-##  - a highlight under the team-mate a pass would go to while a pass is charged
+##  - while a pass is charged: a highlight under the team-mate being aimed at and
+##    a faint guide on the grass to where the ball will go with the current
+##    aim and gauge (passing is manual, so the player needs to see his aim)
 
 const MARKER_COLOR := Color(1.0, 0.84, 0.05)
 const OUTLINE_COLOR := Color(0.05, 0.05, 0.06, 0.95)
@@ -17,6 +19,8 @@ var marker: Node3D
 var ring: MeshInstance3D
 var arrow: MeshInstance3D
 var recv_ring: MeshInstance3D
+var guide: MeshInstance3D
+var guide_end: MeshInstance3D
 var _t := 0.0
 var _arrow_len := 0.0
 var _arrow_yaw := 0.0
@@ -52,7 +56,17 @@ func setup(p_match: Match, p_human: HumanController) -> void:
 	recv_ring.material_override = _mat(RECEIVER_COLOR, false, 2)
 	add_child(recv_ring)
 	recv_ring.visible = false
-	for n in [outline, tri, ring, arrow, recv_ring]:
+	guide = MeshInstance3D.new()
+	guide.mesh = _dash_mesh()
+	guide.material_override = _mat(Color(1.0, 1.0, 1.0, 0.42), false, 1)
+	add_child(guide)
+	guide.visible = false
+	guide_end = MeshInstance3D.new()
+	guide_end.mesh = _ring_mesh(0.3, 0.4, 32)
+	guide_end.material_override = _mat(Color(1.0, 0.86, 0.1, 0.8), false, 2)
+	add_child(guide_end)
+	guide_end.visible = false
+	for n in [outline, tri, ring, arrow, recv_ring, guide, guide_end]:
 		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -65,6 +79,8 @@ func _process(delta: float) -> void:
 	if not show:
 		arrow.visible = false
 		recv_ring.visible = false
+		guide.visible = false
+		guide_end.visible = false
 		return
 	var pos := p.get_global_transform_interpolated().origin
 	if p != _last_player:
@@ -88,10 +104,17 @@ func _process(delta: float) -> void:
 	if arrow.visible:
 		var s := 0.55 + 0.45 * _arrow_len
 		arrow.global_transform = Transform3D(Basis(Vector3.UP, _arrow_yaw).scaled(Vector3(1.0, 1.0, s)), Vector3(pos.x, 0.035, pos.z))
-	# pass target preview while a pass is charged
-	var rv = null
-	if human.charging in ["pass", "through", "lob"] and human.attack_mode and p.has_ball():
-		rv = human.pick_receiver(p, human.move_dir if human.move_mag > 0.2 else p.forward(), human.power, human.charging)
+	# pass preview while a pass is charged: the team-mate aimed at and the guide
+	var rv = human.aim.get("receiver") if not human.aim.is_empty() else null
+	guide.visible = not human.aim.is_empty()
+	guide_end.visible = guide.visible
+	if guide.visible:
+		var tg: Vector3 = human.aim["target"]
+		var from := m.ball.get_global_transform_interpolated().origin
+		var d := Vector3(tg.x - from.x, 0.0, tg.z - from.z)
+		var len := maxf(d.length(), 0.01)
+		guide.global_transform = Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)).scaled(Vector3(1.0, 1.0, len)), Vector3(from.x, 0.025, from.z))
+		guide_end.global_position = Vector3(tg.x, 0.03, tg.z)
 	recv_ring.visible = rv != null
 	if rv != null:
 		var rp: Vector3 = rv.get_global_transform_interpolated().origin
@@ -138,6 +161,24 @@ static func _ring_mesh(r0: float, r1: float, seg: int) -> ArrayMesh:
 		st.add_vertex(p0 * r0)
 		st.add_vertex(p1 * r1)
 		st.add_vertex(p1 * r0)
+	return st.commit()
+
+
+## dashed line on the ground along local +Z from 0 to 1 (scaled to the length)
+static func _dash_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hw := 0.06
+	var n := 24
+	for i in n:
+		var z0 := (float(i) + 0.15) / float(n)
+		var z1 := (float(i) + 0.65) / float(n)
+		st.add_vertex(Vector3(-hw, 0.0, z0))
+		st.add_vertex(Vector3(hw, 0.0, z0))
+		st.add_vertex(Vector3(hw, 0.0, z1))
+		st.add_vertex(Vector3(-hw, 0.0, z0))
+		st.add_vertex(Vector3(hw, 0.0, z1))
+		st.add_vertex(Vector3(-hw, 0.0, z1))
 	return st.commit()
 
 

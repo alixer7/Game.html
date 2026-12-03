@@ -15,9 +15,7 @@ static var _T := PackedFloat32Array()   # time to rest from speed i * TABLE_DV
 
 
 static func roll_decel(v: float) -> float:
-	var cd := lerpf(0.45, 0.2, smoothstep(9.0, 16.0, v))
-	var k := 0.5 * Ball.AIR_DENSITY * cd * Ball.AREA / Ball.MASS
-	return Ball.ROLL_RESIST + Ball.ROLL_RESIST_V * v + k * v * v
+	return Ball.roll_decel(v)
 
 
 static func _ensure_table() -> void:
@@ -85,6 +83,58 @@ static func ground_speed_for(dist: float, arrive: float) -> float:
 	return minf(_v_for_dist(_interp(_S, arrive) + dist), 45.0)
 
 
+## speed whose time-to-rest is t
+static func _v_for_time(t: float) -> float:
+	var lo := 0
+	var hi := _T.size() - 1
+	if t >= _T[hi]:
+		return TABLE_VMAX
+	while hi - lo > 1:
+		var mid := (lo + hi) >> 1
+		if _T[mid] < t:
+			lo = mid
+		else:
+			hi = mid
+	var f := (t - _T[lo]) / maxf(_T[hi] - _T[lo], 1e-6)
+	return (float(lo) + f) * TABLE_DV
+
+
+## distance a rolling ball covers in `t` seconds from speed v0 (it may stop before)
+static func roll_dist_in(v0: float, t: float) -> float:
+	_ensure_table()
+	var t0 := _interp(_T, v0)
+	var s0 := _interp(_S, v0)
+	if t0 <= t:
+		return s0
+	return s0 - _interp(_S, _v_for_time(t0 - t))
+
+
+## speed after rolling for `t` seconds from v0
+static func roll_speed_in(v0: float, t: float) -> float:
+	_ensure_table()
+	var t0 := _interp(_T, v0)
+	if t0 <= t:
+		return 0.0
+	return _v_for_time(t0 - t)
+
+
+## initial speed so that a rolling ball covers `dist` metres in `t` seconds (used for
+## dribble touches and first touches: the ball has to be where the foot will be)
+static func roll_speed_for_time(dist: float, t: float) -> float:
+	_ensure_table()
+	if dist <= 0.0:
+		return 0.0
+	var lo := 0.0
+	var hi := 40.0
+	for i in 22:
+		var mid := (lo + hi) * 0.5
+		if roll_dist_in(mid, t) < dist:
+			lo = mid
+		else:
+			hi = mid
+	return (lo + hi) * 0.5
+
+
 ## Ground pass velocity (with rolling spin) from p0 towards target.
 static func ground_pass(p0: Vector3, target: Vector3, arrive := 6.0) -> Array:
 	var d := Vector3(target.x - p0.x, 0.0, target.z - p0.z)
@@ -101,10 +151,11 @@ static func ground_pass(p0: Vector3, target: Vector3, arrive := 6.0) -> Array:
 ## Where (and when) the trajectory first crosses the vertical plane through `target`
 ## perpendicular to the horizontal direction p0 -> target. Returns [point, time] or [].
 static func _crossing(p0: Vector3, v0: Vector3, spin: Vector3, target: Vector3, max_t := 6.0) -> Array:
-	var sim := Ball._SimBall.new()
+	var sim := Ball.Sim.new()
 	sim.p = p0
 	sim.v = v0
 	sim.s = spin
+	sim.frame = false
 	var n := Vector3(target.x - p0.x, 0.0, target.z - p0.z)
 	var dist := n.length()
 	n /= maxf(dist, 1e-3)
@@ -188,10 +239,11 @@ static func _descend_reach(p0: Vector3, v0: Vector3, spin: Vector3, h: float, di
 ## inside a step counts as landing too (for h at ground level the ball never
 ## shows a downward velocity below h, it is already bouncing back up).
 static func _landing(p0: Vector3, v0: Vector3, spin: Vector3, h: float) -> Array:
-	var sim := Ball._SimBall.new()
+	var sim := Ball.Sim.new()
 	sim.p = p0
 	sim.v = v0
 	sim.s = spin
+	sim.frame = false
 	var dt := 0.02
 	var t := 0.0
 	var prev := p0

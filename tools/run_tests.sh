@@ -22,6 +22,11 @@ run() {  # name, expected marker, command...
 }
 
 run scripts   "all scripts OK" bash tools/check_scripts.sh
+run physics   "PHYSICS OK"     timeout 300 $GODOT --headless --path . -s res://tests/physics_test.gd
+run dribble   "DRIBBLE OK"     timeout 300 $GODOT --headless --path . -s res://tests/dribble_test.gd
+run passing   "PASSING OK"     timeout 300 $GODOT --headless --path . -s res://tests/pass_test.gd
+run keeper    "KEEPER OK"      timeout 300 $GODOT --headless --path . -s res://tests/keeper_test.gd
+run touch     "TOUCH OK"       timeout 300 $GODOT --headless --path . -s res://tests/touch_test.gd
 run controls  "CONTROLS OK"    timeout 600 $GODOT --headless --path . -s res://tests/controls_test.gd
 run setpieces "SET PIECES OK"  timeout 900 $GODOT --headless --path . -s res://tests/setpiece_test.gd -- 6 3
 run ui_flow   "UI FLOW OK"     timeout 600 $GODOT --headless --fixed-fps 60 --path . -s res://tests/ui_flow_test.gd

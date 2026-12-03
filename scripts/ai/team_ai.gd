@@ -38,6 +38,7 @@ var presser = null
 var coverer = null
 var first_time := INF
 var poss_t := 0.0         # how long this spell of possession has lasted
+var team_press_until := -1.0   # team pressure called by the human (flick PRESS up)
 
 ## a long ball gives up control (second balls, aerial duels, isolated receiver):
 ## teams only go long when it is clearly better than building through midfield
@@ -85,10 +86,23 @@ func update(dt: float, human_player) -> void:
 		_steer(p, b, dt)
 
 
+## ball positions every _pred_dt seconds, taken from the match's shared path
+## (the same integration, so the same flight as ball.predict(duration, _pred_dt))
+func _predict(duration: float) -> PackedVector3Array:
+	var full: PackedVector3Array = game.ball_path(duration)
+	var stride := maxi(1, int(round(_pred_dt / Match.PATH_DT)))
+	var n := int(ceil(duration / _pred_dt - 1e-4))
+	var out := PackedVector3Array()
+	out.resize(n + 1)
+	for i in n + 1:
+		out[i] = full[mini(i * stride, full.size() - 1)]
+	return out
+
+
 ## heavy planning at 10 Hz
 func _plan(human_player) -> void:
 	var ball: Ball = game.ball
-	_pred = ball.predict(3.0, _pred_dt) if ball.owner_player == null else PackedVector3Array()
+	_pred = _predict(3.0) if ball.owner_player == null else PackedVector3Array()
 	var owner = ball.owner_player
 	var we_have: bool = owner != null and owner.team == team.index
 	var they_have: bool = owner != null and owner.team != team.index
@@ -161,7 +175,8 @@ func _plan(human_player) -> void:
 		elif they_have and p == presser:
 			b.role = Role.PRESS
 		elif they_have and p == coverer:
-			b.role = Role.COVER
+			# team pressure: the second man closes the carrier down too
+			b.role = Role.PRESS if team_pressing() else Role.COVER
 		elif they_have or (owner == null and not team.in_possession):
 			b.role = Role.MARK
 		else:
@@ -200,6 +215,42 @@ func intercept(p: Footballer) -> Array:
 			return [t, bp]
 	var last := _pred[_pred.size() - 1]
 	return [3.0 + p.time_to_reach(last), last]
+
+
+## Where the intended receiver of a pass takes it. The ball is played to him, so
+## he only steps onto its line (the point of its path closest to him) and waits
+## for it there; he goes to meet it if it would stop short of him, if he cannot
+## get across in time, or if an opponent would get to it first.
+## Returns [point, time the ball gets there].
+func receive_point(p: Footballer) -> Array:
+	var ball: Ball = game.ball
+	var path: PackedVector3Array = game.ball_path(4.5)
+	var n := path.size()
+	var best_i := -1
+	var best_d := INF
+	for i in n:
+		var bp := path[i]
+		if bp.y > 1.6:
+			continue
+		var d := Vector2(bp.x - p.position.x, bp.z - p.position.z).length()
+		if d < best_d:
+			best_d = d
+			best_i = i
+	var meet := intercept(p)
+	if best_i < 0:
+		return [meet[1], meet[0]]
+	var pt := path[best_i]
+	var t_ball := best_i * Match.PATH_DT
+	if best_i == n - 1 and ball.ground_speed() > 0.5:
+		# still on its way beyond the prediction: step onto its line now
+		var v := Vector3(ball.vel.x, 0.0, ball.vel.z).normalized()
+		var rel := Vector3(p.position.x - ball.position.x, 0.0, p.position.z - ball.position.z)
+		pt = Vector3(ball.position.x, 0.0, ball.position.z) + v * maxf(0.0, rel.dot(v))
+	var t_me := p.time_to_reach(pt) + 0.1
+	var opp_first: float = game.team_ai[team.opponent.index].first_time
+	if t_me > t_ball or opp_first < t_ball - 0.1:
+		return [meet[1], meet[0]]
+	return [Vector3(pt.x, 0.0, pt.z), t_ball]
 
 
 func _assign_marks(ball_t: Vector2) -> void:
@@ -444,6 +495,9 @@ func _chase_tick(p: Footballer, b: Brain) -> void:
 	var tgt := chase_point
 	if _pred.size() == 0 or ball.ground_speed() < 1.0:
 		tgt = ball.position
+	elif ball.owner_player == null and game.pass_receiver(team.index) == p:
+		# the pass is for him: it comes to him, he waits for it on its line
+		tgt = receive_point(p)[0]
 	var d := tgt - p.position
 	d.y = 0.0
 	var dist := d.length()
@@ -485,6 +539,17 @@ func _try_header(p: Footballer) -> bool:
 	return acts.header(p, "pass", tgt2, 0.6)
 
 
+## team pressure (called by the human player): for a few seconds the two
+## nearest men hunt the ball together
+func team_pressing() -> bool:
+	return game.ball.sim_time < team_press_until
+
+
+func start_team_press(duration := 4.0) -> void:
+	team_press_until = game.ball.sim_time + duration
+	_accum = 1.0  # re-plan now
+
+
 func _press_tick(p: Footballer, b: Brain, dt: float) -> void:
 	var carrier = game.ball.owner_player
 	if carrier == null:
@@ -495,6 +560,12 @@ func _press_tick(p: Footballer, b: Brain, dt: float) -> void:
 	var to_goal := own_goal - cp
 	to_goal.y = 0.0
 	var gside := cp + to_goal.normalized() * 1.5
+	if p != presser:
+		# the second presser closes the other side, cutting off the escape route
+		var side := Vector3(-to_goal.z, 0.0, to_goal.x).normalized()
+		if side.dot(p.position - cp) < 0.0:
+			side = -side
+		gside = cp + to_goal.normalized() * 0.6 + side * 1.4
 	var d := gside - p.position
 	d.y = 0.0
 	var dist := d.length()
@@ -549,6 +620,8 @@ func _carrier_tick(p: Footballer, b: Brain, dt: float) -> void:
 	if not p.has_ball():
 		return
 	var pressure := _pressure(p)
+	# shield the ball with short touches when an opponent is close
+	p.tight_control = pressure > 0.5
 	if b.decide_t > 0.0 and p.state == Footballer.State.MOVE:
 		# keep dribbling towards the chosen direction
 		if b.dribble_dir != Vector3.ZERO:
@@ -673,7 +746,7 @@ func evaluate_options(p: Footballer, pressure: float) -> Array:
 			continue
 		var power := clampf(0.35 + dist / 45.0, 0.4, 1.0)
 		var arrive := lerpf(5.0, 10.0, power)
-		var lt := KickSolver.lead_target(pos, rp, r.vel, arrive, 0.8)
+		var lt := KickSolver.lead_target(pos, rp, r.vel, arrive, 0.55)
 		var tgt: Vector3 = lt[0]
 		var t_ball: float = lt[1]
 		if not Pitch.in_pitch(tgt, -0.3):

@@ -11,6 +11,7 @@ var _react := {}       # keeper -> time since the current shot was first seen
 var _react_need := {}  # keeper -> reaction time for the current shot
 var _hold := {}        # keeper -> time in possession
 var _pen_guess := {}   # keeper -> {side, correct}
+var _charge := {}      # keeper -> time until which he rushes out (called by the human)
 
 
 func _init(p_match) -> void:
@@ -59,7 +60,34 @@ func tick(k: Footballer, team: Team, dt: float) -> void:
 	if ai.chaser == k and ball.owner_player == null and not ball.held:
 		_come_for_ball(k, team, ai.chase_point)
 		return
+	if _charging(k, team):
+		return
 	_position(k, team)
+
+
+## the human called the keeper out (flick PRESS down): he rushes at the ball
+## carrier to close the angle / smother it, for a couple of seconds
+func charge(k: Footballer) -> void:
+	if k != null:
+		_charge[k] = m.ball.sim_time + 2.5
+
+
+func _charging(k: Footballer, team: Team) -> bool:
+	if float(_charge.get(k, -1.0)) < m.ball.sim_time:
+		return false
+	var ball: Ball = m.ball
+	var carrier = ball.owner_player
+	if carrier == null or carrier.team == k.team:
+		_charge.erase(k)
+		return false
+	var tgt: Vector3 = carrier.position + carrier.vel * 0.35
+	var to := _flat(tgt - k.position)
+	k.set_move(to, k.top_speed(true), true)
+	if to.length() < 1.8 and k.can_act():
+		# go down at the attacker's feet (hands only inside the area)
+		m.actions.tackle(k, true)
+		_charge.erase(k)
+	return true
 
 
 ## predicted crossing of our goal line inside (or near) the goal mouth
@@ -89,6 +117,8 @@ func _try_save(k: Footballer, team: Team, threat: Dictionary) -> bool:
 	var plan: Dictionary = m.actions.plan_contact(k, ["deflect"], {"max_t": t_cross + 0.02, "max_warp": reach, "h_tol": 0.5, "exclude": []})
 	if plan.is_empty():
 		return false
+	if not m.actions.keeper_may_handle(k, plan["point"]):
+		return false  # outside his area: no diving with the hands (he can still block it with his body)
 	var clip: AnimLib.Clip = plan["clip"]
 	k.play_action(clip, {"warp_to": plan["point"], "yaw_extra": plan["yaw"], "max_warp": reach + 0.2, "kind": "save", "blend": 0.05,
 		"on_contact": func(kk): _save_contact(kk, clip)})
@@ -104,6 +134,10 @@ func _save_contact(k: Footballer, clip: AnimLib.Clip) -> void:
 	var d := ball.position.distance_to(cw)
 	var hand_r := 0.36 + 0.32 * k.keeping
 	if d > hand_r:
+		return
+	if not m.actions.keeper_may_handle(k):
+		# the ball has left his area: it may only come off his body
+		m.actions.body_block(k)
 		return
 	var spd := ball.vel.length()
 	# getting a hand to it is not the same as keeping it out: a well struck shot
@@ -136,7 +170,8 @@ func _come_for_ball(k: Footballer, team: Team, point: Vector3) -> void:
 	var d := _flat(ball.position - k.position).length()
 	if d < 4.5 and ball.ground_speed() > 1.5:
 		var plan: Dictionary = m.actions.plan_contact(k, ["deflect"], {"max_t": 0.5, "max_warp": 0.9, "h_tol": 0.4, "include": ["holdball"]})
-		if not plan.is_empty():
+		# gathering it in the hands only inside his area; outside it he uses his feet
+		if not plan.is_empty() and m.actions.keeper_may_handle(k, plan["point"]):
 			var clip: AnimLib.Clip = plan["clip"]
 			k.play_action(clip, {"warp_to": plan["point"], "yaw_extra": plan["yaw"], "max_warp": 1.0, "kind": "save", "blend": 0.06,
 				"on_contact": func(kk): _save_contact(kk, clip)})

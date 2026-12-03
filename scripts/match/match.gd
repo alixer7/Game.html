@@ -15,6 +15,7 @@ const HALF_SECONDS := 45.0 * 60.0
 const STOP_DELAY := 1.5
 const FADE := 0.4
 const PATH_DT := 1.0 / 60.0
+const PATH_MIN := 4.6          # seconds predicted at least (the longest any user asks for)
 const KEEPER_COLORS := ["2fd158", "f2e21a", "ff7a1a", "1ec8e6", "ff4fa3", "1c1c1c", "8a4dff", "b8f21a"]
 
 var cfg: Dictionary = {}
@@ -323,19 +324,48 @@ func _carry_ball() -> void:
 	if k == null or not is_instance_valid(k):
 		ball.held = false
 		return
+	if k.keeper and phase == Phase.PLAYING:
+		# he may not carry the ball in his hands out of his penalty area
+		var side: int = -teams[k.team].attack_dir
+		var gx := Pitch.HALF_LENGTH * side
+		var depth: float = (k.position.x - gx) * -side
+		var lim_d := Pitch.PENALTY_AREA_DEPTH - 0.45
+		var lim_z := Pitch.PENALTY_AREA_HALF_WIDTH - 0.45
+		if depth > lim_d:
+			k.position.x = gx - side * lim_d
+			if k.vel.x * -side > 0.0:
+				k.vel.x = 0.0
+		if absf(k.position.z) > lim_z:
+			k.position.z = signf(k.position.z) * lim_z
+			if k.vel.z * signf(k.position.z) > 0.0:
+				k.vel.z = 0.0
 	ball.position = held_ball_point(k)
 	ball.vel = k.vel
 	ball.spin = Vector3.ZERO
 
 
-## predicted ball positions every PATH_DT seconds (cached per tick)
+## predicted ball positions every PATH_DT seconds from now. The flight is
+## deterministic until somebody plays the ball (which clears the cache), so a
+## path stays valid while the ball flies: each tick only drops the samples that
+## are behind it, checking that the ball really is where the path said.
 func ball_path(duration: float) -> PackedVector3Array:
-	var key := ball.sim_time
-	if key != _path_key or _path_len < duration:
-		_path_len = maxf(duration, 1.6)
-		_path = Ball.simulate(ball.position, ball.vel, ball.spin, _path_len, PATH_DT)
-		_path_key = key
-	return _path
+	var now := ball.sim_time
+	if _path_key >= 0.0:
+		var k := int(round((now - _path_key) / PATH_DT))
+		if k >= 0 and k < _path.size() - 1 and _path[k].distance_squared_to(ball.position) < 1e-6:
+			if k > 0:
+				_path = _path.slice(k)
+				_path_len -= float(k) * PATH_DT
+			_path_key = now
+		else:
+			_path_key = -1.0
+	if _path_key < 0.0 or _path_len < duration - 1e-4:
+		_path_len = maxf(duration, PATH_MIN)
+		_path = ball.predict(_path_len, PATH_DT)
+		_path_key = now
+	# callers look at (at least 1.6 s of) the time they asked for, no further
+	var n := int(ceil(maxf(duration, 1.6) / PATH_DT - 1e-4)) + 1
+	return _path if n >= _path.size() else _path.slice(0, n)
 
 
 # =====================================================================
@@ -443,6 +473,7 @@ func on_claim(p: Footballer, prev) -> void:
 
 
 func on_ball_touched(p: Footballer, deliberate: bool, kind: String) -> void:
+	_path_key = -1.0
 	if phase != Phase.PLAYING:
 		return
 	if offside_snapshot.has(p) and offside_team == p.team:
@@ -481,7 +512,7 @@ func on_ball_played(p: Footballer, kind: String, receiver, target: Vector3) -> v
 			if q != p and is_offside_position(q, t):
 				offside_snapshot[q] = true
 	# a header only counts as a pass when it was meant for a team-mate
-	if kind in ["pass", "through", "lob", "cross", "throw_in", "throw", "punt"] or (kind == "header" and receiver != null):
+	if kind in ["pass", "through", "lob", "lob_low", "through_lob", "through_lob_low", "cross", "throw_in", "throw", "punt"] or (kind == "header" and receiver != null):
 		stats[p.team]["passes"] += 1
 		_pass_pending = {"team": p.team, "receiver": receiver, "time": ball.sim_time, "passer": p}
 	else:
@@ -505,7 +536,7 @@ func _on_target(team_idx: int) -> bool:
 	var t: Team = teams[team_idx]
 	var gx := t.opp_goal_x()
 	var side := signf(gx)
-	var path := Ball.simulate(ball.position, ball.vel, ball.spin, 3.0, 0.02)
+	var path := ball.predict(3.0, 0.02)
 	for pt in path:
 		if (pt.x - gx) * side >= 0.0:
 			return absf(pt.z) < Pitch.GOAL_HALF_WIDTH and pt.y < Pitch.GOAL_HEIGHT

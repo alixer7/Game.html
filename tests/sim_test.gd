@@ -219,6 +219,12 @@ func _checks() -> void:
 			problems.append("free ball stalled at %s pos=%s" % [m.clock_text(), str(b)])
 	else:
 		stall_ticks = 0
+	# Law 12: the ball in a keeper's hands only inside his own penalty area
+	var ho = m.ball.owner_player
+	if m.phase == Match.Phase.PLAYING and m.ball.held and ho != null and ho.keeper:
+		var side: int = -m.teams[ho.team].attack_dir
+		if not Pitch.in_penalty_area(ho.position, side, 0.5) or not Pitch.in_penalty_area(Vector3(b.x, 0.0, b.z), side, 0.6):
+			problems.append("keeper %s holds the ball outside his area at %s (%s)" % [ho.display_name, m.clock_text(), str(ho.position)])
 	if m.ball.owner_player != last_owner:
 		last_owner = m.ball.owner_player
 		owner_ticks = 0

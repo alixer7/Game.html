@@ -408,6 +408,12 @@ func speed() -> float:
 	return Vector2(vel.x, vel.z).length()
 
 
+## horizontal direction of travel (facing when standing)
+func run_dir() -> Vector3:
+	var s := speed()
+	return Vector3(vel.x, 0.0, vel.z) / s if s > 0.3 else forward()
+
+
 func top_speed(sprinting := true) -> float:
 	var s := 6.9 + 1.9 * pace if sprinting else 4.7 + 0.5 * pace
 	if keeper:
@@ -426,6 +432,11 @@ func can_act() -> bool:
 	return state == State.MOVE or (state == State.ACTION and (act_time >= act_cancel_after or act_speed == 0.0))
 
 
+## body mass (kg) used for momentum: player-player bumps, acceleration
+func body_mass() -> float:
+	return 68.0 + 18.0 * physical
+
+
 ## rough time (s) to run to a point from the current state
 func time_to_reach(p: Vector3, run_speed := -1.0) -> float:
 	var d := Vector3(p.x - position.x, 0.0, p.z - position.z)
@@ -435,12 +446,13 @@ func time_to_reach(p: Vector3, run_speed := -1.0) -> float:
 	var top := run_speed if run_speed > 0.0 else top_speed(true)
 	var dirv := d / dist
 	var v0 := vel.dot(dirv)
-	var a := 6.0 + 2.5 * accel
+	var a := (4.6 + 2.6 * accel) * clampf(80.0 / body_mass(), 0.85, 1.12)
 	var turn_pen := 0.0
 	var spd := speed()
 	if spd > 1.0:
 		var ang := acos(clampf(vel.normalized().dot(dirv), -1.0, 1.0))
-		turn_pen = ang / PI * (0.25 + spd * 0.06)
+		# a body at speed has to brake / curve round before it can head the other way
+		turn_pen = ang / PI * (0.2 + spd * 0.1)
 	if state != State.MOVE:
 		turn_pen += maxf(0.0, act_end - act_time) * 0.8
 	v0 = maxf(v0, 0.0)
@@ -473,51 +485,97 @@ func physics_tick(dt: float) -> void:
 	_anim_tick(dt)
 
 
+## Locomotion of a ~70-86 kg body: a sprint start follows a = (v_max - v) / tau
+## capped by the leg force, braking takes a couple of steps, and the direction of
+## travel can only bend as fast as the studs grip (lateral acceleration of about
+## 1 g): at speed a player curves round or plants a foot and brakes before
+## cutting, slowly he can step off in any direction. With the ball the run is
+## shaped by the ball too (he goes after a ball that has run ahead of him).
 func _move_tick(dt: float) -> void:
-	var spd := speed()
-	var cur_dir := vel / spd if spd > 0.05 else forward()
 	var top := top_speed(sprint)
-	var target_speed := clampf(want_speed, 0.0, top)
-	var tdir := want_dir if want_speed > 0.05 and want_dir != Vector3.ZERO else cur_dir
-	if want_strafe:
-		target_speed = minf(target_speed, 3.6 + 0.6 * agility)
-	var ang := _signed_angle(cur_dir, tdir)
-	var ag := 0.8 + 0.4 * agility
-	var max_turn := lerpf(15.0, 3.6, clampf(spd / 8.5, 0.0, 1.0)) * ag
-	var new_dir := cur_dir
-	if absf(ang) > 2.1 and spd > 3.8 and not want_strafe:
-		# plant and turn: strong braking, the direction swings round once slow
-		spd = maxf(0.0, spd - (15.0 + 4.0 * agility) * dt)
-		new_dir = cur_dir.rotated(Vector3.UP, clampf(ang, -max_turn * 0.45 * dt, max_turn * 0.45 * dt))
-	else:
-		if spd < 1.2:
-			# almost stopped: start straight into the new direction
-			new_dir = tdir if want_speed > 0.05 else cur_dir
-		else:
-			new_dir = cur_dir.rotated(Vector3.UP, clampf(ang, -max_turn * dt, max_turn * dt))
-			target_speed *= 1.0 - 0.32 * clampf(absf(ang) / PI, 0.0, 1.0)
-		var a_max := (5.5 + 3.0 * accel) * pow(clampf(1.0 - spd / (top + 0.5), 0.05, 1.0), 0.55) + 1.2
-		var d_max := 10.0 + 3.0 * agility
-		if spd < target_speed:
-			spd = minf(target_speed, spd + a_max * dt)
-		else:
-			spd = maxf(target_speed, spd - d_max * dt)
-	vel = new_dir * spd
+	var ts := clampf(want_speed, 0.0, top) if want_dir != Vector3.ZERO else 0.0
+	var tdir := want_dir
+	if has_ball() and not want_strafe:
+		var st := _dribble_steer(tdir, ts)
+		tdir = st[0]
+		ts = st[1]
+	vel = _locomote(Vector3(vel.x, 0.0, vel.z), tdir, ts, dt, want_strafe)
 	position += vel * dt
 	# facing
-	var face_dir := new_dir
+	var spd := speed()
+	var face_dir := vel / spd if spd > 0.05 else forward()
 	if want_strafe and want_face != Vector3.ZERO:
 		face_dir = want_face
 	elif spd < 0.3:
-		face_dir = want_face if want_face != Vector3.ZERO else (tdir if want_speed > 0.05 else forward())
+		face_dir = want_face if want_face != Vector3.ZERO else (tdir if ts > 0.05 and tdir != Vector3.ZERO else forward())
 	var target_yaw := atan2(face_dir.x, face_dir.z)
 	var dy := angle_difference(facing, target_yaw)
+	var ag := 0.8 + 0.4 * agility
 	var face_rate := lerpf(13.0, 7.0, clampf(spd / 8.0, 0.0, 1.0)) * ag
 	if want_strafe:
 		face_rate = 6.0
 	var step := clampf(dy, -face_rate * dt, face_rate * dt)
 	facing = wrapf(facing + step, -PI, PI)
 	yaw_rate = lerpf(yaw_rate, step / dt, 1.0 - exp(-10.0 * dt))
+
+
+## one step of the body's horizontal velocity towards running in `tdir` at `ts`
+func _locomote(v: Vector3, tdir: Vector3, ts: float, dt: float, strafe: bool) -> Vector3:
+	var spd := Vector2(v.x, v.z).length()
+	var cur_dir := v / spd if spd > 0.05 else forward()
+	if tdir == Vector3.ZERO or ts <= 0.05:
+		tdir = cur_dir
+		ts = 0.0
+	var top := maxf(top_speed(sprint), ts)
+	var mass_f := clampf(80.0 / body_mass(), 0.85, 1.12)
+	var ang := _signed_angle(cur_dir, tdir)
+	var a_lat := (7.5 + 4.5 * agility) * ((0.92 + 0.08 * dribbling) if has_ball() else 1.0)
+	var max_turn := minf(a_lat / maxf(spd, 0.6), 10.0 + 4.0 * agility)
+	var brake := (6.5 + 4.0 * agility) * mass_f
+	var new_dir := cur_dir
+	if strafe:
+		# side-steps and back-pedalling: short quick steps, little momentum
+		max_turn = maxf(max_turn * 1.7, 4.5)
+		new_dir = tdir if spd < 1.0 else cur_dir.rotated(Vector3.UP, clampf(ang, -max_turn * dt, max_turn * dt))
+		if spd < ts:
+			spd = minf(ts, spd + (6.0 + 3.0 * agility) * dt)
+		else:
+			spd = maxf(ts, spd - brake * 1.2 * dt)
+	elif absf(ang) > 1.25 and spd > 3.5:
+		# sharp change of direction at speed: plant the foot and brake, then cut
+		spd = maxf(0.0, spd - brake * 1.2 * dt)
+		new_dir = cur_dir.rotated(Vector3.UP, clampf(ang, -max_turn * dt, max_turn * dt))
+	else:
+		if spd < 0.9:
+			# from (almost) standing: step off in any direction
+			new_dir = tdir if ts > 0.0 else cur_dir
+		else:
+			new_dir = cur_dir.rotated(Vector3.UP, clampf(ang, -max_turn * dt, max_turn * dt))
+			# bending the run costs pace
+			ts *= 1.0 - 0.3 * clampf(absf(ang) / PI, 0.0, 1.0)
+		if spd < ts:
+			# sprint start: a = (v_max - v) / tau, limited by the push of the legs
+			var tau := 1.15 - 0.4 * accel
+			var a_cap := (5.2 + 3.2 * accel) * mass_f
+			spd = minf(ts, spd + minf(a_cap, (top + 0.8 - spd) / tau) * dt)
+		else:
+			spd = maxf(ts, spd - brake * dt)
+	return new_dir * spd
+
+
+## where the run the controller asked for (want_dir / want_speed) takes the
+## player in `t` seconds: [position, velocity]
+func predict_run(t: float) -> Array:
+	var p := position
+	var v := Vector3(vel.x, 0.0, vel.z)
+	var ts := clampf(want_speed, 0.0, top_speed(sprint)) if want_dir != Vector3.ZERO else 0.0
+	var n := maxi(1, int(ceil(t / 0.04)))
+	var h := t / float(n)
+	for i in n:
+		v = _locomote(v, want_dir, ts, h, want_strafe)
+		p += v * h
+	p.y = 0.0
+	return [p, v]
 
 
 func _signed_angle(a: Vector3, b: Vector3) -> float:
@@ -587,12 +645,24 @@ static func _crossed(a: float, b: float, x: float) -> bool:
 # =====================================================================
 # dribbling
 # =====================================================================
+# The ball is never glued to the player: every touch is a real kick of the
+# simulated ball, solved against its rolling resistance so that it rolls to the
+# spot just in front of where his run (as the controller asked for it) takes
+# him by the next touch. Touches follow the gait (one per step with tight
+# control, when turning or slowing down; one per stride at a jog; a knock-on
+# every other stride at a sprint). If the ball still runs on out of reach, the
+# run is steered after it (_dribble_steer) until it can be played again.
 
+## cycles of the gait between two touches
 func _touch_interval_cycles() -> float:
 	var s := speed()
-	if tight_control:
+	if tight_control or s < 2.6:
 		return 0.5
-	if s < 2.6:
+	# changing direction or slowing down: the ball is played on every step
+	var ts := clampf(want_speed, 0.0, top_speed(sprint)) if want_dir != Vector3.ZERO else 0.0
+	if ts < s - 1.5:
+		return 0.5
+	if want_dir != Vector3.ZERO and absf(_signed_angle(run_dir(), want_dir)) > 0.45:
 		return 0.5
 	if s < 5.6:
 		return 1.0
@@ -604,12 +674,17 @@ func _foot_point(foot: int, ahead := 0.42) -> Vector3:
 	return position + forward() * ahead - left() * (0.11 * foot)
 
 
+## how far from the foot the ball can be and still be played with this step
+func touch_reach() -> float:
+	return 0.62 + 0.06 * speed() + 0.12 * dribbling
+
+
 func _foot_event(foot: int) -> void:
 	if touch_cooldown > 0.0:
 		return
 	var interval := _touch_interval_cycles()
 	if interval >= 1.0 and foot != 1:
-		return  # one touch per cycle with the right foot (strong foot)
+		return  # one touch per stride, with the strong foot
 	if interval >= 2.0:
 		_touch_skip = (_touch_skip + 1) % 2
 		if _touch_skip == 1:
@@ -618,44 +693,76 @@ func _foot_event(foot: int) -> void:
 	if bp.y > 0.5:
 		return
 	var fp := _foot_point(foot)
-	var d := Vector2(bp.x - fp.x, bp.z - fp.z).length()
-	if d > 0.75:
+	if Vector2(bp.x - fp.x, bp.z - fp.z).length() > touch_reach():
 		return
 	dribble_touch(foot, interval / maxf(gait_rate, 0.3))
 
 
-## pushes the ball so that it arrives in front of the player's foot in `t_next` seconds
-func dribble_touch(foot: int, t_next: float) -> void:
-	var dir := want_dir if want_speed > 0.2 and want_dir != Vector3.ZERO else (vel.normalized() if speed() > 0.3 else forward())
-	var s := speed()
-	var future_speed := clampf(minf(want_speed, top_speed(sprint)), 0.0, top_speed(sprint))
-	future_speed = lerpf(s, future_speed, 0.6)
-	var ahead_extra := 0.35 + (0.2 if not tight_control else 0.0) + (1.0 - dribbling) * 0.25
-	var target := position + dir * (future_speed * t_next + 0.4 + ahead_extra * clampf(s / 6.0, 0.0, 1.0))
-	target -= Vector3(dir.z, 0.0, -dir.x) * 0.0
+## plays the ball so that it rolls to just in front of where the player will be
+## at his next touch, `t_next` seconds from now
+func dribble_touch(_foot: int, t_next: float) -> void:
+	var t := clampf(t_next, 0.18, 1.3)
+	var pr := predict_run(t)
+	var fp: Vector3 = pr[0]
+	var fv: Vector3 = pr[1]
+	var fs := fv.length()
+	var dir: Vector3
+	if fs > 0.5:
+		dir = fv / fs
+	elif want_dir != Vector3.ZERO and want_speed > 0.2:
+		dir = want_dir
+	else:
+		dir = forward()
+	# how far in front of the body: close with tight control, knocked on at pace
+	var pace_k := clampf(fs / 8.0, 0.0, 1.0)
+	var lead := 0.42 + pace_k * ((0.15 if tight_control else 0.5) + (1.0 - dribbling) * 0.3)
+	var target := fp + dir * lead
 	var b := ball.position
 	var dvec := Vector3(target.x - b.x, 0.0, target.z - b.z)
 	var dist := dvec.length()
-	var t := maxf(0.2, t_next)
-	var v0 := Footballer.roll_speed_for(dist, t)
-	# imperfection (worse dribblers / higher speed)
-	var err := (1.0 - dribbling) * 0.06 * (0.5 + s / 7.0)
-	var dirn := dvec / maxf(dist, 1e-3)
-	dirn = dirn.rotated(Vector3.UP, randf_range(-err, err))
-	ball.kick(dirn * v0, Vector3(dirn.z, 0.0, -dirn.x) * (v0 / Ball.RADIUS) * 0.5, self)
+	var v0 := KickSolver.roll_speed_for_time(dist, t)
+	var dirn := dvec / dist if dist > 1e-3 else dir
+	# small imperfections: weaker dribblers, pace, sharp turns
+	var s := speed()
+	var turn := absf(_signed_angle(run_dir(), dir)) if s > 1.0 else 0.0
+	var err := (1.0 - dribbling) * (0.02 + 0.01 * s + 0.05 * turn)
+	dirn = dirn.rotated(Vector3.UP, randfn(0.0, err))
+	v0 = maxf(0.0, v0 * (1.0 + randfn(0.0, err * 0.6)))
+	var v := dirn * v0
+	ball.kick(Vector3(v.x, 0.0, v.z), Vector3(v.z, 0.0, -v.x) / Ball.RADIUS, self)
 	ball.owner_player = self
 	touch_cooldown = 0.16
 	if game and game.has_method("on_dribble_touch"):
 		game.on_dribble_touch(self)
 
 
-## initial ground speed so a rolling ball covers `dist` metres in `t` seconds
-static func roll_speed_for(dist: float, t: float) -> float:
-	var a0 := Ball.ROLL_RESIST
-	var a1 := Ball.ROLL_RESIST_V + 0.05
-	var k := a0 / a1
-	var e := 1.0 - exp(-a1 * t)
-	return maxf(0.0, (dist + k * t) * a1 / maxf(e, 1e-4) - k)
+## With the ball the run is steered by it. While the ball is within playing
+## distance the controller decides (the next touch takes the ball that way);
+## once it has rolled on out of reach he goes after it first, at least as fast
+## as it rolls, instead of stopping or turning away from it.
+func _dribble_steer(tdir: Vector3, ts: float) -> Array:
+	var b := ball.position
+	if b.y > 0.8:
+		return [tdir, ts]
+	var rel := Vector3(b.x - position.x, 0.0, b.z - position.z)
+	var dist := rel.length()
+	var near := 0.42 + touch_reach() * 0.8
+	if dist < near:
+		return [tdir, ts]
+	var bv := Vector3(ball.vel.x, 0.0, ball.vel.z)
+	# meet it a little ahead of where it is now
+	var t := clampf(dist / maxf(speed() + 1.0, 3.0), 0.1, 0.5)
+	var aim := Vector3(b.x + bv.x * t - position.x, 0.0, b.z + bv.z * t - position.z)
+	var ad := aim.length()
+	if ad < 1e-3:
+		return [tdir, ts]
+	var chase := aim / ad
+	var w := clampf((dist - near) / 0.6, 0.0, 1.0)
+	var dir := chase
+	if tdir != Vector3.ZERO and ts > 0.05:
+		dir = (tdir * (1.0 - w) + chase * w).normalized()
+	var need := maxf(0.0, bv.dot(chase)) + (dist - 0.6) * 2.2
+	return [dir, maxf(ts, minf(need, top_speed(true)))]
 
 
 func _dribble_tick(dt: float) -> void:
@@ -664,67 +771,81 @@ func _dribble_tick(dt: float) -> void:
 	var rel := Vector3(b.x - position.x, 0.0, b.z - position.z)
 	var dist := rel.length()
 	var s := speed()
-	# lost control?
-	if dist > 4.0 or b.y > 1.6:
+	# lost it: the ball got away (deflection, heavy touch, up in the air)
+	if dist > 4.5 or b.y > 1.8:
 		control_lost_timer += dt
 	else:
 		control_lost_timer = 0.0
-	if control_lost_timer > 0.35:
+	if control_lost_timer > 0.45:
 		release_ball()
 		return
-	# standing / slow: keep the ball at the feet (sole control)
-	if s < 1.3 and b.y < 0.4 and dist < 1.6:
-		var stand := position + forward() * 0.42
-		var to := Vector3(stand.x - b.x, 0.0, stand.z - b.z)
-		var desired := to * 3.2 + Vector3(vel.x, 0.0, vel.z)
-		var bv := Vector3(ball.vel.x, 0.0, ball.vel.z)
-		bv = bv.lerp(desired, 1.0 - exp(-7.0 * dt))
-		ball.vel.x = bv.x
-		ball.vel.z = bv.z
+	if b.y > 0.45:
+		return  # bouncing: let it come down
+	var bv := Vector3(ball.vel.x, 0.0, ball.vel.z)
+	# standing or walking: the ball is kept under the sole / inside of the foot
+	var stand := position + forward() * 0.42
+	var to_stand := Vector3(stand.x - b.x, 0.0, stand.z - b.z)
+	if s < 1.4 and want_speed < 1.6 and to_stand.length() < 1.0:
+		var desired := to_stand * 3.2 + Vector3(vel.x, 0.0, vel.z)
+		ball.roll_with(bv.lerp(desired, 1.0 - exp(-7.0 * dt)))
 		return
-	# ball drifting sideways relative to the path: gentle correction (close control skill)
-	var dirv := vel / maxf(s, 0.01)
-	var lateral := rel - dirv * rel.dot(dirv)
-	if lateral.length() > 0.05 and rel.dot(dirv) > -0.2:
-		var corr := -lateral * (1.5 + 2.5 * dribbling) * dt
-		ball.vel.x += corr.x
-		ball.vel.z += corr.z
-	# ball fell behind (e.g. sharp turn): immediate touch if reachable
-	if touch_cooldown <= 0.0 and rel.dot(forward()) < 0.1 and dist < 0.9 and b.y < 0.4:
-		dribble_touch(1, 0.45)
+	# a ball drifting off the line of the run is nudged back by the next steps
+	var rd := run_dir()
+	var along := rel.dot(rd)
+	var lateral := rel - rd * along
+	if s > 1.0 and lateral.length() > 0.06 and along > -0.2 and dist < 2.0:
+		ball.roll_with(bv - lateral * (1.5 + 2.5 * dribbling) * dt)
+	# the ball ended up behind him (sharp turn): drag it round straight away
+	if touch_cooldown <= 0.0 and rel.dot(forward()) < 0.1 and dist < 0.9:
+		dribble_touch(1, 0.4)
 
 
+## gain possession: settle the ball with a first touch. `first_touch_dir` is
+## where the touch takes it (zero: into the run, or dead at the feet when the
+## human leaves the stick alone); `quality` 0..1 (a fast or awkward ball, a
+## weaker player: a heavier, less accurate touch)
 func take_ball(first_touch_dir := Vector3.ZERO, quality := 1.0) -> void:
-	## gain possession: settle the ball with a first touch
 	ball.owner_player = self
 	ball.touch(self)
 	ball.held = false
 	control_lost_timer = 0.0
-	touch_cooldown = 0.0
-	var dir := first_touch_dir
-	if dir == Vector3.ZERO:
-		dir = want_dir if want_speed > 0.2 else forward()
-	dir.y = 0.0
+	touch_cooldown = 0.12
+	var dir := Vector3(first_touch_dir.x, 0.0, first_touch_dir.z)
+	if dir.length() < 1e-3:
+		dir = want_dir if want_speed > 0.2 and want_dir != Vector3.ZERO else forward()
 	dir = dir.normalized()
-	var s := speed()
 	var t_next := 0.45
-	var target := position + dir * (s * t_next + 0.55)
-	# the human player with the stick left alone: cushion it dead at the feet
-	if controlled and game != null and game.human != null and game.human.move_mag < 0.2:
+	var my_v := Vector3(vel.x, 0.0, vel.z)
+	var target: Vector3
+	var human = game.human if controlled and game != null else null
+	if human != null and human.move_mag < 0.2:
+		# the stick left alone: cushion it dead at the feet
 		t_next = 0.35
-		target = position + forward() * 0.5 + Vector3(vel.x, 0.0, vel.z) * 0.15
+		target = position + forward() * 0.5 + my_v * 0.25
+	else:
+		# a touch into his stride: he follows it at about his current pace; with
+		# sprint held the human knocks it further on into space
+		var run_s := maxf(maxf(0.0, my_v.dot(dir)), minf(want_speed, top_speed(sprint)) * 0.6)
+		if human != null and human.sprint_held:
+			run_s = maxf(run_s, top_speed(true) * 0.7)
+			t_next = 0.6
+		target = position + dir * (run_s * t_next + 0.6)
 	var b := ball.position
 	var dvec := Vector3(target.x - b.x, 0.0, target.z - b.z)
 	var dist := dvec.length()
-	var v0 := Footballer.roll_speed_for(dist, t_next)
-	var incoming := Vector3(ball.vel.x, 0.0, ball.vel.z).length()
-	var err := (1.0 - quality) * clampf(incoming / 25.0, 0.0, 1.0)
-	var dirn := (dvec / maxf(dist, 1e-3)).rotated(Vector3.UP, randf_range(-err, err) * 0.9)
-	v0 *= 1.0 + randf_range(-0.2, 0.6) * err
-	ball.vel = Vector3(dirn.x * v0, minf(ball.vel.y, 0.0) * 0.2, dirn.z * v0)
-	ball.spin = Vector3.ZERO
+	var v0 := KickSolver.roll_speed_for_time(dist, t_next)
+	var incoming := Vector3(ball.vel.x - vel.x, 0.0, ball.vel.z - vel.z).length()
+	var err := (1.0 - quality) * clampf(incoming / 22.0, 0.0, 1.0)
+	var dirn := (dvec / maxf(dist, 1e-3)).rotated(Vector3.UP, randfn(0.0, err * 0.6))
+	v0 *= 1.0 + randf_range(-0.15, 0.6) * err
+	var v := dirn * v0
 	if ball.position.y > Ball.RADIUS + 0.05:
-		ball.vel.y = -0.5
+		# chest / thigh: the ball drops at his feet
+		ball.vel = Vector3(v.x, minf(ball.vel.y, 0.0) * 0.2 - 0.5, v.z)
+		ball.spin = Vector3.ZERO
+	else:
+		ball.vel = Vector3(v.x, 0.0, v.z)
+		ball.spin = Vector3(v.z, 0.0, -v.x) / Ball.RADIUS
 	ball.last_kick_time = ball.sim_time
 	ball.owner_player = self
 

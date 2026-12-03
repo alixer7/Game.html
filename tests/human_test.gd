@@ -94,8 +94,10 @@ class Thumb:
 					stick = _stick_towards(tgt - p.position)
 					var d := tgt.distance_to(p.position)
 					var btn: String = {"pass": "A", "through": "Y", "lob": "X", "cross": "X"}[best["kind"]]
-					var pw := clampf((d - 10.0) / 28.0, 0.05, 1.0) if btn == "A" else clampf(d / 45.0, 0.2, 1.0)
-					_press(btn, pw * 0.9)
+					# the gauge sets the distance (manual passing): hold for the right length
+					var pk: String = {"pass": "pass", "through": "through", "lob": "lob", "cross": "cross"}[best["kind"]]
+					var pw := HumanController.power_for_distance(pk, d)
+					_press(btn, maxf(pw * HumanController.CHARGE_TIME, 0.06))
 					log["intended_" + str(best["kind"])] = int(log.get("intended_" + str(best["kind"]), 0)) + 1
 				"dribble":
 					stick = _stick_towards(best["dir"])

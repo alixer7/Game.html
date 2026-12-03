@@ -185,6 +185,11 @@ func _draw_player_tag(k: float) -> void:
 		if pw > 0.82:
 			col = Color(1.0, 0.25, 0.12)
 		draw_rect(Rect2(rr.position, Vector2(bw * pw, bh)), col)
+		# where the gauge should stop for the team-mate being aimed at
+		var ipw: float = human.aim.get("ideal_pw", -1.0)
+		if ipw >= 0.0:
+			var x := rr.position.x + bw * ipw
+			draw_rect(Rect2(Vector2(x - 1.5 * k, rr.position.y - 4.0 * k), Vector2(3.0 * k, bh + 8.0 * k)), Color(1, 1, 1, 0.95))
 
 
 # =====================================================================

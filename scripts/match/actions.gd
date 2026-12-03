@@ -10,6 +10,10 @@ extends RefCounted
 ## by KickSolver (drag, spin and rolling resistance aware), plus a skill-based error.
 
 const GROUND_EXCLUDE := ["lastditch", "header", "throw", "bicycle", "zidane", "headerdive", "nonbase", "slide", "special"]
+## passes in the air: lofted pass, driven ("stunning") lofted pass, lofted and
+## driven through balls (flicks of the PASS / THROUGH buttons), crosses, clearances
+const AIR_PASSES := ["lob", "lob_low", "through_lob", "through_lob_low", "cross", "clear"]
+const KICK_KINDS := ["receive", "header", "pass", "shot", "through", "lob", "lob_low", "through_lob", "through_lob_low", "cross", "clear", "volley"]
 const BLOCK_AFTER_KICK := 0.32
 
 var m   # Match
@@ -68,7 +72,8 @@ func _update_owner() -> void:
 		o.release_ball()
 
 
-## fast balls hitting a player's body deflect off it (blocked shots / passes)
+## fast balls hitting a player's body deflect off it (blocked shots / passes):
+## the ball bounces off the legs / body, physically (see Ball.collide_body)
 func _update_blocks() -> void:
 	if ball.owner_player != null:
 		return
@@ -82,36 +87,30 @@ func _update_blocks() -> void:
 			continue
 		if p.state == Footballer.State.DOWN:
 			continue
-		if p.keeper and p.state == Footballer.State.ACTION:
+		if p.keeper and p.state == Footballer.State.ACTION and p.act_kind == "save":
 			continue  # diving keeper: handled by the save logic
 		if b.y < 0.72 and _can_claim(p) and now() - ball.last_kick_time > 0.1:
 			continue  # he can control it: handled by the claim logic
-		if p.state == Footballer.State.ACTION and not p.act_contact_done and p.act_kind in ["receive", "header", "pass", "shot", "through", "lob", "cross", "clear", "volley"]:
+		if p.state == Footballer.State.ACTION and not p.act_contact_done and p.act_kind in KICK_KINDS:
 			continue  # he is already playing the ball: the contact callback decides
-		var rel := Vector3(b.x - p.position.x, 0.0, b.z - p.position.z)
-		var d := rel.length()
-		var body_r := 0.3 if b.y > 0.35 else 0.36
-		if d > body_r + Ball.RADIUS or d < 1e-4:
-			continue
-		if rel.dot(v) >= 0.0:
-			continue
-		var n := rel / d
-		var vn := v.dot(n)
-		var out := v - n * vn * 1.45
-		out *= randf_range(0.25, 0.5)
-		out = out.rotated(Vector3.UP, randf_range(-0.5, 0.5))
-		out.y = absf(out.y) * 0.4 + randf_range(0.0, 2.5)
-		# a shot charged down in the box often loops away sideways / behind
-		var lp: Dictionary = m.last_play
-		var own_goal_x: float = -m.teams[p.team].attack_dir * Pitch.HALF_LENGTH
-		if String(lp.get("kind", "")) in ["shot", "header_shot"] and absf(b.x - own_goal_x) < 22.0 and randf() < 0.55:
-			out = v.rotated(Vector3.UP, randf_range(0.7, 1.4) * (1.0 if randf() < 0.5 else -1.0)) * randf_range(0.3, 0.55)
-			out.y = randf_range(1.0, 4.5)
-		ball.kick(out, ball.spin * 0.2, p)
-		ball.position += n * (body_r + Ball.RADIUS - d)
-		block_claim(p, 0.15)
-		m.on_ball_touched(p, false, "block")
-		return
+		if body_block(p):
+			return
+
+
+## the ball against a player's body (legs below the knee are a little wider
+## than the trunk): bounces off him; true if it hit him
+func body_block(p: Footballer, e := 0.32) -> bool:
+	var low := ball.position.y < 0.5
+	if not ball.collide_body(p.position, 0.36 if low else 0.3, 1.9, p.vel, e):
+		return false
+	# off a boot or a shin the ball often pops up
+	if low:
+		ball.vel.y += randf_range(0.0, 2.2)
+	ball.touch(p)
+	ball.last_kick_time = now()
+	block_claim(p, 0.15)
+	m.on_ball_touched(p, false, "block")
+	return true
 
 
 func _update_claims() -> void:
@@ -127,7 +126,7 @@ func _update_claims() -> void:
 	for p in m.players:
 		if not _can_claim(p):
 			continue
-		var hands: bool = p.keeper and _keeper_can_use_hands(p)
+		var hands: bool = p.keeper and keeper_may_handle(p)
 		var reach: float = 0.55 + 0.15 * p.agility
 		var max_h := 0.72
 		if hands:
@@ -210,19 +209,32 @@ func _can_claim(p: Footballer) -> bool:
 	return p.state == Footballer.State.ACTION and p.act_contact_done and p.act_time >= p.act_cancel_after and not p.act_down_after
 
 
-func _keeper_can_use_hands(k: Footballer) -> bool:
-	var t: Team = m.teams[k.team]
-	if not Pitch.in_penalty_area(k.position, -t.attack_dir, -0.3):
+## Law 12: a goalkeeper may handle the ball only inside his own penalty area
+## (the ball there, at `at` if given, and himself), and not from a team-mate's
+## deliberate kick back to him
+func keeper_may_handle(k: Footballer, at := Vector3.INF) -> bool:
+	if not k.keeper:
 		return false
-	if not Pitch.in_penalty_area(ball.position, -t.attack_dir, -0.1):
+	var side: int = -m.teams[k.team].attack_dir
+	var bp := ball.position if at == Vector3.INF else at
+	if not _in_own_area(bp, side, Ball.RADIUS * 0.5) or not _in_own_area(k.position, side, 0.35):
 		return false
-	# back-pass rule: no hands from a deliberate kick by a team-mate
+	# back-pass rule
 	var lt = ball.last_touch
 	if lt != null and lt != k and lt.team == k.team:
 		var lp: Dictionary = m.last_play
 		if lp.get("player") == lt and lp.get("kind", "") != "header" and lp.get("kind", "") != "block":
 			return false
 	return true
+
+
+## inside the penalty area at goal `side` (lines included, `margin` metres of
+## tolerance); behind the goal line only within the goal mouth (saves on the line)
+static func _in_own_area(p: Vector3, side: int, margin: float) -> bool:
+	var depth := (p.x - Pitch.HALF_LENGTH * side) * -side
+	if depth < 0.0:
+		return depth > -1.5 and absf(p.z) < Pitch.GOAL_HALF_WIDTH + 0.5
+	return absf(p.z) <= Pitch.PENALTY_AREA_HALF_WIDTH + margin and depth <= Pitch.PENALTY_AREA_DEPTH + margin
 
 
 func default_touch_dir(p: Footballer) -> Vector3:
@@ -265,6 +277,11 @@ func claim(p: Footballer, dir: Vector3) -> void:
 
 
 func keeper_catch(k: Footballer) -> void:
+	if not keeper_may_handle(k):
+		# outside his area: he can only play it like an outfield player
+		if not body_block(k, 0.15):
+			claim(k, default_touch_dir(k))
+		return
 	ball.owner_player = k
 	ball.held = true
 	ball.vel = Vector3.ZERO
@@ -285,6 +302,9 @@ func _deflect_off(p: Footballer, keep: float) -> void:
 
 
 func parry(k: Footballer, at: Vector3) -> void:
+	if not keeper_may_handle(k, at):
+		body_block(k)
+		return
 	var t: Team = m.teams[k.team]
 	var away := Vector3(float(t.attack_dir), 0.0, 0.0)
 	var side := signf(at.z + randf_range(-0.5, 0.5))
@@ -315,7 +335,8 @@ func pressure_on(p: Footballer, radius := 6.0) -> float:
 ## Picks a clip of the given types whose contact point can be warped onto the ball's
 ## predicted path. opts: max_t, max_warp, include, exclude, min_h, max_h, h_tol,
 ## speed (playback), lin_vel (Vector3: predict linearly with this velocity instead of
-## simulating). Returns {clip, t, point, yaw, warp} or {}.
+## simulating), max_travel (how far the clip may carry him before the contact),
+## max_speed_diff (clip entry speed vs his speed). Returns {clip, t, point, yaw, warp} or {}.
 func plan_contact(p: Footballer, types: Array, opts := {}) -> Dictionary:
 	var max_t: float = opts.get("max_t", 0.8)
 	var max_warp: float = opts.get("max_warp", 1.0)
@@ -325,6 +346,8 @@ func plan_contact(p: Footballer, types: Array, opts := {}) -> Dictionary:
 	var max_h: float = opts.get("max_h", 99.0)
 	var h_tol: float = opts.get("h_tol", 0.35)
 	var play_speed: float = opts.get("speed", 1.0)
+	var max_travel: float = opts.get("max_travel", INF)
+	var max_sdiff: float = opts.get("max_speed_diff", INF)
 	var lin: bool = opts.has("lin_vel")
 	var lin_vel: Vector3 = opts.get("lin_vel", Vector3.ZERO)
 	var path := PackedVector3Array()
@@ -342,6 +365,8 @@ func plan_contact(p: Footballer, types: Array, opts := {}) -> Dictionary:
 				continue
 			var cy := c.contact_pos.y
 			if cy < min_h or cy > max_h:
+				continue
+			if Vector2(c.contact_pos.x, c.contact_pos.z).length() > max_travel or absf(c.speed_in - spd) > max_sdiff:
 				continue
 			var nm := String(c.name)
 			var skip := false
@@ -466,8 +491,17 @@ static func apply_error(v: Vector3, yaw_sd: float, pitch_sd: float, speed_sd: fl
 	return dir * (cos(elev) * s) + Vector3.UP * (sin(elev) * s)
 
 
-## Pass family. kind: pass | through | lob | cross | clear | throw_in | throw | punt
-func pass_ball(p: Footballer, receiver, target: Vector3, kind: String, power: float) -> bool:
+## pace (m/s) a pass played to a team-mate's feet should still have when it gets
+## to him, over `dist` metres: firm enough not to be cut out, soft enough to control
+static func pass_arrive(dist: float) -> float:
+	return clampf(4.5 + 0.09 * dist, 4.5, 8.5)
+
+
+## Pass family. kind: pass | through | lob | lob_low | through_lob | through_lob_low |
+## cross | clear | throw_in | throw | punt
+## `exact`: the target is exactly where the ball is meant to go (the human's
+## manual aim); otherwise a pass to a moving receiver is led into his path.
+func pass_ball(p: Footballer, receiver, target: Vector3, kind: String, power: float, exact := false) -> bool:
 	if not can_kick(p):
 		return false
 	var b := ball.position
@@ -487,14 +521,14 @@ func pass_ball(p: Footballer, receiver, target: Vector3, kind: String, power: fl
 		clip = AnimLib.clip(&"gf_highpass_idle_000_long")
 		spd = 1.1
 	else:
-		var high := kind in ["lob", "cross", "clear"]
+		var high := kind in AIR_PASSES
 		clip = _pick_kick_clip(p, ["highpass"] if high else ["shortpass"], dir)
 		if clip == null:
 			clip = _pick_kick_clip(p, ["shortpass", "highpass", "shot"], dir)
 		spd = 1.15 if not high else 1.08
 	if clip == null:
 		return false
-	var ctx := {"receiver": receiver, "target": target, "kind": kind, "power": power, "dir": dir}
+	var ctx := {"receiver": receiver, "target": target, "kind": kind, "power": power, "dir": dir, "exact": exact}
 	if kind in ["throw_in", "throw"]:
 		var yaw := atan2(dir.x, dir.z)
 		p.play_action(clip, {"yaw_extra": angle_difference(p.facing, yaw), "speed": spd, "kind": kind,
@@ -520,9 +554,10 @@ func _pass_contact(pl: Footballer, ctx: Dictionary) -> void:
 		b = pl.contact_world()
 		b.y = maxf(b.y, Ball.RADIUS)
 		ball.position = b
-	if receiver != null and is_instance_valid(receiver) and kind == "pass":
+	var exact: bool = ctx.get("exact", false)
+	if receiver != null and is_instance_valid(receiver) and kind == "pass" and not exact:
 		var arrive0 := lerpf(5.0, 10.0, power)
-		target = KickSolver.lead_target(b, receiver.position, receiver.vel, arrive0, 0.8)[0]
+		target = KickSolver.lead_target(b, receiver.position, receiver.vel, arrive0, 0.55)[0]
 	var dir := _flat(target - b)
 	var dist := dir.length()
 	dir = dir / maxf(dist, 1e-3)
@@ -536,20 +571,31 @@ func _pass_contact(pl: Footballer, ctx: Dictionary) -> void:
 	var speed_sd := 0.02 + (1.0 - skill) * 0.05
 	match kind:
 		"pass":
-			var res := KickSolver.ground_pass(b, target, lerpf(5.0, 10.0, power))
+			var res := KickSolver.ground_pass(b, target, pass_arrive(dist) if exact else lerpf(5.0, 10.0, power))
 			vel = res[0]
 			spin = res[1]
 		"through":
-			var res2 := KickSolver.ground_pass(b, target, lerpf(3.0, 7.0, power))
+			var res2 := KickSolver.ground_pass(b, target, (3.4 + 0.025 * dist) if exact else lerpf(3.0, 7.0, power))
 			vel = res2[0]
 			spin = res2[1]
 			yaw_sd *= 1.2
-		"lob":
+		"lob", "through_lob":
+			# lofted pass / lofted ("fly") through ball: high, with backspin
 			var elev := deg_to_rad(lerpf(30.0, 44.0, clampf(1.0 - dist / 55.0, 0.0, 1.0)))
+			if kind == "through_lob":
+				elev = deg_to_rad(lerpf(28.0, 38.0, clampf(1.0 - dist / 50.0, 0.0, 1.0)))
 			spin = -Vector3(dir.z, 0.0, -dir.x) * 18.0
 			vel = KickSolver.lob_to(b, target, elev, spin, 0.4)
 			pitch_sd = 0.03 + (1.0 - skill) * 0.04
 			speed_sd *= 1.4
+		"lob_low", "through_lob_low":
+			# driven ("stunning") version: lower and faster, harder to cut out
+			var elev_l := deg_to_rad(lerpf(21.0, 14.0, clampf(dist / 45.0, 0.0, 1.0)))
+			spin = -Vector3(dir.z, 0.0, -dir.x) * 10.0
+			vel = KickSolver.lob_to(b, target, elev_l, spin, 0.4)
+			pitch_sd = 0.025 + (1.0 - skill) * 0.035
+			yaw_sd *= 1.15
+			speed_sd *= 1.3
 		"cross":
 			var elev2 := deg_to_rad(lerpf(26.0, 17.0, power))
 			var curl := 14.0 * (1.0 if randf() < 0.5 else -1.0)
@@ -584,11 +630,49 @@ func _pass_contact(pl: Footballer, ctx: Dictionary) -> void:
 	vel = apply_error(vel, yaw_sd, pitch_sd, speed_sd)
 	ball.kick(vel, spin, pl)
 	block_claim(pl, 1.0 if kind == "throw_in" else BLOCK_AFTER_KICK)
+	if kind != "clear":
+		# whoever the ball is really going to (it may not be exactly where it
+		# was aimed): he is the receiver from the moment it leaves the foot
+		receiver = receiver_on_path(pl, receiver)
 	m.on_ball_played(pl, kind, receiver, target)
 
 
-## Shot towards `target` (a point in the goal mouth). power 0..1, finesse = curled.
-func shoot(p: Footballer, target: Vector3, power: float, finesse := false) -> bool:
+## the team-mate who gets to the ball first along its predicted path; the
+## intended receiver keeps it unless another is clearly quicker
+func receiver_on_path(pl: Footballer, intended) -> Footballer:
+	var path: PackedVector3Array = m.ball_path(4.0)
+	var best: Footballer = null
+	var best_t := INF
+	for q: Footballer in m.teams[pl.team].players:
+		if q == pl or q.sent_off:
+			continue
+		var t := _reach_time(q, path)
+		if q == intended:
+			t -= 0.5
+		if q.keeper:
+			t += 0.5
+		if t < best_t:
+			best_t = t
+			best = q
+	return best
+
+
+## first time (s) the player can be where the ball is along `path`
+func _reach_time(q: Footballer, path: PackedVector3Array) -> float:
+	var reach_h := 2.6 if q.keeper else 2.3
+	var i := 0
+	while i < path.size():
+		var bp := path[i]
+		var t := i * Match.PATH_DT
+		if bp.y < reach_h and q.time_to_reach(bp) <= t + 0.05:
+			return t
+		i += 3
+	return path.size() * Match.PATH_DT + q.time_to_reach(path[path.size() - 1])
+
+
+## Shot towards `target` (a point in the goal mouth). power 0..1, finesse = curled,
+## chip = lifted over the keeper (dropping under the bar)
+func shoot(p: Footballer, target: Vector3, power: float, finesse := false, chip := false) -> bool:
 	if not can_kick(p):
 		return false
 	var b := ball.position
@@ -602,7 +686,7 @@ func shoot(p: Footballer, target: Vector3, power: float, finesse := false) -> bo
 		clip = _pick_kick_clip(p, ["shortpass", "highpass"], dir)
 	if clip == null:
 		return false
-	var ctx := {"target": target, "power": power, "finesse": finesse}
+	var ctx := {"target": target, "power": power, "finesse": finesse, "chip": chip}
 	_start_kick(p, clip, dir, 1.12, func(pl): _shot_contact(pl, ctx), "shot")
 	m.on_kick_started(p, "shot", null, target)
 	return true
@@ -617,6 +701,9 @@ func _shot_contact(pl: Footballer, ctx: Dictionary) -> void:
 	var target: Vector3 = ctx["target"]
 	var finesse: bool = ctx["finesse"]
 	var dirh := _flat(target - b).normalized()
+	if ctx.get("chip", false):
+		_chip_contact(pl, b, target, power)
+		return
 	var speed := lerpf(14.0, 30.0, power) * (0.8 + 0.25 * pl.shot_power)
 	var spin := Vector3.ZERO
 	if finesse:
@@ -641,6 +728,22 @@ func _shot_contact(pl: Footballer, ctx: Dictionary) -> void:
 		yaw_sd += 0.03
 		pitch_sd += 0.05
 	vel = apply_error(vel, yaw_sd, pitch_sd, 0.04)
+	ball.kick(vel, spin, pl)
+	block_claim(pl)
+	m.on_ball_played(pl, "shot", null, target)
+
+
+## chip shot: scooped up with backspin so that it drops under the bar behind
+## the keeper; the more power, the deeper it is aimed (and the higher it goes)
+func _chip_contact(pl: Footballer, b: Vector3, target: Vector3, power: float) -> void:
+	var dist := _flat(target - b).length()
+	var elev := deg_to_rad(lerpf(36.0, 48.0, clampf(1.0 - dist / 30.0, 0.0, 1.0)))
+	var dirh := _flat(target - b).normalized()
+	var spin := -Vector3(dirh.z, 0.0, -dirh.x) * 25.0
+	var aim := Vector3(target.x, 0.0, target.z)
+	var vel := KickSolver.lob_to(b, aim, elev, spin, lerpf(1.2, 1.9, power))
+	var press := pressure_on(pl)
+	vel = apply_error(vel, 0.02 + (1.0 - pl.shooting) * 0.05 + press * 0.02, 0.03 + (1.0 - pl.shooting) * 0.04, 0.05)
 	ball.kick(vel, spin, pl)
 	block_claim(pl)
 	m.on_ball_played(pl, "shot", null, target)
@@ -721,7 +824,11 @@ func try_receive(p: Footballer, first_dir := Vector3.ZERO) -> bool:
 	if closing < 2.5 and not high:
 		return false
 	var types := ["trap", "ballcontrol"]
-	var plan := plan_contact(p, types, {"max_t": 0.6, "max_warp": 0.75, "h_tol": 0.3, "exclude": ["lastditch", "special"]})
+	# the ball comes to him: a standing player takes it with a standing control
+	# (no lunging run at it); moving, he may use a stride into the ball
+	var spd := p.speed()
+	var plan := plan_contact(p, types, {"max_t": 0.6, "max_warp": 0.75, "h_tol": 0.3, "exclude": ["lastditch", "special"],
+		"max_travel": 0.7 + 0.3 * spd, "max_speed_diff": 1.6 + 0.5 * spd})
 	if plan.is_empty():
 		return false
 	var clip: AnimLib.Clip = plan["clip"]

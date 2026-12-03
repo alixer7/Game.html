@@ -33,6 +33,7 @@ func _ready() -> void:
 	touch.opacity = float(Game.settings["controls_opacity"])
 	touch.size_scale = float(Game.settings["controls_size"])
 	touch.haptics = bool(Game.settings["haptics"])
+	touch.blur = int(cfg.get("quality", Game.settings["quality"])) > 0
 	touch.human = m.human
 	hud = MatchHUD.new()
 	ui_layer.add_child(hud)
