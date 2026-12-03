@@ -403,7 +403,14 @@ func _pick_kick_clip(p: Footballer, types: Array, dir: Vector3, extra := {}) -> 
 	var b := ball.position
 	var opts := {"types": types, "exclude": GROUND_EXCLUDE, "max_contact": 0.42, "ball_vel": p.to_local_dir(_flat(ball.vel)), "height": 0.11, "height_tol": 0.3}
 	opts.merge(extra, true)
-	var c := AnimLib.pick("", p.speed(), p.to_local_dir(dir), p.to_local_dir(_flat(b - p.position)), opts)
+	var c: AnimLib.Clip = null
+	if p.controlled and not extra.has("max_contact"):
+		# the human's kicks: prefer animations that strike the ball early
+		var quick := opts.duplicate()
+		quick["max_contact"] = 0.3
+		c = AnimLib.pick("", p.speed(), p.to_local_dir(dir), p.to_local_dir(_flat(b - p.position)), quick)
+	if c == null:
+		c = AnimLib.pick("", p.speed(), p.to_local_dir(dir), p.to_local_dir(_flat(b - p.position)), opts)
 	if c == null:
 		opts["max_contact"] = 0.7
 		c = AnimLib.pick("", p.speed(), p.to_local_dir(dir), p.to_local_dir(_flat(b - p.position)), opts)
@@ -411,6 +418,8 @@ func _pick_kick_clip(p: Footballer, types: Array, dir: Vector3, extra := {}) -> 
 
 
 func _start_kick(p: Footballer, clip: AnimLib.Clip, dir: Vector3, spd: float, cb: Callable, kind: String) -> void:
+	if p.controlled:
+		spd *= 1.25  # snappier response to the player's input
 	var t_c := clip.contact_time / spd
 	var bp := ball.position + _flat(ball.vel) * t_c
 	if ball.position.y > 0.3 and not ball.held:

@@ -709,6 +709,10 @@ func take_ball(first_touch_dir := Vector3.ZERO, quality := 1.0) -> void:
 	var s := speed()
 	var t_next := 0.45
 	var target := position + dir * (s * t_next + 0.55)
+	# the human player with the stick left alone: cushion it dead at the feet
+	if controlled and game != null and game.human != null and game.human.move_mag < 0.2:
+		t_next = 0.35
+		target = position + forward() * 0.5 + Vector3(vel.x, 0.0, vel.z) * 0.15
 	var b := ball.position
 	var dvec := Vector3(target.x - b.x, 0.0, target.z - b.z)
 	var dist := dvec.length()

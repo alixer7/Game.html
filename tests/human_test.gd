@@ -17,6 +17,7 @@ class Thumb:
 	var hold_until := 0.0
 	var next_action := 0.0
 	var log: Dictionary = {}
+	var last_release := -1.0
 
 	func get_stick() -> Vector2:
 		return stick
@@ -50,6 +51,8 @@ class Thumb:
 		if hold_btn != "" and t >= hold_until:
 			held[hold_btn] = false
 			events.append([hold_btn, false])
+			if hold_btn in ["A", "B", "X", "Y"] and h.attack_mode:
+				last_release = t
 			hold_btn = ""
 		var ball: Ball = m.ball
 		var goal := h.team.opp_goal()
@@ -113,6 +116,7 @@ var problems: Array = []
 var shots_dir := ""
 var t0 := 0
 var marker_off := 0
+var delays: Array = []
 
 
 func _initialize() -> void:
@@ -174,6 +178,11 @@ func _on_event(kind: String, data: Dictionary) -> void:
 		var r = data.get("receiver")
 		var tg: Vector3 = data.get("target", Vector3.ZERO)
 		print("[%s] HUMAN %s by %s at (%.0f,%.0f) -> %s tgt (%.0f,%.0f) stick=%s" % [m.clock_text(), data.get("kind", ""), pl.display_name, pl.position.x, pl.position.z, r.display_name if r != null else "-", tg.x, tg.z, str(thumb.stick)])
+	if kind == "kick" and pl != null and pl == m.controlled_player() and thumb.last_release >= 0.0:
+		var dly: float = thumb.t - thumb.last_release
+		if dly < 1.0:
+			delays.append(dly)
+		thumb.last_release = -1.0
 	if kind in ["claim", "tackle_won", "interception"] and pl != null:
 		print("[%s]   %s by %s (team %d)" % [m.clock_text(), kind, pl.display_name, pl.team])
 	var key := kind
@@ -190,6 +199,13 @@ func _report() -> void:
 		var s: Dictionary = r["stats"][ti]
 		print("  %s shots %d (%d on) passes %d/%d tackles %d fouls %d" % [r["short"][ti], s["shots"], s["on_target"], s["passes_ok"], s["passes"], s["tackles"], s["fouls"]])
 	print("  buttons pressed: ", thumb.log)
+	if not delays.is_empty():
+		var tot := 0.0
+		var mx := 0.0
+		for d in delays:
+			tot += d
+			mx = maxf(mx, d)
+		print("  release -> ball contact: n=%d avg %.0f ms max %.0f ms" % [delays.size(), tot / delays.size() * 1000.0, mx * 1000.0])
 	print("  events: ", counts)
 	if int(counts.get("kick_t0", 0)) < 5:
 		problems.append("human team barely kicked the ball")

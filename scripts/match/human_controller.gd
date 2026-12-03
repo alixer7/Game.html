@@ -137,6 +137,20 @@ func _drive() -> void:
 			var d := _flat(gs - p.position)
 			p.set_strafe(d, clampf(d.length() * 2.5, 0.0, 4.4), face)
 		return
+	# assisted receiving: the pass is for us and the stick is left alone, so go
+	# and meet the ball (any stick input takes over immediately)
+	if move_mag < 0.2 and carrier == null and not ball.held and m.pass_receiver(team.index) == p:
+		var it: Array = m.team_ai[team.index].intercept(p)
+		var pt: Vector3 = it[1]
+		var to := _flat(pt - p.position)
+		var d := to.length()
+		var to_ball := _flat(ball.position - p.position)
+		if to_ball.length() < 1.6 or d < 0.5:
+			p.set_move(to_ball, clampf(to_ball.length() * 2.5, 0.0, 3.0), false)
+		else:
+			p.set_move(to, clampf(d * 1.8, 1.5, p.top_speed(d > 6.0)), d > 6.0)
+		p.tight_control = false
+		return
 	if move_mag > 0.1:
 		var spd := lerpf(1.2, p.top_speed(false), smoothstep(0.1, 0.8, move_mag))
 		if sprint_held:

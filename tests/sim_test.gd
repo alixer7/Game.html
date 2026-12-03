@@ -21,6 +21,8 @@ var verbose := false
 var dump_path := ""
 var frames: Array = []
 var pending_pass: Dictionary = {}
+var tick_us: PackedInt32Array = PackedInt32Array()
+var tick_events: Array = []
 var pass_stats := {}   # key -> [n, ok, sum_pred, n_pred]
 var kick_starts := {}  # player -> [time, {player: pos}]
 var gains := {}        # "team kind" -> [count, sum_gain, n_fwd(>5m), n_back(<-5m)]
@@ -129,6 +131,7 @@ func _track_pass(kind: String, data: Dictionary) -> void:
 
 func _on_event(kind: String, data: Dictionary) -> void:
 	counts[kind] = int(counts.get(kind, 0)) + 1
+	tick_events.append(kind)
 	_track_pass(kind, data)
 	if verbose and kind in ["kick", "claim", "block", "tackle_won", "interception", "heavy_touch", "miskick", "keeper_catch", "save", "restart"]:
 		var pl = data.get("player")
@@ -159,7 +162,13 @@ func _on_event(kind: String, data: Dictionary) -> void:
 
 func _process(_delta: float) -> bool:
 	for i in 60:
+		var t_a := Time.get_ticks_usec()
+		tick_events.clear()
 		m._physics_process(1.0 / 60.0)
+		var dus := Time.get_ticks_usec() - t_a
+		tick_us.append(dus)
+		if dus > 12000 and OS.get_cmdline_user_args().has("spikes"):
+			print("SPIKE %.1f ms tick %d phase %d events %s" % [dus / 1000.0, ticks, m.phase, str(tick_events)])
 		ticks += 1
 		_checks()
 		if m.phase == Match.Phase.FULL_TIME:
@@ -229,6 +238,14 @@ func _report() -> void:
 	for ti in 2:
 		var s: Dictionary = r["stats"][ti]
 		print("  %s poss %.0f%% shots %d (%d on) passes %d/%d fouls %d corners %d offsides %d saves %d tackles %d Y%d R%d" % [r["short"][ti], r["possession"][ti] * 100.0, s["shots"], s["on_target"], s["passes_ok"], s["passes"], s["fouls"], s["corners"], s["offsides"], s["saves"], s["tackles"], s["yellow"], s["red"]])
+	var sorted_us := tick_us.duplicate()
+	sorted_us.sort()
+	if sorted_us.size() > 0:
+		var avg := 0.0
+		for v in sorted_us:
+			avg += v
+		avg /= sorted_us.size()
+		print("tick cost: avg %.2f ms  p99 %.2f ms  max %.2f ms" % [avg / 1000.0, sorted_us[int(sorted_us.size() * 0.99)] / 1000.0, sorted_us[sorted_us.size() - 1] / 1000.0])
 	print("events: ", counts)
 	print("max ticks per phase: ", max_phase_ticks)
 	for gk in gains:
