@@ -1,0 +1,6 @@
+.godot/
+/export/
+/build/
+*.tmp
+tests/results/
+*.idsig
