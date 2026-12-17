@@ -14,6 +14,11 @@ var mat_clay_double: ShaderMaterial   # leaves / fabrics
 var mat_skinned: ShaderMaterial       # characters & animals (rest-space detail)
 var mat_skinned_double: ShaderMaterial
 var mat_metal: ShaderMaterial         # swords, helmets (glossier skinned)
+var mat_terrain: ShaderMaterial       # streamed terrain chunks
+var mat_water_still: ShaderMaterial   # fountains, wells, ponds
+var mat_water_flow: ShaderMaterial    # canal / river (UV = flow)
+var mat_sea: ShaderMaterial           # sea with swell + shore foam
+var mat_waterfall: ShaderMaterial
 var _mesh_cache := {}
 var _builders := {}                   # name -> Callable returning Mesh
 var _lock := Mutex.new()
@@ -103,6 +108,38 @@ func _make_materials() -> void:
 	mat_skinned_double.set_shader_parameter("skinned_rest", true)
 	mat_skinned_double.set_shader_parameter("bump_coarse", 0.002)
 	mat_metal = mat_skinned
+	mat_terrain = ShaderMaterial.new()
+	mat_terrain.shader = sh
+	mat_terrain.set_shader_parameter("clay_noise", clay_noise)
+	mat_terrain.set_shader_parameter("fine_scale", 1.3)
+	mat_terrain.set_shader_parameter("coarse_scale", 0.11)
+	mat_terrain.set_shader_parameter("bump_coarse", 0.03)
+	mat_terrain.set_shader_parameter("bump_fine", 0.004)
+	mat_terrain.set_shader_parameter("macro_var", 0.12)
+	mat_terrain.set_shader_parameter("detail_fade", 60.0)
+	mat_terrain.set_shader_parameter("rim_amount", 0.05)
+	var wsh: Shader = load("res://shaders/water.gdshader")
+	mat_water_still = ShaderMaterial.new()
+	mat_water_still.shader = wsh
+	mat_water_still.set_shader_parameter("normal_tex", water_noise)
+	mat_water_still.set_shader_parameter("tiling", 0.35)
+	mat_water_still.set_shader_parameter("normal_depth", 0.35)
+	mat_water_flow = ShaderMaterial.new()
+	mat_water_flow.shader = wsh
+	mat_water_flow.set_shader_parameter("normal_tex", water_noise)
+	mat_water_flow.set_shader_parameter("tiling", 0.09)
+	mat_water_flow.set_shader_parameter("shore_foam", 0.35)
+	mat_sea = ShaderMaterial.new()
+	mat_sea.shader = wsh
+	mat_sea.set_shader_parameter("normal_tex", water_noise)
+	mat_sea.set_shader_parameter("tiling", 0.025)
+	mat_sea.set_shader_parameter("swell", 0.35)
+	mat_sea.set_shader_parameter("shore_foam", 0.9)
+	mat_sea.set_shader_parameter("deep_color", Color(0.04, 0.2, 0.32))
+	mat_sea.set_shader_parameter("shallow_color", Color(0.2, 0.58, 0.6))
+	mat_waterfall = ShaderMaterial.new()
+	mat_waterfall.shader = load("res://shaders/waterfall.gdshader")
+	mat_waterfall.set_shader_parameter("noise_tex", cloud_tex_a)
 
 func wait_textures() -> void:
 	## Await asynchronous noise texture generation (for screenshots/tests).

@@ -18,7 +18,7 @@ var _t_sun_col := Color(1, 1, 1)
 var _t_amb_col := Color(0.5, 0.55, 0.65)
 var _t_hor_col := Color(0.8, 0.7, 0.6)
 var _t_zen_col := Color(0.3, 0.45, 0.8)
-var fog_base_density := 0.0016
+var fog_base_density := 0.0006
 var override_hour := -1.0
 var shadows_allowed := true
 
@@ -90,7 +90,7 @@ func _on_settings() -> void:
 	moon.directional_shadow_max_distance = qd.shadow_distance * 0.6
 	env.glow_enabled = qd.glow
 	var vd: float = qd.view_distance
-	fog_base_density = clampf(0.5 / vd, 0.0011, 0.0035)
+	fog_base_density = clampf(0.22 / vd, 0.00035, 0.0012)
 
 func hour() -> float:
 	return override_hour if override_hour >= 0.0 else WorldClock.hours()

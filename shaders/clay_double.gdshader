@@ -3,6 +3,7 @@ shader_type spatial;
 render_mode world_vertex_coords, cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 #include "res://shaders/clay_common.gdshaderinc"
+#include "res://shaders/clay_vertex.gdshaderinc"
 
 void fragment() {
 	vec3 alb;

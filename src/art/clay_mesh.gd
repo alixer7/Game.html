@@ -343,6 +343,33 @@ static func _axis_coords(h: float, r: float, sub: int) -> PackedFloat32Array:
 			out.append(inner + r * tan(PI * 0.25 * float(k) / sub))
 	return out
 
+func cube(c: Vector3, size: Vector3, col: Color, basis := Basis.IDENTITY, colors_by_face: Dictionary = {}) -> void:
+	## Hard-edged box, 24 vertices (far LODs, small details).
+	var h := size * 0.5
+	var faces := [
+		[Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0), "px"], [Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0), "nx"],
+		[Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1), "py"], [Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1), "ny"],
+		[Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0), "pz"], [Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, 1, 0), "nz"],
+	]
+	for f in faces:
+		var n: Vector3 = f[0]
+		var u: Vector3 = f[1]
+		var v: Vector3 = f[2]
+		var hn := absf(n.dot(h))
+		var hu := absf(u.dot(h))
+		var hv := absf(v.dot(h))
+		var o := c + basis * (n * hn)
+		var a := o + basis * (-u * hu - v * hv)
+		var b := o + basis * (u * hu - v * hv)
+		var cc := o + basis * (u * hu + v * hv)
+		var d := o + basis * (-u * hu + v * hv)
+		var bn := (basis * n).normalized()
+		var P := PackedVector3Array([a, b, cc, d])
+		var N := PackedVector3Array([bn, bn, bn, bn])
+		var I := PackedInt32Array()
+		_quad_oriented(I, 0, 1, 2, 3, P, bn)
+		_emit(P, N, I, colors_by_face.get(f[3], col))
+
 func box(c: Vector3, size: Vector3, col: Color, basis := Basis.IDENTITY) -> void:
 	## Hard-edged box (cheap). Prefer rounded_box for the clay look.
 	rounded_box(c, size, minf(0.02, minf(size.x, minf(size.y, size.z)) * 0.2), col, 1, basis)
