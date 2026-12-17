@@ -21,22 +21,25 @@ Legend: `[x]` done & tested · `[~]` implemented, needs more testing/polish · `
 - [x] Android APK export pipeline validated (signed v2/v3, arm64)
 
 ## Stage 2 — Characters, animation, player, camera, touch
-- [ ] Humanoid skeleton definition + body archetypes
-- [ ] Skinned clay body + outfits generator
-- [ ] Animation library (pose DSL, IK-solved gait baking, combat moves)
-- [ ] AnimationTree setup (locomotion blend, action one-shot, upper-body layer)
-- [ ] Foot IK modifier
-- [ ] Player controller + third-person camera
-- [ ] Touch controls (joystick, camera drag, buttons) + keyboard/gamepad
+- [x] Humanoid skeleton definition + 9 body archetypes (motion_scale shares one anim library)
+- [x] Skinned clay body + layered outfits generator (14 roles), mesh cache
+- [x] Animation library: 60 clips baked from a pose DSL (IK gaits, combat, reactions, riding)
+- [x] AnimationTree runtime (phase-synced loco blend, combat strafe 2D, filtered upper layer
+      with restartable one-shots, 2-slot cross-faded action layer, manual advance, root motion)
+- [ ] Foot IK on slopes/stairs (planned: player + near NPCs only)
+- [~] Player controller + third-person camera (lock-on framing, collision, shake, FOV kick)
+- [~] Touch controls (floating joystick + sprint push, camera drag, thumb-arc buttons) + kb/gamepad
 
 ## Stage 3 — Combat & AI
-- [ ] Combatant component (HP / stamina / posture, states)
-- [ ] Attack data, combos, directional attacks, heavy/charged, feints, kick
-- [ ] Block / parry / counter / dodge
-- [ ] Swept blade hit detection, hit reactions, lock-on
-- [ ] Juice: hitstop, shake, sparks, sounds
-- [ ] Enemy archetypes + utility AI + combat director (attack tokens)
-- [ ] AI-vs-AI automated duel test
+- [x] Fighter core (HP / stamina / posture, state machine, input buffer) shared by player & AI
+- [x] Moves: light chain, directional (lock-on), heavy w/ hyper-armour + feint, kick guard-break, riposte
+- [x] Block / parry window (spam-protected) / riposte / dodge i-frames / guard break / knockdown
+- [x] Swept blade hit detection vs bone capsules; directional hit reactions; lunge assist & spacing
+- [~] Juice: hitstop, shake, sparks, dust, parry ring, sword trail (sounds pending)
+- [~] EnemyFighter AI (7 styles, reads attacks w/ reaction time + timing error, feints, kicks turtlers,
+      morale/surrender) + CombatDirector (2 tokens, spacing between attack starts, on-screen only)
+- [x] AI-vs-AI automated duel test (tests/duel_test.tscn) — no stalls, ~9-18 s duels
+- [ ] Shields, mounted combat, group tactics (flank / regroup / reinforcements)
 
 ## Stage 4/5 — Art kit & open world
 - [ ] Architecture kit, props, vegetation

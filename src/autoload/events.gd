@@ -14,6 +14,8 @@ signal player_damaged(amount: float)
 signal player_died()
 signal combat_state_changed(in_combat: bool)
 signal lock_target_changed(target: Node)
+signal attack_started(attacker: Node, move_name: String)
+signal fighter_spawned(who: Node)
 
 # --- World / crime ------------------------------------------------------------
 signal crime_committed(criminal: Node, kind: String, position: Vector3)
