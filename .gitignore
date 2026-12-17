@@ -1,0 +1,10 @@
+# Godot
+.godot/
+*.translation
+export_credentials.cfg
+# builds are delivered in dist/ explicitly
+build/
+*.apk.idsig
+# OS
+.DS_Store
+Thumbs.db
