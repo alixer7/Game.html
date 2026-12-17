@@ -63,15 +63,20 @@ vec3 clay_bump(vec3 n, vec3 vpos, float h) {
 void clay_surface(inout vec3 albedo, inout vec3 normal, vec3 vpos, vec4 vcol, out float ao, out float rough, out float spec, out vec3 emission, vec3 view) {
 	vec3 p = v_tex_pos;
 	float dist = length(vpos);
-	float fade = clamp(1.0 - dist / detail_fade, 0.0, 1.0);
-	float hc = texture(clay_noise, p * coarse_scale).r;
+	// Anti-aliasing: the 3D noise has no mipmaps, so fade each octave out once a
+	// texel becomes smaller than ~a pixel (prevents moire on grazing surfaces).
+	float fw = length(fwidth(p));
+	float aa_f = clamp(1.6 - fw * fine_scale * 64.0, 0.0, 1.0);
+	float aa_c = clamp(1.6 - fw * coarse_scale * 64.0, 0.0, 1.0);
+	float fade = clamp(1.0 - dist / detail_fade, 0.0, 1.0) * aa_f;
+	float hc = mix(0.5, texture(clay_noise, p * coarse_scale).r, aa_c);
 	float hf = 0.5;
 	if (fade > 0.0) {
 		hf = texture(clay_noise, p * fine_scale + vec3(0.37, 0.11, 0.73)).r;
 	}
 	albedo = vcol.rgb * tint.rgb;
 	albedo *= 1.0 + (hc - 0.5) * macro_var * 2.0;
-	float cfade = clamp(1.0 - dist / (detail_fade * 2.5), 0.0, 1.0);
+	float cfade = clamp(1.0 - dist / (detail_fade * 2.5), 0.0, 1.0) * aa_c;
 	float h = hc * bump_coarse * cfade + hf * bump_fine * fade;
 	normal = clay_bump(normal, vpos, h);
 	ao = vcol.a;

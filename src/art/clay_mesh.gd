@@ -26,6 +26,8 @@ var weights := PackedFloat32Array()
 var idx := PackedInt32Array()
 
 var skinned := false
+## Store rest-space position in UV/UV2 (for moving meshes: characters, weapons, animals).
+var rest_uv := false
 ## Current transform applied to every primitive added.
 var xf := Transform3D.IDENTITY
 ## Hand-made irregularity (metres) and its spatial frequency (1/m).
@@ -46,8 +48,9 @@ var weight_fn: Callable
 ## Extra AO multiplier for following primitives (e.g. recessed parts).
 var ao_mul := 1.0
 
-func _init(p_skinned := false) -> void:
+func _init(p_skinned := false, p_rest_uv := false) -> void:
 	skinned = p_skinned
+	rest_uv = p_skinned or p_rest_uv
 	if _noise == null:
 		_noise = FastNoiseLite.new()
 		_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -96,9 +99,13 @@ func _emit(P: PackedVector3Array, N: PackedVector3Array, I: PackedInt32Array, co
 		verts.append(p)
 		norms.append(n)
 		cols.append(c)
-		if skinned:
+		if rest_uv:
 			uv1.append(Vector2(p.x, p.y))
 			uv2.append(Vector2(p.z, gloss))
+		else:
+			uv1.append(Vector2(gloss, glow))
+			uv2.append(Vector2(sway, 0.0))
+		if skinned:
 			if weight_fn.is_valid():
 				var bw: Array = weight_fn.call(p)
 				bones.append_array(bw[0])
@@ -106,9 +113,6 @@ func _emit(P: PackedVector3Array, N: PackedVector3Array, I: PackedInt32Array, co
 			else:
 				bones.append_array(PackedInt32Array([bone, 0, 0, 0]))
 				weights.append_array(PackedFloat32Array([1.0, 0.0, 0.0, 0.0]))
-		else:
-			uv1.append(Vector2(gloss, glow))
-			uv2.append(Vector2(sway, 0.0))
 	for i in I.size():
 		idx.append(I[i] + base)
 
@@ -146,9 +150,11 @@ func ellipsoid(c: Vector3, r: Vector3, col: Color, seg := 14, ring := 9, basis :
 func sphere(c: Vector3, r: float, col: Color, seg := 12, ring := 8) -> void:
 	ellipsoid(c, Vector3(r, r, r), col, seg, ring)
 
-func lathe(profile: PackedVector2Array, col: Color, seg := 16, base := Transform3D.IDENTITY, colors: PackedColorArray = PackedColorArray(), arc := TAU, close_bottom := false, close_top := false) -> void:
+func lathe(profile: PackedVector2Array, col: Color, seg := 16, base := Transform3D.IDENTITY, colors: PackedColorArray = PackedColorArray(), arc := TAU, close_bottom := false, close_top := false, phi0 := 0.0) -> void:
 	## Surface of revolution around local Y. profile: Vector2(radius, height), bottom -> top.
-	## Repeated consecutive points create a crease.
+	## Repeated consecutive points create a crease; a repeated point with a different
+	## colour is a smooth, crisp colour band boundary instead.
+	## Angles run from phi0 to phi0 - arc. Fabric folds (fold_* members) modulate the radius.
 	var n := profile.size()
 	if n < 2:
 		return
@@ -160,30 +166,50 @@ func lathe(profile: PackedVector2Array, col: Color, seg := 16, base := Transform
 	var prof_n := PackedVector2Array()
 	prof_n.resize(n)
 	for j in n:
+		# neighbours, skipping colour-break duplicates
+		var jp := j - 1
+		while jp >= 0 and profile[jp].is_equal_approx(profile[j]) and use_c and colors[jp] != colors[j]:
+			jp -= 1
+		var jn := j + 1
+		while jn < n and profile[jn].is_equal_approx(profile[j]) and use_c and colors[jn] != colors[j]:
+			jn += 1
 		var t := Vector2.ZERO
-		var has_prev := j > 0 and not profile[j - 1].is_equal_approx(profile[j])
-		var has_next := j < n - 1 and not profile[j + 1].is_equal_approx(profile[j])
+		var has_prev := jp >= 0 and not profile[jp].is_equal_approx(profile[j])
+		var has_next := jn < n and not profile[jn].is_equal_approx(profile[j])
 		if has_prev and has_next:
-			t = (profile[j + 1] - profile[j]).normalized() + (profile[j] - profile[j - 1]).normalized()
+			t = (profile[jn] - profile[j]).normalized() + (profile[j] - profile[jp]).normalized()
 		elif has_next:
-			t = profile[j + 1] - profile[j]
+			t = profile[jn] - profile[j]
 		elif has_prev:
-			t = profile[j] - profile[j - 1]
+			t = profile[j] - profile[jp]
 		elif j < n - 1 and j + 2 < n:
 			t = profile[j + 2] - profile[j]
 		elif j > 1:
 			t = profile[j] - profile[j - 2]
 		t = t.normalized()
 		prof_n[j] = Vector2(t.y, -t.x)
+	var nb := base.basis.inverse().transposed()
+	var folds := fold_n > 0 and fold_amp > 0.0
 	for j in n:
 		var pr := profile[j]
 		var pn := prof_n[j]
+		var famp := 0.0
+		if folds:
+			famp = fold_amp * clampf(inverse_lerp(fold_y1, fold_y0, pr.y), 0.0, 1.0)
 		for i in seg + 1:
-			var ph := -float(i) / seg * arc
+			var ph := phi0 - float(i) / seg * arc
 			var cs := cos(ph)
 			var sn := sin(ph)
-			P.append(base * Vector3(pr.x * cs, pr.y, pr.x * sn))
-			N.append(base.basis * Vector3(pn.x * cs, pn.y, pn.x * sn))
+			var r := pr.x
+			var nn := Vector3(pn.x * cs, pn.y, pn.x * sn)
+			if famp > 0.0:
+				var fv := fold_value(ph)
+				var fd := fold_deriv(ph)
+				r *= 1.0 + famp * fv
+				var drel := famp * fd / (1.0 + famp * fv)
+				nn = Vector3(pn.x * (cs + drel * sn), pn.y, pn.x * (sn - drel * cs))
+			P.append(base * Vector3(r * cs, pr.y, r * sn))
+			N.append((nb * nn).normalized())
 			if use_c:
 				C.append(colors[j])
 	_grid(I, seg, n - 1)
@@ -197,6 +223,21 @@ func lathe(profile: PackedVector2Array, col: Color, seg := 16, base := Transform
 	if close_top and profile[n - 1].x > 0.001:
 		var ct: Color = colors[n - 1] if use_c else col
 		disc(base * Vector3(0, profile[n - 1].y, 0), profile[n - 1].x, ct, base.basis, false, seg)
+
+## Fabric folds for lathe(): radius *= 1 + amp * f(phi), amp fades from fold_y0 to fold_y1.
+var fold_n := 0
+var fold_amp := 0.0
+var fold_y0 := 0.0
+var fold_y1 := 1.0
+var fold_seed := 0.0
+
+func fold_value(ph: float) -> float:
+	var a := float(fold_n)
+	return 0.6 * sin(a * ph + fold_seed) + 0.4 * sin((a + 3.0) * ph + fold_seed * 2.3)
+
+func fold_deriv(ph: float) -> float:
+	var a := float(fold_n)
+	return 0.6 * a * cos(a * ph + fold_seed) + 0.4 * (a + 3.0) * cos((a + 3.0) * ph + fold_seed * 2.3)
 
 func disc(c: Vector3, r: float, col: Color, basis := Basis.IDENTITY, facing_down := false, seg := 16) -> void:
 	var P := PackedVector3Array([c])
@@ -541,13 +582,14 @@ func append(other: ClayMesh, t := Transform3D.IDENTITY) -> void:
 		verts.append(t * other.verts[i])
 		norms.append((nb * other.norms[i]).normalized())
 	cols.append_array(other.cols)
-	if skinned and other.skinned:
+	if rest_uv and other.rest_uv:
 		for i in other.verts.size():
 			var p := verts[base + i]
 			uv1.append(Vector2(p.x, p.y))
 			uv2.append(Vector2(p.z, other.uv2[i].y))
-		bones.append_array(other.bones)
-		weights.append_array(other.weights)
+		if skinned and other.skinned:
+			bones.append_array(other.bones)
+			weights.append_array(other.weights)
 	else:
 		uv1.append_array(other.uv1)
 		uv2.append_array(other.uv2)
@@ -587,7 +629,7 @@ func commit(mesh: ArrayMesh = null, compress := true) -> ArrayMesh:
 	if skinned:
 		arr[Mesh.ARRAY_BONES] = bones
 		arr[Mesh.ARRAY_WEIGHTS] = weights
-	elif compress:
+	elif compress and not rest_uv:
 		flags = Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, flags)
 	return mesh

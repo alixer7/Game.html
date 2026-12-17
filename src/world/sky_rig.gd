@@ -20,6 +20,7 @@ var _t_hor_col := Color(0.8, 0.7, 0.6)
 var _t_zen_col := Color(0.3, 0.45, 0.8)
 var fog_base_density := 0.0016
 var override_hour := -1.0
+var shadows_allowed := true
 
 func _ready() -> void:
 	_build()
@@ -70,8 +71,8 @@ func _build() -> void:
 	sun.directional_shadow_max_distance = 80.0
 	sun.directional_shadow_split_1 = 0.22
 	sun.directional_shadow_blend_splits = true
-	sun.shadow_bias = 0.04
-	sun.shadow_normal_bias = 1.4
+	sun.shadow_bias = 0.09
+	sun.shadow_normal_bias = 2.2
 	sun.shadow_blur = 1.6
 	sun.light_angular_distance = 0.6
 	add_child(sun)
@@ -173,8 +174,8 @@ func _apply(delta: float) -> void:
 	if md.y > -0.2:
 		moon.look_at_from_position(Vector3.ZERO, -md, Vector3.UP if absf(md.y) < 0.99 else Vector3.FORWARD)
 	# Only one directional light casts shadows (mobile budget).
-	sun.shadow_enabled = sun.light_energy > 0.05
-	moon.shadow_enabled = not sun.shadow_enabled and moon.light_energy > 0.05
+	sun.shadow_enabled = shadows_allowed and sun.light_energy > 0.05
+	moon.shadow_enabled = shadows_allowed and not sun.shadow_enabled and moon.light_energy > 0.05
 
 	# --- ambient & fog -------------------------------------------------------------
 	var amb_final := gradient(AMB_KEYS, sd.y)
