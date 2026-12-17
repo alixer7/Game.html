@@ -367,8 +367,26 @@ static func _riding(lib: AnimationLibrary) -> void:
 	var lean := B.add(ride, {"spine": Vector3(-14, 0, 0), "chest": Vector3(-10, 0, 0), "head": Vector3(14, 0, 0), "_hips": Vector3(0, 0.04, -0.06), "thigh_L": Vector3(-10, 0, 0), "thigh_R": Vector3(-10, 0, 0), "shin_L": Vector3(15, 0, 0), "shin_R": Vector3(15, 0, 0)})
 	var lean2 := B.add(lean, {"_hips": Vector3(0, -0.05, 0.04), "spine": Vector3(6, 0, 0), "chest": Vector3(4, 0, 0)})
 	lib.add_animation("ride_gallop", B.bake([[0.0, lean], [0.5, lean2], [1.0, lean]], 1.0, true))
-	# mounted sword strikes to either side
+	# mounted sword strikes to either side: a high windup, then a long downward
+	# diagonal cut that reaches people standing beside the horse (hand IK)
 	for side in [-1, 1]:
-		var wind := B.merge(ride, {"chest": Vector3(0, -30.0 * side, 0), "spine": Vector3(0, -12.0 * side, 0), "upperarm_R": Vector3(140, 0, 30), "forearm_R": Vector3(60, 0, 0), "hand_R": Vector3(-30, 0, 0)})
-		var hit := B.merge(ride, {"chest": Vector3(-10, 30.0 * side, 10.0 * side), "spine": Vector3(-6, 12.0 * side, 6.0 * side), "upperarm_R": Vector3(40, 0, 40.0 if side > 0 else -20.0), "forearm_R": Vector3(10, 0, 0), "hand_R": Vector3(-10, 0, 0)})
-		lib.add_animation("ride_slash_l" if side < 0 else "ride_slash_r", B.bake([[0.0, ride], [0.2, wind, "out"], [0.32, hit, "in3"], [0.45, hit], [0.7, ride]], 0.7))
+		var sd := float(side)
+		var wind: Dictionary
+		var hit: Dictionary
+		var fol: Dictionary
+		if side > 0:
+			wind = B.merge(ride, {"chest": Vector3(4, -34, -4), "spine": Vector3(0, -12, -2), "head": Vector3(0, 20, 0),
+				"_hr": Vector3(0.36, 0.88, 0.14), "_hrb": Vector3(0.25, 0.55, 0.8), "_hre": Vector3(0.3, 0.8, -0.5), "_hrp": Vector3(0.8, -0.2, 0.4)})
+			hit = B.merge(ride, {"chest": Vector3(-12, 18, -18), "spine": Vector3(-8, 8, -10), "head": Vector3(0, -14, 8),
+				"_hr": Vector3(0.74, 0.2, -0.26), "_hrb": Vector3(0.55, -0.55, -0.62), "_hre": Vector3(0.4, -0.7, -0.55), "_hrp": Vector3(0.6, -0.6, 0.5)})
+			fol = B.merge(ride, {"chest": Vector3(-6, 30, -12), "spine": Vector3(-4, 10, -6), "head": Vector3(0, -10, 4),
+				"_hr": Vector3(0.6, 0.12, 0.3), "_hrb": Vector3(0.35, -0.85, 0.4), "_hre": Vector3(0.2, -0.3, 0.9), "_hrp": Vector3(0.6, -0.5, 0.6)})
+		else:
+			wind = B.merge(ride, {"chest": Vector3(4, 30, 4), "spine": Vector3(0, 12, 2), "head": Vector3(0, -16, 0),
+				"_hr": Vector3(-0.04, 0.86, 0.12), "_hrb": Vector3(-0.3, 0.6, 0.75), "_hre": Vector3(-0.3, 0.8, -0.5), "_hrp": Vector3(0.6, -0.3, 0.6)})
+			hit = B.merge(ride, {"chest": Vector3(-12, 22, 18), "spine": Vector3(-8, 10, 10), "head": Vector3(0, 10, -8),
+				"_hr": Vector3(-0.42, 0.26, -0.3), "_hrb": Vector3(-0.6, -0.5, -0.6), "_hre": Vector3(-0.4, -0.7, -0.5), "_hrp": Vector3(0.4, -0.7, 0.4)})
+			fol = B.merge(ride, {"chest": Vector3(-6, 30, 12), "spine": Vector3(-4, 12, 6), "head": Vector3(0, 8, -4),
+				"_hr": Vector3(-0.34, 0.14, 0.18), "_hrb": Vector3(-0.4, -0.8, 0.45), "_hre": Vector3(-0.2, -0.3, 0.9), "_hrp": Vector3(0.4, -0.6, 0.6)})
+		var start := B.merge(ride, {"_hr": Vector3(0.3 * sd + 0.02, 0.34, -0.32), "_hrb": Vector3(0.1 * sd, 0.7, -0.7), "_hre": Vector3(0, 0, -1), "_hrp": Vector3(0.6, -0.6, 0.4)})
+		lib.add_animation("ride_slash_l" if side < 0 else "ride_slash_r", B.bake_action([[0.0, start], [0.2, wind, "out"], [0.3, hit, "in3"], [0.42, fol, "out"], [0.72, start]], 0.72))

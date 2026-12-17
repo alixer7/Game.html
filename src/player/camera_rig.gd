@@ -26,6 +26,7 @@ var _side := 0.0
 var _shift := Vector3.ZERO
 var lock_angle := 30.0
 var _combat := false
+var _ride := 0.0
 
 func _ready() -> void:
 	top_level = true
@@ -78,7 +79,10 @@ func _process(dt: float) -> void:
 	if rs.length() > 0.05:
 		add_look_input(rs * dt * 2.6 * float(Settings.get_value("camera_sensitivity", 1.0)))
 	_idle_look += dt
-	var fpos := follow.global_position + Vector3(0, height, 0)
+	# riding: a higher, wider view (the follow point is the saddle)
+	var riding := follow is Fighter and (follow as Fighter).mount != null
+	_ride = move_toward(_ride, 1.0 if riding else 0.0, dt * 1.5)
+	var fpos := follow.global_position + Vector3(0, lerpf(height, 0.95, _ride), 0)
 	# horizontal follow tight, vertical softer (stairs, jumps)
 	var kh := 1.0 - exp(-14.0 * dt)
 	var kv := 1.0 - exp(-7.0 * dt)
@@ -112,6 +116,7 @@ func _process(dt: float) -> void:
 	if lock_target and is_instance_valid(lock_target):
 		want_dist *= 1.08
 	want_dist *= 1.0 + clampf((spd - 4.5) / 6.0, 0.0, 0.18)
+	want_dist *= lerpf(1.0, 1.45, _ride)
 	var basis_cam := Basis.from_euler(Vector3(pitch, yaw, 0.0))
 	_shift = _shift.lerp(shift, 1.0 - exp(-5.0 * dt))
 	var pivot := _pos + _shift
@@ -135,7 +140,7 @@ func _process(dt: float) -> void:
 	cam.position = Vector3(_noise.get_noise_2d(_shake_t * 60.0, 0.0), _noise.get_noise_2d(0.0, _shake_t * 60.0), 0.0) * sh * 0.14
 	cam.rotation.z = _noise.get_noise_2d(_shake_t * 40.0, 50.0) * sh * 0.05
 	# FOV kick when sprinting
-	_fov_kick = lerpf(_fov_kick, clampf((spd - 4.6) * 2.4, 0.0, 7.0), 1.0 - exp(-3.0 * dt))
+	_fov_kick = lerpf(_fov_kick, clampf((spd - 4.6) * (2.4 if _ride < 0.5 else 0.9), 0.0, 9.0), 1.0 - exp(-3.0 * dt))
 	cam.fov = base_fov + _fov_kick
 
 func _cast(from: Vector3, to: Vector3) -> float:

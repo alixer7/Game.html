@@ -31,7 +31,7 @@ func _think(_dt: float) -> void:
 		v = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		sprint = Input.is_action_pressed("sprint")
 		block_held = Input.is_action_pressed("block")
-		for a in ["attack_light", "attack_heavy", "kick", "dodge", "lock_on", "target_next", "interact"]:
+		for a in ["attack_light", "attack_heavy", "kick", "dodge", "lock_on", "target_next", "interact", "call_mount"]:
 			if Input.is_action_just_pressed(a):
 				pressed[a] = true
 	else:
@@ -66,6 +66,10 @@ func _think(_dt: float) -> void:
 		request("dodge")
 	if pressed.has("interact"):
 		_interact()
+	if pressed.has("call_mount"):
+		var mm: MountManager = Game.world.get("mounts") if Game.world else null
+		if mm and mount == null:
+			mm.call_player_horse(self)
 
 # --- targeting ------------------------------------------------------------------
 func _enemy_candidates(max_dist: float) -> Array[Fighter]:
@@ -157,7 +161,24 @@ func _update_targeting() -> void:
 		cam.lock_target = target if lock_on else null
 
 # --- interaction --------------------------------------------------------------------
+func _free_mount_near() -> Mount:
+	if mount or state != S.MOVE:
+		return null
+	var best: Mount = null
+	var bd := 2.7
+	for m in Mount.all:
+		if not m.is_free() or m.ai == Mount.AI.SPOOK:
+			continue
+		var d := m.global_position.distance_to(global_position)
+		if d < bd:
+			bd = d
+			best = m
+	return best
+
 func _interact() -> void:
+	if mount:
+		dismount()
+		return
 	var best: Fighter = null
 	var bd := 2.4
 	for f in Fighter.all:
@@ -167,6 +188,10 @@ func _interact() -> void:
 				bd = d
 				best = f
 	if best == null:
+		var m := _free_mount_near()
+		if m:
+			start_mount(m)
+			return
 		var crowd: CrowdManager = Game.world.get("crowd") if Game.world else null
 		if crowd:
 			var c := crowd.talkable_near(global_position)
@@ -182,9 +207,13 @@ func _interact() -> void:
 		Events.notify.emit("Outlaw arrested  +25 reputation", "reward")
 
 func interact_prompt() -> String:
+	if mount:
+		return "Dismount" if state == S.MOVE and mount.speed < 3.2 else ""
 	for f in Fighter.all:
 		if f.state == S.SURRENDER and f.global_position.distance_to(global_position) < 2.4:
 			return "Arrest"
+	if _free_mount_near():
+		return "Ride"
 	var crowd: CrowdManager = Game.world.get("crowd") if Game.world else null
 	if crowd and state == S.MOVE and not visual.weapon_drawn and crowd.talkable_near(global_position) != null:
 		return "Talk"

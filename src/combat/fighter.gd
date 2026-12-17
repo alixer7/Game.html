@@ -82,6 +82,14 @@ var last_attacker: Fighter
 var last_hit_time := -10.0
 var kills := 0
 var debug := false
+# --- riding -------------------------------------------------------------------
+var mount: Mount = null               # the animal this fighter sits on (or is getting on/off)
+var _ride_t := 0.0
+var _ride_off := false
+var _ride_from := Transform3D.IDENTITY
+var _ride_to := Transform3D.IDENTITY
+var _ride_anim := ""
+var _ride_side := 1.0
 
 func _enter_tree() -> void:
 	all.append(self)
@@ -130,6 +138,9 @@ func _physics_process(dt: float) -> void:
 		return
 	now += dt
 	state_t += dt
+	if mount:
+		_ride_process(dt)
+		return
 	_think(dt)
 	_tick_resources(dt)
 	var adt := dt
@@ -193,7 +204,7 @@ func _tick_resources(dt: float) -> void:
 		var rate := 30.0
 		if is_blocking():
 			rate = 12.0
-		elif state == S.MOVE and sprint and velocity.length() > 4.0:
+		elif state == S.MOVE and sprint and velocity.length() > 4.0 and mount == null:
 			rate = -9.0
 		stamina = clampf(stamina + rate * dt, 0.0, max_stamina)
 	if _posture_delay <= 0.0 and state != S.REACT:
@@ -434,7 +445,14 @@ func _limit_overlap(hv: Vector3, dt: float) -> Vector3:
 func strike_segment() -> Array:
 	if move_name == "kick":
 		return [visual.bone_world(R.SHIN_R), visual.bone_world(R.TOE_R)]
-	return visual.blade_segment()
+	var seg := visual.blade_segment()
+	if mount:
+		# cavalry cuts are delivered with the whole arm extended and the weight
+		# of the rider leaning out: a little extra reach along the blade
+		var a: Vector3 = seg[0]
+		var b: Vector3 = seg[1]
+		seg = [a, b + (b - a).normalized() * 0.3]
+	return seg
 
 func _strike_check() -> void:
 	if move.is_empty():
@@ -535,10 +553,11 @@ func receive_strike(att: Fighter, mv: Dictionary, point: Vector3, blade_vel: Vec
 			_guard_break(point)
 			Events.combat_blocked.emit(att, self, {"point": point, "kind": "guard_break"})
 			return "guard_break"
-		visual.play_action("block_hit", 1.0, 0.03, 0.12)
-		set_state(S.REACT)
-		_react_until = now + 0.3
-		_react_cancel = now + 0.12
+		if mount == null:
+			visual.play_action("block_hit", 1.0, 0.03, 0.12)
+			set_state(S.REACT)
+			_react_until = now + 0.3
+			_react_cancel = now + 0.12
 		hitstop = 0.06
 		att.hitstop = 0.06
 		Events.combat_blocked.emit(att, self, {"point": point, "kind": "block", "heavy": heavy})
@@ -563,6 +582,11 @@ func receive_strike(att: Fighter, mv: Dictionary, point: Vector3, blade_vel: Vec
 	# hyper armour: keep attacking, only damage applies
 	if state == S.ATTACK and visual.action_t >= _armor.x and visual.action_t <= _armor.y:
 		return "armor"
+	if mount:
+		# in the saddle: heavy blows, a broken posture or a knockdown throw the rider
+		if heavy or posture >= max_posture or String(mv.get("react", "hit")) == "knockdown":
+			_knockdown(att)
+		return "hit"
 	_recent_hits.append(now)
 	while _recent_hits.size() > 0 and now - _recent_hits[0] > 2.2:
 		_recent_hits.pop_front()
@@ -587,6 +611,17 @@ func _hit_dir_anim(att: Fighter, blade_vel: Vector3) -> String:
 	return "hit_l" if l.x > 0.0 else "hit_r"
 
 func _play_react(anim: String, dur: float, cancel_after: float, vulnerable: bool) -> void:
+	if mount:
+		if anim == "guard_break":
+			_knockdown(last_attacker)
+			return
+		# mounted: a short loss of control without a standing reaction
+		set_state(S.REACT)
+		_react_until = now + minf(dur, 0.5)
+		_react_cancel = now + cancel_after
+		_vulnerable = false
+		_ride_anim = ""
+		return
 	visual.play_action(anim, 1.0, 0.04, 0.15)
 	set_state(S.REACT)
 	_react_until = now + dur
@@ -600,7 +635,8 @@ func _guard_break(_point: Vector3) -> void:
 	Events.posture_broken.emit(self)
 
 func _do_parry(att: Fighter, point: Vector3) -> void:
-	visual.play_action("parry", 1.0, 0.02, 0.12)
+	if mount == null:
+		visual.play_action("parry", 1.0, 0.02, 0.12)
 	set_state(S.REACT)
 	_react_until = now + 0.3
 	_react_cancel = now + 0.12
@@ -619,6 +655,8 @@ func on_parried(_by: Fighter) -> void:
 		_play_react("parried", 0.85, 0.85, true)
 
 func _knockdown(_att: Fighter) -> void:
+	if mount:
+		_unhorse(_att)
 	_recent_hits.clear()
 	visual.play_action("knockdown", 1.0, 0.04, 0.2)
 	set_state(S.DOWN)
@@ -638,6 +676,8 @@ func _on_lethal(att: Fighter) -> void:
 	die(att)
 
 func die(killer: Fighter) -> void:
+	if mount:
+		_unhorse(killer)
 	set_state(S.DEAD)
 	visual.play_action("death", 1.0, 0.05, 0.3)
 	collision_layer = 0
@@ -647,6 +687,8 @@ func die(killer: Fighter) -> void:
 	Events.combatant_died.emit(self, killer)
 
 func surrender(to: Fighter) -> void:
+	if mount:
+		_unhorse(to)
 	set_state(S.SURRENDER)
 	visual.play_action("surrender", 1.0, 0.1)
 	visual.set_weapon_drawn(false)
@@ -787,3 +829,201 @@ func _update_lean(dt: float) -> void:
 
 func face_instant(dir: Vector3) -> void:
 	_turn_towards(dir, PI)
+
+# =============================================================================
+# Riding
+# =============================================================================
+func is_riding() -> bool:
+	return mount != null and state != S.BUSY
+
+func start_mount(m: Mount) -> void:
+	## Climb onto a horse (or a camel, once it has knelt).
+	if mount or m == null or not m.is_free() or state != S.MOVE:
+		return
+	mount = m
+	m.set_rider(self)
+	add_collision_exception_with(m)
+	m.add_collision_exception_with(self)
+	set_state(S.BUSY)
+	_ride_off = false
+	_ride_t = 0.0
+	_ride_from = global_transform
+	velocity = Vector3.ZERO
+	target = null
+	visual.riding = true
+	visual.set_upper("block", 0.0)
+	visual.play_action("ride_idle", 1.0, 0.45, 0.2)
+	_ride_anim = "ride_idle"
+	Events.mount_changed.emit(self, m)
+
+func dismount() -> void:
+	if mount == null or state != S.MOVE or mount.speed > 3.2:
+		return
+	_ride_off = true
+	_ride_t = 0.0
+	_ride_from = global_transform
+	var spot := mount.dismount_spot()
+	var yaw := mount.rotation.y
+	_ride_to = Transform3D(Basis(Vector3.UP, yaw), spot + Vector3(0, 0.03, 0))
+	set_state(S.BUSY)
+	mount.rider_leaving()
+
+func _finish_dismount() -> void:
+	var m := mount
+	mount = null
+	visual.riding = false
+	m.clear_rider()
+	remove_collision_exception_with(m)
+	m.remove_collision_exception_with(self)
+	global_transform = _ride_to
+	velocity = Vector3.ZERO
+	rotation = Vector3(0, _ride_to.basis.get_euler().y, 0)
+	_last_yaw = rotation.y
+	set_state(S.MOVE)
+	Events.mount_changed.emit(self, null)
+
+func _unhorse(att: Fighter) -> void:
+	## Thrown from the saddle: lands beside the animal, which shies away.
+	var m := mount
+	if m == null:
+		return
+	var away_left := true
+	if att:
+		var l := m.global_basis.inverse() * (att.global_position - m.global_position)
+		away_left = l.x > 0.0
+	var spot := m.dismount_spot(away_left)
+	mount = null
+	visual.riding = false
+	m.clear_rider()
+	if att:
+		m.spook(att.global_position)
+	remove_collision_exception_with(m)
+	m.remove_collision_exception_with(self)
+	global_position = spot + Vector3(0, 0.05, 0)
+	rotation = Vector3(0, m.rotation.y, 0)
+	_last_yaw = rotation.y
+	velocity = Vector3.ZERO
+	visual.stop_action(0.05)
+	if state == S.BUSY:
+		set_state(S.MOVE)
+	Events.mount_changed.emit(self, null)
+
+func _ride_process(dt: float) -> void:
+	_think(dt)
+	_tick_resources(dt)
+	var adt := dt
+	if hitstop > 0.0:
+		hitstop -= dt
+		adt = dt * 0.04
+	if mount == null:
+		return
+	var seat := mount.saddle_transform()
+	if state == S.BUSY:
+		# getting on or off: a short arc between the ground and the saddle
+		if _ride_off or mount.ready_for_rider():
+			_ride_t = minf(_ride_t + dt / (0.55 if mount.kind == "horse" else 0.7), 1.0)
+		if _ride_off and _ride_t > 0.0 and visual.is_acting() and mount.ready_for_rider():
+			visual.stop_action(0.45)
+		var t := _ride_t
+		var s := t * t * (3.0 - 2.0 * t)
+		var a := _ride_from
+		var b := seat if not _ride_off else _ride_to
+		var pos := a.origin.lerp(b.origin, s) + Vector3(0, sin(PI * t) * 0.3, 0)
+		global_transform = Transform3D(a.basis.orthonormalized().slerp(b.basis.orthonormalized(), s), pos)
+		visual.set_locomotion(0.0, Vector2.ZERO, false, adt)
+		visual.advance(adt)
+		if t >= 1.0:
+			if _ride_off:
+				_finish_dismount()
+			else:
+				set_state(S.MOVE)
+				mount.rider_seated()
+		return
+	_update_ride_state()
+	_handle_block_input()
+	visual.set_locomotion(0.0, Vector2.ZERO, false, adt)
+	visual.advance(adt)
+	global_transform = seat
+	_last_yaw = rotation.y
+	velocity = mount.velocity
+	if state == S.ATTACK and adt > dt * 0.5:
+		_strike_check()
+
+func _update_ride_state() -> void:
+	match state:
+		S.MOVE:
+			_sheath_timer += get_physics_process_delta_time()
+			var b := _take_buffer(["light", "heavy"])
+			if b != "":
+				_start_ride_attack(b == "heavy")
+				return
+			_ride_gait_anim()
+		S.ATTACK:
+			var t := visual.action_t
+			if t >= float(move.get("combo", 0.5)):
+				var b2 := _take_buffer(["light", "heavy"])
+				if b2 != "":
+					_start_ride_attack(b2 == "heavy")
+					return
+			if t >= float(move.get("end", 0.7)) or not visual.is_acting():
+				set_state(S.MOVE)
+				_ride_anim = ""
+				_ride_gait_anim()
+		S.REACT:
+			if now >= _react_until:
+				set_state(S.MOVE)
+				_ride_anim = ""
+				_ride_gait_anim()
+
+func _ride_gait_anim() -> void:
+	var want := "ride_idle"
+	var spd := 1.0
+	if mount.gait == Mount.G.TROT:
+		want = "ride_trot"
+		spd = maxf(mount.freq, 0.5)
+	elif mount.gait >= Mount.G.CANTER:
+		want = "ride_gallop"
+		spd = maxf(mount.freq, 0.5)
+	if want != _ride_anim or not visual.is_acting():
+		visual.play_action(want, spd, 0.3, 0.2, 0.3)
+		_ride_anim = want
+	elif want != "ride_idle":
+		visual.set_action_speed(spd)
+
+func _start_ride_attack(heavy: bool) -> void:
+	if stamina < 1.0:
+		return
+	var t := best_target()
+	var side := -_ride_side
+	if t:
+		var l := global_basis.inverse() * (t.global_position - global_position)
+		side = 1.0 if l.x >= 0.0 else -1.0
+	elif free_aim.length() > 0.2:
+		var l2 := global_basis.inverse() * free_aim
+		if absf(l2.x) > 0.2:
+			side = 1.0 if l2.x > 0.0 else -1.0
+	_ride_side = side
+	var mn := "ride_slash_r" if side > 0.0 else "ride_slash_l"
+	var mv := Moves.get_move(mn)
+	if mv.is_empty():
+		return
+	# the horse's speed goes into the blow
+	var sp := mount.speed
+	var boost := 1.0 + 0.5 * clampf(sp / 12.0, 0.0, 1.0)
+	mv["dmg"] = float(mv.dmg) * boost * (1.35 if heavy else 1.0)
+	mv["posture"] = float(mv.posture) * boost * (1.4 if heavy else 1.0)
+	if heavy and sp > 6.5:
+		mv["react"] = "knockdown"
+	use_stamina(float(mv.get("stamina", 12.0)) * (1.5 if heavy else 1.0))
+	if not visual.weapon_drawn:
+		visual.set_weapon_drawn(true)
+	_sheath_timer = 0.0
+	set_state(S.ATTACK)
+	move = mv
+	move_name = mn
+	hit_victims.clear()
+	_prev_seg = []
+	_armor = Vector2(-1, -1)
+	visual.play_action(mn, 0.85 if heavy else 1.0, 0.06, 0.18, 0.12)
+	_ride_anim = mn
+	Events.attack_started.emit(self, mn)

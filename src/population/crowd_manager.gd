@@ -124,6 +124,15 @@ func _process(dt: float) -> void:
 	if player is CharacterBody3D:
 		var v := (player as CharacterBody3D).velocity
 		pvel = Vector2(v.x, v.z)
+	# riding: people make way for the whole animal, earlier when it comes fast
+	_ride_seg = []
+	var rider := player as Fighter
+	if rider and rider.mount:
+		var m := rider.mount
+		var f := -m.global_basis.z
+		var c3 := m.global_position
+		var half := float(m.HD.half_len) + 0.45
+		_ride_seg = [Vector2(c3.x - f.x * half, c3.z - f.z * half), Vector2(c3.x + f.x * (half + 0.2), c3.z + f.z * (half + 0.2))]
 	for c in active:
 		if not c.active:
 			continue
@@ -156,6 +165,8 @@ func _build_grid() -> void:
 		else:
 			_grid[k].append(c)
 
+var _ride_seg: Array = []
+
 func _separate(c: Civilian, pp: Vector2, pvel: Vector2) -> void:
 	var push := Vector2.ZERO
 	var k := Vector2i(floori(c.pos2.x / CELL), floori(c.pos2.y / CELL))
@@ -168,15 +179,33 @@ func _separate(c: Civilian, pp: Vector2, pvel: Vector2) -> void:
 				var dd := dv.length()
 				if dd < 0.75 and dd > 0.001:
 					push += dv / dd * (0.75 - dd) * 3.0
-	# make way for the player
-	var dp := c.pos2 - pp
+	# make way for the player (or the player's horse)
+	var near := pp
+	var r_way := 1.5
+	var r_bump := 0.8
+	if not _ride_seg.is_empty():
+		var a: Vector2 = _ride_seg[0]
+		var b: Vector2 = _ride_seg[1]
+		var ab := b - a
+		var u := clampf((c.pos2 - a).dot(ab) / maxf(ab.length_squared(), 0.001), 0.0, 1.0)
+		near = a + ab * u
+		var spd := pvel.length()
+		r_way = 1.7 + clampf(spd * 0.25, 0.0, 2.2)
+		r_bump = 1.0
+		# step aside well before a galloping horse arrives
+		if spd > 3.0:
+			var ahead := b + pvel.normalized() * spd * 0.6
+			var dq := Geometry2D.get_closest_point_to_segment(c.pos2, b, ahead)
+			if c.pos2.distance_to(dq) < 1.6:
+				near = dq
+	var dp := c.pos2 - near
 	var dl := dp.length()
-	if dl < 1.5 and dl > 0.001:
+	if dl < r_way and dl > 0.001:
 		var perp := Vector2(-pvel.y, pvel.x).normalized()
 		if perp.dot(dp) < 0.0:
 			perp = -perp
-		push += (dp / dl * 0.6 + perp * 0.8) * (1.5 - dl) * 4.0
-		if pvel.length() > 4.5 and dl < 0.8:
+		push += (dp / dl * 0.6 + perp * 0.8) * (r_way - dl) * 4.0
+		if pvel.length() > 4.5 and dl < r_bump:
 			c.stumble(pp)
 			if rng.randf() < 0.5 and Game.hud and Game.hud.has_method("bubble"):
 				Game.hud.bubble(c, ["Watch it!", "Hey!", "Careful!"][rng.randi() % 3], 1.6)

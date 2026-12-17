@@ -56,6 +56,7 @@ var _hand_att: BoneAttachment3D
 var _hip_att: BoneAttachment3D
 var _arm_att: BoneAttachment3D
 var weapon_drawn := false
+var riding := false            # seated on a mount: upper-body layer goes on top of the seat pose
 var grip_offset := Vector3.ZERO
 var blade_len := 0.85
 
@@ -154,7 +155,19 @@ func _build_tree() -> void:
 	bt.add_node("action", AnimationNodeBlend2.new())
 	bt.connect_node("action", 0, "upper")
 	bt.connect_node("action", 1, "act_ts")
-	bt.connect_node("output", 0, "action")
+	# riding: the seat pose lives in the action layer, so upper-body overrides
+	# (block, draw, sheath) are layered again on top of it
+	var post := AnimationNodeBlend2.new()
+	post.filter_enabled = true
+	for b in AnimBake.UPPER_BONES:
+		post.set_filter_path(NodePath("Skeleton3D:" + b), true)
+	bt.add_node("post_upper", post)
+	bt.add_node("upper_b", _anim_node("block"))
+	bt.add_node("upper_b_seek", AnimationNodeTimeSeek.new())
+	bt.connect_node("upper_b_seek", 0, "upper_b")
+	bt.connect_node("post_upper", 0, "action")
+	bt.connect_node("post_upper", 1, "upper_b_seek")
+	bt.connect_node("output", 0, "post_upper")
 	tree = AnimationTree.new()
 	tree.name = "AnimationTree"
 	add_child(tree)
@@ -232,10 +245,13 @@ func set_upper(anim: String, amount: float, restart := false) -> void:
 		return
 	if upper_once and not restart:
 		return  # a one-shot (draw / sheath) owns the upper body until it ends
-	var node := (tree.tree_root as AnimationNodeBlendTree).get_node("upper_a") as AnimationNodeAnimation
+	var bt := tree.tree_root as AnimationNodeBlendTree
+	var node := bt.get_node("upper_a") as AnimationNodeAnimation
 	if anim != "" and (node.animation != anim or restart):
 		node.animation = anim
+		(bt.get_node("upper_b") as AnimationNodeAnimation).animation = anim
 		tree.set("parameters/upper_seek/seek_request", 0.0)
+		tree.set("parameters/upper_b_seek/seek_request", 0.0)
 		upper_name = anim
 		upper_t = 0.0
 	_upper_target = amount
@@ -248,7 +264,7 @@ func play_upper_once(anim: String, speed := 1.0) -> void:
 	upper_speed = speed
 	_upper_event_fired = false
 
-func play_action(anim: String, speed := 1.0, fade_in := 0.07, fade_out := 0.15) -> void:
+func play_action(anim: String, speed := 1.0, fade_in := 0.07, fade_out := 0.15, xfade := 0.09) -> void:
 	if not lib.has_animation(anim):
 		push_warning("missing animation " + anim)
 		return
@@ -265,11 +281,17 @@ func play_action(anim: String, speed := 1.0, fade_in := 0.07, fade_out := 0.15) 
 	var chaining := _action_amount > 0.3
 	_slot = 1 - _slot
 	(bt.get_node("act_a" if _slot == 0 else "act_b") as AnimationNodeAnimation).animation = anim
-	(bt.get_node("act_xf") as AnimationNodeTransition).xfade_time = 0.09 if chaining else 0.0
+	(bt.get_node("act_xf") as AnimationNodeTransition).xfade_time = xfade if chaining else 0.0
 	tree.set("parameters/act_xf/transition_request", "state_%d" % _slot)
 	tree.set("parameters/act_ts/scale", speed)
 	_action_target = 1.0
 	_action_fade_in = fade_in
+
+func set_action_speed(speed: float) -> void:
+	## Playback rate of the current action (gait-synced riding loops).
+	action_speed = speed
+	if tree:
+		tree.set("parameters/act_ts/scale", speed)
 
 func stop_action(fade := 0.15) -> void:
 	_action_target = 0.0
@@ -292,6 +314,8 @@ func advance(dt: float) -> Vector3:
 			if not lib.get_animation(action_name).loop_mode:
 				_action_target = 0.0
 				action_name = ""
+			else:
+				action_t = fmod(action_t, maxf(action_len, 0.001))
 			action_finished.emit(fin)
 	if tree == null:
 		if action_name == "" and player.current_animation in HumanoidAnims.META:
@@ -313,6 +337,7 @@ func advance(dt: float) -> Vector3:
 	_combat_amount = move_toward(_combat_amount, _combat_target, dt * 4.0)
 	tree.set("parameters/action/blend_amount", _action_amount)
 	tree.set("parameters/upper/blend_amount", _upper_amount)
+	tree.set("parameters/post_upper/blend_amount", _upper_amount if riding else 0.0)
 	tree.set("parameters/combat/blend_amount", _combat_amount)
 	tree.advance(dt)
 	return tree.get_root_motion_position() * motion_scale

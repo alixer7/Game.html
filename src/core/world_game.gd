@@ -33,6 +33,7 @@ var focus: Node3D
 var systems: Node3D            # population, mounts, missions live here
 var walk: WalkGraph
 var crowd: CrowdManager
+var mounts: MountManager
 var loaded := false
 var _district := "?"
 var _discover_t := 0.0
@@ -88,6 +89,10 @@ func start(spawn := SPAWN) -> void:
 	print("[world] crowd pool %d built in %d ms" % [pool, Time.get_ticks_msec() - t1])
 	_spawn_player(spawn)
 	crowd.player = player
+	mounts = MountManager.new()
+	mounts.name = "Mounts"
+	systems.add_child(mounts)
+	mounts.setup(layout, spawn)
 	streamer.focus = player
 	streamer.max_tasks = busy_tasks
 	streamer.budget_ms = busy_budget
@@ -142,7 +147,12 @@ func _start_driver() -> void:
 	add_child(driver)
 	driver.setup(player, cam, String(Game.arg("auto", "")), String(Game.arg("out", "")))
 	driver.extra_log = func() -> String:
-		return "chunks %d pending %d fighters %d crowd %d/%d %s" % [streamer.chunks.size(), streamer.pending(), Fighter.all.size(), crowd.active.size(), crowd.target_count, crowd.debug_summary()]
+		var hs := ""
+		if mounts and mounts.player_horse:
+			var h := mounts.player_horse
+			hs = " horse %s ai %s gait %s spd %.1f d %.1f riding %s mounts %d" % [h.global_position, Mount.AI.keys()[h.ai], Mount.G.keys()[h.gait], h.speed,
+				h.global_position.distance_to(player.global_position), player.mount != null, Mount.all.size()]
+		return "chunks %d pending %d fighters %d crowd %d/%d %s%s" % [streamer.chunks.size(), streamer.pending(), Fighter.all.size(), crowd.active.size(), crowd.target_count, crowd.debug_summary(), hs]
 
 func _process(dt: float) -> void:
 	if not loaded or player == null:

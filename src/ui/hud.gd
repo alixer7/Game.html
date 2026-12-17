@@ -81,6 +81,13 @@ func _draw_hud() -> void:
 		_bar(Vector2(x0, y0), Vector2(260 * u * p.max_hp / 160.0, 12 * u), p.hp / p.max_hp, Color(0.78, 0.2, 0.16))
 		_bar(Vector2(x0, y0 + 20 * u), Vector2(200 * u * p.max_stamina / 110.0, 8 * u), p.stamina / p.max_stamina, Color(0.95, 0.8, 0.35))
 		_posture_bar(Vector2(vs.x * 0.5, vs.y - 34 * u), 120 * u, 6 * u, p.posture / p.max_posture)
+		if p.mount:
+			# the animal's stamina (gallop) under the rider's own bars
+			var m := p.mount
+			var mf := m.stamina / float(m.HD.stamina)
+			var mc := Color(0.55, 0.85, 0.6) if not m.winded else Color(0.85, 0.45, 0.3)
+			_bar(Vector2(x0, y0 + 36 * u), Vector2(160 * u, 6 * u), mf, mc)
+			root.draw_string(font, Vector2(x0 + 168 * u, y0 + 43 * u), m.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * u), Color(1, 1, 0.9, 0.85))
 		var cam := get_viewport().get_camera_3d()
 		if cam:
 			for f in Fighter.all:

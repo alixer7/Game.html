@@ -21,9 +21,9 @@ static func params(kind: String) -> Dictionary:
 		return {"H": 1.72, "L": 1.9, "w": 0.24, "up_f": 0.86, "lo_f": 0.84, "up_h": 0.86, "lo_h": 0.84, "hz": 0.72,
 			"neck": Vector3(0, 0.05, -0.85), "head": Vector3(0, 0.65, -0.75), "tail": Vector3(0, 0.05, 0.95),
 			"saddle": Vector3(0, 2.62, 0.08), "speed": {"walk": 1.6, "trot": 4.0, "canter": 7.0, "gallop": 10.2}}
-	return {"H": 1.32, "L": 1.75, "w": 0.23, "up_f": 0.62, "lo_f": 0.66, "up_h": 0.62, "lo_h": 0.66, "hz": 0.62,
-		"neck": Vector3(0, 0.2, -0.8), "head": Vector3(0, 0.6, -0.42), "tail": Vector3(0, 0.18, 0.92),
-		"saddle": Vector3(0, 1.86, 0.02), "speed": {"walk": 1.7, "trot": 3.6, "canter": 7.2, "gallop": 13.5}}
+	return {"H": 1.2, "L": 1.75, "w": 0.23, "up_f": 0.55, "lo_f": 0.6, "up_h": 0.55, "lo_h": 0.6, "hz": 0.62,
+		"neck": Vector3(0, 0.2, -0.8), "head": Vector3(0, 0.56, -0.56), "tail": Vector3(0, 0.18, 0.92),
+		"saddle": Vector3(0, 1.74, 0.02), "speed": {"walk": 1.7, "trot": 3.6, "canter": 7.2, "gallop": 13.5}}
 
 static func rest_positions(kind: String) -> Array:
 	## Model-space joint positions in the rest pose.
@@ -95,10 +95,10 @@ static func _build(kind: String, variant: int) -> ArrayMesh:
 	# --- body ---
 	cm.bone = BODY
 	if kind == "horse":
-		cm.ellipsoid(B + Vector3(0, 0.02, 0), Vector3(0.36, 0.38, 0.78), coat, 18, 12)
-		cm.ellipsoid(B + Vector3(0, 0.04, -0.52), Vector3(0.35, 0.4, 0.42), coat, 14, 10)
-		cm.ellipsoid(B + Vector3(0, 0.08, 0.52), Vector3(0.37, 0.4, 0.44), coat, 14, 10)
-		cm.ellipsoid(B + Vector3(0, -0.22, 0.0), Vector3(0.3, 0.2, 0.55), coat.lightened(0.04), 12, 8)
+		cm.ellipsoid(B + Vector3(0, 0.02, 0), Vector3(0.38, 0.4, 0.8), coat, 18, 12)
+		cm.ellipsoid(B + Vector3(0, 0.04, -0.52), Vector3(0.37, 0.43, 0.44), coat, 14, 10)    # chest
+		cm.ellipsoid(B + Vector3(0, 0.08, 0.52), Vector3(0.4, 0.43, 0.47), coat, 14, 10)     # hindquarters
+		cm.ellipsoid(B + Vector3(0, -0.22, 0.0), Vector3(0.32, 0.22, 0.56), coat.lightened(0.04), 12, 8)
 	else:
 		cm.ellipsoid(B + Vector3(0, 0.02, 0), Vector3(0.38, 0.36, 0.82), coat, 18, 12)
 		cm.ellipsoid(B + Vector3(0, 0.02, -0.55), Vector3(0.34, 0.38, 0.4), coat, 14, 10)
@@ -123,8 +123,8 @@ static func _build(kind: String, variant: int) -> ArrayMesh:
 		cm.tube(PackedVector3Array([N + Vector3(0, 0.05, 0.25), N, mid, mid + Vector3(0, 0.25, -0.25), Hd + Vector3(0, -0.05, 0.08)]),
 			PackedFloat32Array([0.28, 0.22, 0.15, 0.13, 0.12]), coat, 10, false, false, 0.95)
 	cm.bone = HEAD
-	var hb := Basis(Vector3.RIGHT, deg_to_rad(52.0 if kind == "horse" else 18.0))
-	var hl := 0.32 if kind == "horse" else 0.3
+	var hb := Basis(Vector3.RIGHT, -deg_to_rad(50.0 if kind == "horse" else 6.0))
+	var hl := 0.33 if kind == "horse" else 0.3
 	cm.ellipsoid(Hd + hb * Vector3(0, 0, -0.08), Vector3(0.13, 0.15, hl), coat, 12, 8, hb)
 	cm.ellipsoid(Hd + hb * Vector3(0, -0.04, -hl * 0.9), Vector3(0.1, 0.1, 0.12), coat.darkened(0.12), 10, 6, hb)  # muzzle
 	for s: float in [-1.0, 1.0]:
@@ -155,11 +155,11 @@ static func _build(kind: String, variant: int) -> ArrayMesh:
 		var lo := float(p.lo_f if front else p.lo_h)
 		var F := M + Vector3(0, -lo, 0)
 		cm.bone = ui
-		var thick := 0.13 if kind == "horse" else 0.11
-		cm.tube(PackedVector3Array([J + Vector3(0, 0.12, 0), J.lerp(M, 0.5), M]), PackedFloat32Array([thick * 1.25, thick, thick * 0.7]), coat, 9, false, false)
+		var thick := 0.15 if kind == "horse" else 0.115
+		cm.tube(PackedVector3Array([J + Vector3(0, 0.14, 0), J.lerp(M, 0.45), M]), PackedFloat32Array([thick * 1.45, thick, thick * 0.66]), coat, 9, false, false)
 		cm.bone = li
-		cm.sphere(M, thick * 0.72, coat.darkened(0.04), 8, 6)
-		cm.tube(PackedVector3Array([M, M.lerp(F, 0.6), F + Vector3(0, 0.09, 0)]), PackedFloat32Array([thick * 0.62, thick * 0.5, thick * 0.55]), coat, 8, false, false)
+		cm.sphere(M, thick * 0.68, coat.darkened(0.04), 8, 6)
+		cm.tube(PackedVector3Array([M, M.lerp(F, 0.6), F + Vector3(0, 0.09, 0)]), PackedFloat32Array([thick * 0.56, thick * 0.44, thick * 0.5]), coat, 8, false, false)
 		if kind == "horse":
 			cm.lathe(PackedVector2Array([Vector2(0.075, 0.0), Vector2(0.07, 0.1), Vector2(0.0, 0.1)]), Color(0.18, 0.14, 0.12), 10, Transform3D(Basis.IDENTITY, F))
 			if variant % 3 == 0:
