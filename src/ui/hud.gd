@@ -11,6 +11,18 @@ var _fps_smooth := 60.0
 var show_fps := false
 var _flash := 0.0
 var _last_hp := -1.0
+var _bubbles: Array = []          # [weakref(Node3D), text, time_left]
+
+func bubble(who: Node3D, text: String, dur := 3.5) -> void:
+	## Speech line above a character's head.
+	for b in _bubbles:
+		if b[0].get_ref() == who:
+			b[1] = text
+			b[2] = dur
+			return
+	_bubbles.append([weakref(who), text, dur])
+	if _bubbles.size() > 5:
+		_bubbles.pop_front()
 
 func _ready() -> void:
 	layer = 10
@@ -19,7 +31,7 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.draw.connect(_draw_hud)
 	add_child(root)
-	font = ThemeDB.fallback_font
+	font = UiTheme.ui_font()
 	Events.notify.connect(_on_notify)
 	show_fps = Settings.get_value("show_fps", false) or Game.arg("fps") != null
 	Game.hud = self
@@ -34,6 +46,9 @@ func _process(dt: float) -> void:
 	for n in _notes:
 		n[2] -= dt
 	_notes = _notes.filter(func(n: Array) -> bool: return n[2] > 0.0)
+	for b in _bubbles:
+		b[2] -= dt
+	_bubbles = _bubbles.filter(func(b: Array) -> bool: return b[2] > 0.0 and b[0].get_ref() != null and (b[0].get_ref() as Node3D).visible)
 	var p := Game.player as Fighter
 	if p:
 		if _last_hp >= 0.0 and p.hp < _last_hp:
@@ -101,6 +116,22 @@ func _draw_hud() -> void:
 				var fs := int(20 * u)
 				var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 				root.draw_string(font, Vector2(vs.x * 0.5 - tw * 0.5, vs.y * 0.68), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 0.9))
+	var cam3 := get_viewport().get_camera_3d()
+	if cam3:
+		for b in _bubbles:
+			var who := b[0].get_ref() as Node3D
+			var hp3 := who.global_position + Vector3(0, 2.15, 0)
+			if cam3.is_position_behind(hp3) or hp3.distance_to(cam3.global_position) > 30.0:
+				continue
+			var sp := cam3.unproject_position(hp3)
+			var fs := int(18 * u)
+			var txt: String = b[1]
+			var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var a := clampf(float(b[2]) / 0.4, 0.0, 1.0)
+			var r := Rect2(sp - Vector2(tw * 0.5 + 10 * u, fs * 1.15), Vector2(tw + 20 * u, fs * 1.5))
+			root.draw_rect(r, Color(0.98, 0.95, 0.88, 0.88 * a))
+			root.draw_colored_polygon(PackedVector2Array([sp + Vector2(-6 * u, fs * 0.35 - 1), sp + Vector2(6 * u, fs * 0.35 - 1), sp + Vector2(0, fs * 0.8)]), Color(0.98, 0.95, 0.88, 0.88 * a))
+			root.draw_string(font, sp + Vector2(-tw * 0.5, 0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.2, 0.13, 0.08, a))
 	var ny := 70.0 * u
 	for n in _notes:
 		var fs := int(20 * u)

@@ -8,7 +8,7 @@ var cam: Camera3D
 var streamer: WorldStreamer
 var focus: Node3D
 
-const VIEWS := {
+var VIEWS := {
 	"gate_s": [Vector3(0, 12, 300), Vector3(0, 14, 200)],
 	"avenue": [Vector3(-2, 11, 150), Vector3(-4, 10, 60)],
 	"bazaar": [Vector3(-70, 22, 120), Vector3(-70, 8, 73)],
@@ -20,7 +20,7 @@ const VIEWS := {
 	"village": [Vector3(600, 20, -20), Vector3(560, 8, -70)],
 	"camp": [Vector3(820, 30, -310), Vector3(860, 10, -380)],
 	"mountains": [Vector3(-60, 40, -330), Vector3(-200, 60, -700)],
-	"lighthouse": [Vector3(120, 18, 560), Vector3(205, 12, 530)],
+	"lighthouse": [Vector3(150, 16, 470), Vector3(208, 10, 538)],
 	"rooftops": [Vector3(-180, 30, -20), Vector3(-120, 10, -80)],
 	"overview": [Vector3(250, 160, 420), Vector3(0, 0, -40)],
 	"harbour": [Vector3(80, 20, 520), Vector3(0, 6, 430)],
@@ -56,6 +56,11 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	var views: PackedStringArray = String(Game.arg("views", "avenue,bazaar,mosque,citadel,falls,canal,rooftops,overview")).split(",")
 	sky.snap()
+	var custom: String = Game.arg("cam", "")
+	if custom != "":
+		var f := custom.split_floats(",")
+		VIEWS["custom"] = [Vector3(f[0], f[1], f[2]), Vector3(f[3], f[4], f[5])]
+		views = PackedStringArray(["custom"])
 	for v in views:
 		var vv: Array = VIEWS[v]
 		cam.look_at_from_position(vv[0], vv[1])

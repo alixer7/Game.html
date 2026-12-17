@@ -86,7 +86,10 @@ func _process(_dt: float) -> void:
 	pad.queue_redraw()
 
 func _input(e: InputEvent) -> void:
-	if not enabled:
+	if not enabled or Game.ui_blocked():
+		if Game.ui_blocked() and not _touch_owner.is_empty():
+			for idx in _touch_owner.keys():
+				_on_up(idx)
 		return
 	if e is InputEventScreenTouch:
 		var t := e as InputEventScreenTouch

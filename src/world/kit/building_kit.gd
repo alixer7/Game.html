@@ -71,6 +71,18 @@ static func crescent(cm: ClayMesh, c: Vector3, r: float, thick: float, yaw := 0.
 		rad.append(thick * (0.15 + 0.85 * sin(t * PI)))
 	cm.tube(pts, rad, GOLD, 6, false, false, 0.7)
 
+static func push2(cm: ClayMesh, dm: ClayMesh, xf: Transform3D) -> Array:
+	## Push a frame on the body and the detail mesh. At LOD > 0 they are the same
+	## mesh, which must only be pushed once.
+	var a := cm.push(xf)
+	var b := dm.push(xf) if dm != cm else a
+	return [a, b]
+
+static func pop2(cm: ClayMesh, dm: ClayMesh, saved: Array) -> void:
+	cm.pop(saved[0])
+	if dm != cm:
+		dm.pop(saved[1])
+
 static func face_xf(face: int, u: float, y: float, w: float, d: float, out := 0.0) -> Transform3D:
 	## Frame on a facade of a w x d footprint: origin on the wall surface (pushed `out`
 	## metres outward), local +Z = outward normal, local +Y = up, u = offset along the wall.
@@ -673,25 +685,25 @@ static func palm(cm: ClayMesh, p: Vector3, h: float, rng: RandomNumberGenerator,
 	var pts := PackedVector3Array()
 	var rad := PackedFloat32Array()
 	var cols := PackedColorArray()
-	var nseg := 8 if lod == 0 else 3
+	var nseg := 6 if lod == 0 else 3
 	var trunk := Color(0.55, 0.42, 0.3)
 	for k in nseg + 1:
 		var t := float(k) / nseg
 		pts.append(p + Vector3(0, h * t, 0) + lean * t * t)
 		rad.append(lerpf(0.26, 0.17, t))
 		cols.append(trunk.darkened(0.12) if k % 2 == 0 else trunk)
-	cm.tube(pts, rad, trunk, 7 if lod == 0 else 5, false, true, 1.0, cols)
+	cm.tube(pts, rad, trunk, 6 if lod == 0 else 4, false, lod == 0, 1.0, cols)
 	var top := p + Vector3(0, h, 0) + lean
-	var nf := 9 if lod == 0 else 5
+	var nf := 8 if lod == 0 else 6
 	var green := Color(0.3, 0.55, 0.26)
 	cm.sway = 0.6
 	for k in nf:
 		var a := TAU * float(k) / nf + rng.randf() * 0.3
 		var dir := Vector3(cos(a), rng.randf_range(0.25, 0.6), sin(a))
-		cm.leaf(top, dir, rng.randf_range(2.3, 3.1) * h / 7.0 + 0.6, 0.55, 0.42, green.lerp(Color(0.42, 0.62, 0.3), rng.randf()), Color(0.55, 0.65, 0.32), 5 if lod == 0 else 3, 0.25)
+		cm.leaf(top, dir, rng.randf_range(2.3, 3.1) * h / 7.0 + 0.6, 0.55, 0.42, green.lerp(Color(0.42, 0.62, 0.3), rng.randf()), Color(0.55, 0.65, 0.32), 4 if lod == 0 else 2, 0.25, Vector3.ZERO, 4 if lod == 0 else 3, lod == 0)
 	cm.sway = 0.0
 	if lod == 0:
-		cm.sphere(top, 0.32, trunk.darkened(0.1), 8, 5)
+		cm.sphere(top, 0.32, trunk.darkened(0.1), 6, 4)
 		for k in 2:
 			var a := rng.randf() * TAU
 			cm.ellipsoid(top + Vector3(cos(a) * 0.35, -0.5, sin(a) * 0.35), Vector3(0.2, 0.32, 0.2), Color(0.8, 0.5, 0.2), 6, 4)

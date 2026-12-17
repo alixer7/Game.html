@@ -178,6 +178,23 @@ func new_game() -> void:
 	WorldClock.set_hours(16.4)
 	WorldClock.set_weather("clear", true)
 
+var _ui_block := 0
+
+func ui_block(delta: int) -> void:
+	## Menus count themselves in/out; while > 0 gameplay touch controls ignore input.
+	_ui_block = maxi(0, _ui_block + delta)
+
+func ui_blocked() -> bool:
+	return _ui_block > 0
+
+func _process(_dt: float) -> void:
+	# polled (not event-based) so the touch "II" button works the same as Esc / Start
+	if Input.is_action_just_pressed("pause") and world != null and player != null:
+		if PauseMenu.instance and is_instance_valid(PauseMenu.instance):
+			PauseMenu.instance.close()
+		elif not ui_blocked():
+			PauseMenu.toggle(get_tree())
+
 func set_paused(p: bool) -> void:
 	get_tree().paused = p
 	Events.game_paused.emit(p)

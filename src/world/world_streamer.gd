@@ -265,6 +265,26 @@ func is_settled() -> bool:
 			return false
 	return true
 
+func near_ready(pos: Vector2, radius: float) -> bool:
+	## True once every chunk around pos is committed at full detail (with collision).
+	if _want.is_empty():
+		return false
+	for k: Vector2i in _want:
+		if _want[k] != 0 or _chunk_center(k).distance_to(pos) > radius:
+			continue
+		if not chunks.has(k) or chunks[k].lod != 0:
+			return false
+	return true
+
+func progress() -> float:
+	if _want.is_empty():
+		return 0.0
+	var done := 0
+	for k: Vector2i in _want:
+		if chunks.has(k) and chunks[k].lod == _want[k]:
+			done += 1
+	return float(done) / _want.size()
+
 func _exit_tree() -> void:
 	for k in chunks.keys():
 		_unload(k)

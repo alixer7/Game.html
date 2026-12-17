@@ -92,7 +92,7 @@ static func _build(kind: String, lod: int) -> ArrayMesh:
 			for k in 5:
 				var a := rng.randf() * TAU
 				var fl := [Color(0.92, 0.3, 0.45), Color(0.95, 0.82, 0.3), Color(0.95, 0.95, 0.9), Color(0.6, 0.4, 0.85)][k % 4] as Color
-				cm.sphere(Vector3(cos(a) * 0.18, 0.42, sin(a) * 0.18), 0.06, fl, 6, 4)
+				cm.sphere(Vector3(cos(a) * 0.18, 0.42, sin(a) * 0.18), 0.06, fl, 5, 3)
 		_:
 			cm.rounded_box(Vector3(0, 0.5, 0), Vector3(1, 1, 1), 0.1, Color.MAGENTA, 1)
 	var m := cm.commit()
@@ -156,5 +156,5 @@ static func _grass(cm: ClayMesh, rng: RandomNumberGenerator, col: Color, n: int,
 		var r := rng.randf() * 0.25
 		var base := Vector3(cos(a) * r, 0, sin(a) * r)
 		var dir := (Vector3(cos(a) * 0.35, 1.0, sin(a) * 0.35)).normalized()
-		cm.leaf(base, dir, h * rng.randf_range(0.7, 1.1), 0.09, 0.25, col.darkened(0.15), col.lightened(0.15), 3, 0.35)
+		cm.leaf(base, dir, h * rng.randf_range(0.7, 1.1), 0.09, 0.25, col.darkened(0.15), col.lightened(0.15), 2, 0.35, Vector3.ZERO, 3, false)
 	cm.sway = 0.0

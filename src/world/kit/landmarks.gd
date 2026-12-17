@@ -361,11 +361,9 @@ static func bazaar(cm: ClayMesh, dm: ClayMesh, lod: int, col: Dictionary) -> voi
 					"balcony": 1 if rng.randf() < 0.3 else 0, "roof_props": rng.randf() < 0.5, "beams": rng.randf() < 0.3}
 				spec.h = 3.3 * int(spec.floors) + 0.3
 				var xf := Transform3D(Basis(Vector3.UP, yaw), c)
-				var o1 := cm.push(xf)
-				var o2 := dm.push(xf)
+				var sv := K.push2(cm, dm, xf)
 				K.house(cm, spec, lod, dm)
-				cm.pop(o1)
-				dm.pop(o2)
+				K.pop2(cm, dm, sv)
 				for b in K.house_collision(spec):
 					col.box.append([xf * Transform3D(b[2], b[0]), b[1]])
 	# covered lane between the rings: striped canopies
@@ -386,15 +384,12 @@ static func bazaar(cm: ClayMesh, dm: ClayMesh, lod: int, col: Dictionary) -> voi
 				var cc: Color = K.CLOTH[(k * 3 + side) % K.CLOTH.size()]
 				_canopy(dm, c, across * (lane_w * 0.5 + 0.3), along * 1.3, cc, rng)
 	# market stalls on the square
-	for i in 5:
-		for j in 4:
-			var p := Vector3(-17.0 + i * 8.5 + rng.randf_range(-0.8, 0.8), 0, -12.0 + j * 8.0 + rng.randf_range(-0.6, 0.6))
-			if absf(p.x) < 4.5 and absf(p.z) < 4.5:
-				continue
-			market_stall(cm, dm, Transform3D(Basis(Vector3.UP, rng.randf_range(-0.2, 0.2) + (PI if j % 2 == 0 else 0.0)), p), rng.randi() % 5, lod, rng)
-			col.box.append([Transform3D(Basis.IDENTITY, p + Vector3(0, 0.5, 0)), Vector3(3.0, 1.0, 1.6)])
-			if lod == 0 and rng.randf() < 0.6:
-				_crates(dm, p + Vector3(rng.randf_range(-1.8, 1.8), 0, rng.randf_range(1.0, 1.6)), rng)
+	for st: Array in bazaar_stalls():
+		var p: Vector3 = st[0]
+		market_stall(cm, dm, Transform3D(Basis(Vector3.UP, float(st[1])), p), int(st[2]), lod, rng)
+		col.box.append([Transform3D(Basis.IDENTITY, p + Vector3(0, 0.5, 0)), Vector3(3.0, 1.0, 1.6)])
+		if lod == 0 and rng.randf() < 0.6:
+			_crates(dm, p + Basis(Vector3.UP, float(st[1])) * Vector3(rng.randf_range(-1.8, 1.8), 0, 1.4), rng)
 	K.fountain(cm, Vector3(0, 0, 0), 2.2, lod)
 	col.cyl.append([Transform3D(Basis.IDENTITY, Vector3(0, 0.3, 0)), 2.2, 1.2])
 
@@ -413,10 +408,24 @@ static func _canopy(dm: ClayMesh, c: Vector3, across: Vector3, along: Vector3, c
 	dm.quad(a.lerp(d, 0.42) + Vector3(0, 0.01, 0), am.lerp(dm2, 0.42) + Vector3(0, 0.01, 0), am.lerp(dm2, 0.58) + Vector3(0, 0.01, 0), a.lerp(d, 0.58) + Vector3(0, 0.01, 0), K.CLOTH[1], true)
 	dm.sway = 0.0
 
+static func bazaar_stalls() -> Array:
+	## [local position, yaw, goods] of the stalls on the bazaar square (front = local +Z).
+	var r := RandomNumberGenerator.new()
+	r.seed = 777
+	var out := []
+	for i in 5:
+		for j in 4:
+			var p := Vector3(-17.0 + i * 8.5 + r.randf_range(-0.8, 0.8), 0, -12.0 + j * 8.0 + r.randf_range(-0.6, 0.6))
+			var yaw := r.randf_range(-0.2, 0.2) + (PI if j % 2 == 0 else 0.0)
+			var goods := r.randi() % 5
+			if absf(p.x) < 4.5 and absf(p.z) < 4.5:
+				continue
+			out.append([p, yaw, goods])
+	return out
+
 static func market_stall(cm: ClayMesh, dm: ClayMesh, xf: Transform3D, goods: int, lod: int, rng: RandomNumberGenerator) -> void:
 	## Wooden stall with a striped awning and goods: 0 pottery, 1 spices, 2 carpets, 3 fruit, 4 fabric.
-	var old := cm.push(xf)
-	var oldd := dm.push(xf)
+	var sv := K.push2(cm, dm, xf)
 	cm.rounded_box(Vector3(0, 0.45, 0), Vector3(2.8, 0.9, 1.4), 0.06, K.WOOD, 1)
 	for sx: float in [-1.35, 1.35]:
 		for sz: float in [-0.65, 0.65]:
@@ -430,8 +439,7 @@ static func market_stall(cm: ClayMesh, dm: ClayMesh, xf: Transform3D, goods: int
 		var colr := ca if k % 2 == 0 else cb
 		cm.quad(Vector3(x0, 2.45, -0.8), Vector3(x1, 2.45, -0.8), Vector3(x1, 2.1, 0.95), Vector3(x0, 2.1, 0.95), colr, true)
 	if lod > 0:
-		cm.pop(old)
-		dm.pop(oldd)
+		K.pop2(cm, dm, sv)
 		return
 	match goods:
 		0:
@@ -461,8 +469,7 @@ static func market_stall(cm: ClayMesh, dm: ClayMesh, xf: Transform3D, goods: int
 			for k in 4:
 				var cc: Color = K.CLOTH[(k + 2) % K.CLOTH.size()]
 				dm.rounded_box(Vector3(-1.0 + k * 0.66, 1.05, 0), Vector3(0.55, 0.3, 1.0), 0.08, cc, 1)
-	cm.pop(old)
-	dm.pop(oldd)
+	K.pop2(cm, dm, sv)
 
 # -----------------------------------------------------------------------------
 # House of Knowledge: library + madrasa around an arcaded courtyard, observatory

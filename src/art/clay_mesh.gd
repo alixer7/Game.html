@@ -580,7 +580,7 @@ func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, double_sid
 		_quad_oriented(I2, 0, 1, 2, 3, P, -nrm)
 		_emit(P, N2, I2, col)
 
-func leaf(base_p: Vector3, dir: Vector3, length: float, width: float, droop: float, col: Color, tip_col: Color, seg := 6, thickness := 0.25, side := Vector3.ZERO) -> void:
+func leaf(base_p: Vector3, dir: Vector3, length: float, width: float, droop: float, col: Color, tip_col: Color, seg := 6, thickness := 0.25, side := Vector3.ZERO, sides := 6, cap := true) -> void:
 	## Thick, chunky clay leaf (palm fronds, agave): a flattened tube along a drooping arc.
 	var d := dir.normalized()
 	var sd := side if side != Vector3.ZERO else d.cross(Vector3.UP)
@@ -597,7 +597,7 @@ func leaf(base_p: Vector3, dir: Vector3, length: float, width: float, droop: flo
 		pts.append(p)
 		rad.append(width * 0.5 * sin(PI * clampf(t * 0.92 + 0.06, 0.0, 1.0)) + width * 0.04)
 		cl.append(col.lerp(tip_col, t))
-	tube(pts, rad, col, 6, false, true, thickness, cl, up)
+	tube(pts, rad, col, sides, false, cap, thickness, cl, up)
 
 # -----------------------------------------------------------------------------
 # Composition helpers

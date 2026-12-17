@@ -53,7 +53,7 @@ static func make(role: String, seed_value: int) -> Dictionary:
 				"headwear_col": pick(rng, CLOTH_LIGHT + CLOTH_RICH), "beard": pick(rng, ["full", "short", "short", "none"]),
 				"mustache": true, "pants": "sirwal"}, true)
 		"citizen_m":
-			arch = pick(rng, ["average", "average", "slender", "stout", "average"])
+			arch = pick(rng, ["average", "average", "average", "average", "slender", "slender", "stout", "brute", "average", "dwarf"])
 			var robe := rng.randf() < 0.6
 			d.merge({"top": "robe" if robe else "tunic", "top_col": pick(rng, CLOTH_LIGHT) if rng.randf() < 0.65 else pick(rng, CLOTH_RICH),
 				"vest": rng.randf() < 0.4, "vest_col": pick(rng, CLOTH_RICH), "sash_col": pick(rng, CLOTH_RICH) if rng.randf() < 0.6 else Color(0, 0, 0, 0),

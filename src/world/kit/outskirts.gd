@@ -34,11 +34,9 @@ static func _ground(origin: Vector3, p: Vector3) -> float:
 	return Terrain.height(origin.x + p.x, origin.z + p.z) - origin.y
 
 static func _house(cm: ClayMesh, dm: ClayMesh, col: Dictionary, lod: int, xf: Transform3D, spec: Dictionary) -> void:
-	var o1 := cm.push(xf)
-	var o2 := dm.push(xf)
+	var sv := K.push2(cm, dm, xf)
 	K.house(cm, spec, lod, dm)
-	cm.pop(o1)
-	dm.pop(o2)
+	K.pop2(cm, dm, sv)
 	for b in K.house_collision(spec):
 		col.box.append([xf * Transform3D(b[2], b[0]), b[1]])
 

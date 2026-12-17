@@ -97,7 +97,7 @@ func _pick_default_quality() -> void:
 
 func apply_viewport(vp: Viewport) -> void:
 	var qd := quality()
-	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if qd.render_scale < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR   # FSR is Forward+ only
 	vp.scaling_3d_scale = qd.render_scale
 	vp.msaa_3d = Viewport.MSAA_2X if qd.msaa == 1 else Viewport.MSAA_DISABLED
 	vp.mesh_lod_threshold = 1.5 if data.quality != "low" else 4.0

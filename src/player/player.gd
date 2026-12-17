@@ -166,6 +166,14 @@ func _interact() -> void:
 			if d < bd:
 				bd = d
 				best = f
+	if best == null:
+		var crowd: CrowdManager = Game.world.get("crowd") if Game.world else null
+		if crowd:
+			var c := crowd.talkable_near(global_position)
+			if c:
+				face_instant((c.global_position - global_position).normalized())
+				crowd.talk_to(c, global_position)
+		return
 	if best:
 		face_instant((best.global_position - global_position).normalized())
 		best.arrest(self)
@@ -177,4 +185,7 @@ func interact_prompt() -> String:
 	for f in Fighter.all:
 		if f.state == S.SURRENDER and f.global_position.distance_to(global_position) < 2.4:
 			return "Arrest"
+	var crowd: CrowdManager = Game.world.get("crowd") if Game.world else null
+	if crowd and state == S.MOVE and not visual.weapon_drawn and crowd.talkable_near(global_position) != null:
+		return "Talk"
 	return ""
