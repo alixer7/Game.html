@@ -280,11 +280,15 @@ class Assistant(
         val p = prefs()
         val exchange = ArrayList<ExchangeItem>()
         var final: String? = null
+        // Fixed for the whole exchange: every round must resend exactly the same prefix, or a provider
+        // that replays its own reasoning (Claude's thinking blocks) would see an edited history.
+        val context = contextFor(lang)
+        val pastTurns = synchronized(history) { history.toList() }
         listener(AssistantOutput.Thinking(true))
         try {
             for (round in 0..maxToolRounds) {
                 val request = ProviderRequest(
-                    history = synchronized(history) { history.toList() }, userText = text, context = contextFor(lang),
+                    history = pastTurns, userText = text, context = context,
                     tools = ToolBridge.specs, exchange = exchange.toList(), model = p.provider.model, effort = p.provider.effort, style = p.style,
                 )
                 val response = try {

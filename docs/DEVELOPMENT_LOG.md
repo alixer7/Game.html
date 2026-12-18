@@ -150,3 +150,31 @@ Chronological record of work, decisions and verification results. Newest entries
   of day × colour/param edge cases incl. NaN and huge counts; determinism; low quality draws less;
   day-cycle continuity and wrap at midnight; sun/moon arcs stay in the sky). Previews were
   inspected visually and led to three fixes (adaptive blend, night ridge contrast, organic layout).
+
+### Session 1 (cont.) — Optional Claude provider for Luma
+
+- `:core:assistant-claude` (pure JVM): `ClaudeProvider` implements `AssistantProvider` with the official
+  Anthropic Java SDK (`com.anthropic:anthropic-java` 3.25.0, beta Messages endpoint).
+  - Request: model from prefs (default `claude-opus-5-5`), `max_tokens` 16000, effort sent explicitly
+    (Low/Medium/High → `output_config.effort`), thinking omitted (adaptive), no forced `tool_choice`,
+    top-level `cache_control`, and **server-side refusal fallbacks on by default** (`fallbacks: "default"`
+    + beta `server-side-fallback-2026-07-01`).
+  - The system prompt is constant (better caching); time, reply language, speaking style and the data the
+    user agreed to share go in a fenced `<device_context>` block in the user turn. Shared text is put on
+    one line with angle brackets replaced, so it cannot close the block; notification text is marked as
+    written by other apps.
+  - Manual tool loop (decision D5): the model only proposes calls; the device maps each to a local intent,
+    checks capabilities and asks for approval. The raw `BetaMessage` travels in `ExchangeItem.Calls.opaque`
+    and is replayed unchanged (thinking blocks included). Without it, text and tool_use blocks are rebuilt.
+  - Response: the stop reason is checked first: `refusal` → `Refused(explanation)`;
+    `model_context_window_exceeded` → non-retryable failure; `max_tokens` drops any tool calls, because a
+    cut-off proposal may be incomplete. HTTP errors map to short messages, and 408/409/429/5xx are marked
+    retryable (the SDK has already retried them twice).
+  - `ClaudeTransport` separates the network so tests never call the API. `AnthropicTransport` wraps
+    `AnthropicOkHttpClient` (90 s timeout, 2 retries).
+- `Assistant.converse` now fixes the shared context and past turns once per exchange, so every tool round
+  resends exactly the same prefix. Otherwise a minute change in the local time during a long approval
+  would look like an edited history to a provider that replays its thinking.
+- Tests: `ClaudeProviderTest` (10). Request bodies are checked through the SDK's own JSON serialization,
+  and canned responses are parsed by its own mapper. The assistant core still passes 47/47.
+- Not verified: a real round trip to the API. That needs a user key, and this sandbox makes no calls.
