@@ -126,3 +126,27 @@ Chronological record of work, decisions and verification results. Newest entries
 - Verification: `./gradlew test` — 122 tests pass across all JVM modules (files 11, monitor 20).
   The parsers are exercised with output captured in the formats Android prints; they still need
   confirmation on the reference device (see STATUS once the Android build exists).
+
+### Session 1 (cont.) — Theme artwork
+
+- `:core:artwork` (pure JVM, depends only on `:core:graphics`): the 18 procedural painters the six
+  built-in themes reference — `pearl.silk`, `pearl.orbs`, `obsidian.lightlines`,
+  `obsidian.horizon`, `sky.stars`, `aurora.ribbons`, `organic.blobs`, `noise.grain`,
+  `crystal.rays`, `crystal.prisms`, `crystal.slab` and the Living World set (`world.sky`,
+  `world.stars`, `world.celestial`, `world.clouds`, `world.mountains`, `world.lake`,
+  `world.forest`). Painter space is the layer frame (width 1); colours, params and seed come from
+  the layer, so the Design Studio can restyle the same artwork. Output is deterministic per seed
+  (SplitMix64 + value/ridged noise), detail and blur scale with `ArtQuality` (Economy profile).
+- `DayCycle`: interpolated keyframes (night, dawn, day, dusk) for sky, light, clouds, ridges,
+  water and lamps; the sun and moon travel on arcs. Painters flagged `followsTimeOfDay` are the
+  only ones the renderer must re-render as the local time changes.
+- `LayerBlend.adaptedTo(dark)`: additive (Plus/Screen) layers are composited as translucent
+  light on light palettes, where additive light would be invisible.
+- `tools/luma-export themes` composites each theme's home page the way the layered renderer
+  does (depth order, per-layer buffer, opacity and blend) and writes previews to
+  `docs/images/themes/` (S24 Ultra aspect). Widgets are material placeholders there.
+- Verification: `./gradlew :core:artwork:test` — 7 tests (every painter used by a built-in theme
+  exists and vice versa; finite geometry and valid gradients for 3 heights × 3 qualities × 5 times
+  of day × colour/param edge cases incl. NaN and huge counts; determinism; low quality draws less;
+  day-cycle continuity and wrap at midnight; sun/moon arcs stay in the sky). Previews were
+  inspected visually and led to three fixes (adaptive blend, night ridge contrast, organic layout).

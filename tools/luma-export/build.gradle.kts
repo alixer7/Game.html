@@ -5,6 +5,8 @@ plugins {
 
 dependencies {
     implementation(project(":luma:rig"))
+    implementation(project(":core:artwork"))
+    implementation(project(":core:model"))
 }
 
 application {

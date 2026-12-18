@@ -67,7 +67,16 @@ data class Rect(val left: Float, val top: Float, val right: Float, val bottom: F
 
 enum class LayerKind { Background, Artwork, Light, Widget, Interactive, Effect, Group }
 
-enum class LayerBlend { Normal, Plus, Screen, Multiply, Overlay }
+enum class LayerBlend {
+    Normal, Plus, Screen, Multiply, Overlay;
+
+    /**
+     * Additive light disappears on white, so on light palettes Plus and Screen layers are
+     * composited as translucent tinted light instead (the layer's own colours stay the same).
+     */
+    fun adaptedTo(darkBackground: Boolean): LayerBlend =
+        if (!darkBackground && (this == Plus || this == Screen)) Normal else this
+}
 
 enum class AnimationKind { None, Float, Pulse, Rotate, Drift, Shimmer, Breathe, Sway, Orbit }
 

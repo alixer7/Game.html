@@ -77,6 +77,7 @@ fun main(args: Array<String>) {
             ImageIO.write(expressionSheet(dark = true), "png", File(out, "expressions_dark.png"))
             ImageIO.write(expressionSheet(dark = false), "png", File(out, "expressions_light.png"))
         }
+        "themes" -> ThemePreview.run(out)
         else -> ArtworkExport.run(out, mode)
     }
     println("Wrote $mode artwork to ${out.absolutePath}")
