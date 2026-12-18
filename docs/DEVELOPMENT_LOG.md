@@ -44,3 +44,38 @@ Chronological record of work, decisions and verification results. Newest entries
   5 s frame gaps, expression continuity, all expressions/clips render with finite geometry in
   three styles, spin never unwinds, blink cadence, determinism, pointing, hide, lip-sync EN/AR,
   controller flows). SVG masters verified by rendering in Chromium.
+
+### Session 1 (cont.) — Shared graphics and assistant core
+
+- `:core:graphics` (pure JVM): the vector canvas abstraction (`VectorCanvas`, `VPath`, `VPaint`,
+  gradients, blend modes, blur) moved out of the rig so theme artwork can use the same painters.
+- `:core:assistant` (pure JVM, no network, no Android):
+  - `text/` — EN/AR normalisation with an index map back to the original text, number words,
+    fuzzy matching with Arabic article stemming.
+  - `nlu/` — deterministic `IntentParser` (32 intent types, compound commands, EN + Arabic
+    dialect phrasing, durations, times of day, file kinds/date ranges). Message bodies are
+    recovered from the original utterance so they are sent exactly as written (casing,
+    punctuation, ة/أ spelling).
+  - `device/` — `DeviceDirectory` (apps, contacts, files, themes, snapshot) and `DeviceSnapshot`
+    with nullable fields: unavailable readings stay null and are reported as unavailable.
+  - `plan/` — `Action` model with `Risk` (Safe / Undoable / Sensitive), SHA-256 parameter
+    fingerprints, `Resolvers` (contacts incl. relation words "mom"/"أمي" and attached Arabic
+    prepositions, phone choice, apps with Arabic/generic aliases, themes, date windows) and the
+    `Planner`, which turns ambiguity into questions (`Clarify` + `Pending`) instead of guessing.
+    Deletes must be narrowed (name/type/date) and are capped at 500 files per approval.
+  - `auth/` — `AuthorizationLedger`: approvals bound to the action fingerprint, single use,
+    request TTL 120 s, must be used within 30 s, audit trail. Voice "yes" may approve calls and
+    messages only; deletions and force stops need a tap.
+  - `exec/` — `TaskRunner` (Flow of task events; capability pre-checks; sensitive steps wait for
+    approval and re-verify with the ledger right before the handler runs; failures stop the task).
+  - `proactive/` — `ProactivePolicy` (battery low/critical/full, temperature and thermal with
+    hysteresis, memory and storage with cooldowns, notification bursts) shaped by interruption
+    level, quiet hours, fullscreen/game rules, per-app visibility and voice settings.
+  - `reply/` — EN/AR phrase bank with speaking-style variants, localised names, status formatter.
+  - `provider/` — provider-neutral interface for optional external AI, `ToolBridge` (16 tools that
+    map back to intents; file deletion deliberately not exposed) and `ContextSharing` (only the
+    data categories the user enabled; contacts/files/notifications off by default).
+  - `Assistant` — conversation controller: approvals by voice or card, clarifications, compound
+    commands, undo, proactive offers, and the consent-gated provider tool loop (max 4 rounds).
+- Verification: `./gradlew :core:assistant:test` — 48 tests pass (parser 11, planner 9,
+  authorization/runner 9, proactive policy 6, end-to-end assistant 12 incl. provider fakes).

@@ -1,0 +1,163 @@
+package com.aura.core.assistant.reply
+
+import com.aura.core.assistant.device.NetworkKind
+import com.aura.core.assistant.device.PhoneType
+import com.aura.core.assistant.device.ThermalLevel
+import com.aura.core.assistant.nlu.FileKind
+import com.aura.core.assistant.nlu.SystemPanel
+import com.aura.core.assistant.text.Lang
+import com.aura.core.model.action.AuraDestination
+import com.aura.core.model.action.QuickToolId
+import com.aura.core.model.config.PerformanceProfile
+
+/** Localised display names for things Luma talks about. */
+object Names {
+    private fun pick(lang: Lang, en: String, ar: String) = if (lang == Lang.Ar) ar else en
+
+    fun destination(d: AuraDestination, lang: Lang): String = when (d) {
+        AuraDestination.Home -> pick(lang, "Home", "الرئيسية")
+        AuraDestination.Library -> pick(lang, "the App Library", "مكتبة التطبيقات")
+        AuraDestination.Files -> pick(lang, "Files", "الملفات")
+        AuraDestination.Comms -> pick(lang, "Phone & Messages", "الهاتف والرسائل")
+        AuraDestination.Settings -> pick(lang, "Settings", "الإعدادات")
+        AuraDestination.TaskManager -> pick(lang, "Task Manager", "مدير المهام")
+        AuraDestination.DesignStudio -> pick(lang, "Design Studio", "استوديو التصميم")
+        AuraDestination.Widgets -> pick(lang, "Widgets", "الأدوات")
+        AuraDestination.Wallpaper -> pick(lang, "Wallpaper Studio", "استوديو الخلفيات")
+        AuraDestination.QuickTools -> pick(lang, "Quick Tools", "الأدوات السريعة")
+        AuraDestination.Luma -> pick(lang, "Luma settings", "إعدادات لوما")
+        AuraDestination.Search -> pick(lang, "Search", "البحث")
+        AuraDestination.Notifications -> pick(lang, "Notifications", "الإشعارات")
+        AuraDestination.Permissions -> pick(lang, "Permissions", "الأذونات")
+        AuraDestination.EdgePanelSettings -> pick(lang, "Edge Panel settings", "إعدادات اللوحة الجانبية")
+        AuraDestination.ThemeLibrary -> pick(lang, "the Theme Library", "مكتبة الثيمات")
+        AuraDestination.Performance -> pick(lang, "Performance", "الأداء")
+        AuraDestination.Startup -> pick(lang, "Startup apps", "تطبيقات بدء التشغيل")
+        AuraDestination.Dialer -> pick(lang, "the dialer", "لوحة الاتصال")
+        AuraDestination.Contacts -> pick(lang, "Contacts", "جهات الاتصال")
+        AuraDestination.Messages -> pick(lang, "Messages", "الرسائل")
+        AuraDestination.AppManager -> pick(lang, "App Manager", "مدير التطبيقات")
+        AuraDestination.About -> pick(lang, "About Aura", "حول أورا")
+        AuraDestination.Weather -> pick(lang, "Weather", "الطقس")
+        AuraDestination.Calendar -> pick(lang, "Calendar", "التقويم")
+    }
+
+    fun panel(p: SystemPanel, lang: Lang): String = when (p) {
+        SystemPanel.Settings -> pick(lang, "system settings", "إعدادات النظام")
+        SystemPanel.Wifi -> pick(lang, "Wi-Fi settings", "إعدادات الواي فاي")
+        SystemPanel.Bluetooth -> pick(lang, "Bluetooth settings", "إعدادات البلوتوث")
+        SystemPanel.Internet -> pick(lang, "the Internet panel", "لوحة الإنترنت")
+        SystemPanel.MobileData -> pick(lang, "mobile data settings", "إعدادات بيانات الجوال")
+        SystemPanel.Display -> pick(lang, "display settings", "إعدادات الشاشة")
+        SystemPanel.Sound -> pick(lang, "sound settings", "إعدادات الصوت")
+        SystemPanel.Battery -> pick(lang, "battery settings", "إعدادات البطارية")
+        SystemPanel.Storage -> pick(lang, "storage settings", "إعدادات التخزين")
+        SystemPanel.Apps -> pick(lang, "app settings", "إعدادات التطبيقات")
+        SystemPanel.Notifications -> pick(lang, "notification settings", "إعدادات الإشعارات")
+        SystemPanel.Location -> pick(lang, "location settings", "إعدادات الموقع")
+        SystemPanel.Security -> pick(lang, "security settings", "إعدادات الأمان")
+        SystemPanel.Accessibility -> pick(lang, "accessibility settings", "إعدادات إمكانية الوصول")
+        SystemPanel.DateTime -> pick(lang, "date & time settings", "إعدادات التاريخ والوقت")
+        SystemPanel.Language -> pick(lang, "language settings", "إعدادات اللغة")
+        SystemPanel.Nfc -> pick(lang, "NFC settings", "إعدادات NFC")
+        SystemPanel.Developer -> pick(lang, "developer options", "خيارات المطور")
+        SystemPanel.About -> pick(lang, "About phone", "حول الهاتف")
+        SystemPanel.DefaultApps -> pick(lang, "default apps", "التطبيقات الافتراضية")
+    }
+
+    fun tool(t: QuickToolId, lang: Lang): String = when (t) {
+        QuickToolId.Flashlight -> pick(lang, "the flashlight", "الكشاف")
+        QuickToolId.LockScreen -> pick(lang, "screen lock", "قفل الشاشة")
+        QuickToolId.Screenshot -> pick(lang, "a screenshot", "لقطة شاشة")
+        QuickToolId.Recents -> pick(lang, "recent apps", "التطبيقات الأخيرة")
+        QuickToolId.SplitScreen -> pick(lang, "split screen", "تقسيم الشاشة")
+        QuickToolId.NotificationShade -> pick(lang, "notifications", "الإشعارات")
+        QuickToolId.QuickSettingsShade -> pick(lang, "quick settings", "الإعدادات السريعة")
+        QuickToolId.InternetPanel -> pick(lang, "the Internet panel", "لوحة الإنترنت")
+        QuickToolId.VolumePanel -> pick(lang, "the volume panel", "لوحة الصوت")
+        QuickToolId.NfcPanel -> pick(lang, "the NFC panel", "لوحة NFC")
+        QuickToolId.Timer -> pick(lang, "the timer", "المؤقت")
+        QuickToolId.Notes -> pick(lang, "quick notes", "الملاحظات السريعة")
+        QuickToolId.TaskManager -> pick(lang, "Task Manager", "مدير المهام")
+        QuickToolId.Luma -> pick(lang, "Luma", "لوما")
+        QuickToolId.EdgePanel -> pick(lang, "the edge panel", "اللوحة الجانبية")
+        QuickToolId.DoNotDisturb -> pick(lang, "Do Not Disturb", "عدم الإزعاج")
+        QuickToolId.Brightness -> pick(lang, "brightness", "السطوع")
+        QuickToolId.AppInfo -> pick(lang, "app info", "معلومات التطبيق")
+    }
+
+    fun profile(p: PerformanceProfile, lang: Lang): String = when (p) {
+        PerformanceProfile.Economy -> pick(lang, "Economy", "التوفير")
+        PerformanceProfile.Balanced -> pick(lang, "Balanced", "المتوازن")
+        PerformanceProfile.Ultra -> pick(lang, "Ultra", "الفائق")
+    }
+
+    fun fileKind(k: FileKind, lang: Lang): String = when (k) {
+        FileKind.Image -> pick(lang, "photos", "الصور")
+        FileKind.Video -> pick(lang, "videos", "الفيديوهات")
+        FileKind.Audio -> pick(lang, "audio files", "الملفات الصوتية")
+        FileKind.Document -> pick(lang, "documents", "المستندات")
+        FileKind.Archive -> pick(lang, "archives", "الأرشيفات")
+        FileKind.Apk -> pick(lang, "APK files", "ملفات APK")
+        FileKind.Download -> pick(lang, "downloads", "التنزيلات")
+        FileKind.Any -> pick(lang, "files", "الملفات")
+    }
+
+    /** Describes a file selection: "screenshots", "documents matching "tax"", … */
+    fun files(query: String?, kind: FileKind, lang: Lang): String = when {
+        query.equals("screenshot", ignoreCase = true) -> pick(lang, "screenshots", "لقطات الشاشة")
+        !query.isNullOrBlank() -> pick(lang, "${fileKind(kind, lang)} matching \"$query\"", "${fileKind(kind, lang)} المطابقة لـ\"$query\"")
+        else -> fileKind(kind, lang)
+    }
+
+    fun network(n: NetworkKind, lang: Lang): String = when (n) {
+        NetworkKind.None -> pick(lang, "no network", "لا شبكة")
+        NetworkKind.Wifi -> pick(lang, "Wi-Fi", "الواي فاي")
+        NetworkKind.Cellular -> pick(lang, "mobile data", "بيانات الجوال")
+        NetworkKind.Ethernet -> pick(lang, "Ethernet", "إيثرنت")
+        NetworkKind.Vpn -> pick(lang, "a VPN", "شبكة VPN")
+        NetworkKind.Other -> pick(lang, "a network", "شبكة")
+    }
+
+    fun thermal(t: ThermalLevel, lang: Lang): String = when (t) {
+        ThermalLevel.None -> pick(lang, "normal", "طبيعية")
+        ThermalLevel.Light -> pick(lang, "light", "خفيفة")
+        ThermalLevel.Moderate -> pick(lang, "moderate", "متوسطة")
+        ThermalLevel.Severe -> pick(lang, "severe", "شديدة")
+        ThermalLevel.Critical -> pick(lang, "critical", "حرجة")
+        ThermalLevel.Emergency -> pick(lang, "emergency", "طارئة")
+        ThermalLevel.Shutdown -> pick(lang, "shutdown", "إيقاف")
+    }
+
+    fun phoneType(t: PhoneType, lang: Lang): String = when (t) {
+        PhoneType.Mobile -> pick(lang, "mobile", "الجوال")
+        PhoneType.Home -> pick(lang, "home", "المنزل")
+        PhoneType.Work -> pick(lang, "work", "العمل")
+        PhoneType.Other -> pick(lang, "other", "آخر")
+    }
+
+    fun onOff(on: Boolean?, lang: Lang): String = when (on) {
+        true -> pick(lang, "on", "مفعّل")
+        false -> pick(lang, "off", "متوقف")
+        null -> pick(lang, "following the system", "يتبع النظام")
+    }
+
+    /** What a missing capability enables, for "I need permission for …" messages. */
+    fun capability(c: String?, lang: Lang): String = when (c) {
+        "phone.call" -> pick(lang, "phone calls", "المكالمات")
+        "sms.send" -> pick(lang, "sending messages", "إرسال الرسائل")
+        "contacts.read" -> pick(lang, "your contacts", "جهات الاتصال")
+        "storage.read" -> pick(lang, "file access", "الوصول إلى الملفات")
+        "camera.torch" -> pick(lang, "the flashlight", "الكشاف")
+        "notification.policy" -> pick(lang, "Do Not Disturb access", "صلاحية عدم الإزعاج")
+        "accessibility.global_action" -> pick(lang, "Aura's accessibility service", "خدمة إمكانية الوصول في أورا")
+        "settings.write" -> pick(lang, "changing system settings", "تعديل إعدادات النظام")
+        else -> pick(lang, "this feature", "هذه الميزة")
+    }
+
+    /** Last digits of a number for readable, privacy-friendly option labels. */
+    fun numberTail(number: String): String {
+        val digits = number.filter { it.isDigit() }
+        return if (digits.length <= 4) number else "•••" + digits.takeLast(4)
+    }
+}
