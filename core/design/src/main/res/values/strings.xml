@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aura_back">Back</string>
+    <string name="aura_clear">Clear</string>
+    <string name="aura_close">Close</string>
+    <string name="aura_more">More options</string>
+    <string name="aura_search">Search</string>
+    <string name="aura_cancel">Cancel</string>
+    <string name="aura_confirm">Confirm</string>
+    <string name="aura_ok">OK</string>
+    <string name="aura_on">On</string>
+    <string name="aura_off">Off</string>
+    <string name="aura_loading">Loading</string>
+    <string name="aura_no_data">No data yet</string>
+    <string name="aura_unavailable">Not available on this device</string>
+</resources>

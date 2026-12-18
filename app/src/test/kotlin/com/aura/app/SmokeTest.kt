@@ -14,7 +14,10 @@ class SmokeTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun showsProbe() {
+    fun launchesIntoAura() {
+        // Aura's ambient clock animates continuously while resumed, so the test drives time.
+        compose.mainClock.autoAdvance = false
+        compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("Aura").assertExists()
     }
 }

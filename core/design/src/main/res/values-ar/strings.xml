@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aura_back">رجوع</string>
+    <string name="aura_clear">مسح</string>
+    <string name="aura_close">إغلاق</string>
+    <string name="aura_more">خيارات إضافية</string>
+    <string name="aura_search">بحث</string>
+    <string name="aura_cancel">إلغاء</string>
+    <string name="aura_confirm">تأكيد</string>
+    <string name="aura_ok">حسنًا</string>
+    <string name="aura_on">تشغيل</string>
+    <string name="aura_off">إيقاف</string>
+    <string name="aura_loading">جارٍ التحميل</string>
+    <string name="aura_no_data">لا توجد بيانات بعد</string>
+    <string name="aura_unavailable">غير متاح على هذا الجهاز</string>
+</resources>

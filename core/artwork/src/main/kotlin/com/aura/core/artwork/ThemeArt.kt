@@ -273,7 +273,11 @@ internal object AuroraRibbons : ArtPainter {
             }
             val c0 = ctx.color(r, ctx.palette.emerald)
             val c1 = ctx.color(r + 1, ctx.palette.violet)
-            val fill = VFill.Linear(0f, baseY + amp, 0f, baseY - curtain, intArrayOf(c0.clear, c0.a(0.9f), c0.mix(c1, 0.5f).a(0.45f), c1.a(0.18f), c1.clear), floatArrayOf(0f, 0.08f, 0.35f, 0.7f, 1f))
+            // The fade starts just below the lowest point of the hem, so the wavy hem itself (not a
+            // straight gradient line) is the curtain's lower boundary.
+            val hemLow = base.max() + 0.01f
+            val crest = top.min()
+            val fill = VFill.Linear(0f, hemLow, 0f, crest, intArrayOf(c0.clear, c0.a(0.85f), c0.mix(c1, 0.5f).a(0.45f), c1.a(0.18f), c1.clear), floatArrayOf(0f, 0.05f, 0.35f, 0.7f, 1f))
             canvas.drawPath(band(xs, top, base), VPaint(fill, blur = ctx.blur(0.03f), blend = VBlend.Add))
             // Rays: thin vertical streaks rising from the hem.
             val rays = (30 * ctx.detail).toInt()

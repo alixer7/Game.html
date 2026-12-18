@@ -178,3 +178,47 @@ Chronological record of work, decisions and verification results. Newest entries
 - Tests: `ClaudeProviderTest` (10). Request bodies are checked through the SDK's own JSON serialization,
   and canned responses are parsed by its own mapper. The assistant core still passes 47/47.
 - Not verified: a real round trip to the API. That needs a user key, and this sandbox makes no calls.
+
+### Session 2 — Android build infrastructure and the design system (`:core:design`)
+
+- Android toolchain: Gradle 9.9.4, AGP 9.5.3 (built-in Kotlin), Kotlin 2.4.21, Compose BOM 2026.12.00
+  (Compose 1.13), compileSdk 37.2 (Compose 1.13 requires ≥ 37.1), targetSdk 36, minSdk 31.
+  Large Maven Central artifacts are fetched through Google's official Maven Central mirror
+  (`maven-central.storage-download.googleapis.com`), also used by Robolectric for its runtime jars.
+- `:core:design` (Android library) now contains:
+  - `theme/` — `AuraTheme` resolves a `ThemeSpec` into colours, typography, shapes, motion tokens and
+    render quality, bridges them into Material 3, and provides one ambient animation clock.
+  - `quality/RenderQuality` — Economy / Balanced / Ultra budgets, thermal and battery-saver downgrades.
+  - `motion/` — spring/tween/fade tokens honouring reduced motion and the system animator scale,
+    press feedback (scale, tilt, light ripple), staggered entrances, the lifecycle-bound ambient clock.
+  - `material/` — the material renderer (`Modifier.auraSurface`): glow, shadow, frosted backdrop
+    sampling, per-kind bases (glass, liquid glass, pearl, ceramic, matte, metallic, titanium,
+    holographic, iridescent, illuminated), AGSL sheen on API 33+, grain, reflection, lit borders.
+  - `lighting/` — neon glow modifier, drifting ambient light pools (additive on dark palettes).
+  - `scene/` — the layered compositor (`SceneRenderer`): one hardware layer per `LayerSpec`,
+    page-unit layout with RTL mirroring, parallax from the game rotation vector (resumed only),
+    ambient layer animations read in layer properties, blend modes, clipping, materials, tap /
+    long-press / drag interactions, artwork regions; cached artwork rasterisation; blurred
+    backdrop snapshots for glass; procedural particle effects; user picture layers decoded at
+    display size; day-phase clock.
+  - `components/` — cards, buttons, icon buttons, chips, toggle, slider, segmented control, text
+    field, search bar, top bar, screen frame, list/toggle/slider/choice/nav rows, tabs, empty
+    state, dialogs, bottom sheet, dropdown/overflow menus, progress ring, meters, loading dots.
+  - `charts/` — line charts with gaps (never interpolated), sparklines, bar charts, stacked bars,
+    rolling series.
+  - `icons/AuraIcons` — 120+ original line icons drawn in code, with name lookup for config files.
+  - `nav/AuraNavigator`, `util/Haptics` (platform haptic constants, no vibrate permission).
+- Bug found by rendering on the Android graphics stack: Android's `BlurMaskFilter` converts radius
+  to sigma as `0.577 r + 0.5` in *local* canvas units, so under the painter-unit scale every blurred
+  stroke was blurred by ~half the page width. `AndroidVectorCanvas` now mirrors its transform and
+  draws blurred shapes in pixel space with pixel radii (matches the JVM preview renderer).
+  Regression test: `AndroidVectorCanvasTest`.
+- Aurora ribbons: the curtain fade now starts below the lowest point of the wavy hem instead of at a
+  straight line. Page-covering layers that drift are overscanned so their edges never show.
+
+Verification:
+- `ThemeGalleryTest` renders all six built-in themes (light and dark) through the real compositor,
+  materials and components with Robolectric's native graphics and records frames with Roborazzi
+  (`./gradlew :core:design:recordRoborazziDebug`); 24/24 pass. Selected frames: `docs/images/device/`.
+- `AndroidVectorCanvasTest` 3/3, app `SmokeTest` 1/1 (the test drives the Compose clock manually
+  because Aura's ambient clock animates continuously while resumed).
