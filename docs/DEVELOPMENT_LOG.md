@@ -222,3 +222,26 @@ Verification:
   (`./gradlew :core:design:recordRoborazziDebug`); 24/24 pass. Selected frames: `docs/images/device/`.
 - `AndroidVectorCanvasTest` 3/3, app `SmokeTest` 1/1 (the test drives the Compose clock manually
   because Aura's ambient clock animates continuously while resumed).
+
+### Session 2 (cont.) — Data and system layers
+
+- `:core:data` (Android library):
+  - `ConfigStore`: debounced autosave with `AtomicFile`; snapshots before migrations, imports, resets and restores (8 kept, plus one hourly).
+    Recovery: damaged file → newest readable backup → defaults; the damaged copy is kept. A file from a newer Aura is preserved as a backup.
+  - `ThemeLibrary`: built-in themes plus user themes, stored as exported theme documents. Save (built-ins become copies), duplicate, rename, delete, import, export, "restore original".
+  - `ThemeSanitizer`: bounds imported themes (12 pages, 120 layers per page, text lengths, numeric ranges). It removes hosted-widget layers, non-content image URIs, non-http links and assistant prompts embedded in taps.
+  - `SecretStore`: AES-GCM under an Android Keystore key; values unreadable after a key loss are reported as absent.
+- `:core:system` (Android library):
+  - `AppCatalog` (LauncherApps across profiles, callbacks, badged icon cache, launch, app info, uninstall, shortcuts, usage stats) and `AppCategorizer` (manifest category → app-category intents → package hints).
+  - `CapabilityRegistry`: 22 capabilities with real state and grant routes (runtime, role, system screen, Shizuku, root). It implements the assistant's `CapabilityChecker`.
+  - `DeviceState`: screen, battery saver, thermal, battery and network, all event-driven.
+  - Monitoring: `AndroidPlatformProbe`, `DirectKernelReader`, `ShellKernelReader` and `MonitorRepository`. Sampling runs only on demand and with the screen on; history is persisted to `monitor/history.aurm`.
+  - Privileged access: `ShizukuManager` binds `AuraShellService` (AIDL `IAuraShell`) as a Shizuku UserService, because Shizuku 13 has no public `newProcess`. `RootShell` is a persistent `su` session, opt-in only. `PrivilegedAccess` picks between them (`AuraConfig.privileged`, new field with defaults, so no migration is needed).
+  - `TaskController`: close task, floating window, split screen, minimize, stop background, force stop and background restriction. Each reports `ControlOutcome` honestly (done via which mechanism, system screen opened, capability needed, confirmation needed, refused).
+  - `AuraAccessibilityService` (global actions and foreground package only; `canRetrieveWindowContent=false`).
+  - `AuraNotificationListener` → `NotificationHub` (dismiss, open, actions, inline reply) and `MediaHub` (active media session, transport controls).
+  - Capability strings in English and Arabic.
+- Decision: Android 14+ limits `killBackgroundProcesses` to the caller's own package. Without Shizuku or root, stop/force-stop therefore open App info, and the result says so.
+- Verification:
+  - `:core:data:testDebugUnitTest` 16/16.
+  - `:core:system:testDebugUnitTest` 12/12. These run the batch-read script and the persistent-session protocol against a real `/bin/sh`.

@@ -31,6 +31,14 @@ data class AuraConfig(
     val taskManager: TaskManagerPrefs = TaskManagerPrefs(),
     val quickTiles: QuickTilePrefs = QuickTilePrefs(),
     val general: GeneralPrefs = GeneralPrefs(),
+    val privileged: PrivilegedPrefs = PrivilegedPrefs(),
+)
+
+/** Optional elevated access. Shizuku is used when the user has set it up; root only when turned on here. */
+@Serializable
+data class PrivilegedPrefs(
+    val useShizuku: Boolean = true,
+    val useRoot: Boolean = false,
 )
 
 enum class LanguagePref(val tag: String?) { System(null), English("en"), Arabic("ar") }

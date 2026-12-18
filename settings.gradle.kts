@@ -39,4 +39,6 @@ include(":tools:luma-export")
 
 // Android modules
 include(":core:design")
+include(":core:data")
+include(":core:system")
 include(":app")
