@@ -22,6 +22,10 @@ subprojects {
         }
         tasks.withType<Test>().configureEach {
             testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+            // Android always uses UTF-8 file names; make the test JVM match so Arabic names work.
+            environment("LC_ALL", "C.UTF-8")
+            environment("LANG", "C.UTF-8")
+            jvmArgs("-Dsun.jnu.encoding=UTF-8", "-Dfile.encoding=UTF-8")
         }
     }
 }

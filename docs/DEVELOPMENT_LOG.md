@@ -77,5 +77,52 @@ Chronological record of work, decisions and verification results. Newest entries
     data categories the user enabled; contacts/files/notifications off by default).
   - `Assistant` — conversation controller: approvals by voice or card, clarifications, compound
     commands, undo, proactive offers, and the consent-gated provider tool loop (max 4 rounds).
-- Verification: `./gradlew :core:assistant:test` — 48 tests pass (parser 11, planner 9,
+- Verification: `./gradlew :core:assistant:test` — 47 tests pass (parser 11, planner 9,
   authorization/runner 9, proactive policy 6, end-to-end assistant 12 incl. provider fakes).
+
+### Session 1 (cont.) — File manager and Task Manager cores
+
+- `:core:files` (pure JVM, `java.nio.file`; the Android layer adds MediaStore/SAF on top):
+  - `FileOps` — list/sort/filter (folders first, Arabic-aware name filter), create, rename
+    (incl. case-only renames), copy/move with conflict policy (skip / replace / keep both),
+    progress and cancellation (partial files removed), same-volume atomic moves, move into
+    itself refused, delete to trash or permanently.
+  - `Trash` — Aura's own recycle bin (`files/` + JSON `info/`, `.nomedia`), restore with unique
+    names, purge by age.
+  - `Archives` — zip create/list/extract (UTF-8 with IBM437 fallback), tar / tar.gz / gzip
+    reading (ustar, GNU long names, PAX paths); zip-slip and absolute paths blocked, symlinks and
+    devices skipped, entry-count and total-size limits against archive bombs.
+  - `FileSearch` (Flow, skips hidden files unless asked and Android/data + Android/obb) and
+    `StorageAnalyzer` (usage by kind, largest files/folders, duplicates by size → partial hash →
+    SHA-256 within a hashing budget, old downloads, installers, empty folders, thumbnail caches)
+    with cleanup suggestions.
+  - Test JVMs now run with UTF-8 file names (`LC_ALL=C.UTF-8`, `sun.jnu.encoding`) to match Android.
+- `:core:monitor` (pure JVM; Android supplies `PlatformProbe` and kernel readers):
+  - Parsers for `/proc/stat`, cpufreq, GPU load/clock files (Adreno kgsl, Samsung, Mali, MediaTek),
+    thermal zones (m°C/d°C/°C), `/proc/meminfo`, `/proc/diskstats`, `ps`/toybox `top` tables
+    (incl. the `S[%CPU]` header) and `/proc/<pid>/stat` (names with spaces/parentheses).
+  - `KernelProbe` discovers once which files a reader can read (`KernelPlan`) and then samples
+    them in one batched read; a privileged reader (Shizuku/ADB shell or root) only reads what the
+    direct reader cannot. `BatchRead` builds/parses the one-process shell script.
+  - `BatteryMath` — current normalised to mA with Android's sign convention, per-device unit
+    detection (µA vs mA vendors), power = V × I, full-charge capacity estimate labelled as an
+    estimate, health % only when the design capacity is known.
+  - `MetricStore` — live ring buffers plus per-minute aggregates for the retention window,
+    downsampling with explicit gaps, versioned binary persistence ("AURM" v1).
+  - `AlertEngine` — sustained-threshold rules with hysteresis, cooldown and gap reset; defaults
+    for CPU, memory, battery temperature and thermal headroom.
+  - `CapabilityMatrix` — every statistic/control is Available(source) / NeedsAccess(options) /
+    Unsupported, so the UI never shows invented numbers. `SamplingPolicy` never samples with the
+    screen off, samples only while the Task Manager or live widgets are visible (or every 60 s
+    with the explicit background opt-in), and slows down in Economy, power save or severe heat.
+  - `MonitorEngine` merges direct, privileged and public-API readings into a
+    `PerformanceSnapshot`, records history and evaluates alerts; `ProcessSampler` derives
+    per-process CPU share from tick deltas and groups processes by app.
+  - `Shell` — validated, quoted command builders (force-stop, stop background processes, remove a
+    root task, enable/disable components, RUN_ANY_IN_BACKGROUND, standby buckets) so package
+    names can never inject shell syntax; `StackList` parses `am stack list` (Android 10–15
+    formats); `ControlPolicy` refuses Aura itself and system-critical packages and warns for
+    system/default apps and force stops.
+- Verification: `./gradlew test` — 122 tests pass across all JVM modules (files 11, monitor 20).
+  The parsers are exercised with output captured in the formats Android prints; they still need
+  confirmation on the reference device (see STATUS once the Android build exists).

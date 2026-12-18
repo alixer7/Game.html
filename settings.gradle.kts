@@ -18,5 +18,7 @@ rootProject.name = "AuraLauncher"
 include(":core:model")
 include(":core:graphics")
 include(":core:assistant")
+include(":core:files")
+include(":core:monitor")
 include(":luma:rig")
 include(":tools:luma-export")
