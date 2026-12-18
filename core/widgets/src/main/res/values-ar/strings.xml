@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_allow">السماح</string>
+    <string name="widget_set_up">إعداد</string>
+    <string name="widget_open">فتح</string>
+    <string name="widget_see_all">عرض الكل</string>
+    <string name="widget_today">اليوم</string>
+    <string name="widget_tomorrow">غدًا</string>
+    <string name="widget_all_day">طوال اليوم</string>
+    <string name="widget_unavailable">غير متاح على هذا الجهاز</string>
+
+    <string name="greeting_morning">صباح الخير</string>
+    <string name="greeting_afternoon">طاب يومك</string>
+    <string name="greeting_evening">مساء الخير</string>
+    <string name="greeting_night">تصبح على خير</string>
+    <string name="greeting_next_event">التالي: %1$s الساعة %2$s</string>
+    <string name="greeting_free_day">لا شيء مجدول اليوم</string>
+
+    <string name="calendar_access">اسمح بالوصول إلى التقويم لعرض أحداثك.</string>
+    <string name="agenda_empty">لا توجد أحداث قادمة</string>
+    <string name="agenda_title">جدول الأعمال</string>
+
+    <string name="weather_setup">يستخدم الطقس خدمة Open-Meteo بعد موافقتك. اختر مدينة أو استخدم موقعك.</string>
+    <string name="weather_no_location">الموقع غير متاح. اختر مدينة من إعدادات الطقس.</string>
+    <string name="weather_error">تعذّر تحديث الطقس. ستتم إعادة المحاولة لاحقًا.</string>
+    <string name="weather_feels_like">الإحساس %1$s</string>
+    <string name="weather_humidity">الرطوبة %1$s</string>
+    <string name="weather_clear">صافٍ</string>
+    <string name="weather_partly_cloudy">غائم جزئيًا</string>
+    <string name="weather_cloudy">غائم</string>
+    <string name="weather_fog">ضباب</string>
+    <string name="weather_drizzle">رذاذ</string>
+    <string name="weather_rain">مطر</string>
+    <string name="weather_snow">ثلج</string>
+    <string name="weather_thunder">عاصفة رعدية</string>
+
+    <string name="media_nothing">لا يوجد تشغيل حاليًا</string>
+    <string name="media_access">اسمح بالوصول إلى الإشعارات للتحكم في الموسيقى من هنا.</string>
+    <string name="media_play">تشغيل</string>
+    <string name="media_pause">إيقاف مؤقت</string>
+    <string name="media_next">المقطع التالي</string>
+    <string name="media_previous">المقطع السابق</string>
+
+    <string name="battery_title">البطارية</string>
+    <string name="battery_charging">جارٍ الشحن</string>
+    <string name="battery_full_in">ممتلئة خلال %1$s</string>
+    <string name="battery_on_battery">على البطارية</string>
+    <string name="battery_temp">%1$s °م</string>
+
+    <string name="perf_cpu">المعالج</string>
+    <string name="perf_cpu_freq">تردد المعالج</string>
+    <string name="perf_memory">الذاكرة</string>
+    <string name="perf_network">الشبكة</string>
+    <string name="perf_cpu_unavailable">حمل المعالج يتطلب Shizuku على هذا الجهاز</string>
+    <string name="perf_down">↓ %1$s/ث</string>
+    <string name="perf_up">↑ %1$s/ث</string>
+
+    <string name="notifications_title">الإشعارات</string>
+    <string name="notifications_access">اسمح بالوصول إلى الإشعارات لعرضها هنا.</string>
+    <string name="notifications_empty">لا توجد إشعارات جديدة</string>
+    <string name="notifications_more">+%1$d أخرى</string>
+    <string name="notifications_clear">تجاهل</string>
+
+    <string name="contacts_title">المفضلة</string>
+    <string name="contacts_access">اسمح بالوصول إلى جهات الاتصال لعرض الأشخاص المفضلين.</string>
+    <string name="contacts_empty">أضف جهات اتصال إلى المفضلة لتظهر هنا</string>
+
+    <string name="files_title">الملفات الأخيرة</string>
+    <string name="files_access">اسمح بالوصول إلى الملفات لعرض الملفات الأخيرة.</string>
+    <string name="files_empty">لا توجد ملفات حديثة</string>
+    <string name="photos_access">اسمح بالوصول إلى الصور لعرضها.</string>
+    <string name="photos_empty">لا توجد صور بعد</string>
+
+    <string name="storage_title">التخزين</string>
+    <string name="storage_free">%1$s متاح</string>
+    <string name="storage_of">%1$s من %2$s</string>
+
+    <string name="dock_empty">أضف تطبيقات مفضلة من المكتبة</string>
+    <string name="category_empty">لا توجد تطبيقات في هذه الفئة</string>
+
+    <string name="luma_ask">اسأل لوما</string>
+    <string name="luma_idle">أنا هنا متى احتجت إليّ.</string>
+
+    <string name="notes_hint">اضغط لكتابة ملاحظة</string>
+    <string name="notes_done">تم</string>
+
+    <string name="timer_start">بدء</string>
+    <string name="timer_pause">إيقاف مؤقت</string>
+    <string name="timer_resume">استئناف</string>
+    <string name="timer_reset">إعادة ضبط</string>
+    <string name="timer_done_title">انتهى المؤقت</string>
+    <string name="timer_done_text">انتهى مؤقت %1$s.</string>
+    <string name="timer_clock_app">تطبيق الساعة</string>
+
+    <string name="search_hint">ابحث في التطبيقات وجهات الاتصال والملفات…</string>
+
+    <string name="tool_flashlight">الكشاف</string>
+    <string name="tool_dnd">عدم الإزعاج</string>
+    <string name="tool_internet">الإنترنت</string>
+    <string name="tool_volume">الصوت</string>
+    <string name="tool_nfc">NFC</string>
+    <string name="tool_screenshot">لقطة شاشة</string>
+    <string name="tool_lock">قفل</string>
+    <string name="tool_recents">الأخيرة</string>
+    <string name="tool_split">تقسيم الشاشة</string>
+    <string name="tool_notifications">الإشعارات</string>
+    <string name="tool_quick_settings">الإعدادات السريعة</string>
+    <string name="tool_timer">المؤقت</string>
+    <string name="tool_notes">الملاحظات</string>
+    <string name="tool_task_manager">مدير المهام</string>
+    <string name="tool_luma">لوما</string>
+    <string name="tool_edge_panel">اللوحة الجانبية</string>
+    <string name="tool_brightness">السطوع</string>
+    <string name="tool_app_info">معلومات التطبيق</string>
+
+    <string name="category_communication">التواصل</string>
+    <string name="category_social">اجتماعي</string>
+    <string name="category_media">الموسيقى والفيديو</string>
+    <string name="category_photos">الصور</string>
+    <string name="category_games">الألعاب</string>
+    <string name="category_productivity">الإنتاجية</string>
+    <string name="category_tools">الأدوات</string>
+    <string name="category_travel">السفر والخرائط</string>
+    <string name="category_news">الأخبار</string>
+    <string name="category_shopping">التسوق</string>
+    <string name="category_finance">المال</string>
+    <string name="category_health">الصحة</string>
+    <string name="category_education">التعليم</string>
+    <string name="category_system">النظام</string>
+    <string name="category_other">أخرى</string>
+
+    <string name="widget_clock">الساعة</string>
+    <string name="widget_greeting">الترحيب</string>
+    <string name="widget_calendar">التقويم</string>
+    <string name="widget_agenda">جدول الأعمال</string>
+    <string name="widget_weather">الطقس</string>
+    <string name="widget_media">الموسيقى</string>
+    <string name="widget_battery">البطارية</string>
+    <string name="widget_performance">الأداء</string>
+    <string name="widget_notifications">الإشعارات</string>
+    <string name="widget_contacts">جهات الاتصال المفضلة</string>
+    <string name="widget_recent_files">الملفات الأخيرة</string>
+    <string name="widget_storage">التخزين</string>
+    <string name="widget_photos">الصور</string>
+    <string name="widget_app_category">فئة تطبيقات</string>
+    <string name="widget_app_dock">شريط التطبيقات</string>
+    <string name="widget_assistant">لوما</string>
+    <string name="widget_notes">ملاحظة</string>
+    <string name="widget_timer">المؤقت</string>
+    <string name="widget_quick_toggles">مفاتيح سريعة</string>
+    <string name="widget_search">البحث</string>
+
+    <string name="appwidget_missing">لم يعد %1$s متاحًا. اضغط مطولًا لإزالته.</string>
+    <string name="expanded_close">إغلاق</string>
+    <string name="expanded_task_manager">فتح مدير المهام</string>
+    <string name="expanded_open_files">فتح الملفات</string>
+    <string name="expanded_open_library">فتح المكتبة</string>
+    <string name="expanded_edit_favorites">تعديل المفضلة</string>
+    <string name="expanded_all_tools">كل الأدوات</string>
+    <string name="battery_temperature">الحرارة</string>
+    <string name="battery_voltage">الجهد</string>
+    <string name="battery_current">التيار</string>
+    <string name="battery_power">القدرة</string>
+    <string name="battery_health">الحالة</string>
+    <string name="battery_cycles">دورات الشحن</string>
+    <string name="battery_capacity_est">السعة التقديرية</string>
+    <string name="battery_details">تفاصيل البطارية</string>
+    <string name="value_unknown">غير متوفر</string>
+    <string name="weather_wind">الرياح %1$s</string>
+    <string name="weather_days">الأيام القادمة</string>
+    <string name="weather_updated">آخر تحديث %1$s</string>
+    <string name="notifications_dismiss_all">تجاهل الكل</string>
+    <string name="contacts_call">اتصال</string>
+    <string name="contacts_message">رسالة</string>
+    <string name="storage_volumes">وحدات التخزين</string>
+    <string name="storage_removable">قابلة للإزالة</string>
+</resources>

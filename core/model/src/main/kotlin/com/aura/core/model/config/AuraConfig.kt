@@ -32,6 +32,23 @@ data class AuraConfig(
     val quickTiles: QuickTilePrefs = QuickTilePrefs(),
     val general: GeneralPrefs = GeneralPrefs(),
     val privileged: PrivilegedPrefs = PrivilegedPrefs(),
+    val weather: WeatherPrefs = WeatherPrefs(),
+)
+
+enum class WeatherSource { Device, City }
+
+/**
+ * Weather is fetched from Open-Meteo only after the user agrees ([consented]); the request carries
+ * only coordinates rounded to about 1 km (device location or the chosen city).
+ */
+@Serializable
+data class WeatherPrefs(
+    val consented: Boolean = false,
+    val source: WeatherSource = WeatherSource.City,
+    val city: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val metric: Boolean = true,
 )
 
 /** Optional elevated access. Shizuku is used when the user has set it up; root only when turned on here. */

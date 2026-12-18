@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_allow">Allow</string>
+    <string name="widget_set_up">Set up</string>
+    <string name="widget_open">Open</string>
+    <string name="widget_see_all">See all</string>
+    <string name="widget_today">Today</string>
+    <string name="widget_tomorrow">Tomorrow</string>
+    <string name="widget_all_day">All day</string>
+    <string name="widget_unavailable">Not available on this device</string>
+
+    <string name="greeting_morning">Good morning</string>
+    <string name="greeting_afternoon">Good afternoon</string>
+    <string name="greeting_evening">Good evening</string>
+    <string name="greeting_night">Good night</string>
+    <string name="greeting_next_event">Next: %1$s at %2$s</string>
+    <string name="greeting_free_day">Nothing scheduled today</string>
+
+    <string name="calendar_access">Allow calendar access to see your events.</string>
+    <string name="agenda_empty">No upcoming events</string>
+    <string name="agenda_title">Agenda</string>
+
+    <string name="weather_setup">Weather uses Open-Meteo after you agree. Choose a city or use your location.</string>
+    <string name="weather_no_location">Location unavailable. Choose a city in weather settings.</string>
+    <string name="weather_error">Couldn\'t update the weather. It will retry later.</string>
+    <string name="weather_feels_like">Feels like %1$s</string>
+    <string name="weather_humidity">Humidity %1$s</string>
+    <string name="weather_clear">Clear</string>
+    <string name="weather_partly_cloudy">Partly cloudy</string>
+    <string name="weather_cloudy">Cloudy</string>
+    <string name="weather_fog">Fog</string>
+    <string name="weather_drizzle">Drizzle</string>
+    <string name="weather_rain">Rain</string>
+    <string name="weather_snow">Snow</string>
+    <string name="weather_thunder">Thunderstorm</string>
+
+    <string name="media_nothing">Nothing playing</string>
+    <string name="media_access">Allow notification access to control music here.</string>
+    <string name="media_play">Play</string>
+    <string name="media_pause">Pause</string>
+    <string name="media_next">Next track</string>
+    <string name="media_previous">Previous track</string>
+
+    <string name="battery_title">Battery</string>
+    <string name="battery_charging">Charging</string>
+    <string name="battery_full_in">Full in %1$s</string>
+    <string name="battery_on_battery">On battery</string>
+    <string name="battery_temp">%1$s °C</string>
+
+    <string name="perf_cpu">CPU</string>
+    <string name="perf_cpu_freq">CPU frequency</string>
+    <string name="perf_memory">Memory</string>
+    <string name="perf_network">Network</string>
+    <string name="perf_cpu_unavailable">CPU load needs Shizuku on this device</string>
+    <string name="perf_down">↓ %1$s/s</string>
+    <string name="perf_up">↑ %1$s/s</string>
+
+    <string name="notifications_title">Notifications</string>
+    <string name="notifications_access">Allow notification access to see notifications here.</string>
+    <string name="notifications_empty">You\'re all caught up</string>
+    <string name="notifications_more">+%1$d more</string>
+    <string name="notifications_clear">Dismiss</string>
+
+    <string name="contacts_title">Favorites</string>
+    <string name="contacts_access">Allow contacts access to see your favorite people.</string>
+    <string name="contacts_empty">Star contacts to see them here</string>
+
+    <string name="files_title">Recent files</string>
+    <string name="files_access">Allow file access to see recent files.</string>
+    <string name="files_empty">No recent files</string>
+    <string name="photos_access">Allow photo access to show your pictures.</string>
+    <string name="photos_empty">No photos yet</string>
+
+    <string name="storage_title">Storage</string>
+    <string name="storage_free">%1$s free</string>
+    <string name="storage_of">%1$s of %2$s</string>
+
+    <string name="dock_empty">Add favorite apps from the Library</string>
+    <string name="category_empty">No apps in this category</string>
+
+    <string name="luma_ask">Ask Luma</string>
+    <string name="luma_idle">I\'m here when you need me.</string>
+
+    <string name="notes_hint">Tap to write a note</string>
+    <string name="notes_done">Done</string>
+
+    <string name="timer_start">Start</string>
+    <string name="timer_pause">Pause</string>
+    <string name="timer_resume">Resume</string>
+    <string name="timer_reset">Reset</string>
+    <string name="timer_done_title">Timer finished</string>
+    <string name="timer_done_text">Your %1$s timer is done.</string>
+    <string name="timer_clock_app">Clock app</string>
+
+    <string name="search_hint">Search apps, contacts, files…</string>
+
+    <string name="tool_flashlight">Flashlight</string>
+    <string name="tool_dnd">Do Not Disturb</string>
+    <string name="tool_internet">Internet</string>
+    <string name="tool_volume">Volume</string>
+    <string name="tool_nfc">NFC</string>
+    <string name="tool_screenshot">Screenshot</string>
+    <string name="tool_lock">Lock</string>
+    <string name="tool_recents">Recents</string>
+    <string name="tool_split">Split screen</string>
+    <string name="tool_notifications">Notifications</string>
+    <string name="tool_quick_settings">Quick settings</string>
+    <string name="tool_timer">Timer</string>
+    <string name="tool_notes">Notes</string>
+    <string name="tool_task_manager">Task Manager</string>
+    <string name="tool_luma">Luma</string>
+    <string name="tool_edge_panel">Edge panel</string>
+    <string name="tool_brightness">Brightness</string>
+    <string name="tool_app_info">App info</string>
+
+    <string name="category_communication">Communication</string>
+    <string name="category_social">Social</string>
+    <string name="category_media">Music and video</string>
+    <string name="category_photos">Photos</string>
+    <string name="category_games">Games</string>
+    <string name="category_productivity">Productivity</string>
+    <string name="category_tools">Tools</string>
+    <string name="category_travel">Travel and maps</string>
+    <string name="category_news">News</string>
+    <string name="category_shopping">Shopping</string>
+    <string name="category_finance">Finance</string>
+    <string name="category_health">Health</string>
+    <string name="category_education">Education</string>
+    <string name="category_system">System</string>
+    <string name="category_other">Other</string>
+
+    <string name="widget_clock">Clock</string>
+    <string name="widget_greeting">Greeting</string>
+    <string name="widget_calendar">Calendar</string>
+    <string name="widget_agenda">Agenda</string>
+    <string name="widget_weather">Weather</string>
+    <string name="widget_media">Music</string>
+    <string name="widget_battery">Battery</string>
+    <string name="widget_performance">Performance</string>
+    <string name="widget_notifications">Notifications</string>
+    <string name="widget_contacts">Favorite contacts</string>
+    <string name="widget_recent_files">Recent files</string>
+    <string name="widget_storage">Storage</string>
+    <string name="widget_photos">Photos</string>
+    <string name="widget_app_category">App category</string>
+    <string name="widget_app_dock">App dock</string>
+    <string name="widget_assistant">Luma</string>
+    <string name="widget_notes">Note</string>
+    <string name="widget_timer">Timer</string>
+    <string name="widget_quick_toggles">Quick toggles</string>
+    <string name="widget_search">Search</string>
+
+    <string name="appwidget_missing">%1$s is no longer available. Long-press to remove it.</string>
+    <string name="expanded_close">Close</string>
+    <string name="expanded_task_manager">Open Task Manager</string>
+    <string name="expanded_open_files">Open Files</string>
+    <string name="expanded_open_library">Open Library</string>
+    <string name="expanded_edit_favorites">Edit favorites</string>
+    <string name="expanded_all_tools">All tools</string>
+    <string name="battery_temperature">Temperature</string>
+    <string name="battery_voltage">Voltage</string>
+    <string name="battery_current">Current</string>
+    <string name="battery_power">Power</string>
+    <string name="battery_health">Health</string>
+    <string name="battery_cycles">Charge cycles</string>
+    <string name="battery_capacity_est">Estimated capacity</string>
+    <string name="battery_details">Battery details</string>
+    <string name="value_unknown">Not reported</string>
+    <string name="weather_wind">Wind %1$s</string>
+    <string name="weather_days">Next days</string>
+    <string name="weather_updated">Updated %1$s</string>
+    <string name="notifications_dismiss_all">Dismiss all</string>
+    <string name="contacts_call">Call</string>
+    <string name="contacts_message">Message</string>
+    <string name="storage_volumes">Storage volumes</string>
+    <string name="storage_removable">Removable</string>
+</resources>

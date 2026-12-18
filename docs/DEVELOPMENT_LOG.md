@@ -245,3 +245,35 @@ Verification:
 - Verification:
   - `:core:data:testDebugUnitTest` 16/16.
   - `:core:system:testDebugUnitTest` 12/12. These run the batch-read script and the persistent-session protocol against a real `/bin/sh`.
+
+### Session 3 — Living widgets (`:core:widgets`)
+
+- New Android library `:core:widgets` (depends on `:core:design`, `:core:system`). All 20 widget
+  types the themes place are implemented, with the variants the six themes use:
+  clock (digital / stacked / orbit / analog; neon-thin, aurora, crystal, pearl, world styles),
+  greeting, calendar (busy dots), agenda, timer (state kept in widget options), weather
+  (procedural animated scene, pebble, chip), media (art, progress or decorative playback bars,
+  controls), battery (ring, neon bar, liquid drop), performance (ring, graph for CPU / memory /
+  network), storage (ring, faceted), notifications (list, expandable card stack), favourite
+  contacts (row, pebbles, orbiting orbs), recent files, photos (3D carousel, print stack, grid),
+  app category (orbit of orbs, grid), dock (glow rail, organic pebbles, plain), search,
+  quick toggles, sticky note (edited in place, saved into the theme), Luma card.
+- `WidgetEnvironment` is the single interface widgets read from; the app implements it. Every
+  source yields real data or an explicit reason (`WidgetData.NeedsCapability` / `Unavailable`);
+  widgets then show a permission prompt or a message, never invented values. CPU load without a
+  load source shows "needs Shizuku"; with frequency only, the card is titled "CPU frequency".
+- `AuraSceneContent` plugs widgets, app tiles (orb / card / pill / glyph) and hosted Android
+  widgets into the compositor. `ExpandedWidget` is the detailed view a card opens into
+  (forecast, battery details, three live graphs, storage volumes, full category, ...).
+- `host/AuraAppWidgetHost`: Android widget hosting — provider list across profiles, id
+  allocation, bind-permission dialog, configuration activities, size reporting
+  (`updateAppWidgetSize`), long press to edit, orphaned-id cleanup.
+- Tests: `WidgetGalleryTest` renders every page of every theme in light and dark with sample
+  data (12/12, frames in `docs/images/widgets/`); `WidgetBehaviorTest` (5/5) checks dock launch,
+  in-place note editing persisted to options, the notification-access prompt, and that the CPU
+  card never shows a percentage it cannot measure.
+- Test harness note: with `mainClock.autoAdvance = false`, state written by an input handler is
+  only seen after `Snapshot.sendApplyNotifications()`; `WidgetBehaviorTest.settle()` does this.
+- Also in this step: `:core:system` gained `content/` (contacts favourites and search, calendar
+  agenda and busy days, recent media) and `weather/` (Open-Meteo, consent-gated, coordinates
+  rounded to ~1 km, 30-minute cache); `AuraConfig.weather` (`WeatherPrefs`, default not consented).
