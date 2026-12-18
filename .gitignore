@@ -1,0 +1,27 @@
+# Gradle / build
+.gradle/
+build/
+**/build/
+!**/src/**/build/
+local.properties
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+!dist/*.apk
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Signing material (never commit real keystores)
+*.jks
+*.keystore
+!keystore/aura-debug.keystore
+
+# Test outputs
+**/roborazzi-temp/

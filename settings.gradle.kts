@@ -1,0 +1,21 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        mavenCentral()
+    }
+}
+
+rootProject.name = "AuraLauncher"
+
+// Platform-independent (pure Kotlin/JVM) modules
+include(":core:model")
+include(":core:assistant")
+include(":luma:rig")
+include(":tools:luma-export")
