@@ -25,3 +25,22 @@ Chronological record of work, decisions and verification results. Newest entries
 
 ### Work log
 * Created Gradle skeleton, version catalog, wrapper (8.14.3), architecture and roadmap docs.
+
+### Session 1 (cont.) — Luma rig
+
+- `:luma:rig` (pure JVM): 66 spring-driven channels (`Channel`, `SpringGroup`), `LumaPainter`
+  (vector character over the `LumaCanvas` abstraction), 20 `Expression`s, 21 keyframed gesture
+  `Clips`, English/Arabic lip-sync (`LipSync`, `VisemeTrack` with char-index resync for TTS range
+  callbacks), `LumaAnimator` (mood/activity layering, clips, gaze, pointing, blinking, breathing,
+  drag secondary motion, reduced motion) and `LumaController` (15-state behaviour machine with
+  queued speech, timeouts, idle fidgets, dozing and waking).
+- `:tools:luma-export`: Java2D and SVG back-ends; exports hero renders, expression sheets, SVG
+  masters and 18 animated behaviour previews into `luma/artwork/`.
+- Art iteration (reviewed renders each pass): fins reshaped from bunny-ear lobes into curled
+  petals; eyelid model (upper lid sweeps over a round eye; smile lifts the lower edge); rounder
+  "O" mouth; defined hands; light-mode treatment (tinted haze instead of additive glow, contour
+  stroke, coloured sparkles).
+- Verification: `./gradlew :luma:rig:test` — 21 tests pass (spring stability at 10–120 fps and
+  5 s frame gaps, expression continuity, all expressions/clips render with finite geometry in
+  three styles, spin never unwinds, blink cadence, determinism, pointing, hide, lip-sync EN/AR,
+  controller flows). SVG masters verified by rendering in Chromium.
