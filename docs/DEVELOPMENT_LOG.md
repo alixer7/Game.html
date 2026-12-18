@@ -29,7 +29,7 @@ Chronological record of work, decisions and verification results. Newest entries
 ### Session 1 (cont.) — Luma rig
 
 - `:luma:rig` (pure JVM): 66 spring-driven channels (`Channel`, `SpringGroup`), `LumaPainter`
-  (vector character over the `LumaCanvas` abstraction), 20 `Expression`s, 21 keyframed gesture
+  (vector character over the `VectorCanvas` abstraction), 20 `Expression`s, 21 keyframed gesture
   `Clips`, English/Arabic lip-sync (`LipSync`, `VisemeTrack` with char-index resync for TTS range
   callbacks), `LumaAnimator` (mood/activity layering, clips, gaze, pointing, blinking, breathing,
   drag secondary motion, reduced motion) and `LumaController` (15-state behaviour machine with

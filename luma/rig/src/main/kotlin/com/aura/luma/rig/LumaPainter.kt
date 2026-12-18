@@ -1,13 +1,13 @@
 package com.aura.luma.rig
 
-import com.aura.luma.rig.canvas.LBlend
-import com.aura.luma.rig.canvas.LColor
-import com.aura.luma.rig.canvas.LFill
-import com.aura.luma.rig.canvas.LPaint
-import com.aura.luma.rig.canvas.LPath
-import com.aura.luma.rig.canvas.LStyle
-import com.aura.luma.rig.canvas.LumaCanvas
-import com.aura.luma.rig.canvas.withSave
+import com.aura.core.graphics.VBlend
+import com.aura.core.graphics.VColor
+import com.aura.core.graphics.VFill
+import com.aura.core.graphics.VPaint
+import com.aura.core.graphics.VPath
+import com.aura.core.graphics.VStyle
+import com.aura.core.graphics.VectorCanvas
+import com.aura.core.graphics.withSave
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -62,7 +62,7 @@ object LumaPainter {
 
     const val EXTENT = 1.1f
 
-    fun paint(canvas: LumaCanvas, pose: LumaPose, style: LumaStyle = LumaStyle()) {
+    fun paint(canvas: VectorCanvas, pose: LumaPose, style: LumaStyle = LumaStyle()) {
         val alpha = pose[Channel.BODY_ALPHA].coerceIn(0f, 1f)
         if (alpha <= 0.002f || pose[Channel.BODY_SCALE] <= 0.002f) return
         val pal = style.palette
@@ -100,30 +100,30 @@ object LumaPainter {
 
     // ------------------------------------------------------------------------------------------
 
-    fun coreColor(pose: LumaPose): Int = LColor.argb(1f, pose[Channel.CORE_R], pose[Channel.CORE_G], pose[Channel.CORE_B])
+    fun coreColor(pose: LumaPose): Int = VColor.argb(1f, pose[Channel.CORE_R], pose[Channel.CORE_G], pose[Channel.CORE_B])
 
-    private fun a(c: Int, alpha: Float) = LColor.withAlpha(c, alpha)
+    private fun a(c: Int, alpha: Float) = VColor.withAlpha(c, alpha)
 
     /**
      * Light glow. On dark backgrounds light is added; on light backgrounds additive light would
      * vanish (or clip to white), so the glow becomes a soft tinted haze instead.
      */
-    private fun glow(style: LumaStyle, fill: LFill, blur: Float, alpha: Float, stroke: Float = 0f): LPaint {
-        val st = if (stroke > 0f) LStyle.Stroke else LStyle.Fill
-        return if (style.darkBackground) LPaint(fill, st, stroke, alpha = alpha * style.glowScale, blend = LBlend.Add, blur = blur)
-        else LPaint(fill, st, stroke, alpha = alpha * 0.5f * style.glowScale, blend = LBlend.Normal, blur = blur)
+    private fun glow(style: LumaStyle, fill: VFill, blur: Float, alpha: Float, stroke: Float = 0f): VPaint {
+        val st = if (stroke > 0f) VStyle.Stroke else VStyle.Fill
+        return if (style.darkBackground) VPaint(fill, st, stroke, alpha = alpha * style.glowScale, blend = VBlend.Add, blur = blur)
+        else VPaint(fill, st, stroke, alpha = alpha * 0.5f * style.glowScale, blend = VBlend.Normal, blur = blur)
     }
 
-    private fun glow(style: LumaStyle, color: Int, blur: Float, alpha: Float, stroke: Float = 0f) = glow(style, LFill.Solid(color), blur, alpha, stroke)
+    private fun glow(style: LumaStyle, color: Int, blur: Float, alpha: Float, stroke: Float = 0f) = glow(style, VFill.Solid(color), blur, alpha, stroke)
 
     private fun radial(cx: Float, cy: Float, r: Float, vararg stops: Pair<Float, Int>) =
-        LFill.Radial(cx, cy, max(r, 1e-4f), stops.map { it.second }.toIntArray(), stops.map { it.first }.toFloatArray())
+        VFill.Radial(cx, cy, max(r, 1e-4f), stops.map { it.second }.toIntArray(), stops.map { it.first }.toFloatArray())
 
     private fun linear(x0: Float, y0: Float, x1: Float, y1: Float, vararg stops: Pair<Float, Int>) =
-        LFill.Linear(x0, y0, x1, y1, stops.map { it.second }.toIntArray(), stops.map { it.first }.toFloatArray())
+        VFill.Linear(x0, y0, x1, y1, stops.map { it.second }.toIntArray(), stops.map { it.first }.toFloatArray())
 
     /** Body outline: a rounded gumdrop that narrows into the tail. */
-    fun bodyPath(): LPath = LPath()
+    fun bodyPath(): VPath = VPath()
         .moveTo(0f, -0.56f)
         .cubicTo(0.29f, -0.56f, 0.48f, -0.40f, 0.48f, -0.13f)
         .cubicTo(0.48f, 0.10f, 0.34f, 0.32f, 0.13f, 0.445f)
@@ -132,24 +132,24 @@ object LumaPainter {
         .cubicTo(-0.48f, -0.40f, -0.29f, -0.56f, 0f, -0.56f)
         .close()
 
-    private fun drawGroundShadow(c: LumaCanvas, pose: LumaPose, alpha: Float) {
+    private fun drawGroundShadow(c: VectorCanvas, pose: LumaPose, alpha: Float) {
         val lift = (-pose[Channel.BODY_Y]).coerceIn(-0.2f, 0.6f)
         val w = 0.34f * (1f - lift * 0.5f) * pose[Channel.BODY_SCALE]
         c.drawPath(
-            LPath().addOval(pose[Channel.BODY_X], 1.0f, w, w * 0.2f),
-            LPaint(radial(pose[Channel.BODY_X], 1.0f, w, 0f to 0x2E3A2470, 0.6f to 0x143A2470, 1f to 0x003A2470), alpha = alpha * (1f - lift * 0.6f), blur = 0.03f),
+            VPath().addOval(pose[Channel.BODY_X], 1.0f, w, w * 0.2f),
+            VPaint(radial(pose[Channel.BODY_X], 1.0f, w, 0f to 0x2E3A2470, 0.6f to 0x143A2470, 1f to 0x003A2470), alpha = alpha * (1f - lift * 0.6f), blur = 0.03f),
         )
     }
 
-    private fun drawAura(c: LumaCanvas, pose: LumaPose, style: LumaStyle, core: Int, alpha: Float) {
+    private fun drawAura(c: VectorCanvas, pose: LumaPose, style: LumaStyle, core: Int, alpha: Float) {
         val g = pose[Channel.GLOW] * style.glowScale * (if (style.darkBackground) 1f else 0.6f)
         if (g <= 0.01f) return
         c.drawPath(
-            LPath().addOval(0f, 0f, 1.05f, 1.05f),
-            LPaint(
+            VPath().addOval(0f, 0f, 1.05f, 1.05f),
+            VPaint(
                 radial(0f, -0.02f, 1.05f, 0f to a(core, 0.42f * g), 0.45f to a(core, 0.16f * g), 1f to a(core, 0f)),
                 alpha = alpha * (if (style.darkBackground) 1f else 0.45f),
-                blend = if (style.darkBackground) LBlend.Screen else LBlend.Normal,
+                blend = if (style.darkBackground) VBlend.Screen else VBlend.Normal,
             ),
         )
     }
@@ -161,7 +161,7 @@ object LumaPainter {
         return (x * cos(tr) - y * sin(tr)) to (x * sin(tr) + y * cos(tr) - 0.04f)
     }
 
-    private fun drawHalo(c: LumaCanvas, pose: LumaPose, style: LumaStyle, front: Boolean, alpha: Float) {
+    private fun drawHalo(c: VectorCanvas, pose: LumaPose, style: LumaStyle, front: Boolean, alpha: Float) {
         val ha = pose[Channel.HALO_ALPHA] * alpha
         if (ha <= 0.01f) return
         val pal = style.palette
@@ -169,7 +169,7 @@ object LumaPainter {
         val ry = 0.165f * pose[Channel.HALO_SCALE]
         val tilt = pose[Channel.HALO_TILT]
         val start = if (front) 0f else 180f
-        val path = LPath()
+        val path = VPath()
         val n = 28
         for (i in 0..n) {
             val (x, y) = haloPoint(start + 180f * i / n, rx, ry, tilt)
@@ -180,7 +180,7 @@ object LumaPainter {
             c.drawPath(path, glow(style, grad, 0.035f, ha * 0.55f, stroke = 0.05f))
         }
         // Back half reads further away: thinner and dimmer.
-        c.drawPath(path, LPaint(grad, LStyle.Stroke, if (front) 0.016f else 0.011f, alpha = ha * if (front) 1f else 0.6f))
+        c.drawPath(path, VPaint(grad, VStyle.Stroke, if (front) 0.016f else 0.011f, alpha = ha * if (front) 1f else 0.6f))
 
         // Orbiting spark
         val ang = ((pose.haloAngle % 360f) + 360f) % 360f
@@ -192,18 +192,18 @@ object LumaPainter {
         }
     }
 
-    private fun drawStar(c: LumaCanvas, x: Float, y: Float, r: Float, color: Int, glow: Int, style: LumaStyle) {
+    private fun drawStar(c: VectorCanvas, x: Float, y: Float, r: Float, color: Int, glow: Int, style: LumaStyle) {
         if (style.blur) c.drawCircle(x, y, r * 1.6f, glow(style, glow, r * 1.2f, 0.7f))
-        val p = LPath().moveTo(x, y - r)
+        val p = VPath().moveTo(x, y - r)
             .quadTo(x + r * 0.16f, y - r * 0.16f, x + r, y)
             .quadTo(x + r * 0.16f, y + r * 0.16f, x, y + r)
             .quadTo(x - r * 0.16f, y + r * 0.16f, x - r, y)
             .quadTo(x - r * 0.16f, y - r * 0.16f, x, y - r)
             .close()
-        c.drawPath(p, LPaint(LFill.Solid(color)))
+        c.drawPath(p, VPaint(VFill.Solid(color)))
     }
 
-    private fun drawTail(c: LumaCanvas, pose: LumaPose, style: LumaStyle, alpha: Float) {
+    private fun drawTail(c: VectorCanvas, pose: LumaPose, style: LumaStyle, alpha: Float) {
         val pal = style.palette
         val sway = pose[Channel.TAIL_SWAY]
         val len = pose[Channel.TAIL_LEN]
@@ -229,14 +229,14 @@ object LumaPainter {
             right += (x - nx * r) to (y - ny * r)
         }
         val pts = left + right.asReversed()
-        val path = LPath().smoothThrough(FloatArray(pts.size) { pts[it].first }, FloatArray(pts.size) { pts[it].second })
+        val path = VPath().smoothThrough(FloatArray(pts.size) { pts[it].first }, FloatArray(pts.size) { pts[it].second })
         val fill = linear(0f, 0.36f, p3x, p3y, 0f to pal.bodyBottom, 0.55f to a(pal.rimCool, 0.85f), 1f to a(pal.rimWarm, 0.0f))
         if (style.blur) c.drawPath(path, glow(style, pal.rimCool, 0.05f, alpha * 0.45f))
-        c.drawPath(path, LPaint(fill, alpha = alpha))
+        c.drawPath(path, VPaint(fill, alpha = alpha))
     }
 
     /** A soft petal-shaped fin around a centre line that curls outward (+x = outward). */
-    private fun finPath(len: Float, curl: Float): LPath {
+    private fun finPath(len: Float, curl: Float): VPath {
         val n = 14
         val xs = FloatArray(2 * n + 3)
         val ys = FloatArray(2 * n + 3)
@@ -262,10 +262,10 @@ object LumaPainter {
         }
         xs[n + 1] = p3x + tx * endW * 1.4f
         ys[n + 1] = p3y + ty * endW * 1.4f
-        return LPath().smoothThrough(xs, ys)
+        return VPath().smoothThrough(xs, ys)
     }
 
-    private fun drawFins(c: LumaCanvas, pose: LumaPose, style: LumaStyle, alpha: Float) {
+    private fun drawFins(c: VectorCanvas, pose: LumaPose, style: LumaStyle, alpha: Float) {
         val pal = style.palette
         for (side in intArrayOf(-1, 1)) {
             val rotCh = if (side < 0) Channel.FIN_L_ROT else Channel.FIN_R_ROT
@@ -285,16 +285,16 @@ object LumaPainter {
                     drawPath(path, glow(style, tip, 0.05f, alpha * g * 0.55f))
                     drawCircle(tipX, -len * 1.02f, 0.05f, glow(style, tip, 0.04f, alpha * g * 0.8f))
                 }
-                drawPath(path, LPaint(linear(0f, 0.02f, tipX, -len, 0f to pal.bodyMid, 0.4f to LColor.lerp(pal.bodyMid, tip, 0.3f), 1f to tip), alpha = alpha))
-                drawPath(path, LPaint(linear(0f, 0f, tipX, -len, 0f to a(0xFFFFFFFF.toInt(), 0.9f), 1f to a(tip, 0.9f)), LStyle.Stroke, 0.008f, alpha = alpha * 0.7f))
+                drawPath(path, VPaint(linear(0f, 0.02f, tipX, -len, 0f to pal.bodyMid, 0.4f to VColor.lerp(pal.bodyMid, tip, 0.3f), 1f to tip), alpha = alpha))
+                drawPath(path, VPaint(linear(0f, 0f, tipX, -len, 0f to a(0xFFFFFFFF.toInt(), 0.9f), 1f to a(tip, 0.9f)), VStyle.Stroke, 0.008f, alpha = alpha * 0.7f))
                 // Inner vein highlight along the curl.
-                val vein = LPath().moveTo(0f, -0.02f).quadTo(side * -0.012f, -len * 0.55f, side * (0.035f + curl * 0.035f), -len * 0.9f)
-                drawPath(vein, LPaint(LFill.Solid(0xFFFFFFFF.toInt()), LStyle.Stroke, 0.011f, alpha = alpha * 0.6f))
+                val vein = VPath().moveTo(0f, -0.02f).quadTo(side * -0.012f, -len * 0.55f, side * (0.035f + curl * 0.035f), -len * 0.9f)
+                drawPath(vein, VPaint(VFill.Solid(0xFFFFFFFF.toInt()), VStyle.Stroke, 0.011f, alpha = alpha * 0.6f))
             }
         }
     }
 
-    private fun drawBody(c: LumaCanvas, pose: LumaPose, style: LumaStyle, core: Int, alpha: Float) {
+    private fun drawBody(c: VectorCanvas, pose: LumaPose, style: LumaStyle, core: Int, alpha: Float) {
         val pal = style.palette
         val body = bodyPath()
         // Neon rim light bleeding outside the silhouette.
@@ -302,33 +302,33 @@ object LumaPainter {
             c.drawPath(body, glow(style, linear(-0.5f, -0.3f, 0.5f, 0.3f, 0f to pal.rimCool, 1f to pal.rimWarm), 0.045f, alpha * 0.5f, stroke = 0.06f))
         }
         // Base pearl gradient.
-        c.drawPath(body, LPaint(linear(0f, -0.56f, 0f, 0.48f, 0f to pal.bodyTop, 0.5f to pal.bodyMid, 1f to pal.bodyBottom), alpha = alpha))
+        c.drawPath(body, VPaint(linear(0f, -0.56f, 0f, 0.48f, 0f to pal.bodyTop, 0.5f to pal.bodyMid, 1f to pal.bodyBottom), alpha = alpha))
         // Form shading away from the key light (top-left).
-        c.drawPath(body, LPaint(radial(0.34f, 0.3f, 0.75f, 0f to a(pal.bodyShade, 0.42f), 0.6f to a(pal.bodyShade, 0.12f), 1f to a(pal.bodyShade, 0f)), alpha = alpha, blend = LBlend.Multiply))
+        c.drawPath(body, VPaint(radial(0.34f, 0.3f, 0.75f, 0f to a(pal.bodyShade, 0.42f), 0.6f to a(pal.bodyShade, 0.12f), 1f to a(pal.bodyShade, 0f)), alpha = alpha, blend = VBlend.Multiply))
         // Sub-surface light from the heart core.
         val ci = pose[Channel.CORE_INTENSITY]
-        c.drawPath(body, LPaint(radial(0f, 0.22f, 0.62f, 0f to a(core, 0.55f * ci), 0.5f to a(core, 0.18f * ci), 1f to a(core, 0f)), alpha = alpha, blend = LBlend.Screen))
+        c.drawPath(body, VPaint(radial(0f, 0.22f, 0.62f, 0f to a(core, 0.55f * ci), 0.5f to a(core, 0.18f * ci), 1f to a(core, 0f)), alpha = alpha, blend = VBlend.Screen))
         if (style.darkBackground) {
-            c.drawPath(body, LPaint(radial(0f, -0.1f, 0.7f, 0f to 0x00FFFFFF, 0.8f to 0x00FFFFFF, 1f to 0x55FFFFFF), alpha = alpha, blend = LBlend.Screen))
+            c.drawPath(body, VPaint(radial(0f, -0.1f, 0.7f, 0f to 0x00FFFFFF, 0.8f to 0x00FFFFFF, 1f to 0x55FFFFFF), alpha = alpha, blend = VBlend.Screen))
         }
         // Rim colour inside the edge: cool on the left, warm on the right.
-        c.drawPath(body, LPaint(radial(-0.55f, -0.05f, 0.42f, 0f to a(pal.rimCool, 0.55f), 1f to a(pal.rimCool, 0f)), alpha = alpha, blend = LBlend.Screen))
-        c.drawPath(body, LPaint(radial(0.58f, 0.05f, 0.42f, 0f to a(pal.rimWarm, 0.55f), 1f to a(pal.rimWarm, 0f)), alpha = alpha, blend = LBlend.Screen))
+        c.drawPath(body, VPaint(radial(-0.55f, -0.05f, 0.42f, 0f to a(pal.rimCool, 0.55f), 1f to a(pal.rimCool, 0f)), alpha = alpha, blend = VBlend.Screen))
+        c.drawPath(body, VPaint(radial(0.58f, 0.05f, 0.42f, 0f to a(pal.rimWarm, 0.55f), 1f to a(pal.rimWarm, 0f)), alpha = alpha, blend = VBlend.Screen))
         // Crisp luminous edge; on light backgrounds a soft violet contour keeps the silhouette readable.
         if (!style.darkBackground) {
-            c.drawPath(body, LPaint(linear(-0.48f, -0.56f, 0.48f, 0.45f, 0f to a(pal.rimCool, 0.75f), 0.5f to a(pal.bodyShade, 0.55f), 1f to a(pal.rimWarm, 0.85f)), LStyle.Stroke, 0.016f, alpha = alpha))
+            c.drawPath(body, VPaint(linear(-0.48f, -0.56f, 0.48f, 0.45f, 0f to a(pal.rimCool, 0.75f), 0.5f to a(pal.bodyShade, 0.55f), 1f to a(pal.rimWarm, 0.85f)), VStyle.Stroke, 0.016f, alpha = alpha))
         }
-        c.drawPath(body, LPaint(linear(-0.48f, -0.56f, 0.48f, 0.45f, 0f to a(0xFFFFFFFF.toInt(), 0.95f), 0.5f to a(pal.rimCool, 0.55f), 1f to a(pal.rimWarm, 0.8f)), LStyle.Stroke, 0.012f, alpha = alpha * if (style.darkBackground) 1f else 0.6f))
+        c.drawPath(body, VPaint(linear(-0.48f, -0.56f, 0.48f, 0.45f, 0f to a(0xFFFFFFFF.toInt(), 0.95f), 0.5f to a(pal.rimCool, 0.55f), 1f to a(pal.rimWarm, 0.8f)), VStyle.Stroke, 0.012f, alpha = alpha * if (style.darkBackground) 1f else 0.6f))
         // Specular highlights.
         c.withSave {
             translate(-0.2f, -0.37f)
             rotate(-32f)
-            drawPath(LPath().addOval(0f, 0f, 0.15f, 0.07f), LPaint(radial(0f, 0f, 0.15f, 0f to 0xE6FFFFFF.toInt(), 0.7f to 0x40FFFFFF, 1f to 0x00FFFFFF), alpha = alpha))
+            drawPath(VPath().addOval(0f, 0f, 0.15f, 0.07f), VPaint(radial(0f, 0f, 0.15f, 0f to 0xE6FFFFFF.toInt(), 0.7f to 0x40FFFFFF, 1f to 0x00FFFFFF), alpha = alpha))
         }
-        c.drawCircle(-0.3f, -0.27f, 0.018f, LPaint(LFill.Solid(0xFFFFFFFF.toInt()), alpha = alpha * 0.85f))
+        c.drawCircle(-0.3f, -0.27f, 0.018f, VPaint(VFill.Solid(0xFFFFFFFF.toInt()), alpha = alpha * 0.85f))
     }
 
-    private fun drawFace(c: LumaCanvas, pose: LumaPose, style: LumaStyle, core: Int, alpha: Float) {
+    private fun drawFace(c: VectorCanvas, pose: LumaPose, style: LumaStyle, core: Int, alpha: Float) {
         val pal = style.palette
         c.withSave {
             translate(pose[Channel.HEAD_X], pose[Channel.HEAD_Y])
@@ -340,7 +340,7 @@ object LumaPainter {
             val blush = pose[Channel.BLUSH]
             if (blush > 0.01f) {
                 for (side in intArrayOf(-1, 1)) {
-                    drawPath(LPath().addOval(side * 0.285f, -0.02f, 0.1f, 0.055f), LPaint(radial(side * 0.285f, -0.02f, 0.1f, 0f to a(pal.blush, 0.6f * blush), 1f to a(pal.blush, 0f)), alpha = alpha))
+                    drawPath(VPath().addOval(side * 0.285f, -0.02f, 0.1f, 0.055f), VPaint(radial(side * 0.285f, -0.02f, 0.1f, 0f to a(pal.blush, 0.6f * blush), 1f to a(pal.blush, 0f)), alpha = alpha))
                 }
             }
             drawEye(this, pose, style, core, -1, alpha)
@@ -350,7 +350,7 @@ object LumaPainter {
         }
     }
 
-    private fun drawEye(c: LumaCanvas, pose: LumaPose, style: LumaStyle, core: Int, side: Int, alpha: Float) {
+    private fun drawEye(c: VectorCanvas, pose: LumaPose, style: LumaStyle, core: Int, side: Int, alpha: Float) {
         val pal = style.palette
         val scale = pose[Channel.EYE_SCALE]
         val rx = 0.092f * scale
@@ -368,12 +368,12 @@ object LumaPainter {
         if (thickness < 0.016f || open < 0.06f) {
             // Closed eye: a soft curved lash line ("^" when smiling, "‿" otherwise).
             val bulge = ry * (0.55f * smile - 0.28f * (1f - smile))
-            val p = LPath().moveTo(cx - rx, cy).cubicTo(cx - rx * 0.5f, cy - bulge * 1.33f, cx + rx * 0.5f, cy - bulge * 1.33f, cx + rx, cy)
-            c.drawPath(p, LPaint(LFill.Solid(pal.line), LStyle.Stroke, 0.024f, alpha = alpha))
+            val p = VPath().moveTo(cx - rx, cy).cubicTo(cx - rx * 0.5f, cy - bulge * 1.33f, cx + rx * 0.5f, cy - bulge * 1.33f, cx + rx, cy)
+            c.drawPath(p, VPaint(VFill.Solid(pal.line), VStyle.Stroke, 0.024f, alpha = alpha))
             return
         }
         val k = 1.33f
-        val eye = LPath()
+        val eye = VPath()
             .moveTo(cx - rx, cy)
             .cubicTo(cx - rx, cy - top * k, cx + rx, cy - top * k, cx + rx, cy)
             .cubicTo(cx + rx, cy + bottom * k, cx - rx, cy + bottom * k, cx - rx, cy)
@@ -382,25 +382,25 @@ object LumaPainter {
         val py = cy + pose[Channel.PUPIL_Y].coerceIn(-1f, 1f) * ry * 0.38f + (1f - open.coerceAtMost(1f)) * ry * 0.25f
         // Base, iris glow (tinted by the heart core), pupil — all fills of the same path, so they
         // stay inside the eye without clipping.
-        c.drawPath(eye, LPaint(linear(0f, cy - ry, 0f, cy + ry, 0f to pal.eyeTop, 1f to pal.eyeBottom), alpha = alpha))
-        val iris = LColor.lerp(core, 0xFFFFFFFF.toInt(), 0.15f)
-        c.drawPath(eye, LPaint(radial(px, py + ry * 0.42f, ry * 0.95f, 0f to a(iris, 0.95f), 0.45f to a(iris, 0.45f), 1f to a(iris, 0f)), alpha = alpha, blend = LBlend.Screen))
+        c.drawPath(eye, VPaint(linear(0f, cy - ry, 0f, cy + ry, 0f to pal.eyeTop, 1f to pal.eyeBottom), alpha = alpha))
+        val iris = VColor.lerp(core, 0xFFFFFFFF.toInt(), 0.15f)
+        c.drawPath(eye, VPaint(radial(px, py + ry * 0.42f, ry * 0.95f, 0f to a(iris, 0.95f), 0.45f to a(iris, 0.45f), 1f to a(iris, 0f)), alpha = alpha, blend = VBlend.Screen))
         val pr = ry * 0.5f * pose[Channel.PUPIL_SIZE]
-        c.drawPath(eye, LPaint(radial(px, py, pr, 0f to 0xF2060310.toInt(), 0.7f to 0x99060310.toInt(), 1f to 0x00060310), alpha = alpha))
+        c.drawPath(eye, VPaint(radial(px, py, pr, 0f to 0xF2060310.toInt(), 0.7f to 0x99060310.toInt(), 1f to 0x00060310), alpha = alpha))
         // Highlights fade out as the eye closes or smiles.
         val hl = (alpha * ((open - 0.3f) / 0.5f).coerceIn(0f, 1f) * (1f - smile) * pose[Channel.EYE_SPARKLE].coerceIn(0f, 1.6f)).coerceIn(0f, 1f)
         if (hl > 0.01f) {
             val hx = cx - rx * 0.3f + (px - cx) * 0.25f
             val hy = cy - top.coerceAtLeast(ry * 0.3f) * 0.42f
-            c.drawPath(LPath().addOval(hx, hy, 0.031f * scale, 0.04f * scale), LPaint(LFill.Solid(0xFFFFFFFF.toInt()), alpha = hl))
-            c.drawCircle(cx + rx * 0.32f + (px - cx) * 0.2f, cy + bottom * 0.3f, 0.014f * scale, LPaint(LFill.Solid(0xFFFFFFFF.toInt()), alpha = hl * 0.85f))
+            c.drawPath(VPath().addOval(hx, hy, 0.031f * scale, 0.04f * scale), VPaint(VFill.Solid(0xFFFFFFFF.toInt()), alpha = hl))
+            c.drawCircle(cx + rx * 0.32f + (px - cx) * 0.2f, cy + bottom * 0.3f, 0.014f * scale, VPaint(VFill.Solid(0xFFFFFFFF.toInt()), alpha = hl * 0.85f))
         }
         // Upper lid definition.
-        val lid = LPath().moveTo(cx - rx * 1.02f, cy + 0.004f).cubicTo(cx - rx, cy - top * k, cx + rx, cy - top * k, cx + rx * 1.02f, cy + 0.004f)
-        c.drawPath(lid, LPaint(LFill.Solid(pal.line), LStyle.Stroke, 0.011f, alpha = alpha * 0.8f))
+        val lid = VPath().moveTo(cx - rx * 1.02f, cy + 0.004f).cubicTo(cx - rx, cy - top * k, cx + rx, cy - top * k, cx + rx * 1.02f, cy + 0.004f)
+        c.drawPath(lid, VPaint(VFill.Solid(pal.line), VStyle.Stroke, 0.011f, alpha = alpha * 0.8f))
     }
 
-    private fun drawBrows(c: LumaCanvas, pose: LumaPose, style: LumaStyle, alpha: Float) {
+    private fun drawBrows(c: VectorCanvas, pose: LumaPose, style: LumaStyle, alpha: Float) {
         val ba = pose[Channel.BROW_ALPHA] * alpha
         if (ba <= 0.01f) return
         for (side in intArrayOf(-1, 1)) {
@@ -413,13 +413,13 @@ object LumaPainter {
             val innerX = cx - side * half * cos(r); val innerY = y - half * sin(r)
             val outerX = cx + side * half * cos(r); val outerY = y + half * sin(r)
             c.drawPath(
-                LPath().moveTo(outerX, outerY).quadTo(cx, y - 0.012f, innerX, innerY),
-                LPaint(LFill.Solid(style.palette.brow), LStyle.Stroke, 0.022f, alpha = ba),
+                VPath().moveTo(outerX, outerY).quadTo(cx, y - 0.012f, innerX, innerY),
+                VPaint(VFill.Solid(style.palette.brow), VStyle.Stroke, 0.022f, alpha = ba),
             )
         }
     }
 
-    private fun drawMouth(c: LumaCanvas, pose: LumaPose, style: LumaStyle, alpha: Float) {
+    private fun drawMouth(c: VectorCanvas, pose: LumaPose, style: LumaStyle, alpha: Float) {
         val pal = style.palette
         val open = pose[Channel.MOUTH_OPEN].coerceIn(0f, 1.2f)
         val round = pose[Channel.MOUTH_ROUND].coerceIn(0f, 1f)
@@ -429,8 +429,8 @@ object LumaPainter {
         val cy = 0.035f
         val cornerY = cy - curve * 0.022f
         if (open < 0.06f) {
-            val p = LPath().moveTo(cx - w / 2, cornerY).quadTo(cx, cy + curve * 0.05f, cx + w / 2, cornerY)
-            c.drawPath(p, LPaint(LFill.Solid(pal.mouth), LStyle.Stroke, 0.019f, alpha = alpha))
+            val p = VPath().moveTo(cx - w / 2, cornerY).quadTo(cx, cy + curve * 0.05f, cx + w / 2, cornerY)
+            c.drawPath(p, VPaint(VFill.Solid(pal.mouth), VStyle.Stroke, 0.019f, alpha = alpha))
             return
         }
         // Mid-points of the upper and lower lips relative to the corners; rounder shapes use control
@@ -440,36 +440,36 @@ object LumaPainter {
         val topY = cornerY + topRel
         val bottomY = cornerY + botRel
         val kx = w / 2f * (0.3f + 0.7f * round)
-        val mouth = LPath()
+        val mouth = VPath()
             .moveTo(cx - w / 2, cornerY)
             .cubicTo(cx - kx, cornerY + topRel * 1.333f, cx + kx, cornerY + topRel * 1.333f, cx + w / 2, cornerY)
             .cubicTo(cx + kx, cornerY + botRel * 1.333f, cx - kx, cornerY + botRel * 1.333f, cx - w / 2, cornerY)
             .close()
-        c.drawPath(mouth, LPaint(linear(0f, topY, 0f, bottomY, 0f to 0xFF2C0F2A.toInt(), 1f to pal.mouth), alpha = alpha))
-        c.drawPath(mouth, LPaint(radial(cx, bottomY + 0.01f, w * 0.42f + open * 0.02f, 0f to pal.tongue, 0.6f to a(pal.tongue, 0.7f), 1f to a(pal.tongue, 0f)), alpha = alpha))
-        c.drawPath(mouth, LPaint(LFill.Solid(pal.mouth), LStyle.Stroke, 0.01f, alpha = alpha * 0.9f))
+        c.drawPath(mouth, VPaint(linear(0f, topY, 0f, bottomY, 0f to 0xFF2C0F2A.toInt(), 1f to pal.mouth), alpha = alpha))
+        c.drawPath(mouth, VPaint(radial(cx, bottomY + 0.01f, w * 0.42f + open * 0.02f, 0f to pal.tongue, 0.6f to a(pal.tongue, 0.7f), 1f to a(pal.tongue, 0f)), alpha = alpha))
+        c.drawPath(mouth, VPaint(VFill.Solid(pal.mouth), VStyle.Stroke, 0.01f, alpha = alpha * 0.9f))
     }
 
-    private fun drawCore(c: LumaCanvas, pose: LumaPose, style: LumaStyle, core: Int, alpha: Float) {
+    private fun drawCore(c: VectorCanvas, pose: LumaPose, style: LumaStyle, core: Int, alpha: Float) {
         val ci = pose[Channel.CORE_INTENSITY]
         val s = 0.062f * pose[Channel.CORE_SCALE]
         val cx = 0f; val cy = 0.235f
-        c.drawPath(LPath().addOval(cx, cy, 0.24f, 0.24f), glow(style, radial(cx, cy, 0.24f, 0f to a(core, 0.7f * ci), 0.4f to a(core, 0.25f * ci), 1f to a(core, 0f)), 0f, alpha))
-        val gem = LPath()
+        c.drawPath(VPath().addOval(cx, cy, 0.24f, 0.24f), glow(style, radial(cx, cy, 0.24f, 0f to a(core, 0.7f * ci), 0.4f to a(core, 0.25f * ci), 1f to a(core, 0f)), 0f, alpha))
+        val gem = VPath()
             .moveTo(cx, cy - s * 1.25f)
             .cubicTo(cx + s * 0.35f, cy - s * 0.75f, cx + s * 0.85f, cy - s * 0.3f, cx + s, cy)
             .cubicTo(cx + s * 0.85f, cy + s * 0.3f, cx + s * 0.35f, cy + s * 0.75f, cx, cy + s * 1.25f)
             .cubicTo(cx - s * 0.35f, cy + s * 0.75f, cx - s * 0.85f, cy + s * 0.3f, cx - s, cy)
             .cubicTo(cx - s * 0.85f, cy - s * 0.3f, cx - s * 0.35f, cy - s * 0.75f, cx, cy - s * 1.25f)
             .close()
-        val deep = LColor.lerp(core, 0xFF1A1040.toInt(), 0.35f)
-        c.drawPath(gem, LPaint(radial(cx - s * 0.25f, cy - s * 0.4f, s * 1.6f, 0f to 0xFFFFFFFF.toInt(), 0.35f to LColor.lerp(core, 0xFFFFFFFF.toInt(), 0.35f), 1f to deep), alpha = alpha))
-        c.drawPath(gem, LPaint(LFill.Solid(0xFFFFFFFF.toInt()), LStyle.Stroke, 0.008f, alpha = alpha * 0.7f))
-        c.drawPath(LPath().moveTo(cx - s * 0.45f, cy - s * 0.15f).lineTo(cx - s * 0.12f, cy - s * 0.75f), LPaint(LFill.Solid(0xFFFFFFFF.toInt()), LStyle.Stroke, 0.012f, alpha = alpha * 0.9f))
+        val deep = VColor.lerp(core, 0xFF1A1040.toInt(), 0.35f)
+        c.drawPath(gem, VPaint(radial(cx - s * 0.25f, cy - s * 0.4f, s * 1.6f, 0f to 0xFFFFFFFF.toInt(), 0.35f to VColor.lerp(core, 0xFFFFFFFF.toInt(), 0.35f), 1f to deep), alpha = alpha))
+        c.drawPath(gem, VPaint(VFill.Solid(0xFFFFFFFF.toInt()), VStyle.Stroke, 0.008f, alpha = alpha * 0.7f))
+        c.drawPath(VPath().moveTo(cx - s * 0.45f, cy - s * 0.15f).lineTo(cx - s * 0.12f, cy - s * 0.75f), VPaint(VFill.Solid(0xFFFFFFFF.toInt()), VStyle.Stroke, 0.012f, alpha = alpha * 0.9f))
     }
 
-    private fun handPath(point: Float): LPath {
-        val p = LPath().addOval(0f, 0f, 0.084f, 0.074f)
+    private fun handPath(point: Float): VPath {
+        val p = VPath().addOval(0f, 0f, 0.084f, 0.074f)
         p.addOval(-0.032f, -0.06f, 0.034f, 0.03f) // thumb
         if (point > 0.02f) {
             val len = 0.11f * point
@@ -478,7 +478,7 @@ object LumaPainter {
         return p
     }
 
-    private fun drawHands(c: LumaCanvas, pose: LumaPose, style: LumaStyle, alpha: Float) {
+    private fun drawHands(c: VectorCanvas, pose: LumaPose, style: LumaStyle, alpha: Float) {
         val pal = style.palette
         for (side in intArrayOf(-1, 1)) {
             val x = pose[if (side < 0) Channel.HAND_L_X else Channel.HAND_R_X]
@@ -495,48 +495,48 @@ object LumaPainter {
                 val path = handPath(point)
                 val rim = if (side < 0) pal.rimCool else pal.rimWarm
                 if (style.blur) drawPath(path, glow(style, rim, 0.04f, alpha * 0.5f))
-                drawPath(path, LPaint(radial(-0.035f, -0.045f, 0.15f, 0f to pal.bodyTop, 0.55f to pal.bodyMid, 1f to pal.bodyBottom), alpha = alpha))
+                drawPath(path, VPaint(radial(-0.035f, -0.045f, 0.15f, 0f to pal.bodyTop, 0.55f to pal.bodyMid, 1f to pal.bodyBottom), alpha = alpha))
                 // Soft lower shading and a coloured rim for volume.
-                drawPath(path, LPaint(radial(0.05f, 0.06f, 0.1f, 0f to a(pal.bodyShade, 0.35f), 1f to a(pal.bodyShade, 0f)), alpha = alpha, blend = LBlend.Multiply))
-                drawPath(path, LPaint(linear(-0.08f, -0.07f, 0.08f, 0.07f, 0f to a(0xFFFFFFFF.toInt(), 0.9f), 1f to a(rim, 0.85f)), LStyle.Stroke, if (style.darkBackground) 0.008f else 0.011f, alpha = alpha * if (style.darkBackground) 0.7f else 0.9f))
-                drawCircle(-0.03f, -0.028f, 0.012f, LPaint(LFill.Solid(0xFFFFFFFF.toInt()), alpha = alpha * 0.8f))
+                drawPath(path, VPaint(radial(0.05f, 0.06f, 0.1f, 0f to a(pal.bodyShade, 0.35f), 1f to a(pal.bodyShade, 0f)), alpha = alpha, blend = VBlend.Multiply))
+                drawPath(path, VPaint(linear(-0.08f, -0.07f, 0.08f, 0.07f, 0f to a(0xFFFFFFFF.toInt(), 0.9f), 1f to a(rim, 0.85f)), VStyle.Stroke, if (style.darkBackground) 0.008f else 0.011f, alpha = alpha * if (style.darkBackground) 0.7f else 0.9f))
+                drawCircle(-0.03f, -0.028f, 0.012f, VPaint(VFill.Solid(0xFFFFFFFF.toInt()), alpha = alpha * 0.8f))
             }
         }
     }
 
     /** Props held in front of the body (notification card, work panel). */
-    private fun drawHeldEffects(c: LumaCanvas, pose: LumaPose, style: LumaStyle, core: Int, alpha: Float) {
+    private fun drawHeldEffects(c: VectorCanvas, pose: LumaPose, style: LumaStyle, core: Int, alpha: Float) {
         val pal = style.palette
         val card = pose[Channel.FX_CARD]
         if (card > 0.01f) c.withSave {
             translate(0f, 0.36f)
             rotate(-5f)
             scale(0.6f + 0.4f * card, 0.6f + 0.4f * card)
-            val r = LPath().addRoundRect(-0.24f, -0.15f, 0.24f, 0.15f, 0.05f)
+            val r = VPath().addRoundRect(-0.24f, -0.15f, 0.24f, 0.15f, 0.05f)
             if (style.blur) drawPath(r, glow(style, core, 0.06f, alpha * card * 0.5f))
-            drawPath(r, LPaint(linear(0f, -0.15f, 0f, 0.15f, 0f to 0xF2FFFFFF.toInt(), 1f to 0xE6EDE7FF.toInt()), alpha = alpha * card))
-            drawPath(r, LPaint(LFill.Solid(core), LStyle.Stroke, 0.012f, alpha = alpha * card))
-            drawCircle(-0.16f, -0.06f, 0.035f, LPaint(LFill.Solid(core), alpha = alpha * card))
-            drawPath(LPath().moveTo(-0.1f, -0.075f).lineTo(0.16f, -0.075f), LPaint(LFill.Solid(0xFF3A3060.toInt()), LStyle.Stroke, 0.02f, alpha = alpha * card * 0.8f))
-            drawPath(LPath().moveTo(-0.1f, -0.03f).lineTo(0.08f, -0.03f), LPaint(LFill.Solid(0xFF8C82B0.toInt()), LStyle.Stroke, 0.016f, alpha = alpha * card * 0.8f))
-            drawPath(LPath().moveTo(-0.18f, 0.05f).lineTo(0.16f, 0.05f), LPaint(LFill.Solid(0xFF8C82B0.toInt()), LStyle.Stroke, 0.016f, alpha = alpha * card * 0.6f))
+            drawPath(r, VPaint(linear(0f, -0.15f, 0f, 0.15f, 0f to 0xF2FFFFFF.toInt(), 1f to 0xE6EDE7FF.toInt()), alpha = alpha * card))
+            drawPath(r, VPaint(VFill.Solid(core), VStyle.Stroke, 0.012f, alpha = alpha * card))
+            drawCircle(-0.16f, -0.06f, 0.035f, VPaint(VFill.Solid(core), alpha = alpha * card))
+            drawPath(VPath().moveTo(-0.1f, -0.075f).lineTo(0.16f, -0.075f), VPaint(VFill.Solid(0xFF3A3060.toInt()), VStyle.Stroke, 0.02f, alpha = alpha * card * 0.8f))
+            drawPath(VPath().moveTo(-0.1f, -0.03f).lineTo(0.08f, -0.03f), VPaint(VFill.Solid(0xFF8C82B0.toInt()), VStyle.Stroke, 0.016f, alpha = alpha * card * 0.8f))
+            drawPath(VPath().moveTo(-0.18f, 0.05f).lineTo(0.16f, 0.05f), VPaint(VFill.Solid(0xFF8C82B0.toInt()), VStyle.Stroke, 0.016f, alpha = alpha * card * 0.6f))
         }
         val panel = pose[Channel.FX_PANEL]
         if (panel > 0.01f) c.withSave {
             translate(0f, 0.38f)
             scale(1f, 0.9f)
-            val r = LPath().addRoundRect(-0.3f, -0.11f, 0.3f, 0.11f, 0.04f)
-            drawPath(r, LPaint(linear(0f, -0.11f, 0f, 0.11f, 0f to a(core, 0.35f), 1f to a(core, 0.12f)), alpha = alpha * panel, blend = LBlend.Screen))
-            drawPath(r, LPaint(LFill.Solid(core), LStyle.Stroke, 0.01f, alpha = alpha * panel))
+            val r = VPath().addRoundRect(-0.3f, -0.11f, 0.3f, 0.11f, 0.04f)
+            drawPath(r, VPaint(linear(0f, -0.11f, 0f, 0.11f, 0f to a(core, 0.35f), 1f to a(core, 0.12f)), alpha = alpha * panel, blend = VBlend.Screen))
+            drawPath(r, VPaint(VFill.Solid(core), VStyle.Stroke, 0.01f, alpha = alpha * panel))
             for (i in 0 until 3) {
                 val t = ((pose.time * 0.9f + i * 0.33f) % 1f)
                 val w = 0.1f + 0.3f * abs(sin((pose.time + i) * 2.1f))
-                drawPath(LPath().moveTo(-0.24f, -0.06f + i * 0.055f).lineTo(-0.24f + w, -0.06f + i * 0.055f), LPaint(LFill.Solid(0xFFFFFFFF.toInt()), LStyle.Stroke, 0.014f, alpha = alpha * panel * (0.5f + 0.5f * t)))
+                drawPath(VPath().moveTo(-0.24f, -0.06f + i * 0.055f).lineTo(-0.24f + w, -0.06f + i * 0.055f), VPaint(VFill.Solid(0xFFFFFFFF.toInt()), VStyle.Stroke, 0.014f, alpha = alpha * panel * (0.5f + 0.5f * t)))
             }
         }
     }
 
-    private fun drawEffects(c: LumaCanvas, pose: LumaPose, style: LumaStyle, alpha: Float) {
+    private fun drawEffects(c: VectorCanvas, pose: LumaPose, style: LumaStyle, alpha: Float) {
         val pal = style.palette
         val t = pose.time
 
@@ -547,7 +547,7 @@ object LumaPainter {
                 val rad = 0.78f + 0.12f * sin(t * 2.3f + i * 1.7f)
                 val pulse = 0.5f + 0.5f * sin(t * 6f + i * 2.1f)
                 val color = if (i % 2 == 0) pal.halo else 0xFFFFE08A.toInt()
-                val starColor = if (style.darkBackground) 0xFFFFFFFF.toInt() else LColor.lerp(color, 0xFF6A4FD8.toInt(), 0.25f)
+                val starColor = if (style.darkBackground) 0xFFFFFFFF.toInt() else VColor.lerp(color, 0xFF6A4FD8.toInt(), 0.25f)
                 drawStar(c, cos(ang) * rad, sin(ang) * rad * 0.9f - 0.05f, (0.025f + 0.035f * pulse) * sparkle, a(starColor, sparkle * alpha), a(color, sparkle * alpha), style)
             }
         }
@@ -555,41 +555,41 @@ object LumaPainter {
         if (heart > 0.01f) c.withSave {
             translate(0.42f, -0.72f - 0.04f * sin(t * 3f))
             scale(0.9f + 0.15f * sin(t * 6f).coerceAtLeast(0f), 0.9f + 0.15f * sin(t * 6f).coerceAtLeast(0f))
-            val h = LPath().moveTo(0f, 0.07f).cubicTo(-0.1f, 0.0f, -0.09f, -0.09f, 0f, -0.04f).cubicTo(0.09f, -0.09f, 0.1f, 0.0f, 0f, 0.07f).close()
+            val h = VPath().moveTo(0f, 0.07f).cubicTo(-0.1f, 0.0f, -0.09f, -0.09f, 0f, -0.04f).cubicTo(0.09f, -0.09f, 0.1f, 0.0f, 0f, 0.07f).close()
             if (style.blur) drawPath(h, glow(style, pal.blush, 0.04f, heart * alpha * 0.6f))
-            drawPath(h, LPaint(LFill.Solid(0xFFFF5C9A.toInt()), alpha = heart * alpha))
+            drawPath(h, VPaint(VFill.Solid(0xFFFF5C9A.toInt()), alpha = heart * alpha))
         }
         val q = pose[Channel.FX_QUESTION]
         if (q > 0.01f) c.withSave {
             translate(0.52f, -0.74f + 0.02f * sin(t * 2.5f))
             rotate(12f)
-            val p = LPath().moveTo(-0.045f, -0.05f).cubicTo(-0.045f, -0.11f, 0.06f, -0.11f, 0.055f, -0.045f).cubicTo(0.05f, -0.005f, 0.0f, 0.0f, 0.0f, 0.04f)
-            drawPath(p, LPaint(LFill.Solid(pal.question), LStyle.Stroke, 0.03f, alpha = q * alpha))
-            drawCircle(0f, 0.09f, 0.02f, LPaint(LFill.Solid(pal.question), alpha = q * alpha))
+            val p = VPath().moveTo(-0.045f, -0.05f).cubicTo(-0.045f, -0.11f, 0.06f, -0.11f, 0.055f, -0.045f).cubicTo(0.05f, -0.005f, 0.0f, 0.0f, 0.0f, 0.04f)
+            drawPath(p, VPaint(VFill.Solid(pal.question), VStyle.Stroke, 0.03f, alpha = q * alpha))
+            drawCircle(0f, 0.09f, 0.02f, VPaint(VFill.Solid(pal.question), alpha = q * alpha))
         }
         val ex = pose[Channel.FX_EXCLAIM]
         if (ex > 0.01f) c.withSave {
             translate(0.5f, -0.76f)
             scale(0.8f + 0.2f * ex, 0.8f + 0.2f * ex)
             rotate(10f)
-            if (style.blur) drawPath(LPath().addRoundRect(-0.03f, -0.12f, 0.03f, 0.04f, 0.03f), glow(style, pal.alert, 0.04f, ex * alpha * 0.6f))
-            drawPath(LPath().addRoundRect(-0.022f, -0.12f, 0.022f, 0.035f, 0.022f), LPaint(LFill.Solid(pal.alert), alpha = ex * alpha))
-            drawCircle(0f, 0.085f, 0.022f, LPaint(LFill.Solid(pal.alert), alpha = ex * alpha))
+            if (style.blur) drawPath(VPath().addRoundRect(-0.03f, -0.12f, 0.03f, 0.04f, 0.03f), glow(style, pal.alert, 0.04f, ex * alpha * 0.6f))
+            drawPath(VPath().addRoundRect(-0.022f, -0.12f, 0.022f, 0.035f, 0.022f), VPaint(VFill.Solid(pal.alert), alpha = ex * alpha))
+            drawCircle(0f, 0.085f, 0.022f, VPaint(VFill.Solid(pal.alert), alpha = ex * alpha))
         }
         val sweat = pose[Channel.FX_SWEAT]
         if (sweat > 0.01f) c.withSave {
             val slide = (t * 0.35f) % 1f
             translate(0.39f, -0.36f + slide * 0.08f)
-            val d = LPath().moveTo(0f, -0.06f).cubicTo(0.012f, -0.03f, 0.04f, 0.0f, 0.03f, 0.025f).cubicTo(0.02f, 0.05f, -0.02f, 0.05f, -0.03f, 0.025f).cubicTo(-0.04f, 0.0f, -0.012f, -0.03f, 0f, -0.06f).close()
-            drawPath(d, LPaint(linear(0f, -0.06f, 0f, 0.05f, 0f to 0xFFE6F7FF.toInt(), 1f to pal.sweat), alpha = sweat * alpha * (1f - slide * 0.5f)))
-            drawCircle(-0.008f, 0.012f, 0.008f, LPaint(LFill.Solid(0xFFFFFFFF.toInt()), alpha = sweat * alpha))
+            val d = VPath().moveTo(0f, -0.06f).cubicTo(0.012f, -0.03f, 0.04f, 0.0f, 0.03f, 0.025f).cubicTo(0.02f, 0.05f, -0.02f, 0.05f, -0.03f, 0.025f).cubicTo(-0.04f, 0.0f, -0.012f, -0.03f, 0f, -0.06f).close()
+            drawPath(d, VPaint(linear(0f, -0.06f, 0f, 0.05f, 0f to 0xFFE6F7FF.toInt(), 1f to pal.sweat), alpha = sweat * alpha * (1f - slide * 0.5f)))
+            drawCircle(-0.008f, 0.012f, 0.008f, VPaint(VFill.Solid(0xFFFFFFFF.toInt()), alpha = sweat * alpha))
         }
         val tear = pose[Channel.FX_TEAR]
         if (tear > 0.01f) {
             val fall = (t * 0.6f) % 1f
             val x = -0.2f + pose[Channel.HEAD_X]
             val y = -0.05f + fall * 0.18f + pose[Channel.HEAD_Y]
-            c.drawPath(LPath().moveTo(x, y - 0.035f).quadTo(x + 0.03f, y + 0.01f, x, y + 0.025f).quadTo(x - 0.03f, y + 0.01f, x, y - 0.035f).close(), LPaint(LFill.Solid(pal.sweat), alpha = tear * alpha * (1f - fall)))
+            c.drawPath(VPath().moveTo(x, y - 0.035f).quadTo(x + 0.03f, y + 0.01f, x, y + 0.025f).quadTo(x - 0.03f, y + 0.01f, x, y - 0.035f).close(), VPaint(VFill.Solid(pal.sweat), alpha = tear * alpha * (1f - fall)))
         }
         val z = pose[Channel.FX_ZZZ]
         if (z > 0.01f) {
@@ -598,8 +598,8 @@ object LumaPainter {
                 val s = 0.035f + 0.04f * ph
                 val x = 0.36f + ph * 0.3f + 0.03f * sin(t * 2f + i)
                 val y = -0.58f - ph * 0.42f
-                val p = LPath().moveTo(x - s, y - s).lineTo(x + s, y - s).lineTo(x - s, y + s).lineTo(x + s, y + s)
-                c.drawPath(p, LPaint(LFill.Solid(pal.question), LStyle.Stroke, 0.018f, alpha = z * alpha * sin(ph * PI.toFloat())))
+                val p = VPath().moveTo(x - s, y - s).lineTo(x + s, y - s).lineTo(x - s, y + s).lineTo(x + s, y + s)
+                c.drawPath(p, VPaint(VFill.Solid(pal.question), VStyle.Stroke, 0.018f, alpha = z * alpha * sin(ph * PI.toFloat())))
             }
         }
         val think = pose[Channel.FX_THINK]
@@ -608,8 +608,8 @@ object LumaPainter {
                 val pulse = 0.75f + 0.25f * sin(t * 4f - i * 0.9f)
                 val x = 0.36f + i * 0.11f
                 val y = -0.56f - i * 0.11f
-                c.drawCircle(x, y, (0.022f + i * 0.014f) * pulse, LPaint(LFill.Solid(if (style.darkBackground) 0xFFFFFFFF.toInt() else 0xFFF1ECFF.toInt()), alpha = think * alpha * 0.95f))
-                c.drawCircle(x, y, (0.022f + i * 0.014f) * pulse, LPaint(LFill.Solid(pal.question), LStyle.Stroke, 0.008f, alpha = think * alpha))
+                c.drawCircle(x, y, (0.022f + i * 0.014f) * pulse, VPaint(VFill.Solid(if (style.darkBackground) 0xFFFFFFFF.toInt() else 0xFFF1ECFF.toInt()), alpha = think * alpha * 0.95f))
+                c.drawCircle(x, y, (0.022f + i * 0.014f) * pulse, VPaint(VFill.Solid(pal.question), VStyle.Stroke, 0.008f, alpha = think * alpha))
             }
         }
         val waves = pose[Channel.FX_WAVES]
@@ -618,14 +618,14 @@ object LumaPainter {
                 val ph = ((t * 0.8f + i / 3f) % 1f)
                 val r = 0.08f + ph * 0.14f
                 val cx = side * 0.5f; val cy = -0.52f
-                val p = LPath()
+                val p = VPath()
                 val n = 10
                 for (k in 0..n) {
                     val ang = (-40f + 80f * k / n) * PI.toFloat() / 180f
                     val x = cx + side * cos(ang) * r; val y = cy + sin(ang) * r
                     if (k == 0) p.moveTo(x, y) else p.lineTo(x, y)
                 }
-                c.drawPath(p, LPaint(LFill.Solid(pal.halo), LStyle.Stroke, 0.014f, alpha = waves * alpha * (1f - ph)))
+                c.drawPath(p, VPaint(VFill.Solid(pal.halo), VStyle.Stroke, 0.014f, alpha = waves * alpha * (1f - ph)))
             }
         }
     }

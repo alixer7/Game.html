@@ -1,12 +1,12 @@
 package com.aura.tools.lumaexport
 
-import com.aura.luma.rig.canvas.LBlend
-import com.aura.luma.rig.canvas.LCap
-import com.aura.luma.rig.canvas.LFill
-import com.aura.luma.rig.canvas.LPaint
-import com.aura.luma.rig.canvas.LPath
-import com.aura.luma.rig.canvas.LStyle
-import com.aura.luma.rig.canvas.LumaCanvas
+import com.aura.core.graphics.VBlend
+import com.aura.core.graphics.VCap
+import com.aura.core.graphics.VFill
+import com.aura.core.graphics.VPaint
+import com.aura.core.graphics.VPath
+import com.aura.core.graphics.VStyle
+import com.aura.core.graphics.VectorCanvas
 import java.awt.AlphaComposite
 import java.awt.BasicStroke
 import java.awt.Color
@@ -31,7 +31,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * Java2D implementation of [LumaCanvas] used to export artwork. Blurred or blended primitives are
+ * Java2D implementation of [VectorCanvas] used to export artwork. Blurred or blended primitives are
  * rendered into a scratch layer, blurred (3-pass box blur ≈ Gaussian) and composited with the
  * requested blend mode onto a premultiplied ARGB target.
  */
@@ -40,7 +40,7 @@ class Java2DCanvas(
     unitScale: Float,
     originX: Float,
     originY: Float,
-) : LumaCanvas {
+) : VectorCanvas {
     init {
         require(image.type == BufferedImage.TYPE_INT_ARGB_PRE) { "Target must be TYPE_INT_ARGB_PRE" }
     }
@@ -67,14 +67,14 @@ class Java2DCanvas(
     override fun rotate(degrees: Float) = tx.rotate(Math.toRadians(degrees.toDouble()))
     override fun scale(sx: Float, sy: Float) = tx.scale(sx.toDouble(), sy.toDouble())
 
-    private fun toShape(p: LPath): Path2D.Float {
+    private fun toShape(p: VPath): Path2D.Float {
         val s = Path2D.Float()
         for (c in p.commands) when (c) {
-            is LPath.MoveTo -> s.moveTo(c.x, c.y)
-            is LPath.LineTo -> s.lineTo(c.x, c.y)
-            is LPath.QuadTo -> s.quadTo(c.x1, c.y1, c.x, c.y)
-            is LPath.CubicTo -> s.curveTo(c.x1, c.y1, c.x2, c.y2, c.x, c.y)
-            LPath.Close -> s.closePath()
+            is VPath.MoveTo -> s.moveTo(c.x, c.y)
+            is VPath.LineTo -> s.lineTo(c.x, c.y)
+            is VPath.QuadTo -> s.quadTo(c.x1, c.y1, c.x, c.y)
+            is VPath.CubicTo -> s.curveTo(c.x1, c.y1, c.x2, c.y2, c.x, c.y)
+            VPath.Close -> s.closePath()
         }
         return s
     }
@@ -95,29 +95,29 @@ class Java2DCanvas(
         return f
     }
 
-    private fun paintOf(fill: LFill, alpha: Float): Paint = when (fill) {
-        is LFill.Solid -> color(fill.argb, alpha)
-        is LFill.Linear -> {
+    private fun paintOf(fill: VFill, alpha: Float): Paint = when (fill) {
+        is VFill.Solid -> color(fill.argb, alpha)
+        is VFill.Linear -> {
             if (abs(fill.x1 - fill.x0) + abs(fill.y1 - fill.y0) < 1e-6f || fill.colors.size < 2) color(fill.colors.last(), alpha)
             else LinearGradientPaint(
                 Point2D.Float(fill.x0, fill.y0), Point2D.Float(fill.x1, fill.y1), fractions(fill.stops),
                 fill.colors.map { color(it, alpha) }.toTypedArray(), MultipleGradientPaint.CycleMethod.NO_CYCLE,
             )
         }
-        is LFill.Radial -> if (fill.colors.size < 2) color(fill.colors.last(), alpha) else RadialGradientPaint(
+        is VFill.Radial -> if (fill.colors.size < 2) color(fill.colors.last(), alpha) else RadialGradientPaint(
             Point2D.Float(fill.cx, fill.cy), fill.radius, fractions(fill.stops),
             fill.colors.map { color(it, alpha) }.toTypedArray(), MultipleGradientPaint.CycleMethod.NO_CYCLE,
         )
     }
 
-    override fun drawPath(path: LPath, paint: LPaint) {
+    override fun drawPath(path: VPath, paint: VPaint) {
         if (paint.alpha <= 0.001f) return
         val shape: Shape = toShape(path)
-        val strokeShape = if (paint.style == LStyle.Stroke) {
-            val cap = when (paint.cap) { LCap.Butt -> BasicStroke.CAP_BUTT; LCap.Round -> BasicStroke.CAP_ROUND; LCap.Square -> BasicStroke.CAP_SQUARE }
+        val strokeShape = if (paint.style == VStyle.Stroke) {
+            val cap = when (paint.cap) { VCap.Butt -> BasicStroke.CAP_BUTT; VCap.Round -> BasicStroke.CAP_ROUND; VCap.Square -> BasicStroke.CAP_SQUARE }
             BasicStroke(paint.strokeWidth, cap, BasicStroke.JOIN_ROUND).createStrokedShape(shape)
         } else shape
-        val direct = paint.blur <= 0f && paint.blend == LBlend.Normal
+        val direct = paint.blur <= 0f && paint.blend == VBlend.Normal
         if (direct) {
             g.transform = tx
             g.composite = AlphaComposite.SrcOver
@@ -182,7 +182,7 @@ class Java2DCanvas(
     }
 
     /** Blends the premultiplied scratch region onto the target. */
-    private fun composite(x0: Int, y0: Int, x1: Int, y1: Int, blend: LBlend) {
+    private fun composite(x0: Int, y0: Int, x1: Int, y1: Int, blend: VBlend) {
         for (y in y0 until y1) {
             val row = y * w
             for (x in x0 until x1) {
@@ -194,13 +194,13 @@ class Java2DCanvas(
                 val sr = (s shr 16) and 0xFF; val sgc = (s shr 8) and 0xFF; val sb = s and 0xFF
                 val dr = (d shr 16) and 0xFF; val dg = (d shr 8) and 0xFF; val db = d and 0xFF
                 val out: Int = when (blend) {
-                    LBlend.Normal -> {
+                    VBlend.Normal -> {
                         val inv = 255 - sa
                         ((sa + da * inv / 255) shl 24) or ((sr + dr * inv / 255) shl 16) or ((sgc + dg * inv / 255) shl 8) or (sb + db * inv / 255)
                     }
-                    LBlend.Add -> (min(255, sa + da) shl 24) or (min(255, sr + dr) shl 16) or (min(255, sgc + dg) shl 8) or min(255, sb + db)
-                    LBlend.Screen -> ((sa + da - sa * da / 255) shl 24) or ((sr + dr - sr * dr / 255) shl 16) or ((sgc + dg - sgc * dg / 255) shl 8) or (sb + db - sb * db / 255)
-                    LBlend.Multiply -> {
+                    VBlend.Add -> (min(255, sa + da) shl 24) or (min(255, sr + dr) shl 16) or (min(255, sgc + dg) shl 8) or min(255, sb + db)
+                    VBlend.Screen -> ((sa + da - sa * da / 255) shl 24) or ((sr + dr - sr * dr / 255) shl 16) or ((sgc + dg - sgc * dg / 255) shl 8) or (sb + db - sb * db / 255)
+                    VBlend.Multiply -> {
                         val ia = 255 - sa; val ida = 255 - da
                         fun ch(sc: Int, dc: Int) = min(255, (sc * dc + sc * ida + dc * ia) / 255)
                         (min(255, sa + da - sa * da / 255) shl 24) or (ch(sr, dr) shl 16) or (ch(sgc, dg) shl 8) or ch(sb, db)

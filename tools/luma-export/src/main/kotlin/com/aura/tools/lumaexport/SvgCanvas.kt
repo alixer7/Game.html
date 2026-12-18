@@ -1,12 +1,12 @@
 package com.aura.tools.lumaexport
 
-import com.aura.luma.rig.canvas.LBlend
-import com.aura.luma.rig.canvas.LCap
-import com.aura.luma.rig.canvas.LFill
-import com.aura.luma.rig.canvas.LPaint
-import com.aura.luma.rig.canvas.LPath
-import com.aura.luma.rig.canvas.LStyle
-import com.aura.luma.rig.canvas.LumaCanvas
+import com.aura.core.graphics.VBlend
+import com.aura.core.graphics.VCap
+import com.aura.core.graphics.VFill
+import com.aura.core.graphics.VPaint
+import com.aura.core.graphics.VPath
+import com.aura.core.graphics.VStyle
+import com.aura.core.graphics.VectorCanvas
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
@@ -15,7 +15,7 @@ import kotlin.math.sin
  * Vector back-end: records Luma's drawing as SVG 1.1 with gradients, Gaussian-blur filters and CSS
  * blend modes, producing resolution-independent master artwork from the same painter as the app.
  */
-class SvgCanvas(private val extent: Float, private val idPrefix: String = "luma") : LumaCanvas {
+class SvgCanvas(private val extent: Float, private val idPrefix: String = "luma") : VectorCanvas {
     private val defs = StringBuilder()
     private val body = StringBuilder()
     private var ids = 0
@@ -56,14 +56,14 @@ class SvgCanvas(private val extent: Float, private val idPrefix: String = "luma"
         for (i in colors.indices) append("<stop offset=\"${f(offsets[i])}\" stop-color=\"${color(colors[i])}\" stop-opacity=\"${f(opacity(colors[i]))}\"/>")
     }
 
-    private fun paintRef(fill: LFill): String = when (fill) {
-        is LFill.Solid -> color(fill.argb)
-        is LFill.Linear -> {
+    private fun paintRef(fill: VFill): String = when (fill) {
+        is VFill.Solid -> color(fill.argb)
+        is VFill.Linear -> {
             val id = "$idPrefix-g${ids++}"
             defs.append("<linearGradient id=\"$id\" gradientUnits=\"userSpaceOnUse\" x1=\"${f(fill.x0)}\" y1=\"${f(fill.y0)}\" x2=\"${f(fill.x1)}\" y2=\"${f(fill.y1)}\">${stops(fill.colors, fill.stops)}</linearGradient>\n")
             "url(#$id)"
         }
-        is LFill.Radial -> {
+        is VFill.Radial -> {
             val id = "$idPrefix-g${ids++}"
             defs.append("<radialGradient id=\"$id\" gradientUnits=\"userSpaceOnUse\" cx=\"${f(fill.cx)}\" cy=\"${f(fill.cy)}\" r=\"${f(fill.radius)}\">${stops(fill.colors, fill.stops)}</radialGradient>\n")
             "url(#$id)"
@@ -77,24 +77,24 @@ class SvgCanvas(private val extent: Float, private val idPrefix: String = "luma"
         id
     }
 
-    private fun pathData(p: LPath) = buildString {
+    private fun pathData(p: VPath) = buildString {
         for (c in p.commands) when (c) {
-            is LPath.MoveTo -> append("M${f(c.x)} ${f(c.y)}")
-            is LPath.LineTo -> append("L${f(c.x)} ${f(c.y)}")
-            is LPath.QuadTo -> append("Q${f(c.x1)} ${f(c.y1)} ${f(c.x)} ${f(c.y)}")
-            is LPath.CubicTo -> append("C${f(c.x1)} ${f(c.y1)} ${f(c.x2)} ${f(c.y2)} ${f(c.x)} ${f(c.y)}")
-            LPath.Close -> append("Z")
+            is VPath.MoveTo -> append("M${f(c.x)} ${f(c.y)}")
+            is VPath.LineTo -> append("L${f(c.x)} ${f(c.y)}")
+            is VPath.QuadTo -> append("Q${f(c.x1)} ${f(c.y1)} ${f(c.x)} ${f(c.y)}")
+            is VPath.CubicTo -> append("C${f(c.x1)} ${f(c.y1)} ${f(c.x2)} ${f(c.y2)} ${f(c.x)} ${f(c.y)}")
+            VPath.Close -> append("Z")
         }
     }
 
-    override fun drawPath(path: LPath, paint: LPaint) {
+    override fun drawPath(path: VPath, paint: VPaint) {
         if (paint.alpha <= 0.001f || path.commands.isEmpty()) return
         val ref = paintRef(paint.fill)
-        val solidOpacity = (paint.fill as? LFill.Solid)?.let { opacity(it.argb) } ?: 1f
+        val solidOpacity = (paint.fill as? VFill.Solid)?.let { opacity(it.argb) } ?: 1f
         body.append("<path d=\"").append(pathData(path)).append('"')
         body.append(" transform=\"matrix(${m.joinToString(" ") { f(it) }})\"")
-        if (paint.style == LStyle.Stroke) {
-            val cap = when (paint.cap) { LCap.Butt -> "butt"; LCap.Round -> "round"; LCap.Square -> "square" }
+        if (paint.style == VStyle.Stroke) {
+            val cap = when (paint.cap) { VCap.Butt -> "butt"; VCap.Round -> "round"; VCap.Square -> "square" }
             body.append(" fill=\"none\" stroke=\"$ref\" stroke-width=\"${f(paint.strokeWidth)}\" stroke-linecap=\"$cap\" stroke-linejoin=\"round\"")
             if (solidOpacity < 1f) body.append(" stroke-opacity=\"${f(solidOpacity)}\"")
         } else {
@@ -104,10 +104,10 @@ class SvgCanvas(private val extent: Float, private val idPrefix: String = "luma"
         if (paint.alpha < 0.999f) body.append(" opacity=\"${f(paint.alpha)}\"")
         if (paint.blur > 0f) body.append(" filter=\"url(#${blurFilter(paint.blur)})\"")
         when (paint.blend) {
-            LBlend.Normal -> Unit
-            LBlend.Add -> body.append(" style=\"mix-blend-mode:plus-lighter\"")
-            LBlend.Screen -> body.append(" style=\"mix-blend-mode:screen\"")
-            LBlend.Multiply -> body.append(" style=\"mix-blend-mode:multiply\"")
+            VBlend.Normal -> Unit
+            VBlend.Add -> body.append(" style=\"mix-blend-mode:plus-lighter\"")
+            VBlend.Screen -> body.append(" style=\"mix-blend-mode:screen\"")
+            VBlend.Multiply -> body.append(" style=\"mix-blend-mode:multiply\"")
         }
         body.append("/>\n")
     }

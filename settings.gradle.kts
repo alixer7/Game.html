@@ -16,6 +16,7 @@ rootProject.name = "AuraLauncher"
 
 // Platform-independent (pure Kotlin/JVM) modules
 include(":core:model")
+include(":core:graphics")
 include(":core:assistant")
 include(":luma:rig")
 include(":tools:luma-export")

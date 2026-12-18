@@ -1,9 +1,9 @@
 package com.aura.luma.rig
 
-import com.aura.luma.rig.canvas.LFill
-import com.aura.luma.rig.canvas.LPaint
-import com.aura.luma.rig.canvas.LPath
-import com.aura.luma.rig.canvas.LumaCanvas
+import com.aura.core.graphics.VFill
+import com.aura.core.graphics.VPaint
+import com.aura.core.graphics.VPath
+import com.aura.core.graphics.VectorCanvas
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -11,7 +11,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** Canvas that validates every coordinate and counts draw calls. */
-private class CheckingCanvas : LumaCanvas {
+private class CheckingCanvas : VectorCanvas {
     var draws = 0
     var depth = 0
     var maxDepth = 0
@@ -23,21 +23,21 @@ private class CheckingCanvas : LumaCanvas {
     override fun translate(dx: Float, dy: Float) { check(dx, "dx"); check(dy, "dy") }
     override fun rotate(degrees: Float) = check(degrees, "rotation")
     override fun scale(sx: Float, sy: Float) { check(sx, "sx"); check(sy, "sy") }
-    override fun drawPath(path: LPath, paint: LPaint) {
+    override fun drawPath(path: VPath, paint: VPaint) {
         draws++
         check(paint.alpha, "alpha")
         check(paint.blur, "blur")
         for (c in path.commands) when (c) {
-            is LPath.MoveTo -> { check(c.x, "x"); check(c.y, "y") }
-            is LPath.LineTo -> { check(c.x, "x"); check(c.y, "y") }
-            is LPath.QuadTo -> listOf(c.x1, c.y1, c.x, c.y).forEach { check(it, "quad") }
-            is LPath.CubicTo -> listOf(c.x1, c.y1, c.x2, c.y2, c.x, c.y).forEach { check(it, "cubic") }
-            LPath.Close -> Unit
+            is VPath.MoveTo -> { check(c.x, "x"); check(c.y, "y") }
+            is VPath.LineTo -> { check(c.x, "x"); check(c.y, "y") }
+            is VPath.QuadTo -> listOf(c.x1, c.y1, c.x, c.y).forEach { check(it, "quad") }
+            is VPath.CubicTo -> listOf(c.x1, c.y1, c.x2, c.y2, c.x, c.y).forEach { check(it, "cubic") }
+            VPath.Close -> Unit
         }
         when (val f = paint.fill) {
-            is LFill.Linear -> assertEquals(f.colors.size, f.stops.size)
-            is LFill.Radial -> { assertEquals(f.colors.size, f.stops.size); assertTrue(f.radius > 0f) }
-            is LFill.Solid -> Unit
+            is VFill.Linear -> assertEquals(f.colors.size, f.stops.size)
+            is VFill.Radial -> { assertEquals(f.colors.size, f.stops.size); assertTrue(f.radius > 0f) }
+            is VFill.Solid -> Unit
         }
     }
 }

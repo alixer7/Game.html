@@ -135,7 +135,7 @@ The thermal listener downgrades one level at `THERMAL_STATUS_MODERATE` and to Ec
 * **State machine**: Hidden → Appearing → Idle ↔ Listening/Thinking/Speaking/Working/Notifying/
   Celebrating/Failing/Warning/Sleeping, driven by `LumaEvent`s from conversation, system monitor,
   notifications, touch and task execution.
-* **Renderer**: `LumaPainter` draws against `LumaCanvas`; Compose and Java2D/SVG back-ends share it.
+* **Renderer**: `LumaPainter` draws against `VectorCanvas`; Compose and Java2D/SVG back-ends share it.
 * **Brain** (`:core:assistant`): deterministic EN/AR intent parser, entity resolution through
   injected resolvers, dialogue context, multi-step plans, authorization policy (sensitive actions
   always ask), proactive alert policy with interruption levels, quiet periods and app rules.

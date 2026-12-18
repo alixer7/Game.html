@@ -3,6 +3,7 @@ plugins {
 }
 
 dependencies {
+    api(project(":core:graphics"))
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)
 }

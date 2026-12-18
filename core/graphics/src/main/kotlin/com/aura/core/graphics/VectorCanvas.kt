@@ -1,36 +1,39 @@
-package com.aura.luma.rig.canvas
+package com.aura.core.graphics
 
 /**
- * Minimal vector drawing API that Luma's painter targets. Implemented by the Compose renderer in the
- * app and by Java2D / SVG back-ends in the artwork exporter, so all artwork comes from one source.
+ * Minimal retained-free vector drawing API shared by every procedural painter in Aura (Luma and the
+ * theme artwork). Implemented by the Android canvas back-end in the app and by Java2D / SVG
+ * back-ends in the artwork tools, so on-device rendering, exported artwork and JVM previews all come
+ * from the same painter code.
  *
- * Coordinates are character units; the back-end maps them to pixels. Blur radii are character units.
+ * Coordinates are painter units chosen by the caller (Luma: body height ≈ 1; artwork: page width =
+ * 1); the back-end maps them to pixels. Blur radii use the same units and scale with transforms.
  */
-interface LumaCanvas {
+interface VectorCanvas {
     fun save()
     fun restore()
     fun translate(dx: Float, dy: Float)
     /** Rotates around the current origin. */
     fun rotate(degrees: Float)
     fun scale(sx: Float, sy: Float)
-    fun drawPath(path: LPath, paint: LPaint)
+    fun drawPath(path: VPath, paint: VPaint)
 
-    fun drawOval(cx: Float, cy: Float, rx: Float, ry: Float, paint: LPaint) =
-        drawPath(LPath().addOval(cx, cy, rx, ry), paint)
+    fun drawOval(cx: Float, cy: Float, rx: Float, ry: Float, paint: VPaint) =
+        drawPath(VPath().addOval(cx, cy, rx, ry), paint)
 
-    fun drawCircle(cx: Float, cy: Float, r: Float, paint: LPaint) = drawOval(cx, cy, r, r, paint)
+    fun drawCircle(cx: Float, cy: Float, r: Float, paint: VPaint) = drawOval(cx, cy, r, r, paint)
 
-    fun drawLine(x0: Float, y0: Float, x1: Float, y1: Float, paint: LPaint) =
-        drawPath(LPath().moveTo(x0, y0).lineTo(x1, y1), paint)
+    fun drawLine(x0: Float, y0: Float, x1: Float, y1: Float, paint: VPaint) =
+        drawPath(VPath().moveTo(x0, y0).lineTo(x1, y1), paint)
 }
 
-inline fun LumaCanvas.withSave(block: LumaCanvas.() -> Unit) {
+inline fun VectorCanvas.withSave(block: VectorCanvas.() -> Unit) {
     save()
     try { block() } finally { restore() }
 }
 
 /** Path made of absolute commands. */
-class LPath {
+class VPath {
     sealed interface Cmd
     data class MoveTo(val x: Float, val y: Float) : Cmd
     data class LineTo(val x: Float, val y: Float) : Cmd
@@ -94,8 +97,8 @@ class LPath {
     }
 
     /** Returns a copy with every point transformed (used for mirrored, symmetric parts). */
-    fun map(fx: (Float, Float) -> Pair<Float, Float>): LPath {
-        val out = LPath()
+    fun map(fx: (Float, Float) -> Pair<Float, Float>): VPath {
+        val out = VPath()
         for (c in commands) {
             out.commands += when (c) {
                 is MoveTo -> fx(c.x, c.y).let { MoveTo(it.first, it.second) }
@@ -109,37 +112,37 @@ class LPath {
     }
 }
 
-enum class LStyle { Fill, Stroke }
-enum class LCap { Butt, Round, Square }
-enum class LBlend { Normal, Add, Screen, Multiply }
+enum class VStyle { Fill, Stroke }
+enum class VCap { Butt, Round, Square }
+enum class VBlend { Normal, Add, Screen, Multiply }
 
-sealed interface LFill {
-    data class Solid(val argb: Int) : LFill
-    data class Linear(val x0: Float, val y0: Float, val x1: Float, val y1: Float, val colors: IntArray, val stops: FloatArray) : LFill
-    data class Radial(val cx: Float, val cy: Float, val radius: Float, val colors: IntArray, val stops: FloatArray) : LFill
+sealed interface VFill {
+    data class Solid(val argb: Int) : VFill
+    data class Linear(val x0: Float, val y0: Float, val x1: Float, val y1: Float, val colors: IntArray, val stops: FloatArray) : VFill
+    data class Radial(val cx: Float, val cy: Float, val radius: Float, val colors: IntArray, val stops: FloatArray) : VFill
 }
 
-data class LPaint(
-    val fill: LFill,
-    val style: LStyle = LStyle.Fill,
+data class VPaint(
+    val fill: VFill,
+    val style: VStyle = VStyle.Fill,
     val strokeWidth: Float = 0.01f,
-    val cap: LCap = LCap.Round,
+    val cap: VCap = VCap.Round,
     val alpha: Float = 1f,
-    val blend: LBlend = LBlend.Normal,
+    val blend: VBlend = VBlend.Normal,
     /** Gaussian blur radius in character units (0 = sharp). */
     val blur: Float = 0f,
 ) {
     companion object {
-        fun solid(argb: Int, alpha: Float = 1f) = LPaint(LFill.Solid(argb), alpha = alpha)
-        fun stroke(argb: Int, width: Float, alpha: Float = 1f, cap: LCap = LCap.Round) =
-            LPaint(LFill.Solid(argb), LStyle.Stroke, width, cap, alpha)
-        fun glow(argb: Int, blur: Float, alpha: Float = 1f, blend: LBlend = LBlend.Add) =
-            LPaint(LFill.Solid(argb), alpha = alpha, blend = blend, blur = blur)
+        fun solid(argb: Int, alpha: Float = 1f) = VPaint(VFill.Solid(argb), alpha = alpha)
+        fun stroke(argb: Int, width: Float, alpha: Float = 1f, cap: VCap = VCap.Round) =
+            VPaint(VFill.Solid(argb), VStyle.Stroke, width, cap, alpha)
+        fun glow(argb: Int, blur: Float, alpha: Float = 1f, blend: VBlend = VBlend.Add) =
+            VPaint(VFill.Solid(argb), alpha = alpha, blend = blend, blur = blur)
     }
 }
 
 /** Colour helpers for packed ARGB ints. */
-object LColor {
+object VColor {
     fun argb(a: Float, r: Float, g: Float, b: Float): Int =
         ((a.coerceIn(0f, 1f) * 255f + 0.5f).toInt() shl 24) or
             ((r.coerceIn(0f, 1f) * 255f + 0.5f).toInt() shl 16) or
