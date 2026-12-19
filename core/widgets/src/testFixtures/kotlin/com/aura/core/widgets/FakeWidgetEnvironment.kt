@@ -46,6 +46,7 @@ class FakeWidgetEnvironment(
 ) : WidgetEnvironment {
     val launched = mutableListOf<String>()
     val navigations = mutableListOf<Pair<AuraDestination, String?>>()
+    val requested = mutableListOf<Capability>()
     val savedOptions = mutableMapOf<String, Map<String, String>>()
 
     override val use24Hour: Boolean = false
@@ -99,7 +100,8 @@ class FakeWidgetEnvironment(
     override suspend fun appIcon(entry: AppEntry, sizePx: Int): ImageBitmap = icon(entry.label, sizePx)
     override fun appLabel(entry: AppEntry): String = entry.label
     override fun launch(entry: AppEntry, bounds: Rect?) { launched += entry.packageName }
-    override fun showAppActions(entry: AppEntry) = Unit
+    val appActions = mutableListOf<String>()
+    override fun showAppActions(entry: AppEntry) { appActions += entry.packageName }
     override fun category(entry: AppEntry): AppCategory = entry.category
     override val dockApps: StateFlow<List<AppEntry>> = MutableStateFlow(apps.value.take(5))
 
@@ -140,7 +142,7 @@ class FakeWidgetEnvironment(
     override val lumaLine = MutableStateFlow<String?>("Your design review starts in 2 hours.")
     override fun openLuma(prompt: String?) = Unit
     override fun navigate(destination: AuraDestination, argument: String?) { navigations += destination to argument }
-    override fun requestCapability(capability: Capability) = Unit
+    override fun requestCapability(capability: Capability) { requested += capability }
     override fun openContact(contact: ContactCard) = Unit
     override fun dial(number: String) = Unit
     override fun openClockApp() = Unit

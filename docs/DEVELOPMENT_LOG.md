@@ -314,3 +314,38 @@ Verification:
   Robolectric native-graphics suite in parallel can abort a test JVM (exit 134, memory); use
   `--max-workers=2` for full runs.
 - Not verified on a device yet: Android widget binding/configuration, haptics, blur cost.
+
+### Session 3 (cont.) — Application library and universal search (`:feature:library`)
+
+- `LibraryModel`: the user's labels, categories, favourites and hidden apps applied over the
+  launcher catalogue; sort by name (locale collator), most used / recently used (real
+  `UsageStatsManager` data through `LibraryHost`, nothing estimated) or recently installed;
+  alphabetical sections ("#" last), category groups, spaces (an app may be in several; the rest
+  are listed under "Everything else").
+- `SearchText`: one matcher for Arabic and English: case, Latin accents, Arabic diacritics and
+  tatweel are ignored and alef/hamza/taa marbuta/alef maqsura variants are unified. Ranking:
+  exact, prefix, word prefix, initials ("gm" → Google Maps), substring, package name.
+- `LibraryScreen`: five presentations the user picks (artwork cards in 1–3 columns, an
+  alphabetical list with sticky letters, category carousels, personal spaces, a compact grid),
+  favourites row, per-user card art (follow the theme, artwork, glass, minimal, poster), hidden
+  apps view, weekly usage captions, usage-access banner when a usage sort needs it, instant
+  filtering with a hand-over to universal search.
+- Artwork cards take their light from the app's own icon: two dominant hues (saturation ×
+  value weighted hue buckets) and a diffused copy of the icon (24 px, three premultiplied box
+  blur passes, bilinear upscale) — the same soft glow on every device and quality profile, with
+  no per-card blur pass.
+- `AppActionsSheet` (shown by the app shell for `WidgetEnvironment.showAppActions`): open, add to
+  home, the app's shortcuts, favourite, spaces, rename/restore, category override/automatic,
+  hide, App info, and uninstall through Android's own confirmation (Aura never removes apps).
+- `SearchScreen` (universal search, all local): apps, contacts and media/files (after a short
+  typing pause; a missing permission shows an "Allow" row instead of silent emptiness), Aura
+  tools and Android settings by name or keyword, and "Ask Luma". `MediaRepository.search`
+  queries MediaStore by display name with escaped `LIKE` wildcards.
+- Verification: `LibraryModelTest` 9/9, `LibraryControllerTest` 4/4, `LibraryScreenTest` 4/4
+  (search filters and hands over, tap launches and long press opens options, the presentation
+  menu switches layout, hidden apps view), `SearchScreenTest` 2/2 (people, missing-access row
+  requests `Media`, settings by keyword), `LibraryGalleryTest` 8/8 (images in
+  `docs/images/library/`). Widgets 17/17 and home 18/18 re-run after the shared fixture change.
+- Visual review fixes: Minimal cards gained a quiet surface and hairline (they vanished on
+  Pearl), space panels use a steady four-column grid, the artwork glow no longer depends on
+  `Modifier.blur` (unblurred where RenderEffect is unavailable).

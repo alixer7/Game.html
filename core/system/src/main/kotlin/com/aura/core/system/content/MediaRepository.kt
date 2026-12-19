@@ -39,6 +39,20 @@ class MediaRepository(context: Context) {
         )
     }
 
+    /** Files whose name contains [text] (case-insensitive), newest first. Local MediaStore query only. */
+    suspend fun search(text: String, limit: Int = 20): List<MediaItem> = withContext(Dispatchers.IO) {
+        val q = text.trim()
+        if (q.isEmpty()) return@withContext emptyList()
+        val escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)
+        query(
+            collection, limit,
+            "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ? ESCAPE '\\' AND ${MediaStore.MediaColumns.MIME_TYPE} IS NOT NULL AND ${MediaStore.MediaColumns.SIZE} > 0 AND ${MediaStore.MediaColumns.IS_PENDING} = 0",
+            arrayOf("%$escaped%"),
+            MediaStore.MediaColumns.DATE_MODIFIED,
+        )
+    }
+
     private fun query(collection: Uri, limit: Int, selection: String?, args: Array<String>?, sortColumn: String): List<MediaItem> {
         val projection = arrayOf(
             MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.MIME_TYPE,
