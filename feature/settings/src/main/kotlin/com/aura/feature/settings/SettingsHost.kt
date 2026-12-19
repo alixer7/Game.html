@@ -1,0 +1,114 @@
+package com.aura.feature.settings
+
+import android.net.Uri
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.ImageBitmap
+import com.aura.core.model.config.LanguagePref
+import com.aura.core.system.apps.AppEntry
+import com.aura.core.system.capability.Capability
+import com.aura.core.system.capability.CapabilityInfo
+import com.aura.core.system.privileged.ShizukuManager
+import com.aura.core.system.tasks.ControlOutcome
+import com.aura.core.system.weather.Place
+import kotlinx.coroutines.flow.StateFlow
+
+/** What Settings shows about one installed app; every value is null when Android does not tell Aura. */
+data class AppDetails(
+    val versionName: String?,
+    val versionCode: Long,
+    val targetSdk: Int,
+    val installedBy: String?,
+    /** Storage used, from StorageStatsManager (needs usage access for other apps). */
+    val appBytes: Long?,
+    val dataBytes: Long?,
+    val cacheBytes: Long?,
+    /** Foreground time over the last 7 days and the last use (usage access). */
+    val foregroundMs: Long?,
+    val lastUsedMs: Long?,
+    /** Whether the app may run in the background (RUN_ANY_IN_BACKGROUND app-op, Shizuku or root). */
+    val backgroundAllowed: Boolean?,
+    val requestedPermissions: Int,
+    val grantedPermissions: Int,
+)
+
+data class AboutInfo(
+    val versionName: String,
+    val versionCode: Long,
+    val debugBuild: Boolean,
+    val device: String,
+    val android: String,
+    val sdk: Int,
+)
+
+/** Pages of Android's own Settings app that Aura links to. */
+enum class SystemPage(val key: String) {
+    Wifi("wifi"), Bluetooth("bluetooth"), Display("display"), Sound("sound"), Battery("battery"),
+    Storage("storage"), Location("location"), Security("security"), Privacy("privacy"),
+    Accessibility("accessibility"), Notifications("notifications"), Defaults("defaults"),
+    Language("language"), DateTime("datetime"), Developer("developer"), AboutPhone("about"), AuraInfo("aura"),
+    ;
+
+    companion object {
+        fun of(key: String): SystemPage? = entries.firstOrNull { it.key == key }
+    }
+}
+
+/**
+ * Settings' window onto Android and Aura's services. The app implements it over the capability
+ * registry, the app catalog, task control, the secret store and the content resolver; tests use
+ * an in-memory fake.
+ */
+interface SettingsHost {
+    val capabilities: StateFlow<Map<Capability, CapabilityInfo>>
+
+    /** Asks Android for a capability (permission dialog, role request, or settings after an explanation). */
+    fun request(capability: Capability)
+
+    /** Opens the Android screen where a granted capability can be changed or turned off. */
+    fun manage(capability: Capability)
+
+    val shizuku: StateFlow<ShizukuManager.Status>
+    fun requestShizuku()
+
+    /** Opens the Shizuku app, or its store page when it is not installed. */
+    fun openShizuku()
+
+    /** Asks for root (the su prompt) or closes the root session; true when root is now in use. */
+    suspend fun setRoot(enabled: Boolean): Boolean
+
+    val apps: StateFlow<List<AppEntry>>
+    suspend fun icon(entry: AppEntry, sizePx: Int): ImageBitmap?
+    suspend fun details(entry: AppEntry): AppDetails
+    fun launch(entry: AppEntry)
+    fun openAppInfo(entry: AppEntry)
+
+    /** Starts Android's uninstall confirmation (Android asks the user; Aura never uninstalls silently). */
+    fun uninstall(entry: AppEntry)
+    suspend fun forceStop(entry: AppEntry, confirmed: Boolean): ControlOutcome
+    suspend fun setBackgroundAllowed(entry: AppEntry, allowed: Boolean, confirmed: Boolean): ControlOutcome
+
+    /** System pages this device can open. */
+    fun availablePages(): Set<SystemPage>
+    fun openPage(page: SystemPage): Boolean
+
+    /** Android 13+ lets each app choose its language; older versions follow the system. */
+    val perAppLanguage: Boolean
+    fun applyLanguage(language: LanguagePref)
+
+    fun hasApiKey(): Boolean
+    fun saveApiKey(key: String)
+    fun clearApiKey()
+
+    suspend fun searchPlaces(query: String): Result<List<Place>>
+
+    suspend fun writeText(uri: Uri, text: String): Boolean
+    suspend fun readText(uri: Uri): String?
+
+    val about: AboutInfo
+
+    /** Refresh rates the display supports, highest first. */
+    fun refreshRates(): List<Float>
+    fun openUrl(url: String)
+}
+
+val LocalSettingsHost = staticCompositionLocalOf<SettingsHost?> { null }

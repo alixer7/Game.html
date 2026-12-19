@@ -68,6 +68,8 @@ data class GeneralPrefs(
     val use24h: Boolean? = null,
     val showStatusBar: Boolean = true,
     val lastSeenVersion: Int = 0,
+    /** Changing theme keeps the user's widgets and apps and takes only the new theme's art and look. */
+    val keepLayoutOnThemeChange: Boolean = true,
 )
 
 @Serializable

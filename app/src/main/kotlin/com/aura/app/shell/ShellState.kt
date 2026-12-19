@@ -29,6 +29,9 @@ class ShellState(initialTab: AuraDestination = AuraDestination.Home) {
     /** Argument passed with the last navigation to each tab (a Comms sub-page, a Settings section…). */
     var tabArgument by mutableStateOf<String?>(null)
         private set
+    /** Changes on every navigation to a tab, so the same argument can be delivered twice. */
+    var tabArgumentSerial by mutableStateOf(0L)
+        private set
     val stack = mutableStateListOf<ShellEntry>()
     var homeSignal by mutableIntStateOf(0)
         private set
@@ -59,6 +62,7 @@ class ShellState(initialTab: AuraDestination = AuraDestination.Home) {
             AuraDestination.Permissions -> showTab(AuraDestination.Settings, joined("permissions", argument))
             AuraDestination.AppManager -> showTab(AuraDestination.Settings, joined("apps", argument))
             AuraDestination.About -> showTab(AuraDestination.Settings, "about")
+            AuraDestination.Weather -> showTab(AuraDestination.Settings, "weather")
             AuraDestination.EdgePanelSettings -> showTab(AuraDestination.Settings, joined("edge", argument))
             AuraDestination.Performance -> push(AuraDestination.TaskManager, joined("performance", argument))
             AuraDestination.Startup -> push(AuraDestination.TaskManager, "startup")
@@ -74,6 +78,7 @@ class ShellState(initialTab: AuraDestination = AuraDestination.Home) {
         stack.clear()
         tab = destination
         tabArgument = argument
+        tabArgumentSerial++
     }
 
     private fun push(destination: AuraDestination, argument: String?) {

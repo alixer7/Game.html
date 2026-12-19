@@ -26,7 +26,6 @@ import com.aura.core.artwork.ArtPainters
 import com.aura.core.artwork.ArtPalette
 import com.aura.core.artwork.ArtQuality
 import com.aura.core.design.canvas.AndroidVectorCanvas
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -101,7 +100,7 @@ fun ArtworkImage(request: ArtworkRequest, modifier: Modifier = Modifier, resolut
         val w = (size.width * resolution).roundToInt().coerceAtLeast(16)
         val h = (size.height * resolution).roundToInt().coerceAtLeast(16)
         val ready = ArtworkCache.cached(req, w, h)
-        val bmp = ready ?: withContext(Dispatchers.Default) { runCatching { ArtworkCache.render(req, w, h) }.getOrNull() }
+        val bmp = ready ?: withContext(RenderWork.dispatcher) { RenderWork.track { runCatching { ArtworkCache.render(req, w, h) }.getOrNull() } }
         if (bmp != null) {
             val image = bmp.asImageBitmap()
             if (current != null && ready == null) {

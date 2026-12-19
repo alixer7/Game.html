@@ -74,7 +74,6 @@ import com.aura.core.model.scene.TextRole
 import com.aura.core.model.theme.ColorRef
 import com.aura.core.model.theme.MaterialKind
 import com.aura.core.model.theme.MotionCategory
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
@@ -227,8 +226,10 @@ fun SceneRenderer(
     LaunchedEffect(wantsBackdrop, staticLayers, theme.palette, theme.lighting, size, backdropPhase, blurPx) {
         if (!wantsBackdrop) { backdrop = null; return@LaunchedEffect }
         val staticPage = page.copy(layers = staticLayers)
-        val bmp = withContext(Dispatchers.Default) {
-            runCatching { BackdropRenderer.render(staticPage, size.width, size.height, theme.palette, theme.lighting, theme.artPalette, backdropPhase, blurPx) }.getOrNull()
+        val bmp = withContext(RenderWork.dispatcher) {
+            RenderWork.track {
+                runCatching { BackdropRenderer.render(staticPage, size.width, size.height, theme.palette, theme.lighting, theme.artPalette, backdropPhase, blurPx) }.getOrNull()
+            }
         }
         backdrop = bmp?.let { Backdrop(it.asImageBitmap(), size, origin) }
     }

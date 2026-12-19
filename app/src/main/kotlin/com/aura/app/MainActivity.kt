@@ -22,7 +22,9 @@ import com.aura.app.shell.ShellState
 import com.aura.app.shell.WindowLook
 import com.aura.app.shell.applyWindowLook
 import com.aura.app.shell.holdUntilConfigLoaded
+import com.aura.app.env.AndroidSettingsHost
 import com.aura.feature.comms.CommsController
+import com.aura.feature.settings.SettingsController
 import com.aura.feature.files.FilesController
 import com.aura.feature.home.ActivityAppWidgetBinder
 
@@ -55,7 +57,12 @@ class MainActivity : ComponentActivity() {
         val files = FilesController(graph.config, filesHost, lifecycleScope).also { this.files = it }
         val commsHost = AndroidCommsHost(this, graph, lifecycleScope, requester::request) { startActivity(it) }
         val comms = CommsController(graph.config, commsHost, lifecycleScope)
-        val features = ShellFeatures(files = files, filesHost = filesHost, comms = comms, commsHost = commsHost)
+        val settingsHost = AndroidSettingsHost(this, graph, graph.secrets, requester::request)
+        val settings = SettingsController(graph.config, graph.themes, settingsHost, lifecycleScope)
+        val features = ShellFeatures(
+            files = files, filesHost = filesHost, comms = comms, commsHost = commsHost,
+            settings = settings, settingsHost = settingsHost,
+        )
 
         holdUntilConfigLoaded(graph)
 

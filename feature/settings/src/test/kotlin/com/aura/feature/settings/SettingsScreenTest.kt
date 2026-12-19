@@ -1,0 +1,298 @@
+package com.aura.feature.settings
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.aura.core.data.ConfigStore
+import com.aura.core.data.ThemeLibrary
+import com.aura.core.design.components.AuraBackground
+import com.aura.core.design.quality.RenderQuality
+import com.aura.core.design.scene.RenderWork
+import com.aura.core.design.theme.AuraTheme
+import com.aura.core.model.config.AuraConfig
+import com.aura.core.model.config.GeneralPrefs
+import com.aura.core.model.config.PerformanceProfile
+import com.aura.core.model.config.ProviderKind
+import com.aura.core.model.theme.BuiltInThemes
+import com.aura.core.system.capability.CapStatus
+import com.aura.core.system.capability.Capability
+import com.aura.core.system.capability.CapabilityInfo
+import com.aura.core.system.capability.GrantRoute
+import com.aura.core.system.privileged.ShizukuManager
+import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import org.junit.After
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+private fun ComposeContentTestRule.settle(ms: Long = 400) {
+    repeat((ms / 50).toInt()) { Snapshot.sendApplyNotifications(); mainClock.advanceTimeBy(50) }
+}
+
+/** Settings (or the first-run setup) over the in-memory Android. */
+private class SettingsHarness(private val compose: ComposeContentTestRule, private val tmp: TemporaryFolder, private val scope: CoroutineScope) {
+    val host = FakeSettingsHost()
+    lateinit var controller: SettingsController
+    lateinit var store: ConfigStore
+
+    fun start(
+        themeId: String,
+        argument: String? = null,
+        rtl: Boolean = false,
+        onboarding: Boolean = false,
+        config: (AuraConfig) -> AuraConfig = { it },
+        before: (SettingsController) -> Unit = {},
+    ): SettingsController {
+        val theme = requireNotNull(BuiltInThemes.byId(themeId))
+        store = ConfigStore(tmp.newFolder("config"), scope, defaults = { config(AuraConfig(theme = theme, general = GeneralPrefs(onboardingDone = !onboarding))) })
+        controller = SettingsController(store, ThemeLibrary(tmp.newFolder("themes")), host, scope)
+        before(controller)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            AuraTheme(theme, systemDark = themeId != BuiltInThemes.PEARL, quality = RenderQuality.forProfile(PerformanceProfile.Balanced), reduceMotion = false) {
+                // Library test manifests do not declare supportsRtl, so right-to-left is set explicitly.
+                CompositionLocalProvider(LocalSettingsHost provides host, LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                    AuraBackground(Modifier.fillMaxSize()) {
+                        if (onboarding) OnboardingScreen(controller, Modifier.fillMaxSize())
+                        else SettingsScreen(controller, Modifier.fillMaxSize(), bottomInset = 80.dp, argument = argument)
+                    }
+                }
+            }
+        }
+        settleIo()
+        return controller
+    }
+
+    /** Lets work on background dispatchers finish while the UI clock advances. */
+    fun settleIo(rounds: Int = 6) = repeat(rounds) { Thread.sleep(40); compose.settle(200) }
+
+    /**
+     * Theme artwork and frosted backdrops are painted off the main thread; wait until none has been
+     * running for a while before capturing or ending the test (a painting that outlives its test
+     * would touch a torn-down graphics runtime).
+     */
+    fun drain(maxRounds: Int = 400) {
+        var quiet = 0
+        repeat(maxRounds) {
+            compose.mainClock.advanceTimeBy(64)
+            Thread.sleep(30)
+            quiet = if (RenderWork.pending == 0) quiet + 1 else 0
+            if (quiet >= 10) return
+        }
+    }
+
+    /** Scrolls the page with real swipes (the test clock is manual) until [text] is composed. */
+    fun scrollTo(text: String) {
+        repeat(12) {
+            if (compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()) return
+            compose.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeUp() }
+            settleIo(2)
+        }
+        error("\"$text\" never appeared")
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w384dp-h832dp-xhdpi")
+class SettingsScreenTest {
+    @get:Rule val compose = createComposeRule()
+    @get:Rule val tmp = TemporaryFolder()
+    private val scope = CoroutineScope(SupervisorJob())
+    private var harness: SettingsHarness? = null
+    @After fun tearDown() { harness?.drain(); scope.cancel() }
+
+    @Test fun searchFindsASettingAndOpensItsPage() {
+        val h = SettingsHarness(compose, tmp, scope).also { harness = it }
+        h.start(BuiltInThemes.OBSIDIAN)
+        compose.onNodeWithText("Search settings").performTextInput("dark mode"); h.settleIo(3)
+        compose.onNodeWithText("Light or dark").performClick(); h.settleIo(3)
+        assertEquals(SettingsPage.Appearance, h.controller.page)
+        compose.onNodeWithText("Keep my layout when switching themes").assertExists()
+        h.drain()
+    }
+
+    @Test fun forceStopAsksFirstAndPassesTheConfirmationOn() {
+        val h = SettingsHarness(compose, tmp, scope).also { harness = it }
+        h.start(BuiltInThemes.PEARL, argument = "apps:com.example.notes"); h.settleIo()
+        h.scrollTo("Force stop")
+        compose.onNodeWithText("Force stop").performClick(); h.settleIo(2)
+        compose.onNodeWithText("Force stop Notes?").assertExists()
+        assertTrue(h.host.stops.isEmpty(), "nothing is stopped before the user confirms")
+        compose.onAllNodesWithText("Force stop").onLast().performClick(); h.settleIo(3)
+        assertEquals(listOf("com.example.notes" to true), h.host.stops)
+    }
+
+    @Test fun claudeIsChosenOnlyAfterTheUserAgrees() {
+        val h = SettingsHarness(compose, tmp, scope).also { harness = it }
+        h.start(BuiltInThemes.AURORA, argument = "assistant")
+        h.scrollTo("Claude")
+        compose.onNodeWithText("Claude").performClick(); h.settleIo(2)
+        compose.onNodeWithText("Use Claude for Luma?").assertExists()
+        assertEquals(ProviderKind.Local, h.store.current.luma.provider.kind)
+        compose.onNodeWithText("I agree").performClick(); h.settleIo(2)
+        assertEquals(ProviderKind.Claude, h.store.current.luma.provider.kind)
+        assertTrue(h.store.current.luma.provider.consentGiven)
+    }
+
+    @Test fun aFocusedPermissionCanBeRequested() {
+        val h = SettingsHarness(compose, tmp, scope).also { harness = it }
+        h.start(BuiltInThemes.CRYSTAL, argument = "permissions:calendar"); h.settleIo()
+        compose.onAllNodesWithText("Allow").onFirst().performClick(); h.settleIo(2)
+        assertEquals(listOf(Capability.Calendar), h.host.requested)
+    }
+
+    @Test fun firstRunSetupCanBeSkippedAtAnyStep() {
+        val h = SettingsHarness(compose, tmp, scope).also { harness = it }
+        h.host.capabilities.value += Capability.HomeRole to CapabilityInfo(Capability.HomeRole, CapStatus.Missing(), GrantRoute.Role("android.app.role.HOME"))
+        h.start(BuiltInThemes.AURORA, onboarding = true)
+        compose.onNodeWithText("Welcome to Aura").assertExists()
+        compose.onNodeWithText("Next").performClick(); h.settleIo(2)
+        compose.onNodeWithText("Make Aura your home").assertExists()
+        compose.onNodeWithText("Set as home app").performClick(); h.settleIo(1)
+        assertEquals(listOf(Capability.HomeRole), h.host.requested)
+        assertFalse(h.store.current.general.onboardingDone)
+        compose.onNodeWithText("Skip").performClick(); h.settleIo(2)
+        assertTrue(h.store.current.general.onboardingDone)
+    }
+}
+
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w384dp-h832dp-xhdpi")
+class SettingsGalleryTest(private val name: String, private val themeId: String) {
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
+        fun params(): List<Array<Any>> = listOf(
+            arrayOf("overview", BuiltInThemes.PEARL),
+            arrayOf("overview", BuiltInThemes.OBSIDIAN),
+            arrayOf("permissions", BuiltInThemes.OBSIDIAN),
+            arrayOf("apps", BuiltInThemes.AURORA),
+            arrayOf("app-detail", BuiltInThemes.CRYSTAL),
+            arrayOf("appearance", BuiltInThemes.ORGANIC),
+            arrayOf("home-menu", BuiltInThemes.LIVING_WORLD),
+            arrayOf("performance", BuiltInThemes.OBSIDIAN),
+            arrayOf("assistant", BuiltInThemes.PEARL),
+            arrayOf("integrated", BuiltInThemes.AURORA),
+            arrayOf("weather", BuiltInThemes.CRYSTAL),
+            arrayOf("language", BuiltInThemes.ORGANIC),
+            arrayOf("advanced", BuiltInThemes.OBSIDIAN),
+            arrayOf("system", BuiltInThemes.LIVING_WORLD),
+            arrayOf("data", BuiltInThemes.PEARL),
+            arrayOf("about", BuiltInThemes.AURORA),
+            arrayOf("onboarding-welcome", BuiltInThemes.AURORA),
+            arrayOf("onboarding-look", BuiltInThemes.PEARL),
+            arrayOf("onboarding-access", BuiltInThemes.OBSIDIAN),
+        )
+    }
+
+    @get:Rule val compose = createComposeRule()
+    @get:Rule val tmp = TemporaryFolder()
+    private val scope = CoroutineScope(SupervisorJob())
+    private var harness: SettingsHarness? = null
+    @After fun tearDown() { harness?.drain(); scope.cancel() }
+
+    @Test fun render() {
+        val h = SettingsHarness(compose, tmp, scope).also { harness = it }
+        when (name) {
+            "overview" -> h.start(themeId)
+            "permissions" -> h.start(themeId, argument = "permissions")
+            "apps" -> h.start(themeId, argument = "apps")
+            "app-detail" -> h.start(themeId, argument = "apps:com.example.maps")
+            "appearance" -> h.start(themeId, argument = "appearance")
+            "home-menu" -> h.start(themeId, argument = "home")
+            "performance" -> h.start(themeId, argument = "performance")
+            "assistant" -> h.start(themeId, argument = "assistant", config = { c ->
+                c.copy(luma = c.luma.copy(floating = true, provider = c.luma.provider.copy(kind = ProviderKind.Claude, consentGiven = true)))
+            })
+            "integrated" -> h.start(themeId, argument = "phone")
+            "weather" -> {
+                val c = h.start(themeId, argument = "weather", config = { it.copy(weather = it.weather.copy(consented = true, city = "Amman, Jordan")) })
+                c.searchPlaces("Am"); Thread.sleep(600)
+            }
+            "language" -> h.start(themeId, argument = "language")
+            "advanced" -> {
+                h.host.shizuku.value = ShizukuManager.Status.PermissionRequired(canAsk = true)
+                h.start(themeId, argument = "advanced")
+            }
+            "system" -> h.start(themeId, argument = "system")
+            "data" -> {
+                val c = h.start(themeId)
+                c.createBackup(); h.settleIo(3)
+                c.handle("data")
+            }
+            "about" -> h.start(themeId, argument = "about")
+            "onboarding-welcome" -> h.start(themeId, onboarding = true)
+            "onboarding-look" -> {
+                h.start(themeId, onboarding = true)
+                repeat(2) { compose.onNodeWithText("Next").performClick(); h.settleIo(2) }
+            }
+            "onboarding-access" -> {
+                h.start(themeId, onboarding = true)
+                repeat(3) { compose.onNodeWithText("Next").performClick(); h.settleIo(2) }
+            }
+        }
+        h.settleIo(4)
+        h.drain()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/settings-$name-${themeId.substringAfter('.')}.png")
+    }
+}
+
+/** Arabic, right-to-left: rows, switches, sliders and the setup flow mirror correctly. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "ar-w384dp-h832dp-xhdpi")
+class SettingsArabicGalleryTest(private val name: String) {
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun params(): List<Array<Any>> = listOf(arrayOf("overview"), arrayOf("assistant"), arrayOf("app-detail"), arrayOf("onboarding"))
+    }
+
+    @get:Rule val compose = createComposeRule()
+    @get:Rule val tmp = TemporaryFolder()
+    private val scope = CoroutineScope(SupervisorJob())
+    private var harness: SettingsHarness? = null
+    @After fun tearDown() { harness?.drain(); scope.cancel() }
+
+    @Test fun render() {
+        val h = SettingsHarness(compose, tmp, scope).also { harness = it }
+        when (name) {
+            "overview" -> h.start(BuiltInThemes.OBSIDIAN, rtl = true)
+            "assistant" -> h.start(BuiltInThemes.PEARL, argument = "assistant", rtl = true)
+            "app-detail" -> h.start(BuiltInThemes.AURORA, argument = "apps:com.example.arabic", rtl = true)
+            "onboarding" -> h.start(BuiltInThemes.AURORA, rtl = true, onboarding = true)
+        }
+        h.settleIo(4)
+        h.drain()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/settings-ar-$name.png")
+    }
+}

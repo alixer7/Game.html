@@ -148,6 +148,7 @@ fun AuraListRow(
     selected: Boolean = false,
     enabled: Boolean = true,
     maxSubtitleLines: Int = 1,
+    maxTitleLines: Int = 1,
 ) {
     val theme = Aura.theme
     val c = theme.colors
@@ -162,7 +163,7 @@ fun AuraListRow(
         if (leading != null) { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { leading() }; Spacer(Modifier.width(14.dp)) }
         Column(Modifier.weight(1f)) {
             if (overline != null) Text(overline, style = theme.typography.caption.copy(color = c.primary), maxLines = 1)
-            Text(title, style = theme.typography.title.copy(color = if (enabled) c.onSurface else c.onSurfaceMuted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = theme.typography.title.copy(color = if (enabled) c.onSurface else c.onSurfaceMuted), maxLines = maxTitleLines, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) Text(subtitle, style = theme.typography.bodySmall.copy(color = c.onSurfaceMuted), maxLines = maxSubtitleLines, overflow = TextOverflow.Ellipsis)
         }
         if (trailing != null) { Spacer(Modifier.width(10.dp)); trailing() }
@@ -180,7 +181,7 @@ fun IconBadge(icon: ImageVector, color: Color, modifier: Modifier = Modifier, si
 @Composable
 fun ToggleRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, subtitle: String? = null, icon: ImageVector? = null, enabled: Boolean = true) {
     AuraListRow(
-        title = title, subtitle = subtitle, modifier = modifier, enabled = enabled, maxSubtitleLines = 3,
+        title = title, subtitle = subtitle, modifier = modifier, enabled = enabled, maxSubtitleLines = 3, maxTitleLines = 2,
         leading = icon?.let { { IconBadge(it, Aura.colors.primary) } },
         trailing = { AuraToggle(checked, onCheckedChange, enabled = enabled, contentDescription = title) },
         onClick = if (enabled) ({ onCheckedChange(!checked) }) else null,
@@ -237,7 +238,7 @@ fun <T> ChoiceRow(
 @Composable
 fun NavRow(title: String, onClick: () -> Unit, modifier: Modifier = Modifier, subtitle: String? = null, icon: ImageVector? = null, accent: Color = Aura.colors.primary, trailing: (@Composable () -> Unit)? = null) {
     AuraListRow(
-        title = title, subtitle = subtitle, modifier = modifier, onClick = onClick, maxSubtitleLines = 2,
+        title = title, subtitle = subtitle, modifier = modifier, onClick = onClick, maxSubtitleLines = 2, maxTitleLines = 2,
         leading = icon?.let { { IconBadge(it, accent) } },
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {

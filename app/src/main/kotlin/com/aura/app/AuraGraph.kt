@@ -2,7 +2,9 @@ package com.aura.app
 
 import android.app.Application
 import android.content.ComponentName
+import com.aura.core.data.AndroidKeystoreKeyProvider
 import com.aura.core.data.ConfigStore
+import com.aura.core.data.SecretStore
 import com.aura.core.data.ThemeLibrary
 import com.aura.core.model.config.AuraConfig
 import com.aura.core.system.apps.AppCatalog
@@ -43,6 +45,8 @@ class AuraGraph(private val app: Application) {
 
     val config = ConfigStore(File(app.filesDir, "config"), scope)
     val themes = ThemeLibrary(File(app.filesDir, "themes"))
+    /** API keys and other secrets, sealed with a Keystore key that never leaves the device. */
+    val secrets = SecretStore(File(app.filesDir, "secrets"), AndroidKeystoreKeyProvider())
 
     private fun <T> slice(pick: (AuraConfig) -> T): StateFlow<T> = config.state.map(pick).stateIn(scope, SharingStarted.Eagerly, pick(config.current))
 

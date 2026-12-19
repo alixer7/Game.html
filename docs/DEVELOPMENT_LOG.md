@@ -468,3 +468,57 @@ Verification:
   `docs/images/comms/`); app suite 16/16 (`CommsIntentsTest` for intent routing, `SmokeTest`
   now opens the Phone tab in the real activity); debug APK assembles. Not verifiable without a
   device: the telephony providers, carrier MMS, role dialogs and live calls.
+
+### Session 3 (cont.) — Settings (`:feature:settings`)
+
+- `:feature:settings` is the fifth tab. Its overview has a setup ring for the home role and permissions,
+  live tiles (appearance, performance, Luma, permissions), grouped links and a search across all pages
+  that folds accents and Arabic letter forms. Pages:
+  - **Permissions:** every capability with what it enables, its status, and Allow or Manage, routed
+    to the runtime prompt, the role dialog or the exact system page.
+  - **App manager:** search, filters (user, system, work profile, suspended, hidden), hide and
+    rename. App details show storage, 7-day screen time when usage access is granted, permissions,
+    target SDK, installer and install date, with open, App info, uninstall, force stop and
+    background restriction. The last two work only through Shizuku or root and report what
+    actually happened.
+  - **Appearance:** theme, light or dark, and keep-my-layout.
+  - **Home & menu:** menu items enabled, reordered and styled, and the animation speed.
+  - **Performance:** profiles and the refresh rates the display supports.
+  - **Luma:** enable, voice, speaking style, speed and pitch, announcements, proactive help, and the
+    provider. Local is the default; Claude needs explicit consent and a validated key, kept in the
+    Keystore-backed `SecretStore`.
+  - **Integrated apps, Weather, Language, Advanced, Backup & data, Android settings, About.**
+    - Weather: device location or a searched city.
+    - Language: per-app language on Android 13+.
+    - Advanced: Shizuku and root. Root is turned on only after `su` agrees.
+    - Backup & data: backups, restore, export and import through the document picker, and reset.
+      Reset keeps the onboarding state and language.
+    - Android settings: shortcuts to system pages, shown only for pages this device resolves.
+  - Pages open from navigation arguments such as `permissions:<key>`, `apps:<package>` and `weather`.
+- First-run onboarding is an overlay above the shell: welcome, make Aura home, pick a look, choose
+  access, done. Skip is always available and system Back steps back.
+- Changing theme with "keep my layout" on (`ThemeSwitch`, in `:core:model`) takes the new theme's
+  artwork and keeps the user's widgets, interactive and group layers, pages and home page. Clashing
+  ids are renamed. The previous theme is backed up first.
+- App wiring: `AndroidSettingsHost` (role and settings intents with resolvable fallbacks,
+  `StorageStatsManager`, usage stats, `LocaleManager`, document I/O capped at 4 MB, display modes);
+  `AuraGraph.secrets`; `ShellState.tabArgumentSerial`, so the same argument can open its page again.
+- Design system: `AuraListRow(maxTitleLines)`, used by `ToggleRow` and `NavRow`, so long titles
+  (Arabic, large fonts) wrap instead of being cut. Number formatting follows the UI locale
+  (Arabic-Indic digits in Arabic).
+- Rendering fix: off-thread artwork and scene paints now run one at a time on
+  `RenderWork.dispatcher`, a single-thread view of `Dispatchers.Default`. Concurrent first use of
+  native graphics aborted the Robolectric JVM with "JniConstants: Class not found
+  java/nio/ShortBuffer". The fix also caps peak bitmap memory on devices. `RenderWork.pending`
+  lets tests wait for paints to finish.
+- Verification:
+  - `ThemeSwitchTest` 3/3.
+  - `SettingsControllerTest` 11/11.
+  - `SettingsScreenTest` 5/5: search, force stop, Claude consent, permission request, onboarding skip.
+  - `SettingsGalleryTest` 19/19 and `SettingsArabicGalleryTest` 4/4. Images are in `docs/images/settings/`.
+  - The other Android suites still pass after the design-system changes: app 16, design 27, home
+    18, library 27, files 20, comms 41. `SmokeTest` now skips onboarding and opens the real
+    Settings tab.
+  - The debug APK assembles.
+  - Still config-only until their features land: floating Luma, voice output, and the edge-panel
+    page (its argument opens the Settings overview for now).

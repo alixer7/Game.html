@@ -73,6 +73,11 @@ import com.aura.feature.library.LocalLibraryHost
 import com.aura.feature.library.LocalSearchSources
 import com.aura.feature.library.SearchScreen
 import com.aura.feature.library.SearchSources
+import com.aura.feature.settings.LocalSettingsHost
+import com.aura.feature.settings.OnboardingScreen
+import com.aura.feature.settings.SettingsController
+import com.aura.feature.settings.SettingsHost
+import com.aura.feature.settings.SettingsScreen
 import kotlinx.coroutines.delay
 
 /**
@@ -102,6 +107,7 @@ fun AuraShell(
             LocalLibraryHost provides env as? LibraryHost,
             LocalFilesHost provides features.filesHost,
             LocalCommsHost provides features.commsHost,
+            LocalSettingsHost provides features.settingsHost,
             LocalSearchSources provides env as? SearchSources,
             LocalAppWidgetBinder provides binder,
         ) {
@@ -122,6 +128,9 @@ fun AuraShell(
                                 ?: PendingFeature(tab, shell.tabArgument, Modifier.fillMaxSize(), bottomInset = bottom, onBack = null)
                             AuraDestination.Comms -> features.comms?.let { CommsScreen(it, Modifier.fillMaxSize(), bottomInset = bottom, argument = shell.tabArgument) }
                                 ?: PendingFeature(tab, shell.tabArgument, Modifier.fillMaxSize(), bottomInset = bottom, onBack = null)
+                            AuraDestination.Settings -> features.settings?.let {
+                                SettingsScreen(it, Modifier.fillMaxSize(), bottomInset = bottom, argument = shell.tabArgument, argumentKey = shell.tabArgumentSerial)
+                            } ?: PendingFeature(tab, shell.tabArgument, Modifier.fillMaxSize(), bottomInset = bottom, onBack = null)
                             else -> PendingFeature(tab, shell.tabArgument, Modifier.fillMaxSize(), bottomInset = bottom, onBack = null)
                         }
                     }
@@ -134,6 +143,12 @@ fun AuraShell(
                     AuraNavBar(shell.tab, shell::selectTab, navSpec, config.navigation)
                 }
                 PageHost(graph, shell)
+                features.settings?.let { settings ->
+                    // First launch: a short, skippable setup above everything else.
+                    AnimatedVisibility(!config.general.onboardingDone, enter = fadeIn(Aura.motion.fade()), exit = fadeOut(Aura.motion.fade())) {
+                        AuraBackground(Modifier.fillMaxSize()) { OnboardingScreen(settings, Modifier.fillMaxSize()) }
+                    }
+                }
                 StatusMessage(shell, Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 12.dp))
             }
             shell.appActions?.let { entry -> AppActionsSheet(entry, graph.library) { shell.appActions = null } }
@@ -235,4 +250,6 @@ class ShellFeatures(
     val filesHost: FilesHost? = null,
     val comms: CommsController? = null,
     val commsHost: CommsHost? = null,
+    val settings: SettingsController? = null,
+    val settingsHost: SettingsHost? = null,
 )

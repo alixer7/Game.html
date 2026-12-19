@@ -32,10 +32,20 @@ class SmokeTest {
         repeat((ms / 50).toInt()) { Snapshot.sendApplyNotifications(); compose.mainClock.advanceTimeBy(50) }
     }
 
+    /** A fresh install opens on the welcome tour; skipping it reveals the shell underneath. */
+    private fun skipOnboarding() {
+        compose.onNodeWithText("Welcome to Aura").assertIsDisplayed()
+        compose.onNodeWithText("Skip").performClick()
+        settle(1200)
+        compose.onNodeWithText("Welcome to Aura").assertDoesNotExist()
+    }
+
     @Test fun launchesHomeAndMovesBetweenTheFiveDestinations() {
         // Aura's ambient clock animates while resumed, so the test drives time.
         compose.mainClock.autoAdvance = false
         settle(1500)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/shell-onboarding.png")
+        skipOnboarding()
         tab("Home").assertIsSelected()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/shell-home.png")
 
@@ -52,8 +62,9 @@ class SmokeTest {
 
         tab("Settings").performClick()
         settle(1200)
-        compose.onNodeWithText("Not in this build yet").assertIsDisplayed()
-        compose.onNodeWithText("Make Aura the home app").assertIsDisplayed()
+        tab("Settings").assertIsSelected()
+        compose.onNodeWithText("Search settings").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/shell-settings.png")
 
         tab("Home").performClick()
         settle(1200)
@@ -63,6 +74,7 @@ class SmokeTest {
     @Test fun backReturnsToHomeAndStaysThere() {
         compose.mainClock.autoAdvance = false
         settle(1500)
+        skipOnboarding()
         tab("Files").performClick()
         settle(800)
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
