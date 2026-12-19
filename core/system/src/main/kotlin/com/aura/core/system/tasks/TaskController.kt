@@ -3,6 +3,7 @@ package com.aura.core.system.tasks
 import android.accessibilityservice.AccessibilityService
 import android.app.ActivityManager
 import android.app.ActivityOptions
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -13,8 +14,11 @@ import android.provider.Settings
 import com.aura.core.monitor.ControlAction
 import com.aura.core.monitor.ControlPolicy
 import com.aura.core.monitor.ControlVerdict
+import com.aura.core.monitor.RunningService
+import com.aura.core.monitor.ServiceDump
 import com.aura.core.monitor.Shell
 import com.aura.core.monitor.StackList
+import com.aura.core.monitor.StartupFacts
 import com.aura.core.system.apps.AppCatalog
 import com.aura.core.system.apps.AppEntry
 import com.aura.core.system.capability.Capability
@@ -169,6 +173,69 @@ class TaskController(
         val s = privileged() ?: return null
         return withContext(Dispatchers.IO) { Shell.parseBackgroundMode(s.run(Shell.backgroundMode(packageName, userId))?.out) }
     }
+
+    /** Stops one running service (`am stop-service`); needs Shizuku/root, otherwise App info. */
+    suspend fun stopService(service: RunningService, confirmed: Boolean = false): ControlOutcome {
+        gate(ControlAction.StopService, service.packageName, confirmed)?.let { return it }
+        val s = privileged() ?: return openAppInfo(service.packageName)
+        val r = withContext(Dispatchers.IO) { s.run(Shell.stopService(service.component, service.userId)) }
+        // `am stop-service` prints "Service stopped" or "Service not stopped: …" and exits 0 either way.
+        return when {
+            r == null -> ControlOutcome.Failed("shell error")
+            r.ok && r.out.contains("not stopped", ignoreCase = true).not() -> ControlOutcome.Done(via(s))
+            else -> ControlOutcome.Failed(r.out.ifBlank { r.err }.trim().ifBlank { "service not stopped" })
+        }
+    }
+
+    /** Services the system reports as running, for every user (privileged only); null without Shizuku/root. */
+    suspend fun runningServices(): List<RunningService>? {
+        val s = privileged() ?: return null
+        return withContext(Dispatchers.IO) { s.run(Shell.servicesDump(), timeoutMs = 12_000)?.takeIf { it.ok || it.out.isNotBlank() }?.out?.let { ServiceDump.parse(it) } }
+    }
+
+    /**
+     * Turns an app's boot receivers off or on (`pm disable|enable`), so it no longer starts itself
+     * after a reboot. Needs Shizuku/root; otherwise opens App info, where the user can restrict it.
+     */
+    suspend fun setStartupEnabled(packageName: String, receivers: List<ComponentName>, enabled: Boolean, userId: Int = 0, confirmed: Boolean = false): ControlOutcome {
+        if (!enabled) gate(ControlAction.DisableStartup, packageName, confirmed)?.let { return it }
+        val s = privileged() ?: return openAppInfo(packageName)
+        if (receivers.isEmpty()) return ControlOutcome.Failed("no receivers")
+        return withContext(Dispatchers.IO) {
+            val failures = receivers.mapNotNull { c ->
+                val r = runCatching { s.run(Shell.setComponentEnabled(packageName, c.className, enabled, userId)) }.getOrNull()
+                if (r?.ok == true) null else (r?.err?.ifBlank { r.out } ?: "shell error")
+            }
+            if (failures.isEmpty()) ControlOutcome.Done(via(s)) else ControlOutcome.Failed(failures.first().trim())
+        }
+    }
+
+    /**
+     * Background mode and standby bucket for [packages] in one shell call; empty without
+     * Shizuku/root. Boot receiver counts are filled in by the caller.
+     */
+    suspend fun startupFacts(packages: List<String>, userId: Int = 0): Map<String, StartupFacts> {
+        val s = privileged() ?: return emptyMap()
+        val valid = packages.filter { Shell.isPackageName(it) }
+        if (valid.isEmpty()) return emptyMap()
+        return withContext(Dispatchers.IO) {
+            valid.chunked(60).flatMap { chunk ->
+                val out = s.run(Shell.startupFacts(chunk, userId), timeoutMs = 20_000)?.out.orEmpty()
+                Shell.parseStartupFacts(out).map { (pkg, f) -> pkg to StartupFacts(0, 0, f.first, f.second) }
+            }.toMap()
+        }
+    }
+
+    /** Puts the app in a standby bucket (privileged only). */
+    suspend fun setStandbyBucket(packageName: String, bucket: Shell.StandbyBucket, userId: Int = 0, confirmed: Boolean = false): ControlOutcome {
+        if (bucket == Shell.StandbyBucket.Restricted) gate(ControlAction.RestrictBackground, packageName, confirmed)?.let { return it }
+        val s = privileged() ?: return openAppInfo(packageName)
+        val r = withContext(Dispatchers.IO) { s.run(Shell.setStandbyBucket(packageName, bucket, userId)) }
+        return if (r?.ok == true) ControlOutcome.Done(via(s)) else ControlOutcome.Failed(r?.err ?: "shell error")
+    }
+
+    /** Whether a Shizuku or root shell is connected right now. */
+    val hasPrivilegedShell: Boolean get() = privileged() != null
 
     /** Tasks the system reports (privileged only); null without Shizuku/root. */
     suspend fun tasks(): List<StackList.TaskEntry>? {

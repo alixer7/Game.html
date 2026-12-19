@@ -12,7 +12,8 @@ import com.aura.core.system.apps.AppEntry
 import com.aura.core.system.capability.Capability
 
 /** A full-screen page shown above the tabs (Task Manager, Search, Design Studio…). */
-data class ShellEntry(val destination: AuraDestination, val argument: String?, val id: Long)
+/** A page above the tabs; [serial] changes whenever an argument is delivered to it again. */
+data class ShellEntry(val destination: AuraDestination, val argument: String?, val id: Long, val serial: Long = 0)
 
 /** An explanation shown before Aura sends the user to a system screen to grant [capability]. */
 data class Explanation(val capability: Capability, val restrictedHint: Boolean, val proceed: () -> Unit)
@@ -84,7 +85,7 @@ class ShellState(initialTab: AuraDestination = AuraDestination.Home) {
     private fun push(destination: AuraDestination, argument: String?) {
         // Re-opening the page on top only updates its argument (no duplicate pages).
         val top = stack.lastOrNull()
-        if (top != null && top.destination == destination) stack[stack.lastIndex] = top.copy(argument = argument)
+        if (top != null && top.destination == destination) stack[stack.lastIndex] = top.copy(argument = argument, serial = top.serial + 1)
         else stack += ShellEntry(destination, argument, nextId++)
     }
 

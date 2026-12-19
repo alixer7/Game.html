@@ -152,12 +152,13 @@ class MonitorEngine(
 
         // Memory: public API first, meminfo for cached and swap detail.
         val mi = d.memInfo ?: p.memInfo
+        // A zero total means "not reported" (never a real reading); fall back or leave memory unknown.
         val memory = when {
-            plat.memory != null -> MemorySnapshot(
+            plat.memory != null && plat.memory.totalBytes > 0 -> MemorySnapshot(
                 plat.memory.totalBytes, plat.memory.availableBytes, mi?.cachedKb?.times(1024),
                 mi?.swapTotalKb?.times(1024), mi?.swapUsedKb?.times(1024), plat.memory.lowMemory,
             )
-            mi != null -> MemorySnapshot(mi.totalKb * 1024, mi.availableKb * 1024, mi.cachedKb * 1024, mi.swapTotalKb * 1024, mi.swapUsedKb * 1024, null)
+            mi != null && mi.totalKb > 0 -> MemorySnapshot(mi.totalKb * 1024, mi.availableKb * 1024, mi.cachedKb * 1024, mi.swapTotalKb * 1024, mi.swapUsedKb * 1024, null)
             else -> null
         }
         rec(Metrics.MEM_USED_PERCENT, memory?.usedPercent)

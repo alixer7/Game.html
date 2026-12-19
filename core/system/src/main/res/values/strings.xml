@@ -117,4 +117,14 @@
         <item quantity="one">%d conversation with new messages</item>
         <item quantity="other">%d conversations with new messages</item>
     </plurals>
+    <string name="alert_channel_name">Performance alerts</string>
+    <string name="alert_channel_description">When the phone runs hot, low on memory or busy for a long time</string>
+    <string name="alert_cpu_title">CPU usage is high</string>
+    <string name="alert_cpu_body">%1$d%% for over half a minute. Open Task Manager to see what is keeping it busy.</string>
+    <string name="alert_memory_title">Memory is almost full</string>
+    <string name="alert_memory_body">%1$d%% of memory is in use. Apps may reload when you switch back to them.</string>
+    <string name="alert_battery_temp_title">Battery is hot</string>
+    <string name="alert_battery_temp_body">%1$.1f °C. Closing heavy apps or unplugging the charger helps it cool down.</string>
+    <string name="alert_thermal_title">Phone is getting hot</string>
+    <string name="alert_thermal_body">Android may slow it down to cool off. Open Task Manager to see the temperatures.</string>
 </resources>

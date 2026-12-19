@@ -125,4 +125,14 @@
         <item quantity="many">%d محادثة فيها رسائل جديدة</item>
         <item quantity="other">%d محادثة فيها رسائل جديدة</item>
     </plurals>
+    <string name="alert_channel_name">تنبيهات الأداء</string>
+    <string name="alert_channel_description">عندما يسخن الهاتف أو تقترب الذاكرة من الامتلاء أو يبقى المعالج مشغولًا لفترة طويلة</string>
+    <string name="alert_cpu_title">استخدام المعالج مرتفع</string>
+    <string name="alert_cpu_body">%1$d%% لأكثر من نصف دقيقة. افتح مدير المهام لترى ما يشغله.</string>
+    <string name="alert_memory_title">الذاكرة على وشك الامتلاء</string>
+    <string name="alert_memory_body">%1$d%% من الذاكرة مستخدمة. قد تُعيد التطبيقات التحميل عند العودة إليها.</string>
+    <string name="alert_battery_temp_title">البطارية ساخنة</string>
+    <string name="alert_battery_temp_body">%1$.1f °م. يساعد إغلاق التطبيقات الثقيلة أو فصل الشاحن على تبريدها.</string>
+    <string name="alert_thermal_title">الهاتف يسخن</string>
+    <string name="alert_thermal_body">قد يبطئه أندرويد ليبرد. افتح مدير المهام لترى درجات الحرارة.</string>
 </resources>

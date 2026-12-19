@@ -1,5 +1,10 @@
 package com.aura.app.shell
 
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import com.aura.feature.tasks.TaskManagerScreen
+import com.aura.feature.tasks.TaskManagerController
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -142,7 +147,7 @@ fun AuraShell(
                 ) {
                     AuraNavBar(shell.tab, shell::selectTab, navSpec, config.navigation)
                 }
-                PageHost(graph, shell)
+                PageHost(graph, shell, features)
                 features.settings?.let { settings ->
                     // First launch: a short, skippable setup above everything else.
                     AnimatedVisibility(!config.general.onboardingDone, enter = fadeIn(Aura.motion.fade()), exit = fadeOut(Aura.motion.fade())) {
@@ -202,7 +207,7 @@ private fun TabHost(tab: AuraDestination, content: @Composable (AuraDestination)
 
 /** Pages opened above the tabs slide in from the reading end and back out on Back. */
 @Composable
-private fun PageHost(graph: AuraGraph, shell: ShellState) {
+private fun PageHost(graph: AuraGraph, shell: ShellState, features: ShellFeatures) {
     val motion = Aura.motion
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val top = shell.top
@@ -223,6 +228,13 @@ private fun PageHost(graph: AuraGraph, shell: ShellState) {
             when (entry.destination) {
                 AuraDestination.Search -> SearchScreen(graph.library, entry.argument.orEmpty(), Modifier.fillMaxSize()) { shell.back() }
                 AuraDestination.QuickTools -> QuickToolsScreen(graph, entry.argument, Modifier.fillMaxSize()) { shell.back() }
+                AuraDestination.TaskManager -> features.tasks?.let {
+                    TaskManagerScreen(
+                        it, Modifier.fillMaxSize(), argument = entry.argument, argumentKey = entry.serial,
+                        bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+                        onBack = { shell.back() },
+                    )
+                } ?: PendingFeature(entry.destination, entry.argument, Modifier.fillMaxSize(), onBack = { shell.back() })
                 else -> PendingFeature(entry.destination, entry.argument, Modifier.fillMaxSize(), onBack = { shell.back() })
             }
         }
@@ -252,4 +264,5 @@ class ShellFeatures(
     val commsHost: CommsHost? = null,
     val settings: SettingsController? = null,
     val settingsHost: SettingsHost? = null,
+    val tasks: TaskManagerController? = null,
 )

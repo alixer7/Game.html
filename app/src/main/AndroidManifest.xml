@@ -38,6 +38,11 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Aura pages opened from its notifications, Quick Settings tile and edge panel (navigation only). -->
+            <intent-filter>
+                <action android:name="com.aura.action.OPEN" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
         <!-- Phone & Messages as its own app: what Android opens as the default dialer and SMS app. -->
         <activity

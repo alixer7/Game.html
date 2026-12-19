@@ -46,7 +46,7 @@ class AndroidPlatformProbe(context: Context) : PlatformProbe {
     private fun memory(): MemorySample? = runCatching {
         val mi = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
         MemorySample(mi.totalMem, mi.availMem, mi.threshold, mi.lowMemory)
-    }.getOrNull()
+    }.getOrNull()?.takeIf { it.totalBytes > 0 }
 
     fun battery(): BatteryRaw? {
         val i = app.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null

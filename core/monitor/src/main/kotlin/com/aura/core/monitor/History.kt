@@ -34,21 +34,26 @@ data class Bucket(val startMs: Long, val endMs: Long, val min: Float, val max: F
 
 data class SeriesStats(val min: Float, val max: Float, val avg: Float, val last: Float, val count: Int)
 
-/** Fixed-capacity ring buffer of aggregated points (a raw sample is an aggregate of one). */
-class Series(val capacity: Int) {
-    init { require(capacity > 0) }
+private const val INITIAL = 64
 
-    private val times = LongArray(capacity)
-    private val mins = FloatArray(capacity)
-    private val maxs = FloatArray(capacity)
-    private val avgs = FloatArray(capacity)
-    private val counts = IntArray(capacity)
+/**
+ * Bounded ring buffer of aggregated points (a raw sample is an aggregate of one). Storage grows
+ * with the data up to [capacity], so a long retention costs memory only once it is used.
+ */
+class Series(capacity: Int) {
+    init { require(capacity > 0) }
+    var capacity: Int = capacity
+        private set
+    private var times = LongArray(minOf(capacity, INITIAL))
+    private var mins = FloatArray(times.size)
+    private var maxs = FloatArray(times.size)
+    private var avgs = FloatArray(times.size)
+    private var counts = IntArray(times.size)
     private var head = 0
     var size = 0
         private set
 
-    private fun index(i: Int) = (head + i) % capacity
-
+    private fun index(i: Int) = (head + i) % times.size
     fun timeAt(i: Int) = times[index(i)]
     fun valueAt(i: Int) = avgs[index(i)]
     fun minAt(i: Int) = mins[index(i)]
@@ -63,9 +68,41 @@ class Series(val capacity: Int) {
     fun addAggregate(timeMs: Long, min: Float, max: Float, avg: Float, count: Int): Boolean {
         if (!avg.isFinite() || !min.isFinite() || !max.isFinite() || count <= 0) return false
         if (size > 0 && timeMs < timeAt(size - 1)) return false
-        val slot = if (size < capacity) index(size).also { size++ } else head.also { head = (head + 1) % capacity }
+        if (size == times.size && times.size < capacity) reallocate(minOf(capacity, times.size * 2), keepNewest = size)
+        val slot = if (size < times.size) index(size).also { size++ } else head.also { head = (head + 1) % times.size }
         times[slot] = timeMs; mins[slot] = min; maxs[slot] = max; avgs[slot] = avg; counts[slot] = count
         return true
+    }
+
+    /** Changes how many points are kept; shrinking drops the oldest. */
+    fun setCapacity(newCapacity: Int) {
+        require(newCapacity > 0)
+        if (newCapacity == capacity) return
+        capacity = newCapacity
+        val keep = minOf(size, newCapacity)
+        reallocate(maxOf(minOf(newCapacity, INITIAL), keep), keep)
+    }
+
+    /** Drops every point older than [timeMs]. */
+    fun dropBefore(timeMs: Long) {
+        val k = lowerBound(timeMs)
+        if (k == 0) return
+        head = (head + k) % times.size
+        size -= k
+        if (size == 0) head = 0
+    }
+
+    /** Moves the newest [keepNewest] points, oldest first, into arrays of [length] slots. */
+    private fun reallocate(length: Int, keepNewest: Int) {
+        val t = LongArray(length); val mn = FloatArray(length); val mx = FloatArray(length); val av = FloatArray(length); val c = IntArray(length)
+        val skip = size - keepNewest
+        for (j in 0 until keepNewest) {
+            val i = index(skip + j)
+            t[j] = times[i]; mn[j] = mins[i]; mx[j] = maxs[i]; av[j] = avgs[i]; c[j] = counts[i]
+        }
+        times = t; mins = mn; maxs = mx; avgs = av; counts = c
+        head = 0
+        size = keepNewest
     }
 
     fun clear() { head = 0; size = 0 }
@@ -137,7 +174,11 @@ class MetricStore(
     retentionHours: Int = 24,
     private val minuteMs: Long = 60_000,
 ) {
-    val minuteCapacity = (retentionHours.coerceIn(1, 24 * 14) * 3_600_000L / minuteMs).toInt()
+    /** Minute aggregates kept per metric; [setRetention] changes it. */
+    var minuteCapacity = capacityFor(retentionHours)
+        private set
+
+    private fun capacityFor(hours: Int) = (hours.coerceIn(1, MAX_RETENTION_HOURS) * 3_600_000L / minuteMs).toInt()
 
     private class Track(live: Int, minutes: Int) {
         val live = Series(live)
@@ -185,10 +226,20 @@ class MetricStore(
     /** Minute aggregates for long ranges, downsampled to [buckets] (includes the open minute). */
     fun history(id: String, fromMs: Long, toMs: Long, buckets: Int): List<Bucket?> = synchronized(lock) {
         val t = tracks[id] ?: return List(buckets) { null }
-        val copy = Series(t.minutes.capacity + 1)
-        for (i in 0 until t.minutes.size) copy.addAggregate(t.minutes.timeAt(i), t.minutes.minAt(i), t.minutes.maxAt(i), t.minutes.valueAt(i), t.minutes.countAt(i))
-        if (t.count > 0) copy.addAggregate(t.bucketStart, t.min, t.max, (t.sum / t.count).toFloat(), t.count)
-        copy.downsample(fromMs, toMs, buckets)
+        val out = t.minutes.downsample(fromMs, toMs, buckets)
+        if (t.count == 0 || t.bucketStart < fromMs || t.bucketStart >= toMs) return out
+        // The minute still being filled joins its slot.
+        val width = (toMs - fromMs).toDouble() / buckets
+        val b = ((t.bucketStart - fromMs) / width).toInt().coerceIn(0, buckets - 1)
+        val avg = (t.sum / t.count).toFloat()
+        val e = out[b]
+        val merged = if (e == null) {
+            Bucket((fromMs + b * width).toLong(), (fromMs + (b + 1) * width).toLong(), t.min, t.max, avg, t.count)
+        } else {
+            val n = e.count + t.count
+            e.copy(min = minOf(e.min, t.min), max = maxOf(e.max, t.max), avg = ((e.avg.toDouble() * e.count + t.sum) / n).toFloat(), count = n)
+        }
+        out.toMutableList().also { it[b] = merged }
     }
 
     fun stats(id: String, fromMs: Long, toMs: Long): SeriesStats? = synchronized(lock) {
@@ -199,6 +250,17 @@ class MetricStore(
     }
 
     fun clear() = synchronized(lock) { tracks.clear() }
+
+    /** Keeps [hours] of minute aggregates from now on; shortening drops the oldest at once. */
+    fun setRetention(hours: Int) = synchronized(lock) {
+        val capacity = capacityFor(hours)
+        if (capacity == minuteCapacity) return@synchronized
+        minuteCapacity = capacity
+        tracks.values.forEach { it.minutes.setCapacity(capacity) }
+    }
+
+    /** Drops minute aggregates older than [timeMs], so nothing outlives the chosen retention. */
+    fun prune(timeMs: Long) = synchronized(lock) { tracks.values.forEach { it.minutes.dropBefore(timeMs) } }
 
     /** Versioned binary format: "AURM", version, then per metric its minute aggregates. */
     fun write(out: OutputStream) = synchronized(lock) {
@@ -240,8 +302,10 @@ class MetricStore(
         }
     }
 
-    private companion object {
-        const val MAGIC = 0x4155524D // "AURM"
-        const val VERSION = 1
+    companion object {
+        /** The longest history a store keeps (two weeks of minutes). */
+        const val MAX_RETENTION_HOURS = 24 * 14
+        private const val MAGIC = 0x4155524D // "AURM"
+        private const val VERSION = 1
     }
 }

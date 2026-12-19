@@ -194,6 +194,16 @@ class EngineTest {
     }
 
     @Test
+    fun aZeroMemoryTotalIsUnknownNotZeroPercent() {
+        val platform = PlatformProbe { PlatformSample(memory = MemorySample(0, 0)) }
+        val noMeminfo = MonitorEngine(KernelProbe(FakeReader(Source.Procfs, HashMap())), platform, MetricStore(), AlertEngine(emptyList())) { 1_000L }
+        assertNull(noMeminfo.sample().memory, "no total from anyone: memory is unknown")
+        val meminfo = "MemTotal: 8000000 kB\nMemFree: 1000000 kB\nMemAvailable: 2000000 kB\nCached: 500000 kB\nSwapTotal: 0 kB\nSwapFree: 0 kB\n"
+        val withMeminfo = MonitorEngine(KernelProbe(FakeReader(Source.Procfs, hashMapOf(KernelPaths.MEMINFO to meminfo))), platform, MetricStore(), AlertEngine(emptyList())) { 1_000L }
+        assertEquals(75f, withMeminfo.sample().memory!!.usedPercent, 0.01f, "falls back to /proc/meminfo")
+    }
+
+    @Test
     fun engineMergesDirectPrivilegedAndPlatformReadings() {
         val direct = FakeReader(Source.Sysfs, directFiles())
         val privFiles = hashMapOf(

@@ -522,3 +522,73 @@ Verification:
   - The debug APK assembles.
   - Still config-only until their features land: floating Luma, voice output, and the edge-panel
     page (its argument opens the Settings overview for now).
+
+### Session 4 — Task Manager (`:feature:tasks`)
+
+- `:feature:tasks` opens above the tabs (`AuraDestination.TaskManager`, also reached through
+  `Performance` and `Startup`). Tabs: Processes, Performance, App history, Startup, Services, Alerts.
+  It says what it can and cannot see, and why:
+  - **Processes.** With Shizuku or root, the live process table comes from the privileged shell:
+    per app CPU and memory, process details, sorting, filtering and search. With usage access only,
+    it lists recently used apps from usage events, plus Aura's own memory (PSS), the one process
+    Android always lets an app measure. Without either, a locked state offers both routes.
+  - **Actions.** End task removes the task through the shell, or opens Recents through the
+    accessibility service. Stop background, Force stop and Stop service each explain what they do,
+    need a confirmation dialog, and report how they ran (public API, accessibility, Shizuku or
+    root). Without a shell, Force stop opens App info.
+  - **Performance.** A device card, then resource cards with sparklines. Each resource page has
+    Live, 1 h and 24 h charts, details, per-core bars and frequencies, storage volumes and thermal
+    zones. A metric Android does not expose shows the capability matrix's reason instead of a chart.
+    Temperature axes fit the data. Charts stay left-to-right in Arabic, since time runs that way.
+  - **App history.** Screen time (today or 7 days, folded from usage events), opens and network
+    data per app from `NetworkStatsManager`.
+  - **Startup.** Apps with boot receivers, standby bucket and background restriction. With a shell,
+    toggles disable or enable the receivers (`pm disable`) and restrict background; without one,
+    App info.
+  - **Services.** Running services from `dumpsys` through the shell, stoppable. Without a shell,
+    foreground-service starts and stops from usage events.
+  - **Alerts.** CPU, memory and battery-temperature limits, sampling interval, history retention,
+    background sampling, and the alert log.
+- System side:
+  - `SystemInsights` provides usage access, recent apps, startup apps, foreground-service use,
+    screen time and data usage.
+  - `TaskController` gained end task, stop service, startup toggles and standby buckets.
+  - `:core:monitor` gained `ServiceDump`, `StartupFacts`, `ForegroundServiceEvents` and `ScreenTime`.
+  - `AlertNotifier` posts performance alerts (channel `aura_performance_alerts`, only with the
+    notification permission). Tapping one opens the matching page through `AuraLinks`
+    (`com.aura.action.OPEN`). That link is navigation only: it can open a page but never act.
+- Monitor fixes found while wiring:
+  - Sampling now re-evaluates when the interval, background sampling or performance profile
+    changes. It used to wait for the next screen or demand change.
+  - History retention is applied live and when persisting. Older minutes are pruned.
+  - The monitor starts only after the configuration has loaded, so restore, retention and alert
+    limits use the user's values rather than the defaults.
+  - `Series` buffers now grow with their data up to capacity, so a long retention costs memory
+    only once used.
+  - `history()` no longer copies the whole minute series on every chart query.
+- App wiring:
+  - `AndroidTaskManagerHost` connects the screen to `MonitorRepository`, `SystemInsights`,
+    `TaskController`, the catalog and the capability requester. Labels and system flags are cached;
+    PSS is read off the main thread.
+  - The activity routes the page and handles `AuraLinks` in `onCreate` (fresh start only) and
+    `onNewIntent`.
+  - `ShellEntry.serial` lets a page receive the same argument twice.
+- Verification:
+  - `:core:monitor` 36/36, 5 of them new for retention (lazy growth, shrink and grow, age
+    pruning, runtime retention, the open minute).
+  - `:core:system` 12/12.
+  - `TaskManagerControllerTest` 15/15.
+  - `TaskManagerScreenTest` 5/5: long-press sheet and force-stop confirmation, resource page and
+    back, startup without a shell, locked processes requesting usage access, alerts toggles and
+    clearing the log.
+  - `TaskManagerGalleryTest` 19 and `TaskManagerArabicGalleryTest` 5 renders (fake data, labelled
+    "fake data"), in `docs/images/tasks/`.
+  - App suite 17/17. The new `TaskManagerLinkTest` resolves the link through the merged manifest,
+    launches the real activity with it, finds the Memory page served by the real host, then walks
+    Back to the Task Manager and Home.
+- Limits (in the final report):
+  - The process list, services and startup toggles need Shizuku or root.
+  - Screen time is approximate in split screen.
+  - Per-app history is kept in memory for 6 h.
+  - Alerts fire only while Aura is sampling. Background sampling runs only with the screen on and
+    only while Aura's process lives.

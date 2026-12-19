@@ -1,5 +1,7 @@
 package com.aura.app
 
+import com.aura.core.system.monitor.AlertNotifier
+import com.aura.core.system.tasks.SystemInsights
 import android.app.Application
 import android.content.ComponentName
 import com.aura.core.data.AndroidKeystoreKeyProvider
@@ -63,6 +65,9 @@ class AuraGraph(private val app: Application) {
     )
     val monitor = MonitorRepository(app, scope, device, privileged.shell, slice { it.taskManager }, slice { it.performance.profile })
     val tasks = TaskController(app, catalog, privileged.shell) { AuraAccessibilityService.connected.value }
+    /** Usage history, boot receivers and network statistics for the Task Manager. */
+    val insights = SystemInsights(app)
+    private val alertNotifier = AlertNotifier(app)
     val tools = QuickTools(app, tasks)
     val weather = WeatherService(app)
     val contacts = ContactsRepository(app)
@@ -92,7 +97,12 @@ class AuraGraph(private val app: Application) {
         catalog.start()
         device.start()
         privileged.start()
-        monitor.start()
+        scope.launch {
+            // Retention, sampling and alert limits come from the configuration.
+            config.awaitLoaded()
+            monitor.start()
+        }
+        scope.launch { monitor.alerts.collect { alertNotifier.handle(it) } }
     }
 
     /** Aura (any of its screens) became visible. */

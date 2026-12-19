@@ -1,5 +1,8 @@
 package com.aura.app
 
+import com.aura.core.system.AuraLinks
+import com.aura.feature.tasks.TaskManagerController
+import com.aura.app.env.AndroidTaskManagerHost
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -59,10 +62,14 @@ class MainActivity : ComponentActivity() {
         val comms = CommsController(graph.config, commsHost, lifecycleScope)
         val settingsHost = AndroidSettingsHost(this, graph, graph.secrets, requester::request)
         val settings = SettingsController(graph.config, graph.themes, settingsHost, lifecycleScope)
+        val tasksHost = AndroidTaskManagerHost(this, graph, lifecycleScope, requester::request, shell::navigate)
+        val tasks = TaskManagerController(graph.config, tasksHost, lifecycleScope)
         val features = ShellFeatures(
             files = files, filesHost = filesHost, comms = comms, commsHost = commsHost,
-            settings = settings, settingsHost = settingsHost,
+            settings = settings, settingsHost = settingsHost, tasks = tasks,
         )
+        // A notification, the Quick Settings tile or the edge panel asked for a page (navigation only).
+        if (savedInstanceState == null) AuraLinks.parse(intent)?.let { (destination, argument) -> shell.navigate(destination, argument) }
 
         holdUntilConfigLoaded(graph)
 
@@ -74,6 +81,7 @@ class MainActivity : ComponentActivity() {
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
             model.shell.pressHome()
         }
+        AuraLinks.parse(intent)?.let { (destination, argument) -> model.shell.navigate(destination, argument) }
     }
 
     override fun onStart() {

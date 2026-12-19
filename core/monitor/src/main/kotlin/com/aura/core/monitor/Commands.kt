@@ -52,10 +52,71 @@ object Shell {
     fun backgroundMode(packageName: String, userId: Int = 0) =
         "cmd appops get --user ${user(userId)} ${pkg(packageName)} RUN_ANY_IN_BACKGROUND"
 
-    enum class StandbyBucket(val arg: String) { Active("active"), WorkingSet("working_set"), Frequent("frequent"), Rare("rare"), Restricted("restricted") }
+    /**
+     * App standby buckets with the numbers `am get-standby-bucket` prints. [Exempted] (system and
+     * allow-listed apps) and [Never] (never used) can be read but not set.
+     */
+    enum class StandbyBucket(val arg: String, val code: Int, val settable: Boolean = true) {
+        Exempted("exempted", 5, settable = false),
+        Active("active", 10),
+        WorkingSet("working_set", 20),
+        Frequent("frequent", 30),
+        Rare("rare", 40),
+        Restricted("restricted", 45),
+        Never("never", 50, settable = false),
+    }
 
-    fun setStandbyBucket(packageName: String, bucket: StandbyBucket, userId: Int = 0) =
-        "am set-standby-bucket --user ${user(userId)} ${pkg(packageName)} ${bucket.arg}"
+    fun setStandbyBucket(packageName: String, bucket: StandbyBucket, userId: Int = 0): String {
+        require(bucket.settable) { "bucket cannot be set" }
+        return "am set-standby-bucket --user ${user(userId)} ${pkg(packageName)} ${bucket.arg}"
+    }
+
+    fun getStandbyBucket(packageName: String, userId: Int = 0) = "am get-standby-bucket --user ${user(userId)} ${pkg(packageName)}"
+
+    /** Parses the number (or, on some builds, the name) printed by `am get-standby-bucket`. */
+    fun parseStandbyBucket(output: String?): StandbyBucket? {
+        val text = output?.trim()?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim() ?: return null
+        text.toIntOrNull()?.let { code -> return StandbyBucket.entries.firstOrNull { it.code == code } }
+        return StandbyBucket.entries.firstOrNull { it.arg.equals(text, ignoreCase = true) || it.name.equals(text, ignoreCase = true) }
+    }
+
+    /**
+     * Background mode and standby bucket for many apps in one shell call (one process per app
+     * would take seconds on a phone with many apps). Read with [parseStartupFacts].
+     */
+    fun startupFacts(packages: List<String>, userId: Int = 0): String {
+        val u = user(userId)
+        return packages.distinct().joinToString("; ") { p ->
+            val q = pkg(p)
+            "echo '${SECTION}$p'; cmd appops get --user $u $q RUN_ANY_IN_BACKGROUND; am get-standby-bucket --user $u $q"
+        }
+    }
+
+    /** Package → (background allowed, standby bucket); "No operations." means the default (allowed). */
+    fun parseStartupFacts(output: String): Map<String, Pair<Boolean?, StandbyBucket?>> =
+        splitSections(output).mapValues { (_, body) ->
+            val lines = body.lines().map { it.trim() }.filter { it.isNotEmpty() }
+            val mode = lines.firstOrNull { it.startsWith("RUN_ANY_IN_BACKGROUND:") }?.let { parseBackgroundMode(it) }
+                ?: if (lines.any { it.startsWith("No operations") }) true else null
+            val bucket = lines.lastOrNull { line -> line.toIntOrNull() != null || StandbyBucket.entries.any { it.arg == line } }?.let { parseStandbyBucket(it) }
+            mode to bucket
+        }
+
+    /**
+     * Running services, reduced to the lines [ServiceDump] reads so a busy phone's dump stays well
+     * under the output cap.
+     */
+    fun servicesDump() =
+        "dumpsys activity services | grep -E 'services:\$|ServiceRecord\\{|isForeground=|app=|createTime=|startRequested=|IntentBindRecord\\{'"
+
+    /** Stops one service (`package/class`), like an app calling stopService on it. */
+    fun stopService(component: String, userId: Int = 0): String {
+        val pkgName = component.substringBefore('/', "")
+        val cls = component.substringAfter('/', "").let { if (it.startsWith(".")) pkgName + it else it }
+        require(isPackageName(pkgName)) { "invalid package name" }
+        require(className.matches(cls) && cls.length <= 512) { "invalid component name" }
+        return "am stop-service --user ${user(userId)} ${quote("$pkgName/$cls")}"
+    }
 
     /** Parses `cmd appops get … RUN_ANY_IN_BACKGROUND` ("RUN_ANY_IN_BACKGROUND: ignore; time=…"). */
     fun parseBackgroundMode(output: String?): Boolean? {
@@ -90,7 +151,7 @@ object Shell {
     }
 }
 
-enum class ControlAction { EndTask, StopBackground, ForceStop, DisableStartup, RestrictBackground }
+enum class ControlAction { EndTask, StopBackground, StopService, ForceStop, DisableStartup, RestrictBackground }
 
 sealed interface ControlVerdict {
     data object Allowed : ControlVerdict
