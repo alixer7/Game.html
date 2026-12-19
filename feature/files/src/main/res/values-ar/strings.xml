@@ -78,6 +78,7 @@
     <string name="files_replace">استبدال</string>
     <string name="files_restore">استعادة</string>
     <string name="files_restored">تمت استعادة %1$s</string>
+    <string name="files_results">النتائج</string>
     <string name="files_results_capped">تُعرض أول %1$d نتيجة — حسّن بحثك</string>
     <string name="files_retry">إعادة المحاولة</string>
     <string name="files_search">البحث في الملفات</string>

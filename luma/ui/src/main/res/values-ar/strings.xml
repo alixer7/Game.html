@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="luma_title">لوما</string>
+    <string name="luma_status_ready">جاهزة للمساعدة</string>
+    <string name="luma_status_listening">أستمع…</string>
+    <string name="luma_status_thinking">أفكر…</string>
+    <string name="luma_status_working">أعمل على ذلك…</string>
+    <string name="luma_status_speaking">تتحدث</string>
+    <string name="luma_status_sleeping">في قيلولة. المسها لتوقظها</string>
+    <string name="luma_greeting_title">مرحبًا، أنا لوما</string>
+    <string name="luma_greeting_body">اطلب مني فتح التطبيقات، والبحث عن الملفات وجهات الاتصال، وضبط المؤقتات، ومتابعة حالة هاتفك، أو تغيير مظهر أورا. المكالمات والرسائل والحذف تنتظر موافقتك دائمًا.</string>
+    <string name="luma_try">جرّب</string>
+    <string-array name="luma_suggestions">
+        <item>كم البطارية؟</item>
+        <item>افتح الكاميرا</item>
+        <item>اضبط مؤقت 10 دقائق</item>
+        <item>اعرض صور الأمس</item>
+        <item>فعّل الوضع الداكن</item>
+        <item>افتح مدير المهام</item>
+    </string-array>
+    <string name="luma_input_hint">اسأل لوما…</string>
+    <string name="luma_send">إرسال</string>
+    <string name="luma_mic">تحدث إلى لوما</string>
+    <string name="luma_mic_stop">إيقاف الاستماع</string>
+    <string name="luma_listening_hint">أستمع. تحدث الآن</string>
+    <string name="luma_cancel">إلغاء</string>
+    <string name="luma_stop">إيقاف</string>
+    <string name="luma_more">المزيد</string>
+    <string name="luma_back">رجوع</string>
+    <string name="luma_clear">مسح المحادثة</string>
+    <string name="luma_settings">إعدادات لوما</string>
+    <string name="luma_undo">تراجع</string>
+    <string name="luma_approve">موافقة</string>
+    <string name="luma_deny">رفض</string>
+    <string name="luma_approved">تمت الموافقة</string>
+    <string name="luma_denied">مرفوض</string>
+    <string name="luma_expired">انتهت المهلة</string>
+    <string name="luma_expires_in">تنتهي المهلة خلال %1$s</string>
+    <string name="luma_voice_ok">يمكنك أيضًا أن تقول «نعم».</string>
+    <string name="luma_tap_only">للأمان يحتاج هذا إلى لمسة. قول «نعم» لا يكفي للموافقة.</string>
+    <string name="luma_task_progress">أُنجز %1$d من %2$d</string>
+    <string name="luma_task_stopped">توقفت بعد %1$d من %2$d</string>
+    <string name="luma_needs">تحتاج لوما إلى %1$s</string>
+    <string name="luma_allow">سماح</string>
+    <string name="luma_allowed">تم السماح</string>
+    <string name="luma_accepted">جارٍ التنفيذ</string>
+    <string name="luma_spoken">قيلت بالصوت</string>
+    <string name="luma_character">لوما، مساعدة أورا</string>
+    <string name="luma_err_unavailable">التعرف على الكلام غير متاح على هذا الهاتف. يمكنك الكتابة بدلًا من ذلك.</string>
+    <string name="luma_err_permission">تحتاج لوما إلى الميكروفون لتسمعك.</string>
+    <string name="luma_err_network">التعرف على الكلام يحتاج إلى اتصال الآن.</string>
+    <string name="luma_err_nomatch">لم أفهم ذلك. هل تعيد؟</string>
+    <string name="luma_err_busy">الميكروفون مشغول. حاول بعد قليل.</string>
+    <string name="luma_err_audio">لم يعمل الميكروفون. حاول مرة أخرى.</string>
+    <string name="luma_err_other">توقف الإدخال الصوتي. حاول مرة أخرى.</string>
+    <string name="luma_act_open">فتح %1$s</string>
+    <string name="luma_act_panel">إعدادات %1$s</string>
+    <string name="luma_act_tool_on">تشغيل %1$s</string>
+    <string name="luma_act_tool_off">إيقاف %1$s</string>
+    <string name="luma_act_call">الاتصال بـ%1$s</string>
+    <string name="luma_act_sms">مراسلة %1$s</string>
+    <string name="luma_act_contact">عرض %1$s</string>
+    <string name="luma_act_find">البحث عن %1$s</string>
+    <string name="luma_act_delete">حذف %1$s</string>
+    <string name="luma_act_timer">مؤقت لمدة %1$s</string>
+    <string name="luma_act_alarm">منبه عند %1$s</string>
+    <string name="luma_act_theme">استخدام ثيم %1$s</string>
+    <string name="luma_act_dark_on">تشغيل الوضع الداكن</string>
+    <string name="luma_act_dark_off">إيقاف الوضع الداكن</string>
+    <string name="luma_act_dark_auto">اتباع الوضع الداكن للنظام</string>
+    <string name="luma_act_performance">استخدام وضع %1$s</string>
+    <string name="luma_act_end">إنهاء %1$s</string>
+    <string name="luma_act_force">إيقاف %1$s إجباريًا</string>
+    <string name="luma_act_cleanup">فحص التخزين</string>
+    <string name="luma_delete_detail">%1$s · %2$s</string>
+    <plurals name="luma_files">
+        <item quantity="zero">لا ملفات</item>
+        <item quantity="one">ملف واحد</item>
+        <item quantity="two">ملفان</item>
+        <item quantity="few">%1$d ملفات</item>
+        <item quantity="many">%1$d ملفًا</item>
+        <item quantity="other">%1$d ملف</item>
+    </plurals>
+    <string name="luma_message_to">إلى %1$s · %2$s</string>
+    <string name="luma_float_figure">لوما. اضغط للمحادثة واسحب للتحريك واضغط مطولًا لإخفائها جانبًا</string>
+    <string name="luma_float_tucked">لوما مخفية جانبًا. اضغط لإظهارها</string>
+    <string name="luma_float_open_page">افتح صفحة لوما</string>
+    <string name="luma_float_close">أغلق المحادثة</string>
+    <string name="luma_float_review">مراجعة</string>
+    <string name="luma_float_reply">رد</string>
+    <string name="luma_float_dismiss">تجاهل</string>
+    <plurals name="luma_float_unseen">
+        <item quantity="zero">لا رسائل جديدة من لوما</item>
+        <item quantity="one">رسالة جديدة من لوما</item>
+        <item quantity="two">رسالتان جديدتان من لوما</item>
+        <item quantity="few">%1$d رسائل جديدة من لوما</item>
+        <item quantity="many">%1$d رسالة جديدة من لوما</item>
+        <item quantity="other">%1$d رسالة جديدة من لوما</item>
+    </plurals>
+</resources>

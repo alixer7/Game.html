@@ -146,8 +146,10 @@ class CapabilityRegistry(
             c, app.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(pkg),
             packageIntent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS), Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
         )
+        // The overload with a path reads the same app-op without looking up the user's storage
+        // volumes first (which can fail before external storage is mounted).
         Capability.AllFiles -> settings(
-            c, runCatching { Environment.isExternalStorageManager() }.getOrDefault(false),
+            c, runCatching { Environment.isExternalStorageManager(Environment.getExternalStorageDirectory()) }.getOrDefault(false),
             packageIntent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION), Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION),
         )
         Capability.Shizuku -> CapabilityInfo(c, when (val s = shizuku.status.value) {
@@ -205,6 +207,8 @@ class CapabilityRegistry(
         "sms.send" -> state(Capability.Sms)
         "contacts.read" -> state(Capability.Contacts)
         "storage.read" -> if (has(Capability.AllFiles) || has(Capability.Media)) CapabilityState.Available else CapabilityState.NeedsPermission
+        "storage.all" -> state(Capability.AllFiles)
+        "shizuku" -> state(Capability.Shizuku)
         "camera.torch" -> if (hasTorch) CapabilityState.Available else CapabilityState.Unavailable
         "notification.policy" -> state(Capability.NotificationPolicy)
         "accessibility.global_action" -> state(Capability.Accessibility)

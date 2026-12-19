@@ -30,21 +30,34 @@ import kotlin.math.sqrt
  * the JVM renderer that produces the previews.
  */
 class AndroidVectorCanvas(
-    private val canvas: Canvas,
+    canvas: Canvas,
     unitScale: Float,
     originX: Float = 0f,
     originY: Float = 0f,
 ) : VectorCanvas {
+    private var canvas: Canvas = canvas
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
     private val path = Path()
     private val devPath = Path()
-    private val baseCount: Int = canvas.save()
+    private var baseCount = 0
     /** Painter units to the canvas's space at construction (what this wrapper added). */
     private val matrix = Matrix()
     private val inverse = Matrix()
+    private val values = FloatArray(9)
     private val stack = ArrayDeque<Matrix>()
 
     init {
+        begin(canvas, unitScale, originX, originY)
+    }
+
+    /**
+     * Points this wrapper at [canvas] for another frame, so a renderer that draws every frame (Luma)
+     * reuses its paint, paths and matrices instead of allocating new ones. Call [finish] first.
+     */
+    fun begin(canvas: Canvas, unitScale: Float, originX: Float = 0f, originY: Float = 0f) {
+        this.canvas = canvas
+        stack.clear()
+        baseCount = canvas.save()
         canvas.translate(originX, originY)
         canvas.scale(unitScale, unitScale)
         matrix.setTranslate(originX, originY)
@@ -92,7 +105,7 @@ class AndroidVectorCanvas(
             canvas.drawPath(shape, paint)
             return
         }
-        val values = FloatArray(9).also { matrix.getValues(it) }
+        matrix.getValues(values)
         val scale = sqrt(abs(values[Matrix.MSCALE_X] * values[Matrix.MSCALE_Y] - values[Matrix.MSKEW_X] * values[Matrix.MSKEW_Y])).coerceAtLeast(1e-6f)
         shape.transform(matrix, devPath)
         configure(p, scale)

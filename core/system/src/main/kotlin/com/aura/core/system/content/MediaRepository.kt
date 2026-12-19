@@ -24,6 +24,34 @@ data class MediaItem(
 /** Shelves of the media index, used to browse by kind with or without All files access. */
 enum class MediaCategory { Images, Videos, Audio, Documents, Archives, Apks, Downloads }
 
+/** A query over the media index; null fields do not filter. */
+data class MediaFilter(
+    val category: MediaCategory? = null,
+    val nameContains: String? = null,
+    val modifiedAfterMs: Long? = null,
+    val modifiedBeforeMs: Long? = null,
+) {
+    /** Compact form used in navigation arguments (`find:` in Files). */
+    fun encode(): String = listOfNotNull(
+        category?.let { "kind=${it.name}" },
+        modifiedAfterMs?.let { "after=$it" },
+        modifiedBeforeMs?.let { "before=$it" },
+        nameContains?.takeIf { it.isNotBlank() }?.let { "q=" + android.net.Uri.encode(it) },
+    ).joinToString(";")
+
+    companion object {
+        fun decode(s: String): MediaFilter {
+            val parts = s.split(';').mapNotNull { p -> p.indexOf('=').takeIf { it > 0 }?.let { p.substring(0, it) to p.substring(it + 1) } }.toMap()
+            return MediaFilter(
+                category = parts["kind"]?.let { k -> MediaCategory.entries.firstOrNull { it.name == k } },
+                nameContains = parts["q"]?.let { android.net.Uri.decode(it) },
+                modifiedAfterMs = parts["after"]?.toLongOrNull(),
+                modifiedBeforeMs = parts["before"]?.toLongOrNull(),
+            )
+        }
+    }
+}
+
 /** Recent photos and files from MediaStore (media permissions or all-files access). */
 class MediaRepository(context: Context) {
     private val resolver = context.applicationContext.contentResolver
@@ -45,22 +73,48 @@ class MediaRepository(context: Context) {
     }
 
     /** Newest items of one [category]. */
-    suspend fun byCategory(category: MediaCategory, limit: Int = 200): List<MediaItem> = withContext(Dispatchers.IO) {
-        val ready = "${MediaStore.MediaColumns.SIZE} > 0 AND ${MediaStore.MediaColumns.IS_PENDING} = 0"
-        fun files(mimeClause: String, args: Array<String>) =
-            query(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL), limit, "$ready AND ($mimeClause)", args, MediaStore.MediaColumns.DATE_MODIFIED)
-        when (category) {
-            MediaCategory.Images -> query(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL), limit, ready, null, MediaStore.MediaColumns.DATE_MODIFIED)
-            MediaCategory.Videos -> query(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL), limit, ready, null, MediaStore.MediaColumns.DATE_MODIFIED)
-            MediaCategory.Audio -> query(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL), limit, ready, null, MediaStore.MediaColumns.DATE_MODIFIED)
-            MediaCategory.Downloads -> query(MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL), limit, ready, null, MediaStore.MediaColumns.DATE_MODIFIED)
-            MediaCategory.Documents -> {
-                val mimes = DOCUMENT_MIMES
-                files(mimes.joinToString(" OR ") { "${MediaStore.MediaColumns.MIME_TYPE} LIKE ?" }, mimes.toTypedArray())
-            }
-            MediaCategory.Archives -> files(ARCHIVE_MIMES.joinToString(" OR ") { "${MediaStore.MediaColumns.MIME_TYPE} = ?" }, ARCHIVE_MIMES.toTypedArray())
-            MediaCategory.Apks -> files("${MediaStore.MediaColumns.MIME_TYPE} = ? OR ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?", arrayOf("application/vnd.android.package-archive", "%.apk"))
+    suspend fun byCategory(category: MediaCategory, limit: Int = 200): List<MediaItem> = find(MediaFilter(category), limit)
+
+    /**
+     * Indexed files matching every part of [filter] (kind, name, modification window), newest first.
+     * A local MediaStore query: it sees what Android has indexed, which is every shared file with
+     * media access and also documents with All files access.
+     */
+    suspend fun find(filter: MediaFilter, limit: Int = 200): List<MediaItem> = withContext(Dispatchers.IO) {
+        val clauses = mutableListOf("${MediaStore.MediaColumns.SIZE} > 0", "${MediaStore.MediaColumns.IS_PENDING} = 0")
+        val args = ArrayList<String>()
+        val collection = when (filter.category) {
+            MediaCategory.Images -> MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+            MediaCategory.Videos -> MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+            MediaCategory.Audio -> MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+            MediaCategory.Downloads -> MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL)
+            MediaCategory.Documents, MediaCategory.Archives, MediaCategory.Apks, null -> MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)
         }
+        when (filter.category) {
+            MediaCategory.Documents -> {
+                clauses += "(" + DOCUMENT_MIMES.joinToString(" OR ") { "${MediaStore.MediaColumns.MIME_TYPE} LIKE ?" } + ")"
+                args += DOCUMENT_MIMES
+            }
+            MediaCategory.Archives -> {
+                clauses += "(" + ARCHIVE_MIMES.joinToString(" OR ") { "${MediaStore.MediaColumns.MIME_TYPE} = ?" } + ")"
+                args += ARCHIVE_MIMES
+            }
+            MediaCategory.Apks -> {
+                clauses += "(${MediaStore.MediaColumns.MIME_TYPE} = ? OR ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?)"
+                args += listOf("application/vnd.android.package-archive", "%.apk")
+            }
+            // Folders have no MIME type in the Files collection.
+            null -> clauses += "${MediaStore.MediaColumns.MIME_TYPE} IS NOT NULL"
+            else -> Unit
+        }
+        filter.nameContains?.trim()?.takeIf { it.isNotEmpty() }?.let { q ->
+            clauses += "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ? ESCAPE '\\'"
+            args += "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        }
+        // DATE_MODIFIED is stored in seconds.
+        filter.modifiedAfterMs?.let { clauses += "${MediaStore.MediaColumns.DATE_MODIFIED} >= ?"; args += (it / 1000).toString() }
+        filter.modifiedBeforeMs?.let { clauses += "${MediaStore.MediaColumns.DATE_MODIFIED} < ?"; args += (it / 1000).toString() }
+        query(collection, limit, clauses.joinToString(" AND "), args.toTypedArray(), MediaStore.MediaColumns.DATE_MODIFIED)
     }
 
     /** Files whose name contains [text] (case-insensitive), newest first. Local MediaStore query only. */

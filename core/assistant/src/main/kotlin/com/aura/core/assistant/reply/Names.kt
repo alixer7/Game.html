@@ -148,11 +148,31 @@ object Names {
         "sms.send" -> pick(lang, "sending messages", "إرسال الرسائل")
         "contacts.read" -> pick(lang, "your contacts", "جهات الاتصال")
         "storage.read" -> pick(lang, "file access", "الوصول إلى الملفات")
+        "storage.all" -> pick(lang, "full file access", "الوصول الكامل إلى الملفات")
+        "shizuku" -> pick(lang, "Shizuku", "Shizuku")
+        "microphone" -> pick(lang, "the microphone", "الميكروفون")
         "camera.torch" -> pick(lang, "the flashlight", "الكشاف")
         "notification.policy" -> pick(lang, "Do Not Disturb access", "صلاحية عدم الإزعاج")
         "accessibility.global_action" -> pick(lang, "Aura's accessibility service", "خدمة إمكانية الوصول في أورا")
         "settings.write" -> pick(lang, "changing system settings", "تعديل إعدادات النظام")
         else -> pick(lang, "this feature", "هذه الميزة")
+    }
+
+    /** One line of a cleanup report: [kind] is duplicates, installers, old_downloads, thumbnails or empty_folders. */
+    fun cleanup(kind: String, count: Int, size: String, lang: Lang): String = when (kind) {
+        "duplicates" -> pick(lang, "$count duplicate copies ($size)", "$count نسخ مكررة ($size)")
+        "installers" -> pick(lang, "$count installer files ($size)", "$count ملفات تثبيت ($size)")
+        "old_downloads" -> pick(lang, "$count old downloads ($size)", "$count تنزيلات قديمة ($size)")
+        "thumbnails" -> pick(lang, "thumbnail caches ($size)", "ذاكرة الصور المصغّرة ($size)")
+        "empty_folders" -> pick(lang, "$count empty folders", "$count مجلدات فارغة")
+        else -> size
+    }
+
+    /** Joins report lines: "a, b and c" / "أ، ب و ج". */
+    fun list(items: List<String>, lang: Lang): String = when (items.size) {
+        0 -> ""
+        1 -> items[0]
+        else -> items.dropLast(1).joinToString(if (lang == Lang.Ar) "، " else ", ") + pick(lang, " and ", " و") + items.last()
     }
 
     /** Last digits of a number for readable, privacy-friendly option labels. */

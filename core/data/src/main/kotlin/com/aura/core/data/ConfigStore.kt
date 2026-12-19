@@ -71,6 +71,9 @@ class ConfigStore(
 
     suspend fun awaitLoaded() = loaded.await()
 
+    /** True once [load] has read the stored configuration (for code that must not suspend). */
+    val isLoaded: Boolean get() = loaded.isCompleted
+
     /** Reads the configuration (migrating or recovering it when needed). Call once at startup. */
     suspend fun load(): LoadReport = mutex.withLock {
         val report = withContext(io) { readWithRecovery() }

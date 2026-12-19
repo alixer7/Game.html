@@ -74,6 +74,7 @@ import com.aura.core.files.FileKinds
 import com.aura.core.model.config.FileSort
 import com.aura.core.model.config.FileViewMode
 import com.aura.core.system.content.MediaCategory
+import com.aura.core.system.content.MediaFilter
 import com.aura.core.system.content.MediaItem
 import kotlinx.coroutines.launch
 import java.io.File
@@ -105,6 +106,8 @@ fun FilesScreen(controller: FilesController, modifier: Modifier = Modifier, bott
     val search by controller.search.collectAsState()
     var page by rememberSaveable { mutableStateOf(FilesPage.Browse) }
     var shelf by rememberSaveable { mutableStateOf<MediaCategory?>(null) }
+    /** Encoded [MediaFilter] of a results view opened by a link (Luma's "show photos from yesterday"). */
+    var found by rememberSaveable { mutableStateOf<String?>(null) }
     var dialog by remember { mutableStateOf<FileDialog?>(null) }
     var preview by remember { mutableStateOf<FileEntry?>(null) }
     var banner by remember { mutableStateOf<String?>(null) }
@@ -116,6 +119,7 @@ fun FilesScreen(controller: FilesController, modifier: Modifier = Modifier, bott
             arg.startsWith("path:") -> { page = FilesPage.Browse; shelf = null; controller.open(arg.removePrefix("path:")) }
             arg.startsWith("search:") -> { controller.openSearch(); controller.search(arg.removePrefix("search:")) }
             arg.startsWith("category:") -> shelf = MediaCategory.entries.firstOrNull { it.name.equals(arg.removePrefix("category:"), true) }
+            arg.startsWith("find:") -> { page = FilesPage.Browse; found = arg.removePrefix("find:") }
             arg == "analysis" -> page = FilesPage.Analysis
             arg == "trash" -> page = FilesPage.Trash
         }
@@ -125,8 +129,9 @@ fun FilesScreen(controller: FilesController, modifier: Modifier = Modifier, bott
     }
     LaunchedEffect(allFiles) { if (allFiles) controller.reload() }
 
-    BackHandler(enabled = search != null || selection.isNotEmpty() || page != FilesPage.Browse || shelf != null || dir != null) {
+    BackHandler(enabled = search != null || selection.isNotEmpty() || page != FilesPage.Browse || shelf != null || found != null || dir != null) {
         when {
+            found != null -> found = null
             search != null -> controller.closeSearch()
             selection.isNotEmpty() -> controller.clearSelection()
             page != FilesPage.Browse -> { if (page == FilesPage.Analysis) controller.closeAnalysis(); page = FilesPage.Browse }
@@ -145,12 +150,21 @@ fun FilesScreen(controller: FilesController, modifier: Modifier = Modifier, bott
     val barPadding = bottomInset + if (selection.isNotEmpty() || operation != null || clip != null) 128.dp else 16.dp
 
     Box(modifier.fillMaxSize()) {
-        AnimatedContent(Triple(page, shelf, search != null), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "files-page") { (p, s, searching) ->
+        AnimatedContent(FilesView(page, shelf, found, search != null), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "files-page") { v ->
+            val p = v.page
+            val s = v.shelf
             when {
-                searching -> SearchPane(controller, actions, barPadding)
+                v.searching -> SearchPane(controller, actions, barPadding)
                 p == FilesPage.Analysis -> AnalysisPage(controller, bottomInset) { controller.closeAnalysis(); page = FilesPage.Browse }
                 p == FilesPage.Trash -> TrashPage(controller, bottomInset) { page = FilesPage.Browse }
-                s != null -> MediaShelf(s, bottomInset, onBack = { shelf = null }, onShowInFolder = if (allFiles) ({ path -> shelf = null; controller.open(path) }) else null)
+                v.found != null -> {
+                    val filter = remember(v.found) { MediaFilter.decode(v.found) }
+                    MediaShelf(
+                        filter.category?.let { shelfLabel(it) } ?: stringResource(R.string.files_results), filter, bottomInset,
+                        onBack = { found = null }, onShowInFolder = if (allFiles) ({ path -> found = null; controller.open(path) }) else null,
+                    )
+                }
+                s != null -> MediaShelf(shelfLabel(s), MediaFilter(s), bottomInset, onBack = { shelf = null }, onShowInFolder = if (allFiles) ({ path -> shelf = null; controller.open(path) }) else null)
                 else -> Column(Modifier.fillMaxSize()) {
                     val crumbs = remember(dir) { controller.crumbs() }
                     AuraTopBar(
@@ -419,15 +433,17 @@ internal fun MediaTile(m: MediaItem, modifier: Modifier = Modifier, selected: Bo
     }
 }
 
-/** One shelf of the media index; works with media access alone (no All files access needed). */
+private data class FilesView(val page: FilesPage, val shelf: MediaCategory?, val found: String?, val searching: Boolean)
+
+/** One shelf (or filtered view) of the media index; works with media access alone (no All files access needed). */
 @Composable
-private fun MediaShelf(category: MediaCategory, bottomInset: Dp, onBack: () -> Unit, onShowInFolder: ((String) -> Unit)?) {
+private fun MediaShelf(title: String, filter: MediaFilter, bottomInset: Dp, onBack: () -> Unit, onShowInFolder: ((String) -> Unit)?) {
     val host = LocalFilesHost.current ?: return
     var refresh by remember { mutableStateOf(0) }
-    val items by produceState<List<MediaItem>?>(emptyList(), category, refresh) { value = host.media(category, 300) }
+    val items by produceState<List<MediaItem>?>(emptyList(), filter, refresh) { value = host.find(filter, 300) }
     var selected by remember { mutableStateOf(setOf<String>()) }
     Column(Modifier.fillMaxSize()) {
-        AuraTopBar(shelfLabel(category), subtitle = items?.size?.let { pluralStringResource(R.plurals.files_items, it, it) }, onBack = onBack) {
+        AuraTopBar(title, subtitle = items?.size?.let { pluralStringResource(R.plurals.files_items, it, it) }, onBack = onBack) {
             val single = items.orEmpty().singleOrNull { it.uri.toString() in selected }
             if (onShowInFolder != null && single?.path != null) {
                 AuraIconButton(AuraIcons.Folder, stringResource(R.string.files_show_in_folder), { File(single.path!!).parent?.let(onShowInFolder) })

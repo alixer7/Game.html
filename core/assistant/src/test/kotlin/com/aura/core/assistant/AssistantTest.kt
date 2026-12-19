@@ -267,5 +267,35 @@ class AssistantTest {
         assertEquals(AuraDestination.TaskManager, (policyMemorySuggestion(h).suggestion as Action.Navigate).destination)
     }
 
+    @Test
+    fun buttonsAcceptOffersAndUndoLikeTheirSpokenForms() = runTest(UnconfinedTestDispatcher()) {
+        val h = harness()
+        // Accepting an offer runs exactly the suggested action, once.
+        h.assistant.present(assertNotNull(ProactivePolicy(h.clock).onSignal(DeviceSignal.Battery(14, charging = false, tempC = 30f))))
+        h.assistant.acceptOffer()
+        runCurrent()
+        assertEquals(listOf<Action>(Action.SetPerformance(PerformanceProfile.Economy)), h.handler.executed)
+        h.assistant.acceptOffer()
+        runCurrent()
+        assertEquals(1, h.handler.executed.size, "an offer is used up once accepted")
+
+        // An offer goes stale after two minutes.
+        h.assistant.present(assertNotNull(ProactivePolicy(h.clock).onSignal(DeviceSignal.Battery(14, charging = false, tempC = 30f))))
+        h.clock.ms += 121_000
+        h.assistant.acceptOffer()
+        runCurrent()
+        assertEquals(1, h.handler.executed.size)
+
+        var reverted = false
+        h.handler.respond = { if (it is Action.SetDarkMode) ActionResult.Done(undo = UndoHandle { reverted = true; true }) else ActionResult.Done() }
+        say(h, "turn on dark mode")
+        h.assistant.undo()
+        runCurrent()
+        assertTrue(reverted)
+        h.assistant.undo()
+        runCurrent()
+        assertTrue("There's nothing to undo." in h.said())
+    }
+
     private fun policyMemorySuggestion(h: Harness) = ProactivePolicy(h.clock).onSignal(DeviceSignal.Memory(95))!!
 }

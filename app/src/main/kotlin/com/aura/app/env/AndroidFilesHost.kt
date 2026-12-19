@@ -30,6 +30,7 @@ import com.aura.core.files.FileEntry
 import com.aura.core.files.FileKinds
 import com.aura.core.system.capability.Capability
 import com.aura.core.system.content.MediaCategory
+import com.aura.core.system.content.MediaFilter
 import com.aura.core.system.content.MediaItem
 import com.aura.feature.files.FileVolume
 import com.aura.feature.files.FilesHost
@@ -179,6 +180,8 @@ class AndroidFilesHost(
 
     override suspend fun media(category: MediaCategory, limit: Int): List<MediaItem>? =
         if (!mediaAllowed()) null else graph.media.byCategory(category, limit)
+
+    override suspend fun find(filter: MediaFilter, limit: Int): List<MediaItem>? = if (!mediaAllowed()) null else graph.media.find(filter, limit)
 
     override suspend fun recent(limit: Int): List<MediaItem>? = if (!mediaAllowed()) null else graph.media.recentFiles(limit)
 

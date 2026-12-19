@@ -28,7 +28,7 @@ Last full run: **520 tests in 20 modules, 0 failures**, debug APK assembled (202
 | 6 | Home context menu | 🧪 | Configurable items, order and styles. |
 | 7 | Luma: character, rig, animation and behaviour | 🧪 | `:luma:rig`, with exported artwork in `luma/artwork/`. |
 | 7 | Luma: understanding, planning, authorization, providers | 🧪 | `:core:assistant` (English and Arabic, deterministic, local) and optional Claude (`:core:assistant-claude`, consent first). |
-| 7 | Luma on Android: renderer, chat, voice, floating overlay | ⬜ | Next. The Luma destination shows the pending-feature page. |
+| 7 | Luma on Android: renderer, chat, voice, floating overlay | 🟡 | `:luma:ui` (renderer, page, chat, approvals, voice) and the app's engine (actions, speech, proactive signals) are done and tested. The floating overlay is in progress. |
 | 8 | Quick Settings tiles | 🧪 | "Aura Tools" plus three shortcut tiles, a tools panel over the current app, and an Android 13+ add prompt. |
 | 9–13 | Visual system | 🧪 | Layered scenes, lighting, materials, motion, living widgets, AppWidget hosting. |
 | 14 | Design Studio | ⬜ | Home arrange mode and the layer sheet exist (`:feature:home`); the studio itself is next. |
@@ -45,13 +45,13 @@ Last full run: **520 tests in 20 modules, 0 failures**, debug APK assembled (202
 |--------|------|--------|-------|
 | `:core:model` | JVM | ✅ | 27 |
 | `:core:graphics` | JVM | ✅ | (covered by `:luma:rig` and `:core:artwork`) |
-| `:core:assistant` | JVM | ✅ | 47 |
+| `:core:assistant` | JVM | ✅ | 48 |
 | `:core:assistant-claude` | JVM | ✅ | 10 |
 | `:core:files` | JVM | ✅ | 11 |
 | `:core:monitor` | JVM | ✅ | 37 |
 | `:core:artwork` | JVM | ✅ | 7 |
 | `:core:comms` | JVM | ✅ | 20 |
-| `:luma:rig` | JVM | ✅ | 21 |
+| `:luma:rig` | JVM | ✅ | 22 |
 | `:tools:luma-export` | JVM tool | ✅ | — |
 | `:core:design` | Android | 🧪 | 27 |
 | `:core:data` | Android | 🧪 | 16 |
@@ -64,7 +64,8 @@ Last full run: **520 tests in 20 modules, 0 failures**, debug APK assembled (202
 | `:feature:settings` | Android | 🧪 | 51 |
 | `:feature:tasks` | Android | 🧪 | 44 |
 | `:feature:edge` | Android | 🧪 | 44 |
-| `:app` | Android app | 🧪 | 23 |
+| `:luma:ui` | Android | 🧪 | 29 |
+| `:app` | Android app | 🧪 | 40 |
 
 ## Resuming development
 
@@ -82,7 +83,6 @@ Last full run: **520 tests in 20 modules, 0 failures**, debug APK assembled (202
    `build/outputs/roborazzi/*.png`. Images are only written in record mode. Copies for the docs
    are half-size JPEGs in `docs/images/`.
 5. Next work, in order:
-   - Luma on Android: the Compose renderer of the rig, chat and voice, notifications and
-     monitoring hooks, authorized actions, and the floating overlay.
+   - Luma's floating overlay (character, notice bubbles, compact chat) and its settings.
    - Design Studio.
    - Final integration, device profiling, release APK, ZIP and reports.

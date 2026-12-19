@@ -80,7 +80,9 @@ class Planner(
         is Intent.Tool -> {
             val name = Names.tool(intent.tool, lang)
             val key = when (intent.on) { true -> "tool_on"; false -> "tool_off"; null -> "tool_run" }
-            steps(PlannedStep(Action.Tool(intent.tool, intent.on), announce = Phrase(key, "name" to name)))
+            // Said after the tool ran: the handler replaces it when the tool was already in that
+            // state or Android only let Aura open the system controls.
+            steps(PlannedStep(Action.Tool(intent.tool, intent.on), done = Phrase(key, "name" to name)))
         }
         is Intent.Call -> planContact(intent.who, ContactPurpose.Call, lang)
         is Intent.Message -> if (intent.who == null) {

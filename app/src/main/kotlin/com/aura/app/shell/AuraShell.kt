@@ -59,6 +59,12 @@ import com.aura.core.model.theme.MaterialRoles
 import com.aura.core.model.theme.MotionCategory
 import com.aura.core.system.capability.CapabilityText
 import com.aura.core.widgets.LocalWidgetEnvironment
+import com.aura.core.widgets.LocalLumaAvatar
+import com.aura.luma.ui.LocalLumaHost
+import com.aura.luma.ui.LumaAvatar
+import com.aura.luma.ui.LumaHost
+import com.aura.luma.ui.LumaScreen
+import com.aura.luma.ui.LumaSession
 import com.aura.core.widgets.WidgetEnvironment
 import com.aura.feature.home.AppWidgetBinder
 import com.aura.feature.home.HomeScreen
@@ -115,6 +121,8 @@ fun AuraShell(
             LocalSettingsHost provides features.settingsHost,
             LocalSearchSources provides env as? SearchSources,
             LocalAppWidgetBinder provides binder,
+            LocalLumaHost provides features.lumaHost,
+            LocalLumaAvatar provides rememberLumaAvatar(features.luma),
         ) {
             // Composed first so that screens' own Back handlers (menus, arrange mode) take precedence.
             BackHandler { shell.back() }
@@ -228,6 +236,14 @@ private fun PageHost(graph: AuraGraph, shell: ShellState, features: ShellFeature
             when (entry.destination) {
                 AuraDestination.Search -> SearchScreen(graph.library, entry.argument.orEmpty(), Modifier.fillMaxSize()) { shell.back() }
                 AuraDestination.QuickTools -> QuickToolsScreen(graph, entry.argument, Modifier.fillMaxSize()) { shell.back() }
+                AuraDestination.Luma -> features.luma?.let { session ->
+                    LaunchedEffect(Unit) { graph.luma.warmUp() }
+                    LumaScreen(
+                        session, Modifier.fillMaxSize(), argument = entry.argument, argumentKey = entry.serial,
+                        bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+                        onBack = { shell.back() },
+                    )
+                } ?: PendingFeature(entry.destination, entry.argument, Modifier.fillMaxSize(), onBack = { shell.back() })
                 AuraDestination.TaskManager -> features.tasks?.let {
                     TaskManagerScreen(
                         it, Modifier.fillMaxSize(), argument = entry.argument, argumentKey = entry.serial,
@@ -265,4 +281,13 @@ class ShellFeatures(
     val settings: SettingsController? = null,
     val settingsHost: SettingsHost? = null,
     val tasks: TaskManagerController? = null,
+    val luma: LumaSession? = null,
+    val lumaHost: LumaHost? = null,
 )
+
+/** Luma's avatar for widgets (the shared character), or nothing where Luma is absent. */
+@Composable
+private fun rememberLumaAvatar(session: LumaSession?): @Composable (Modifier, String) -> Unit = remember(session) {
+    val avatar: @Composable (Modifier, String) -> Unit = if (session == null) { _, _ -> } else { m, _ -> LumaAvatar(session, m) }
+    avatar
+}

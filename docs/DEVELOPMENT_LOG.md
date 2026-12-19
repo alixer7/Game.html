@@ -694,3 +694,55 @@ Verification:
   - Blur needs cross-window blur.
   - The overlay mode needs its notification.
   - Quick Settings placement is up to the user, or Android 13's add prompt.
+
+### Session 1 (cont.) — Luma on Android: engine, page and voice
+
+- `:luma:ui` (Android): Luma's Compose side, shared by her page, the home widget and (next) the
+  floating overlay.
+  - `LumaPuppet` drives the `:luma:rig` controller. `LumaCharacter` draws the rig through the
+    shared vector canvas, only while visible and started, capped for small renderings, and slower
+    while she sleeps.
+  - `LumaSession` is one conversation for the whole process. It turns assistant output into chat
+    items (replies, questions, approvals, task progress, notices, permission cards), speaks one
+    utterance at a time with lip-sync from the TTS range callbacks (or an estimate without them),
+    and listens through `SpeechInput`. It reference-counts the surfaces that show Luma: voice only
+    while a conversation or the floating figure is visible; everything stops when none is.
+  - `LumaScreen`: the lit stage, the conversation (older messages fade under the character), the
+    composer with the microphone, the approval cards with their expiry, and the voice errors with
+    their fix.
+- App engine (`app/luma`):
+  - `AndroidActionHandler` carries out every planned action with public APIs and reports what
+    really happened. A tool already in the requested state says so. A system screen opened in
+    place of an action says so (Recents for End task, App info for Force stop). Files go to
+    Aura's trash with Undo when the trash is on. A cleanup scan only measures. Theme, dark mode
+    and performance changes can be undone.
+  - `AndroidDeviceDirectory` resolves apps, contacts (with permission, 30 s cache), files (media
+    index, needs media or all-files access) and themes, plus a device snapshot from real readings
+    only.
+  - `AndroidSpeech`: TextToSpeech with queued start-up and per-language availability checks;
+    speech recognition preferring the on-device recognizer, then the system service with
+    `EXTRA_PREFER_OFFLINE`. Privacy note for the final report: on phones without an on-device
+    recognizer, the system's speech service may process audio according to its own policy.
+  - `LumaEngine` wires it together: assistant, planner settings from the user's preferences,
+    authorization ledger, the optional Claude provider (only with consent and a stored key), and
+    proactive signals from events (battery, thermal status, notifications, the foreground app)
+    plus a memory and storage check every 5 minutes while the screen is on. No continuous
+    monitoring is requested for Luma.
+- Files can open on search results: `find:<filter>` (category, name, modified window) shows the
+  matching media-index entries; Luma's "find" requests use it.
+- Fix: the all-files capability now uses `Environment.isExternalStorageManager(File)`, which reads
+  the same app-op without first looking up the user's volumes.
+- Verification (Robolectric):
+  - 568 tests across 21 modules, 0 failures.
+  - `:luma:ui` 29: session 18, screen 4, gallery 5 + Arabic 2.
+  - App 40, of which 17 are new in `LumaActionsTest`, against the real graph:
+    - Pages, Files search results, system panels (and "no screen for this"), timers with and
+      without a clock app.
+    - A missing flash, a tool already off, Do Not Disturb access asked for by name.
+    - Delete: asks for all-files access first, trashes with Undo, deletes for good with the trash
+      off, never empties a folder.
+    - Cleanup scan: measured numbers only, nothing deleted.
+    - Dark mode and themes with Undo; unknown themes list the real ones.
+    - End task and Force stop without Shizuku say what they need or what opened.
+    - End to end through the engine in English and Arabic: "turn on dark mode" changes the
+      configuration, Luma replies in the request's language and Undo restores it.

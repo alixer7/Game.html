@@ -4,6 +4,22 @@
     <!-- Lets the timer widget hand a countdown to the clock app (the clock app shows it). -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 
+    <!-- Luma: the speech services and clock apps she hands work to. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SET_TIMER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SET_ALARM" />
+        </intent>
+    </queries>
+
     <application
         android:name="com.aura.app.AuraApp"
         android:allowBackup="true"

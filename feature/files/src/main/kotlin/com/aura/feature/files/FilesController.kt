@@ -29,6 +29,7 @@ import com.aura.core.model.config.FileSort
 import com.aura.core.model.config.FileViewMode
 import com.aura.core.model.config.FilesPrefs
 import com.aura.core.system.content.MediaCategory
+import com.aura.core.system.content.MediaFilter
 import com.aura.core.system.content.MediaItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -85,6 +86,8 @@ interface FilesHost {
     fun scan(paths: Collection<String>)
     /** Indexed media of one shelf; null when media access is missing. */
     suspend fun media(category: MediaCategory, limit: Int): List<MediaItem>?
+    /** Indexed files matching [filter] (kind, name, date); null when media access is missing. */
+    suspend fun find(filter: MediaFilter, limit: Int): List<MediaItem>? = filter.category?.let { media(it, limit) }
     /** Recently changed indexed files; null when media access is missing. */
     suspend fun recent(limit: Int): List<MediaItem>?
     fun requestMedia()

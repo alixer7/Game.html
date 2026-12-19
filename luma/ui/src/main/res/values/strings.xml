@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="luma_title">Luma</string>
+    <string name="luma_status_ready">Here to help</string>
+    <string name="luma_status_listening">Listening…</string>
+    <string name="luma_status_thinking">Thinking…</string>
+    <string name="luma_status_working">Working on it…</string>
+    <string name="luma_status_speaking">Speaking</string>
+    <string name="luma_status_sleeping">Napping. Tap her to wake her up</string>
+    <string name="luma_greeting_title">Hi, I\'m Luma</string>
+    <string name="luma_greeting_body">Ask me to open apps, find files and contacts, set timers, check on your phone or change how Aura looks. Calls, messages and deleting always wait for your OK.</string>
+    <string name="luma_try">Try</string>
+    <string-array name="luma_suggestions">
+        <item>How\'s my battery?</item>
+        <item>Open camera</item>
+        <item>Set a timer for 10 minutes</item>
+        <item>Show photos from yesterday</item>
+        <item>Switch to dark mode</item>
+        <item>Open task manager</item>
+    </string-array>
+    <string name="luma_input_hint">Ask Luma…</string>
+    <string name="luma_send">Send</string>
+    <string name="luma_mic">Speak to Luma</string>
+    <string name="luma_mic_stop">Stop listening</string>
+    <string name="luma_listening_hint">Listening. Speak now</string>
+    <string name="luma_cancel">Cancel</string>
+    <string name="luma_stop">Stop</string>
+    <string name="luma_more">More</string>
+    <string name="luma_back">Back</string>
+    <string name="luma_clear">Clear conversation</string>
+    <string name="luma_settings">Luma settings</string>
+    <string name="luma_undo">Undo</string>
+    <string name="luma_approve">Approve</string>
+    <string name="luma_deny">Decline</string>
+    <string name="luma_approved">Approved</string>
+    <string name="luma_denied">Declined</string>
+    <string name="luma_expired">Expired</string>
+    <string name="luma_expires_in">Expires in %1$s</string>
+    <string name="luma_voice_ok">You can also say “yes”.</string>
+    <string name="luma_tap_only">For safety this needs a tap. Saying “yes” won\'t approve it.</string>
+    <string name="luma_task_progress">%1$d of %2$d done</string>
+    <string name="luma_task_stopped">Stopped after %1$d of %2$d</string>
+    <string name="luma_needs">Luma needs %1$s</string>
+    <string name="luma_allow">Allow</string>
+    <string name="luma_allowed">Allowed</string>
+    <string name="luma_accepted">On it</string>
+    <string name="luma_spoken">Said aloud</string>
+    <string name="luma_character">Luma, Aura\'s assistant</string>
+    <string name="luma_err_unavailable">Speech recognition isn\'t available on this phone. You can type instead.</string>
+    <string name="luma_err_permission">Luma needs the microphone to hear you.</string>
+    <string name="luma_err_network">Speech recognition needs a connection right now.</string>
+    <string name="luma_err_nomatch">I didn\'t catch that. Try again?</string>
+    <string name="luma_err_busy">The microphone is busy. Try again in a moment.</string>
+    <string name="luma_err_audio">The microphone didn\'t work. Try again.</string>
+    <string name="luma_err_other">Voice input stopped. Try again.</string>
+    <string name="luma_act_open">Open %1$s</string>
+    <string name="luma_act_panel">%1$s settings</string>
+    <string name="luma_act_tool_on">Turn on %1$s</string>
+    <string name="luma_act_tool_off">Turn off %1$s</string>
+    <string name="luma_act_call">Call %1$s</string>
+    <string name="luma_act_sms">Message %1$s</string>
+    <string name="luma_act_contact">Show %1$s</string>
+    <string name="luma_act_find">Find %1$s</string>
+    <string name="luma_act_delete">Delete %1$s</string>
+    <string name="luma_act_timer">Timer for %1$s</string>
+    <string name="luma_act_alarm">Alarm at %1$s</string>
+    <string name="luma_act_theme">Use the %1$s theme</string>
+    <string name="luma_act_dark_on">Turn on dark mode</string>
+    <string name="luma_act_dark_off">Turn off dark mode</string>
+    <string name="luma_act_dark_auto">Follow the system\'s dark mode</string>
+    <string name="luma_act_performance">Use the %1$s profile</string>
+    <string name="luma_act_end">End %1$s</string>
+    <string name="luma_act_force">Force stop %1$s</string>
+    <string name="luma_act_cleanup">Check storage</string>
+    <string name="luma_delete_detail">%1$s · %2$s</string>
+    <plurals name="luma_files">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
+    <string name="luma_message_to">To %1$s · %2$s</string>
+    <string name="luma_float_figure">Luma. Tap to chat, drag to move, hold to tuck her away</string>
+    <string name="luma_float_tucked">Luma, tucked away. Tap to bring her back</string>
+    <string name="luma_float_open_page">Open Luma\'s page</string>
+    <string name="luma_float_close">Close chat</string>
+    <string name="luma_float_review">Review</string>
+    <string name="luma_float_reply">Reply</string>
+    <string name="luma_float_dismiss">Dismiss</string>
+    <plurals name="luma_float_unseen">
+        <item quantity="one">%1$d new message from Luma</item>
+        <item quantity="other">%1$d new messages from Luma</item>
+    </plurals>
+</resources>

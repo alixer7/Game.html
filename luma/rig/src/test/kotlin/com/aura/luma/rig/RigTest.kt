@@ -357,4 +357,26 @@ class ControllerTest {
         c.run(3f)
         assertEquals(listOf(LumaState.Appearing, LumaState.Idle, LumaState.Listening, LumaState.Thinking, LumaState.Speaking, LumaState.Idle), states)
     }
+
+    @Test
+    fun cancelledListeningAndSilentThinkingSettle() {
+        val c = LumaController()
+        c.handle(LumaEvent.Show)
+        c.run(1.5f)
+        c.handle(LumaEvent.ListenStart)
+        c.run(0.5f)
+        c.handle(LumaEvent.ListenCancel)
+        assertEquals(LumaState.Idle, c.state)
+        c.handle(LumaEvent.ThinkStart)
+        c.run(0.5f)
+        // Only the state they belong to is ended.
+        c.handle(LumaEvent.ListenCancel)
+        assertEquals(LumaState.Thinking, c.state)
+        c.handle(LumaEvent.ThinkEnd)
+        assertEquals(LumaState.Idle, c.state)
+        c.handle(LumaEvent.TaskStart())
+        c.handle(LumaEvent.ThinkStart)
+        c.handle(LumaEvent.ThinkEnd)
+        assertEquals(LumaState.Working, c.state, "a running task keeps her working")
+    }
 }

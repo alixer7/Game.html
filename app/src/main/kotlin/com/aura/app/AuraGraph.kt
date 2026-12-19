@@ -1,6 +1,7 @@
 package com.aura.app
 
 import com.aura.app.edge.EdgePanelManager
+import com.aura.app.luma.LumaEngine
 import com.aura.core.system.monitor.AlertNotifier
 import com.aura.core.system.tasks.SystemInsights
 import android.app.Application
@@ -82,6 +83,9 @@ class AuraGraph(private val app: Application) {
     val home = HomeController(config, appWidgetHost)
     val library = LibraryController(config)
 
+    /** Luma: one conversation, character and voice for her page, the floating assistant and widgets. */
+    val luma = LumaEngine(app, this)
+
     private var started = false
 
     fun start() {
@@ -108,6 +112,10 @@ class AuraGraph(private val app: Application) {
         }
         scope.launch { monitor.alerts.collect { alertNotifier.handle(it) } }
         edge.start()
+        scope.launch {
+            config.awaitLoaded()
+            luma.start()
+        }
     }
 
     /** Whether any of Aura's screens is visible (the launcher, its apps or the tools panel). */

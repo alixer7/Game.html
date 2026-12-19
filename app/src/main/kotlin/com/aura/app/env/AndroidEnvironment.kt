@@ -246,7 +246,7 @@ class AndroidEnvironment(
     // ---- Luma and navigation -----------------------------------------------------------------
 
     /** Luma's latest one-line status for the assistant widget; set by the assistant service. */
-    override val lumaLine = MutableStateFlow<String?>(null)
+    override val lumaLine: StateFlow<String?> get() = graph.luma.session.lastLine
     override fun openLuma(prompt: String?) = shell.navigate(AuraDestination.Luma, prompt)
     override fun navigate(destination: AuraDestination, argument: String?) = shell.navigate(destination, argument)
     override fun requestCapability(capability: Capability) = requester.request(capability)

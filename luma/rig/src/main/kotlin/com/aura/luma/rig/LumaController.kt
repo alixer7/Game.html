@@ -25,8 +25,13 @@ sealed interface LumaEvent {
     data object LookAway : LumaEvent
 
     data object ListenStart : LumaEvent
+    /** The user finished speaking; Luma thinks about it. */
     data object ListenEnd : LumaEvent
+    /** Listening stopped without anything to think about (cancelled, nothing heard). */
+    data object ListenCancel : LumaEvent
     data object ThinkStart : LumaEvent
+    /** Thinking finished without a reply to speak (e.g. the answer is a card). */
+    data object ThinkEnd : LumaEvent
 
     /**
      * Starts speaking. [voiced] = a TTS engine will report [SpeechAt] / [SpeechDone]; otherwise the
@@ -117,7 +122,9 @@ class LumaController(
 
             LumaEvent.ListenStart -> if (canInterrupt()) { wakeIfNeeded(); enter(LumaState.Listening) }
             LumaEvent.ListenEnd -> if (state == LumaState.Listening) enter(LumaState.Thinking)
+            LumaEvent.ListenCancel -> if (state == LumaState.Listening) settle()
             LumaEvent.ThinkStart -> if (canInterrupt()) { wakeIfNeeded(); enter(LumaState.Thinking) }
+            LumaEvent.ThinkEnd -> if (state == LumaState.Thinking) settle()
 
             is LumaEvent.Speak -> speak(event)
             is LumaEvent.SpeechAt -> if (state == LumaState.Speaking) animator.syncSpeech(event.charIndex)

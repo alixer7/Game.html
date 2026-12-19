@@ -78,6 +78,7 @@
     <string name="files_replace">Replace</string>
     <string name="files_restore">Restore</string>
     <string name="files_restored">Restored %1$s</string>
+    <string name="files_results">Results</string>
     <string name="files_results_capped">Showing the first %1$d results — refine your search</string>
     <string name="files_retry">Try again</string>
     <string name="files_search">Search files</string>

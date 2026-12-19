@@ -82,6 +82,9 @@ class Assistant(
 
     private val inputLock = Mutex()
     private var lang = Lang.En
+
+    /** Language of the user's latest request (follows each utterance that contains letters). */
+    val language: Lang get() = lang
     private var clarification: Clarification? = null
     private var offer: Offer? = null
     private var job: Job? = null
@@ -114,6 +117,19 @@ class Assistant(
         ledger.denyAll()
         clarification = null
     }
+
+    /** The suggestion button on a proactive card: runs what Luma offered, as answering "yes" does. */
+    fun acceptOffer(): Job = scope.launch {
+        inputLock.withLock {
+            val o = offer ?: return@withLock
+            offer = null
+            if (clock.millis() - o.atMs <= OFFER_TTL_MS) startJob { execute(listOf(stepFor(o.action)), lang) }
+            else say(Phrase("approval_expired"), Emotion.Sheepish)
+        }
+    }
+
+    /** The Undo button of a finished task: reverts the last undoable change. */
+    fun undo(): Job = scope.launch { inputLock.withLock { undoLast() } }
 
     /** Presents a proactive decision; a suggestion it carries can be accepted with "yes". */
     fun present(decision: ProactiveDecision) {
@@ -178,11 +194,7 @@ class Assistant(
             return
         }
         if (single == Intent.Undo) {
-            val undo = lastUndo
-            if (undo == null) say(Phrase("undo_nothing")) else {
-                lastUndo = null
-                startJob { if (undo.undo()) say(Phrase("undone"), Emotion.Happy) else say(Phrase("failed", "reason" to Names.capability(null, lang)), Emotion.Sad) }
-            }
+            undoLast()
             return
         }
 
@@ -198,6 +210,14 @@ class Assistant(
         }
 
         planAll(u.intents, lang, emptyList())
+    }
+
+    private fun undoLast() {
+        val undo = lastUndo
+        if (undo == null) say(Phrase("undo_nothing")) else {
+            lastUndo = null
+            startJob { if (undo.undo()) say(Phrase("undone"), Emotion.Happy) else say(Phrase("failed", "reason" to Names.capability(null, lang)), Emotion.Sad) }
+        }
     }
 
     private fun planAll(intents: List<Intent>, lang: Lang, acc: List<PlannedStep>) {

@@ -16,6 +16,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
 import com.aura.app.env.AndroidCommsHost
 import com.aura.app.env.AndroidEnvironment
+import com.aura.app.luma.AndroidLumaHost
 import com.aura.app.env.AndroidFilesHost
 import com.aura.app.env.CapabilityRequester
 import com.aura.app.shell.AuraShell
@@ -64,9 +65,11 @@ class MainActivity : ComponentActivity() {
         val settings = SettingsController(graph.config, graph.themes, settingsHost, lifecycleScope)
         val tasksHost = AndroidTaskManagerHost(this, graph, lifecycleScope, requester::request, shell::navigate)
         val tasks = TaskManagerController(graph.config, tasksHost, lifecycleScope)
+        val lumaHost = AndroidLumaHost(graph, shell, lifecycleScope, requester::request)
         val features = ShellFeatures(
             files = files, filesHost = filesHost, comms = comms, commsHost = commsHost,
             settings = settings, settingsHost = settingsHost, tasks = tasks,
+            luma = graph.luma.session, lumaHost = lumaHost,
         )
         // A notification, the Quick Settings tile or the edge panel asked for a page (navigation only).
         if (savedInstanceState == null) AuraLinks.parse(intent)?.let { (destination, argument) -> shell.navigate(destination, argument) }
@@ -87,6 +90,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         graph.appWidgetHost.startListening()
+        graph.luma.attach(this)
     }
 
     override fun onResume() {
@@ -104,6 +108,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         graph.appWidgetHost.stopListening()
+        graph.luma.attach(null)
     }
 
     @Deprecated("Widget binding and configuration still report through activity results.")
