@@ -141,11 +141,11 @@ object BuiltInThemes {
                 bg("pearl.bg"),
                 art("pearl.silk", "pearl.silk", -90f, listOf("cyan@0.35".c, "violet@0.3".c, "rose@0.22".c), mapOf("waves" to 4f, "sheen" to 0.8f), parallax = 0.12f, animation = anim(AnimationKind.Drift, 0.6f, 26f)),
                 art("pearl.orbs", "pearl.orbs", -80f, listOf("cyan@0.5".c, "violet@0.45".c, "rose@0.4".c), mapOf("count" to 7f), parallax = 0.3f, animation = anim(AnimationKind.Float, 1f, 12f), seed = 4),
-                widget("pearl.clock", WidgetType.Clock, Frame(M, 0.07f, FULL, 0.42f), material = null, variant = "pearl", options = mapOf("style" to "stacked", "date" to "true")),
-                widget("pearl.weather", WidgetType.Weather, Frame(M, 0.55f, HALF, 0.44f), variant = "soft"),
-                widget("pearl.battery", WidgetType.Battery, Frame(RIGHT, 0.55f, HALF, 0.44f), variant = "ring"),
-                widget("pearl.media", WidgetType.Media, Frame(M, 0.4f, FULL, 0.33f, Anchor.Bottom), variant = "pearl"),
-                widget("pearl.assistant", WidgetType.Assistant, Frame(M, 0.06f, FULL, 0.28f, Anchor.Bottom), variant = "card"),
+                widget("pearl.clock", WidgetType.Clock, Frame(M, 0.02f, FULL, 0.36f), material = null, variant = "pearl", options = mapOf("style" to "stacked", "date" to "true")),
+                widget("pearl.weather", WidgetType.Weather, Frame(M, 0.42f, HALF, 0.4f), variant = "soft"),
+                widget("pearl.battery", WidgetType.Battery, Frame(RIGHT, 0.42f, HALF, 0.4f), variant = "ring"),
+                widget("pearl.media", WidgetType.Media, Frame(M, 0.32f, FULL, 0.31f, Anchor.Bottom), variant = "pearl"),
+                widget("pearl.assistant", WidgetType.Assistant, Frame(M, 0.02f, FULL, 0.26f, Anchor.Bottom), variant = "card"),
             ),
         )
         val flow = PageSpec(
@@ -153,11 +153,11 @@ object BuiltInThemes {
             layers = listOf(
                 bg("pearl.flow.bg"),
                 art("pearl.flow.silk", "pearl.silk", -90f, listOf("violet@0.3".c, "blue@0.25".c, "cyan@0.25".c), mapOf("waves" to 3f, "sheen" to 0.6f), parallax = 0.12f, animation = anim(AnimationKind.Drift, 0.5f, 30f), seed = 9),
-                widget("pearl.agenda", WidgetType.Agenda, Frame(M, 0.07f, FULL, 0.5f)),
-                widget("pearl.notes", WidgetType.Notes, Frame(M, 0.62f, HALF, 0.44f)),
-                widget("pearl.storage", WidgetType.Storage, Frame(RIGHT, 0.62f, HALF, 0.44f), variant = "ring"),
-                widget("pearl.contacts", WidgetType.Contacts, Frame(M, 0.42f, FULL, 0.28f, Anchor.Bottom)),
-                widget("pearl.files", WidgetType.RecentFiles, Frame(M, 0.06f, FULL, 0.32f, Anchor.Bottom)),
+                widget("pearl.agenda", WidgetType.Agenda, Frame(M, 0.02f, FULL, 0.44f)),
+                widget("pearl.notes", WidgetType.Notes, Frame(M, 0.5f, HALF, 0.4f)),
+                widget("pearl.storage", WidgetType.Storage, Frame(RIGHT, 0.5f, HALF, 0.4f), variant = "ring"),
+                widget("pearl.contacts", WidgetType.Contacts, Frame(M, 0.32f, FULL, 0.26f, Anchor.Bottom)),
+                widget("pearl.files", WidgetType.RecentFiles, Frame(M, 0.02f, FULL, 0.26f, Anchor.Bottom)),
             ),
         )
         return ThemeSpec(
@@ -220,11 +220,11 @@ object BuiltInThemes {
                 LayerSpec(id = "obsidian.bg", name = "Black", kind = LayerKind.Background, depth = -100f, content = LayerContent.Solid("background".c)),
                 art("obsidian.lines", "obsidian.lightlines", -90f, listOf("cyan".c, "violet".c, "blue".c), mapOf("lines" to 7f, "angle" to -24f, "intensity" to 0.55f), parallax = 0.18f, animation = anim(AnimationKind.Shimmer, 1f, 9f)),
                 art("obsidian.horizon", "obsidian.horizon", -85f, listOf("violet".c, "cyan".c), mapOf("height" to 0.22f), frame = Frame(0f, 0f, 1f, 0.9f, Anchor.Bottom), parallax = 0.08f, animation = anim(AnimationKind.Breathe, 0.5f, 14f)),
-                widget("obsidian.clock", WidgetType.Clock, Frame(M, 0.12f, FULL, 0.36f), material = null, variant = "neon-thin", options = mapOf("style" to "digital", "date" to "true")),
-                widget("obsidian.perf", WidgetType.Performance, Frame(M, 0.56f, HALF, 0.42f), variant = "ring", options = mapOf("graph" to "cpu")),
-                widget("obsidian.battery", WidgetType.Battery, Frame(RIGHT, 0.56f, HALF, 0.42f), variant = "neon-bar"),
-                widget("obsidian.notifications", WidgetType.Notifications, Frame(M, 0.44f, FULL, 0.42f, Anchor.Bottom), variant = "stack"),
-                widget("obsidian.media", WidgetType.Media, Frame(M, 0.06f, FULL, 0.32f, Anchor.Bottom), variant = "waveform"),
+                widget("obsidian.clock", WidgetType.Clock, Frame(M, 0.04f, FULL, 0.32f), material = null, variant = "neon-thin", options = mapOf("style" to "digital", "date" to "true")),
+                widget("obsidian.perf", WidgetType.Performance, Frame(M, 0.4f, HALF, 0.38f), variant = "ring", options = mapOf("graph" to "cpu")),
+                widget("obsidian.battery", WidgetType.Battery, Frame(RIGHT, 0.4f, HALF, 0.38f), variant = "neon-bar"),
+                widget("obsidian.notifications", WidgetType.Notifications, Frame(M, 0.32f, FULL, 0.4f, Anchor.Bottom), variant = "stack"),
+                widget("obsidian.media", WidgetType.Media, Frame(M, 0.02f, FULL, 0.26f, Anchor.Bottom), variant = "waveform"),
             ),
         )
         val grid = PageSpec(
@@ -232,11 +232,11 @@ object BuiltInThemes {
             layers = listOf(
                 LayerSpec(id = "obsidian.grid.bg", name = "Black", kind = LayerKind.Background, depth = -100f, content = LayerContent.Solid("background".c)),
                 art("obsidian.grid.lines", "obsidian.lightlines", -90f, listOf("violet".c, "rose".c), mapOf("lines" to 4f, "angle" to 18f, "intensity" to 0.4f), parallax = 0.18f, animation = anim(AnimationKind.Shimmer, 1f, 12f), seed = 5),
-                widget("obsidian.toggles", WidgetType.QuickToggles, Frame(M, 0.1f, FULL, 0.22f)),
-                widget("obsidian.agenda", WidgetType.Agenda, Frame(M, 0.37f, FULL, 0.46f)),
-                widget("obsidian.memory", WidgetType.Performance, Frame(M, 0.88f, HALF, 0.42f), variant = "graph", options = mapOf("graph" to "memory")),
-                widget("obsidian.network", WidgetType.Performance, Frame(RIGHT, 0.88f, HALF, 0.42f), variant = "graph", options = mapOf("graph" to "network")),
-                widget("obsidian.contacts", WidgetType.Contacts, Frame(M, 0.06f, FULL, 0.28f, Anchor.Bottom)),
+                widget("obsidian.toggles", WidgetType.QuickToggles, Frame(M, 0.02f, FULL, 0.2f)),
+                widget("obsidian.agenda", WidgetType.Agenda, Frame(M, 0.26f, FULL, 0.42f)),
+                widget("obsidian.memory", WidgetType.Performance, Frame(M, 0.72f, HALF, 0.38f), variant = "graph", options = mapOf("graph" to "memory")),
+                widget("obsidian.network", WidgetType.Performance, Frame(RIGHT, 0.72f, HALF, 0.38f), variant = "graph", options = mapOf("graph" to "network")),
+                widget("obsidian.contacts", WidgetType.Contacts, Frame(M, 0.02f, FULL, 0.26f, Anchor.Bottom)),
             ),
         )
         return ThemeSpec(
@@ -295,12 +295,12 @@ object BuiltInThemes {
                 gradientBg("aurora.bg", GradientSpec.linear(90f, "background".c, "backgroundAlt".c)),
                 art("aurora.stars", "sky.stars", -96f, listOf("onBackground".c), mapOf("density" to 0.8f), parallax = 0.04f, animation = anim(AnimationKind.Shimmer, 1f, 6f)),
                 art("aurora.back", "aurora.ribbons", -90f, listOf("emerald".c, "cyan".c, "violet".c), mapOf("ribbons" to 3f, "height" to 0.55f), parallax = 0.16f, animation = anim(AnimationKind.Drift, 1f, 22f), seed = 3, blend = LayerBlend.Plus),
-                widget("aurora.clock", WidgetType.Clock, Frame(M, 0.1f, FULL, 0.4f), depth = 0f, material = null, variant = "aurora", options = mapOf("style" to "digital", "date" to "true")),
+                widget("aurora.clock", WidgetType.Clock, Frame(M, 0.02f, FULL, 0.34f), depth = 0f, material = null, variant = "aurora", options = mapOf("style" to "digital", "date" to "true")),
                 art("aurora.front", "aurora.ribbons", 5f, listOf("violet".c, "rose".c), mapOf("ribbons" to 2f, "height" to 0.35f), frame = Frame(0f, 0f, 1f, 1.05f), parallax = 0.32f, animation = anim(AnimationKind.Drift, 1f, 17f, 0.4f), opacity = 0.55f, seed = 11, blend = LayerBlend.Screen),
-                widget("aurora.weather", WidgetType.Weather, Frame(M, 0.62f, HALF, 0.44f), variant = "animated"),
-                widget("aurora.category", WidgetType.AppCategory, Frame(RIGHT, 0.62f, HALF, 0.44f), variant = "orbs", options = mapOf("category" to "social")),
-                widget("aurora.media", WidgetType.Media, Frame(M, 0.42f, FULL, 0.33f, Anchor.Bottom), variant = "waveform"),
-                widget("aurora.dock", WidgetType.AppDock, Frame(M, 0.08f, FULL, 0.2f, Anchor.Bottom), variant = "glow"),
+                widget("aurora.weather", WidgetType.Weather, Frame(M, 0.4f, HALF, 0.4f), variant = "animated"),
+                widget("aurora.category", WidgetType.AppCategory, Frame(RIGHT, 0.4f, HALF, 0.4f), variant = "orbs", options = mapOf("category" to "social")),
+                widget("aurora.media", WidgetType.Media, Frame(M, 0.28f, FULL, 0.31f, Anchor.Bottom), variant = "waveform"),
+                widget("aurora.dock", WidgetType.AppDock, Frame(M, 0.02f, FULL, 0.22f, Anchor.Bottom), variant = "glow"),
                 effect("aurora.sparkles", EffectKind.Sparkles, "cyan@0.7".c, depth = 12f, density = 0.35f),
             ),
         )
@@ -310,10 +310,10 @@ object BuiltInThemes {
                 gradientBg("aurora.c.bg", GradientSpec.linear(70f, "backgroundAlt".c, "background".c)),
                 art("aurora.c.stars", "sky.stars", -96f, listOf("onBackground".c), mapOf("density" to 1.2f, "constellations" to 1f), parallax = 0.05f, animation = anim(AnimationKind.Shimmer, 1f, 7f), seed = 21),
                 art("aurora.c.ribbon", "aurora.ribbons", -90f, listOf("cyan".c, "blue".c, "violet".c), mapOf("ribbons" to 2f, "height" to 0.4f), parallax = 0.2f, animation = anim(AnimationKind.Drift, 1f, 25f), seed = 17, blend = LayerBlend.Plus),
-                widget("aurora.agenda", WidgetType.Agenda, Frame(M, 0.08f, FULL, 0.48f)),
-                widget("aurora.photos", WidgetType.Photos, Frame(M, 0.62f, FULL, 0.5f), variant = "carousel"),
-                widget("aurora.contacts", WidgetType.Contacts, Frame(M, 0.38f, FULL, 0.28f, Anchor.Bottom)),
-                widget("aurora.luma", WidgetType.Assistant, Frame(M, 0.06f, FULL, 0.27f, Anchor.Bottom), variant = "compact"),
+                widget("aurora.agenda", WidgetType.Agenda, Frame(M, 0.02f, FULL, 0.44f)),
+                widget("aurora.photos", WidgetType.Photos, Frame(M, 0.5f, FULL, 0.42f), variant = "carousel"),
+                widget("aurora.contacts", WidgetType.Contacts, Frame(M, 0.3f, FULL, 0.24f, Anchor.Bottom)),
+                widget("aurora.luma", WidgetType.Assistant, Frame(M, 0.02f, FULL, 0.24f, Anchor.Bottom), variant = "compact"),
             ),
         )
         return ThemeSpec(
@@ -374,11 +374,11 @@ object BuiltInThemes {
                 gradientBg("organic.bg", GradientSpec.radial(0.35f, 0.3f, 1.1f, "background".c, "backgroundAlt".c)),
                 art("organic.blobs", "organic.blobs", -90f, listOf("emerald@0.45".c, "warm@0.42".c, "violet@0.32".c, "rose@0.3".c), mapOf("count" to 5f, "softness" to 0.85f), parallax = 0.2f, animation = anim(AnimationKind.Breathe, 1f, 16f)),
                 art("organic.grain", "noise.grain", -80f, opacity = 0.07f, blend = LayerBlend.Multiply),
-                widget("organic.clock", WidgetType.Clock, Frame(0.18f, 0.07f, 0.64f, 0.64f), variant = "orbit", options = mapOf("style" to "orbit"), shape = ShapeSpec.Circle),
-                widget("organic.weather", WidgetType.Weather, Frame(M, 0.78f, 0.5f, 0.36f), variant = "pebble", shape = ShapeSpec.Ellipse),
-                widget("organic.notes", WidgetType.Notes, Frame(0.6f, 0.74f, 0.34f, 0.4f), variant = "pebble", shape = ShapeSpec.Blob(seed = 5, lobes = 5, wobble = 0.1f)),
-                widget("organic.photos", WidgetType.Photos, Frame(M, 0.34f, FULL, 0.38f, Anchor.Bottom), variant = "stack", shape = ShapeSpec.Rounded(44f, smoothing = 1f)),
-                widget("organic.dock", WidgetType.AppDock, Frame(M, 0.08f, FULL, 0.2f, Anchor.Bottom), material = null, variant = "pebbles"),
+                widget("organic.clock", WidgetType.Clock, Frame(0.22f, 0.02f, 0.56f, 0.56f), variant = "orbit", options = mapOf("style" to "orbit"), shape = ShapeSpec.Circle),
+                widget("organic.weather", WidgetType.Weather, Frame(M, 0.6f, 0.5f, 0.32f), variant = "pebble", shape = ShapeSpec.Ellipse),
+                widget("organic.notes", WidgetType.Notes, Frame(0.6f, 0.6f, 0.34f, 0.34f), variant = "pebble", shape = ShapeSpec.Blob(seed = 5, lobes = 5, wobble = 0.1f)),
+                widget("organic.photos", WidgetType.Photos, Frame(M, 0.28f, FULL, 0.3f, Anchor.Bottom), variant = "stack", shape = ShapeSpec.Rounded(44f, smoothing = 1f)),
+                widget("organic.dock", WidgetType.AppDock, Frame(M, 0.02f, FULL, 0.22f, Anchor.Bottom), material = null, variant = "pebbles"),
             ),
         )
         val pebbles = PageSpec(
@@ -386,10 +386,10 @@ object BuiltInThemes {
             layers = listOf(
                 gradientBg("organic.p.bg", GradientSpec.radial(0.7f, 0.8f, 1.2f, "backgroundAlt".c, "background".c)),
                 art("organic.p.blobs", "organic.blobs", -90f, listOf("cyan@0.35".c, "rose@0.32".c, "warm@0.35".c), mapOf("count" to 4f, "softness" to 0.9f), parallax = 0.2f, animation = anim(AnimationKind.Breathe, 1f, 18f), seed = 12),
-                widget("organic.agenda", WidgetType.Agenda, Frame(M, 0.08f, FULL, 0.5f), shape = ShapeSpec.Rounded(44f, smoothing = 1f)),
-                widget("organic.timer", WidgetType.Timer, Frame(M, 0.64f, HALF, HALF), shape = ShapeSpec.Circle),
-                widget("organic.battery", WidgetType.Battery, Frame(RIGHT, 0.64f, HALF, HALF), variant = "drop", shape = ShapeSpec.Blob(seed = 9, lobes = 6, wobble = 0.08f)),
-                widget("organic.contacts", WidgetType.Contacts, Frame(M, 0.08f, FULL, 0.3f, Anchor.Bottom), variant = "pebbles", shape = ShapeSpec.Capsule),
+                widget("organic.agenda", WidgetType.Agenda, Frame(M, 0.02f, FULL, 0.48f), shape = ShapeSpec.Rounded(44f, smoothing = 1f)),
+                widget("organic.timer", WidgetType.Timer, Frame(M, 0.56f, HALF, HALF), shape = ShapeSpec.Circle),
+                widget("organic.battery", WidgetType.Battery, Frame(RIGHT, 0.56f, HALF, HALF), variant = "drop", shape = ShapeSpec.Blob(seed = 9, lobes = 6, wobble = 0.08f)),
+                widget("organic.contacts", WidgetType.Contacts, Frame(M, 0.04f, FULL, 0.3f, Anchor.Bottom), variant = "pebbles", shape = ShapeSpec.Capsule),
             ),
         )
         return ThemeSpec(
@@ -449,11 +449,11 @@ object BuiltInThemes {
                 art("crystal.rays", "crystal.rays", -92f, listOf("cyan@0.5".c, "violet@0.4".c), mapOf("rays" to 5f), parallax = 0.06f, animation = anim(AnimationKind.Shimmer, 0.6f, 11f), blend = LayerBlend.Plus),
                 art("crystal.prisms", "crystal.prisms", -88f, listOf("cyan".c, "violet".c, "blue".c, "rose".c), mapOf("count" to 6f, "dispersion" to 0.8f), parallax = 0.26f, animation = anim(AnimationKind.Sway, 0.6f, 20f)),
                 art("crystal.slab", "crystal.slab", 4f, listOf("cyan@0.35".c, "violet@0.3".c), frame = Frame(0.1f, 0.05f, 0.82f, 0.46f), rotation = 6f, parallax = 0.12f, opacity = 0.75f, name = "Glass slab", clip = ShapeSpec.Rounded(28f), material = "panel"),
-                widget("crystal.clock", WidgetType.Clock, Frame(M, 0.1f, FULL, 0.38f), depth = 10f, rotation = -3f, variant = "crystal", options = mapOf("style" to "digital", "date" to "true")),
-                widget("crystal.calendar", WidgetType.Calendar, Frame(M, 0.6f, HALF, 0.44f), depth = 12f, rotation = 2f),
-                widget("crystal.storage", WidgetType.Storage, Frame(RIGHT, 0.6f, HALF, 0.44f), depth = 12f, variant = "facet", shape = ShapeSpec.Polygon(6, 0.18f, 30f)),
-                widget("crystal.perf", WidgetType.Performance, Frame(M, 0.42f, FULL, 0.33f, Anchor.Bottom), depth = 12f, variant = "graph", options = mapOf("graph" to "cpu"), shape = ShapeSpec.Cut(16f)),
-                widget("crystal.media", WidgetType.Media, Frame(M, 0.06f, FULL, 0.32f, Anchor.Bottom), depth = 12f, variant = "glass"),
+                widget("crystal.clock", WidgetType.Clock, Frame(M, 0.04f, FULL, 0.32f), depth = 10f, rotation = -3f, variant = "crystal", options = mapOf("style" to "digital", "date" to "true")),
+                widget("crystal.calendar", WidgetType.Calendar, Frame(M, 0.42f, HALF, 0.4f), depth = 12f, rotation = 2f),
+                widget("crystal.storage", WidgetType.Storage, Frame(RIGHT, 0.42f, HALF, 0.4f), depth = 12f, variant = "facet", shape = ShapeSpec.Polygon(6, 0.18f, 30f)),
+                widget("crystal.perf", WidgetType.Performance, Frame(M, 0.32f, FULL, 0.3f, Anchor.Bottom), depth = 12f, variant = "graph", options = mapOf("graph" to "cpu"), shape = ShapeSpec.Cut(16f)),
+                widget("crystal.media", WidgetType.Media, Frame(M, 0.02f, FULL, 0.26f, Anchor.Bottom), depth = 12f, variant = "glass"),
             ),
         )
         val facets = PageSpec(
@@ -461,10 +461,10 @@ object BuiltInThemes {
             layers = listOf(
                 gradientBg("crystal.f.bg", GradientSpec.linear(60f, "backgroundAlt".c, "background".c)),
                 art("crystal.f.prisms", "crystal.prisms", -88f, listOf("violet".c, "cyan".c, "emerald".c), mapOf("count" to 4f, "dispersion" to 1f), parallax = 0.26f, animation = anim(AnimationKind.Sway, 0.6f, 24f), seed = 8),
-                widget("crystal.agenda", WidgetType.Agenda, Frame(M, 0.08f, FULL, 0.48f)),
-                widget("crystal.photos", WidgetType.Photos, Frame(M, 0.62f, FULL, 0.5f), variant = "carousel", rotation = -1.5f),
-                widget("crystal.toggles", WidgetType.QuickToggles, Frame(M, 0.38f, FULL, 0.22f, Anchor.Bottom)),
-                widget("crystal.files", WidgetType.RecentFiles, Frame(M, 0.06f, FULL, 0.28f, Anchor.Bottom)),
+                widget("crystal.agenda", WidgetType.Agenda, Frame(M, 0.02f, FULL, 0.44f)),
+                widget("crystal.photos", WidgetType.Photos, Frame(M, 0.5f, FULL, 0.42f), variant = "carousel", rotation = -1.5f),
+                widget("crystal.toggles", WidgetType.QuickToggles, Frame(M, 0.32f, FULL, 0.2f, Anchor.Bottom)),
+                widget("crystal.files", WidgetType.RecentFiles, Frame(M, 0.02f, FULL, 0.26f, Anchor.Bottom)),
             ),
         )
         return ThemeSpec(
@@ -537,18 +537,18 @@ object BuiltInThemes {
         val valley = PageSpec(
             id = "world.valley", name = "Valley",
             layers = worldLayers("world.v", 1, 1f) + listOf(
-                widget("world.clock", WidgetType.Clock, Frame(M, 0.1f, FULL, 0.32f), material = null, variant = "world", options = mapOf("style" to "stacked", "date" to "true")),
-                widget("world.weather", WidgetType.Weather, Frame(M, 0.48f, HALF, 0.3f), variant = "chip"),
-                widget("world.media", WidgetType.Media, Frame(RIGHT, 0.48f, HALF, 0.3f), variant = "chip"),
+                widget("world.clock", WidgetType.Clock, Frame(M, 0.04f, FULL, 0.3f), material = null, variant = "world", options = mapOf("style" to "stacked", "date" to "true")),
+                widget("world.weather", WidgetType.Weather, Frame(M, 0.38f, HALF, 0.28f), variant = "chip"),
+                widget("world.media", WidgetType.Media, Frame(RIGHT, 0.38f, HALF, 0.28f), variant = "chip"),
             ),
         )
         val shore = PageSpec(
             id = "world.shore", name = "Shore",
             layers = worldLayers("world.s", 7, 0.55f) + listOf(
-                widget("world.greeting", WidgetType.Greeting, Frame(M, 0.1f, FULL, 0.22f), material = null, variant = "world"),
-                widget("world.agenda", WidgetType.Agenda, Frame(M, 0.36f, FULL, 0.42f)),
-                widget("world.notes", WidgetType.Notes, Frame(M, 0.84f, HALF, 0.36f)),
-                widget("world.contacts", WidgetType.Contacts, Frame(RIGHT, 0.84f, HALF, 0.36f), variant = "orbs"),
+                widget("world.greeting", WidgetType.Greeting, Frame(M, 0.04f, FULL, 0.22f), material = null, variant = "world"),
+                widget("world.agenda", WidgetType.Agenda, Frame(M, 0.3f, FULL, 0.42f)),
+                widget("world.notes", WidgetType.Notes, Frame(M, 0.76f, HALF, 0.36f)),
+                widget("world.contacts", WidgetType.Contacts, Frame(RIGHT, 0.76f, HALF, 0.36f), variant = "orbs"),
             ),
         )
         return ThemeSpec(

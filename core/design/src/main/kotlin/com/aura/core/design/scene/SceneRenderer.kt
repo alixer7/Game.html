@@ -116,35 +116,67 @@ object StaticSceneContent : SceneContentProvider {
 
 /** Page geometry shared by the renderer and the Design Studio's selection overlay. */
 object SceneGeometry {
+    /** Smallest uniform scale a composition is shrunk to before it is allowed to overflow. */
+    const val MIN_FIT = 0.6f
+
     /**
      * Height of the area layers are laid out in, in page-width units. [top] and [bottom] are the
-     * safe-area insets in pixels (status bar, navigation bar); page-covering layers ignore them.
+     * safe-area insets in pixels (status bar, search bar, navigation bar).
      */
     fun pageHeight(size: IntSize, top: Float = 0f, bottom: Float = 0f): Float =
         if (size.width <= 0) 1f else (size.height - top - bottom).coerceAtLeast(1f) / size.width
 
+    /**
+     * Where live layers (widgets, apps, groups) go: a page [height] units tall drawn at [unit]
+     * pixels per unit from ([left], [top]). A composition authored for a design height that does
+     * not fit the safe area is scaled down uniformly and centred, so nothing overlaps on shorter
+     * screens; taller screens keep scale 1 and spread out through the frames' anchors.
+     */
+    data class Fit(val left: Float, val top: Float, val unit: Float, val height: Float, val scale: Float)
+
+    fun fit(size: IntSize, designHeight: Float, top: Float = 0f, bottom: Float = 0f): Fit {
+        val w = size.width.toFloat().coerceAtLeast(1f)
+        val available = pageHeight(size, top, bottom)
+        val scale = if (designHeight <= 0f || available >= designHeight) 1f else (available / designHeight).coerceAtLeast(MIN_FIT)
+        return Fit(left = (1f - scale) * w / 2f, top = top, unit = w * scale, height = available / scale, scale = scale)
+    }
+
+    /** Layout height in page units for model edits (moves, resizes, free spots). */
+    fun layoutHeight(size: IntSize, designHeight: Float, top: Float = 0f, bottom: Float = 0f): Float = fit(size, designHeight, top, bottom).height
+
+    /**
+     * Decorative layers (artwork, light, effects) bleed to the page edges: they are positioned in
+     * the whole page, ignoring the safe area and the fit scale, so landscapes reach behind the
+     * navigation bar instead of stopping above it.
+     */
+    val LayerSpec.decorative: Boolean get() = kind == LayerKind.Artwork || kind == LayerKind.Light || kind == LayerKind.Effect || kind == LayerKind.Background
+
     /** The layer's rectangle in pixels, mirrored in right-to-left layouts when the layer asks for it. */
-    fun rect(layer: LayerSpec, size: IntSize, rtl: Boolean, top: Float = 0f, bottom: Float = 0f): Rect {
+    fun rect(layer: LayerSpec, size: IntSize, rtl: Boolean, top: Float = 0f, bottom: Float = 0f, designHeight: Float = 0f): Rect {
         val w = size.width.toFloat()
         if (layer.frame.coversPage) return Rect(0f, 0f, w, size.height.toFloat())
-        val r = layer.frame.toRect(pageHeight(size, top, bottom))
-        var left = r.left * w; var right = r.right * w
+        val f = if (layer.decorative) Fit(0f, 0f, w, pageHeight(size), 1f) else fit(size, designHeight, top, bottom)
+        val r = layer.frame.toRect(f.height)
+        var left = f.left + r.left * f.unit; var right = f.left + r.right * f.unit
         if (rtl && layer.mirrorInRtl) { val l = w - right; right = w - left; left = l }
-        return Rect(left, top + r.top * w, right, top + r.bottom * w)
+        return Rect(left, f.top + r.top * f.unit, right, f.top + r.bottom * f.unit)
     }
 
     /** A drag of (dx, dy) pixels as a move in page units for [layer]. */
-    fun deltaUnits(layer: LayerSpec, dx: Float, dy: Float, size: IntSize, rtl: Boolean): Offset {
-        val w = size.width.toFloat().coerceAtLeast(1f)
-        return Offset((if (rtl && layer.mirrorInRtl) -dx else dx) / w, dy / w)
+    fun deltaUnits(layer: LayerSpec, dx: Float, dy: Float, size: IntSize, rtl: Boolean, top: Float = 0f, bottom: Float = 0f, designHeight: Float = 0f): Offset {
+        val unit = (if (layer.decorative) size.width.toFloat() else fit(size, designHeight, top, bottom).unit).coerceAtLeast(1f)
+        return Offset((if (rtl && layer.mirrorInRtl) -dx else dx) / unit, dy / unit)
     }
 
     /** Layers under a point, topmost first (page-covering backgrounds excluded). */
     fun hitTest(page: PageSpec, x: Float, y: Float, size: IntSize, rtl: Boolean, top: Float = 0f, bottom: Float = 0f): List<LayerSpec> {
-        val w = size.width.toFloat().coerceAtLeast(1f)
         return page.drawOrder().asReversed().filter { l ->
-            l.visible && !l.frame.coversPage && l.kind != LayerKind.Group && rect(l, size, rtl, top, bottom).contains(Offset(x, y))
-        }.ifEmpty { if (!rtl) SceneOps.hitTest(page, x / w, (y - top) / w, pageHeight(size, top, bottom)) else emptyList() }
+            l.visible && !l.frame.coversPage && l.kind != LayerKind.Group && rect(l, size, rtl, top, bottom, page.designHeight).contains(Offset(x, y))
+        }.ifEmpty {
+            if (rtl) return@ifEmpty emptyList()
+            val f = fit(size, page.designHeight, top, bottom)
+            SceneOps.hitTest(page, (x - f.left) / f.unit, (y - f.top) / f.unit, f.height)
+        }
     }
 }
 
@@ -209,7 +241,7 @@ fun SceneRenderer(
                 .onPlaced { origin.value = it.positionInRoot(); size = it.size },
             content = {
                 for (layer in layers) key(layer.id) {
-                    LayerBox(layer, theme, content, parallax, dayPhase, editing, rtl, size, onAction, onLayerMoved, { nudges[layer.id] }, Modifier.layoutId(layer.id))
+                    LayerBox(layer, theme, content, parallax, dayPhase, editing, rtl, size, safeTop, safeBottom, page.designHeight, onAction, onLayerMoved, { nudges[layer.id] }, Modifier.layoutId(layer.id))
                 }
             },
         ) { measurables, constraints ->
@@ -219,7 +251,7 @@ fun SceneRenderer(
             val byId = layers.associateBy { it.id }
             val placeables = measurables.map { m ->
                 val layer = byId[m.layoutId]
-                val r = layer?.let { SceneGeometry.rect(it, pageSize, rtl, safeTop, safeBottom) } ?: Rect(0f, 0f, w.toFloat(), h.toFloat())
+                val r = layer?.let { SceneGeometry.rect(it, pageSize, rtl, safeTop, safeBottom, page.designHeight) } ?: Rect(0f, 0f, w.toFloat(), h.toFloat())
                 val pw = r.width.roundToInt().coerceAtLeast(0); val ph = r.height.roundToInt().coerceAtLeast(0)
                 Triple(m.measure(Constraints.fixed(pw, ph)), r.left.roundToInt(), r.top.roundToInt())
             }
@@ -245,6 +277,9 @@ private fun LayerBox(
     editing: Boolean,
     rtl: Boolean,
     pageSize: IntSize,
+    unitTop: Float,
+    unitBottom: Float,
+    designHeight: Float,
     onAction: (AuraAction, LayerSpec) -> Unit,
     onLayerMoved: ((LayerSpec, Offset) -> Unit)?,
     nudge: () -> LayerNudge?,
@@ -354,7 +389,7 @@ private fun LayerBox(
                 onDragEnd = {
                     val moved = drag.value
                     if (interaction.drag == DragBehavior.Move && onLayerMoved != null) {
-                        onLayerMoved(layer, SceneGeometry.deltaUnits(layer, moved.x, moved.y, pageSize, rtl))
+                        onLayerMoved(layer, SceneGeometry.deltaUnits(layer, moved.x, moved.y, pageSize, rtl, unitTop, unitBottom, designHeight))
                         scope.launch { drag.snapTo(Offset.Zero) }
                     } else scope.launch { drag.animateTo(Offset.Zero, theme.motion.spring(MotionCategory.Cards)) }
                 },

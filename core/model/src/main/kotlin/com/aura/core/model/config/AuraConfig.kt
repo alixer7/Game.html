@@ -293,4 +293,6 @@ data class QuickTilePrefs(
         QuickToolId.Flashlight, QuickToolId.TaskManager, QuickToolId.Luma, QuickToolId.EdgePanel,
         QuickToolId.Screenshot, QuickToolId.LockScreen, QuickToolId.InternetPanel, QuickToolId.Notes,
     ),
+    /** The quick note kept by the Notes tool (plain text, on this device only). */
+    val quickNote: String = "",
 )

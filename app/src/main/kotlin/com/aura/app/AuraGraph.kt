@@ -1,0 +1,102 @@
+package com.aura.app
+
+import android.app.Application
+import android.content.ComponentName
+import com.aura.core.data.ConfigStore
+import com.aura.core.data.ThemeLibrary
+import com.aura.core.model.config.AuraConfig
+import com.aura.core.system.apps.AppCatalog
+import com.aura.core.system.capability.CapabilityRegistry
+import com.aura.core.system.content.CalendarRepository
+import com.aura.core.system.content.ContactsRepository
+import com.aura.core.system.content.MediaRepository
+import com.aura.core.system.device.DeviceState
+import com.aura.core.system.monitor.MonitorRepository
+import com.aura.core.system.notify.AuraNotificationListener
+import com.aura.core.system.privileged.PrivilegedAccess
+import com.aura.core.system.tasks.AuraAccessibilityService
+import com.aura.core.system.tasks.TaskController
+import com.aura.core.system.tools.QuickTools
+import com.aura.core.system.weather.WeatherService
+import com.aura.core.widgets.host.AuraAppWidgetHost
+import com.aura.feature.home.HomeController
+import com.aura.feature.library.LibraryController
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.io.File
+
+/**
+ * Aura's services, wired by hand: one instance of each for the whole process. Features receive
+ * what they need through constructors or composition locals; none of them reaches into this
+ * class.
+ */
+class AuraGraph(private val app: Application) {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    val config = ConfigStore(File(app.filesDir, "config"), scope)
+    val themes = ThemeLibrary(File(app.filesDir, "themes"))
+
+    private fun <T> slice(pick: (AuraConfig) -> T): StateFlow<T> = config.state.map(pick).stateIn(scope, SharingStarted.Eagerly, pick(config.current))
+
+    val device = DeviceState(app)
+    val privileged = PrivilegedAccess(app, scope, slice { it.privileged })
+    val catalog = AppCatalog(app, scope)
+    val capabilities = CapabilityRegistry(
+        context = app,
+        shizuku = privileged.shizuku,
+        rootEnabled = { config.current.privileged.useRoot },
+        rootGranted = { privileged.rootGranted },
+        accessibilityService = ComponentName(app, AuraAccessibilityService::class.java),
+        notificationListener = ComponentName(app, AuraNotificationListener::class.java),
+    )
+    val monitor = MonitorRepository(app, scope, device, privileged.shell, slice { it.taskManager }, slice { it.performance.profile })
+    val tasks = TaskController(app, catalog, privileged.shell) { AuraAccessibilityService.connected.value }
+    val tools = QuickTools(app, tasks)
+    val weather = WeatherService(app)
+    val contacts = ContactsRepository(app)
+    val calendar = CalendarRepository(app)
+    val media = MediaRepository(app)
+    val appWidgetHost = AuraAppWidgetHost(app)
+
+    val home = HomeController(config, appWidgetHost)
+    val library = LibraryController(config)
+
+    private var started = false
+
+    fun start() {
+        if (started) return
+        started = true
+        scope.launch {
+            config.load()
+            themes.refresh()
+            home.releaseOrphanedAppWidgets()
+        }
+        catalog.start()
+        device.start()
+        privileged.start()
+        monitor.start()
+    }
+
+    /** Aura (any of its screens) became visible. */
+    fun onForeground() {
+        capabilities.refresh()
+        tools.start()
+    }
+
+    /** Nothing of Aura is visible: stop listeners and write pending changes. */
+    fun onBackground() {
+        tools.stop()
+        monitor.setLauncherVisible(false)
+        scope.launch { config.flush() }
+    }
+
+    fun trimMemory(level: Int) {
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) catalog.trimMemory()
+    }
+}

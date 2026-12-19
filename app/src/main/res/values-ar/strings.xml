@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Aura</string>
+    <string name="nav_library">المكتبة</string>
+    <string name="nav_files">الملفات</string>
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_comms">الهاتف</string>
+    <string name="nav_settings">الإعدادات</string>
+    <string name="dest_comms">الهاتف والرسائل</string>
+    <string name="dest_task_manager">مدير المهام</string>
+    <string name="dest_design_studio">استوديو التصميم</string>
+    <string name="dest_luma">لوما</string>
+    <string name="dest_notifications">الإشعارات</string>
+    <string name="dest_weather">الطقس</string>
+    <string name="dest_calendar">التقويم</string>
+    <string name="dest_generic">Aura</string>
+    <string name="pending_title">غير متوفر في هذا الإصدار بعد</string>
+    <string name="pending_message">هذا الجزء من Aura قيد الإنشاء وسيصل في إصدار قادم. حتى ذلك الحين يمكنك استخدام تطبيق النظام المخصص له.</string>
+    <string name="pending_set_home">اجعل Aura التطبيق الرئيسي</string>
+    <string name="pending_android_settings">إعدادات أندرويد</string>
+    <string name="pending_open_dialer">فتح تطبيق الهاتف</string>
+    <string name="pending_open_messages">فتح تطبيق الرسائل</string>
+    <string name="pending_open_files">فتح تطبيق الملفات</string>
+    <string name="shell_continue">متابعة</string>
+    <string name="shell_not_now">ليس الآن</string>
+    <string name="shell_cannot_open">تعذّر فتح %1$s</string>
+    <string name="shell_app_missing">هذا التطبيق غير مثبت</string>
+    <string name="shell_shortcut_missing">هذا الاختصار لم يعد متاحًا</string>
+    <string name="shell_no_app">لا يوجد تطبيق على هذا الجهاز يمكنه القيام بذلك</string>
+    <string name="shell_no_flash">لا يحتوي هذا الجهاز على مصباح</string>
+    <string name="shell_no_nfc">لا يدعم هذا الجهاز NFC</string>
+    <string name="shell_tool_failed">لم ينجح ذلك. حاول مرة أخرى.</string>
+    <string name="shell_added_home">أُضيف %1$s إلى الشاشة الرئيسية</string>
+    <string name="tools_title">أدوات سريعة</string>
+    <string name="tools_needs_permission">يتطلب إذنًا</string>
+    <string name="tools_brightness">السطوع</string>
+    <string name="tools_allow_brightness">اسمح لـ Aura بتغيير السطوع</string>
+    <string name="tools_note">ملاحظة سريعة</string>
+    <string name="tools_note_hint">اكتب شيئًا لتتذكره…</string>
+    <string name="channel_general">Aura</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings and themes are backed up; secrets (bound to this device's keystore), caches and
+     performance history are not. -->
+<full-backup-content>
+    <include domain="file" path="config/" />
+    <include domain="file" path="themes/" />
+    <exclude domain="file" path="secrets/" />
+    <exclude domain="file" path="monitor/" />
+    <exclude domain="file" path="weather/" />
+</full-backup-content>

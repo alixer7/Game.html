@@ -229,13 +229,22 @@ data class PageSpec(
     val name: String,
     val layers: List<LayerSpec>,
     val parallax: Boolean = true,
-    /** Design height in page-width units used for previews (actual height comes from the screen). */
-    val designHeight: Float = 1.9f,
+    /**
+     * Height in page-width units the composition is authored for: the launcher's safe area on the
+     * reference device (Galaxy S24 Ultra in the shell, below the search bar and above the navigation
+     * bar). Taller screens spread out through frame anchors; shorter ones scale the page down.
+     */
+    val designHeight: Float = REFERENCE_HEIGHT,
 ) {
     /** Layers in draw order (by depth, stable for equal depths). */
     fun drawOrder(): List<LayerSpec> = layers.withIndex().sortedWith(compareBy({ it.value.depth }, { it.index })).map { it.value }
 
     fun layer(id: String): LayerSpec? = layers.firstOrNull { it.id == id }
+
+    companion object {
+        /** Safe-area height of the reference device in page-width units. */
+        const val REFERENCE_HEIGHT = 1.56f
+    }
 }
 
 @Serializable

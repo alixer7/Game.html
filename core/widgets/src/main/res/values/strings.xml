@@ -20,7 +20,7 @@
     <string name="agenda_empty">No upcoming events</string>
     <string name="agenda_title">Agenda</string>
 
-    <string name="weather_setup">Weather uses Open-Meteo after you agree. Choose a city or use your location.</string>
+    <string name="weather_setup">Weather comes from Open-Meteo, only after you agree.</string>
     <string name="weather_no_location">Location unavailable. Choose a city in weather settings.</string>
     <string name="weather_error">Couldn\'t update the weather. It will retry later.</string>
     <string name="weather_feels_like">Feels like %1$s</string>

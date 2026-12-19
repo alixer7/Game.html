@@ -1,0 +1,203 @@
+package com.aura.app.shell
+
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.aura.app.AuraGraph
+import com.aura.launcher.R
+import com.aura.core.design.components.AuraBackground
+import com.aura.core.design.components.AuraDialog
+import com.aura.core.design.icons.AuraIcons
+import com.aura.core.design.material.auraSurface
+import com.aura.core.design.nav.AuraNavigator
+import com.aura.core.design.nav.LocalAuraNavigator
+import com.aura.core.design.quality.RenderQuality
+import com.aura.core.design.quality.ThermalLevel
+import com.aura.core.design.theme.Aura
+import com.aura.core.design.theme.AuraTheme
+import com.aura.core.model.action.AuraDestination
+import com.aura.core.model.theme.MaterialRoles
+import com.aura.core.model.theme.MotionCategory
+import com.aura.core.system.capability.CapabilityText
+import com.aura.core.widgets.LocalWidgetEnvironment
+import com.aura.core.widgets.WidgetEnvironment
+import com.aura.feature.home.AppWidgetBinder
+import com.aura.feature.home.HomeScreen
+import com.aura.feature.home.LocalAppWidgetBinder
+import com.aura.feature.library.AppActionsSheet
+import com.aura.feature.library.LibraryHost
+import com.aura.feature.library.LibraryScreen
+import com.aura.feature.library.LocalLibraryHost
+import com.aura.feature.library.LocalSearchSources
+import com.aura.feature.library.SearchScreen
+import com.aura.feature.library.SearchSources
+import kotlinx.coroutines.delay
+
+/**
+ * The launcher's frame: theme and render quality from the configuration and the device's thermal
+ * and power state, the five tabs with the navigation bar, pages above them, and the shared
+ * overlays (app options, permission explanations, status messages).
+ */
+@Composable
+fun AuraShell(
+    graph: AuraGraph,
+    shell: ShellState,
+    env: WidgetEnvironment,
+    navigator: AuraNavigator,
+    binder: AppWidgetBinder?,
+    onWindowLook: (WindowLook) -> Unit = {},
+) {
+    val config by graph.config.state.collectAsState()
+    val thermal by graph.device.thermalStatus.collectAsState()
+    val powerSave by graph.device.powerSave.collectAsState()
+    val quality = remember(config.performance, thermal, powerSave) {
+        RenderQuality.resolve(config.performance, ThermalLevel.entries[thermal.coerceIn(0, ThermalLevel.entries.lastIndex)], powerSave, Build.VERSION.SDK_INT)
+    }
+
+    AuraTheme(config.theme, quality = quality) {
+        val dark = Aura.colors.isDark
+        SideEffect { onWindowLook(WindowLook(dark, config.general.showStatusBar, config.theme.useSystemWallpaper, quality.maxFps)) }
+        CompositionLocalProvider(
+            LocalWidgetEnvironment provides env,
+            LocalAuraNavigator provides navigator,
+            LocalLibraryHost provides env as? LibraryHost,
+            LocalSearchSources provides env as? SearchSources,
+            LocalAppWidgetBinder provides binder,
+        ) {
+            // Composed first so that screens' own Back handlers (menus, arrange mode) take precedence.
+            BackHandler { shell.back() }
+            val navSpec = config.theme.nav
+            val bottom = navBarHeight(navSpec)
+            Box(Modifier.fillMaxSize()) {
+                AuraBackground(Modifier.fillMaxSize(), lights = shell.tab != AuraDestination.Home) {
+                    TabHost(shell.tab) { tab ->
+                        when (tab) {
+                            AuraDestination.Home -> HomeScreen(
+                                graph.home, Modifier.fillMaxSize(), bottomInset = bottom,
+                                homeSignal = shell.homeSignal, arrangeSignal = shell.arrangeSignal, pickerSignal = shell.pickerSignal,
+                            )
+                            AuraDestination.Library -> LibraryScreen(graph.library, Modifier.fillMaxSize(), bottomInset = bottom)
+                            else -> PendingFeature(tab, shell.tabArgument, Modifier.fillMaxSize(), bottomInset = bottom, onBack = null)
+                        }
+                    }
+                }
+                AnimatedVisibility(
+                    visible = shell.stack.isEmpty(), modifier = Modifier.align(Alignment.BottomCenter),
+                    enter = slideInVertically(Aura.motion.spring(MotionCategory.Navigation)) { it } + fadeIn(Aura.motion.fade()),
+                    exit = slideOutVertically(Aura.motion.spring(MotionCategory.Navigation)) { it } + fadeOut(Aura.motion.fade()),
+                ) {
+                    AuraNavBar(shell.tab, shell::selectTab, navSpec, config.navigation)
+                }
+                PageHost(graph, shell)
+                StatusMessage(shell, Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 12.dp))
+            }
+            shell.appActions?.let { entry -> AppActionsSheet(entry, graph.library) { shell.appActions = null } }
+            shell.explanation?.let { e ->
+                AuraDialog(
+                    onDismissRequest = { shell.explanation = null },
+                    title = stringResource(CapabilityText.title(e.capability)),
+                    icon = AuraIcons.Shield,
+                    message = stringResource(CapabilityText.why(e.capability)) +
+                        (if (e.restrictedHint) "\n\n" + stringResource(com.aura.core.system.R.string.cap_restricted_hint) else ""),
+                    confirmText = stringResource(R.string.shell_continue),
+                    onConfirm = e.proceed,
+                    dismissText = stringResource(R.string.shell_not_now),
+                )
+            }
+        }
+    }
+}
+
+/** What the activity applies to its window for the current theme and render quality. */
+data class WindowLook(val dark: Boolean, val showStatusBar: Boolean, val showWallpaper: Boolean, val maxFps: Int)
+
+/** Cross-fades between tabs with a slight depth change (a plain fade when motion is reduced). */
+@Composable
+private fun TabHost(tab: AuraDestination, content: @Composable (AuraDestination) -> Unit) {
+    val motion = Aura.motion
+    AnimatedContent(
+        targetState = tab, label = "tabs",
+        transitionSpec = {
+            if (!motion.enabled(MotionCategory.Navigation)) fadeIn(motion.fade()) togetherWith fadeOut(motion.fade())
+            else (fadeIn(motion.tween(MotionCategory.Navigation, 220)) + scaleIn(motion.spring(MotionCategory.Navigation), initialScale = 0.97f)) togetherWith
+                (fadeOut(motion.tween(MotionCategory.Navigation, 160)) + scaleOut(motion.spring(MotionCategory.Navigation), targetScale = 1.02f))
+        },
+    ) { content(it) }
+}
+
+/** Pages opened above the tabs slide in from the reading end and back out on Back. */
+@Composable
+private fun PageHost(graph: AuraGraph, shell: ShellState) {
+    val motion = Aura.motion
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val top = shell.top
+    AnimatedContent(
+        targetState = top, label = "pages", contentKey = { it?.id },
+        transitionSpec = {
+            val opening = (targetState?.id ?: 0L) > (initialState?.id ?: 0L)
+            val dir = if (rtl) -1 else 1
+            if (!motion.enabled(MotionCategory.Navigation)) fadeIn(motion.fade()) togetherWith fadeOut(motion.fade())
+            else ContentTransform(
+                slideInHorizontally(motion.spring(MotionCategory.Navigation)) { w -> if (opening) dir * w / 3 else -dir * w / 3 } + fadeIn(motion.tween(MotionCategory.Navigation, 200)),
+                slideOutHorizontally(motion.spring(MotionCategory.Navigation)) { w -> if (opening) -dir * w / 6 else dir * w / 3 } + fadeOut(motion.tween(MotionCategory.Navigation, 160)),
+            )
+        },
+    ) { entry ->
+        if (entry == null) return@AnimatedContent
+        AuraBackground(Modifier.fillMaxSize()) {
+            when (entry.destination) {
+                AuraDestination.Search -> SearchScreen(graph.library, entry.argument.orEmpty(), Modifier.fillMaxSize()) { shell.back() }
+                AuraDestination.QuickTools -> QuickToolsScreen(graph, entry.argument, Modifier.fillMaxSize()) { shell.back() }
+                else -> PendingFeature(entry.destination, entry.argument, Modifier.fillMaxSize(), onBack = { shell.back() })
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusMessage(shell: ShellState, modifier: Modifier) {
+    val message = shell.message
+    LaunchedEffect(message) {
+        if (message != null) { delay(2_800); shell.message = null }
+    }
+    AnimatedVisibility(message != null, modifier, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
+        Text(
+            message.orEmpty(), style = Aura.typography.bodySmall, color = Aura.colors.onSurface, textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(max = 360.dp).auraSurface(Aura.theme.material(MaterialRoles.CHIP), Aura.theme.chipShape)
+                .padding(horizontal = 18.dp, vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+}

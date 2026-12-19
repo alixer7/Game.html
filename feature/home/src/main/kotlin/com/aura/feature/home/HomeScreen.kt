@@ -130,7 +130,8 @@ internal fun PageSpec.withHomeInteractions(): PageSpec = copy(layers = layers.ma
  * bar (and search bar) and [bottomInset], so nothing sits under the navigation bar.
  *
  * [homeSignal] is increased by the activity when Home is pressed while the launcher is showing:
- * overlays close and the pager returns to the theme's home page.
+ * overlays close and the pager returns to the theme's home page. [arrangeSignal] and
+ * [pickerSignal] open arrange mode and the widget picker when another screen asks for them.
  */
 @Composable
 fun HomeScreen(
@@ -138,6 +139,8 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     bottomInset: Dp = 0.dp,
     homeSignal: Int = 0,
+    arrangeSignal: Int = 0,
+    pickerSignal: Int = 0,
 ) {
     val config by controller.config.collectAsState()
     val theme = Aura.theme
@@ -166,8 +169,8 @@ fun HomeScreen(
     val safeArea = PaddingValues(top = safeTop, bottom = safeBottom)
     val safeTopPx = with(density) { safeTop.toPx() }
     val safeBottomPx = with(density) { safeBottom.toPx() }
-    val pageHeight = SceneGeometry.pageHeight(pageSize, safeTopPx, safeBottomPx)
     val current = pages.getOrNull(pagerState.currentPage) ?: pages.first()
+    val pageHeight = SceneGeometry.layoutHeight(pageSize, current.designHeight, safeTopPx, safeBottomPx)
     val menuItems = rememberMenuItems(config.contextMenu)
 
     val parallax = rememberParallax(enabled = theme.quality.parallax && theme.motion.enabled(MotionCategory.Ambient) && !arranging)
@@ -182,9 +185,11 @@ fun HomeScreen(
         if (pagerState.currentPage != target) pagerState.animateScrollToPage(target)
     }
     LaunchedEffect(home.lockLayout) { if (home.lockLayout) arranging = false }
+    LaunchedEffect(arrangeSignal) { if (arrangeSignal != 0) { menuAnchor = null; if (home.lockLayout) lockNotice = true else arranging = true } }
+    LaunchedEffect(pickerSignal) { if (pickerSignal != 0) { menuAnchor = null; if (home.lockLayout) lockNotice = true else picker = true } }
     BackHandler(enabled = arranging && sheet == null && !picker) { arranging = false }
 
-    fun rectOf(layer: LayerSpec) = SceneGeometry.rect(layer, pageSize, rtl, safeTopPx, safeBottomPx)
+    fun rectOf(layer: LayerSpec, page: PageSpec = current) = SceneGeometry.rect(layer, pageSize, rtl, safeTopPx, safeBottomPx, page.designHeight)
     fun openSheet(layer: LayerSpec) {
         pages.firstOrNull { it.layer(layer.id) != null }?.let { sheet = LayerRef(it.id, layer.id) }
     }
@@ -195,13 +200,13 @@ fun HomeScreen(
             action == AuraAction.Expand && layer != null && page != null -> {
                 val w = (layer.content as? LayerContent.Widget)?.widget ?: return
                 when {
-                    w.type.expands() -> expanded = ExpandRequest(page.id, layer.id, rectOf(layer))
+                    w.type.expands() -> expanded = ExpandRequest(page.id, layer.id, rectOf(layer, page))
                     w.type == WidgetType.Assistant -> navigator.perform(AuraAction.AskLuma())
                     else -> navigator.navigate(AuraDestination.Search)
                 }
             }
             action == AuraAction.ContextMenu && layer != null && page != null ->
-                if (layer.isLive) sheet = LayerRef(page.id, layer.id) else menuAnchor = rectOf(layer).center
+                if (layer.isLive) sheet = LayerRef(page.id, layer.id) else menuAnchor = rectOf(layer, page).center
             action is AuraAction.Navigate && action.destination == AuraDestination.Home && action.argument == ContextMenuPrefs.ARRANGE -> startArranging()
             action is AuraAction.Navigate && action.destination == AuraDestination.Widgets -> picker = true
             action == AuraAction.None -> Unit
@@ -533,7 +538,7 @@ private fun ArrangeOverlay(
         guideY?.let { drawLine(primary, Offset(0f, it), Offset(this.size.width, it), 2f, pathEffect = effect) }
     }
     for (layer in layers) {
-        val r = SceneGeometry.rect(layer, size, rtl, top, bottom)
+        val r = SceneGeometry.rect(layer, size, rtl, top, bottom, page.designHeight)
         LaunchedEffect(layer.frame) { nudges.remove(layer.id) }
         val isSelected = layer.id == selected
         val shape = RoundedCornerShape(20.dp)
@@ -560,7 +565,7 @@ private fun ArrangeOverlay(
                                 guideX = null; guideY = null
                                 val n = nudges[layer.id]
                                 if (n != null && n.offset != Offset.Zero) {
-                                    onMoved(layer, SceneGeometry.deltaUnits(layer, n.offset.x, n.offset.y, size, rtl))
+                                    onMoved(layer, SceneGeometry.deltaUnits(layer, n.offset.x, n.offset.y, size, rtl, top, bottom, page.designHeight))
                                     settle(layer.id, n)
                                 }
                             },

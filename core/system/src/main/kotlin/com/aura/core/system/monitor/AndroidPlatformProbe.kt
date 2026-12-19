@@ -102,20 +102,7 @@ class AndroidPlatformProbe(context: Context) : PlatformProbe {
         val now = System.currentTimeMillis()
         if (now - volumesAt < 30_000 && volumes.isNotEmpty()) return volumes
         volumesAt = now
-        volumes = runCatching {
-            sm.storageVolumes.mapNotNull { v ->
-                val label = v.getDescription(app) ?: "Storage"
-                if (v.isPrimary) {
-                    val total = stats.getTotalBytes(StorageManager.UUID_DEFAULT)
-                    val free = stats.getFreeBytes(StorageManager.UUID_DEFAULT)
-                    VolumeSample("primary", label, total, free, removable = false)
-                } else {
-                    val dir = v.directory ?: return@mapNotNull null
-                    val fs = runCatching { StatFs(dir.path) }.getOrNull() ?: return@mapNotNull null
-                    VolumeSample(v.uuid ?: dir.name, label, fs.totalBytes, fs.availableBytes, removable = v.isRemovable)
-                }
-            }
-        }.getOrDefault(emptyList())
+        volumes = StorageVolumes.read(app)
         return volumes
     }
 

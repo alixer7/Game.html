@@ -150,6 +150,9 @@ class AppCatalog(context: Context, private val scope: CoroutineScope) {
         else -> 640
     }
 
+    /** Drops cached icons (they are redrawn on demand) when the system asks Aura to use less memory. */
+    fun trimMemory() = icons.evictAll()
+
     private fun evictIcons(packageName: String) {
         icons.snapshot().keys.filter { it.startsWith("$packageName/") }.forEach { icons.remove(it) }
     }

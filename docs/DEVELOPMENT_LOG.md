@@ -349,3 +349,54 @@ Verification:
 - Visual review fixes: Minimal cards gained a quiet surface and hairline (they vanished on
   Pearl), space panels use a steady four-column grid, the artwork glow no longer depends on
   `Modifier.blur` (unblurred where RenderEffect is unavailable).
+
+### Session 3 (cont.) — App shell (`:app`): the launcher becomes one application
+
+- `AuraApp` + `AuraGraph`: manual dependency graph for the whole process (config store, theme
+  library, device state, Shizuku/root access, app catalogue, capabilities, monitor, task
+  controller, quick tools, weather, contacts, calendar, media, AppWidget host, home and library
+  controllers). Foreground/background follow `ProcessLifecycleOwner`: quick-tool callbacks and
+  monitoring stop and the config is flushed when Aura leaves the screen; `onTrimMemory` drops the
+  icon cache.
+- `MainActivity` is the HOME activity (singleTask, `clearTaskOnLaunch`, excluded from recents,
+  config changes handled in place, edge-to-edge). The first frame waits for the stored config so
+  the theme never flashes; a HOME intent while already home scrolls back to the main page; the
+  window look follows the theme (light/dark bars, optional hidden status bar, show-wallpaper flag
+  for themes that use the system wallpaper, preferred refresh rate from the render profile).
+- `ShellState`: five tabs (Library · Files · Home · Phone · Settings) plus a page stack;
+  destinations map onto tabs or pages (e.g. Dialer → Phone tab "dialer", Performance → Task
+  Manager page, Widgets → Home with the picker open). Back: explanation dialog, app actions,
+  page stack, then the Home tab; Home never finishes the activity.
+- `AuraNavBar`: the theme's navigation spec — FloatingPill, Docked, Minimal (scrim), Orbital
+  (raised luminous Home orb) — with Pill/Glow/Dot/Underline indicators springing between tabs,
+  optional labels, emphasised Home, `Role.Tab` semantics. With labels the dot/underline sit on the
+  top edge so they never collide with the text.
+- `AndroidEnvironment` implements `WidgetEnvironment`, `LibraryHost` and `SearchSources` on the
+  real services: capability-gated flows re-check when permissions change; weather only after the
+  user's consent; dialing uses `ACTION_DIAL` (the user presses call); files open through the
+  system chooser with a read grant; timers go to the clock app; notifications post only with
+  permission (otherwise an in-app message).
+- `CapabilityRequester`: runtime permissions (permanent refusal → explanation, then App info),
+  roles through `RoleManager`, special access through an explanation dialog that names the
+  Android 13+ restricted-settings step for sideloaded apps, Shizuku through its own prompt.
+- Honest placeholders: Files, Phone and Settings tabs show "Not in this build yet" with the
+  Android alternatives (system files app, dialer, messages, "Make Aura the home app") until
+  their features land. `QuickToolsScreen` runs the quick tools, brightness (with WRITE_SETTINGS)
+  and a quick note stored in the config.
+- Scene fit (found in review): inside the shell the S24 Ultra leaves ~1.56 page widths between
+  the search bar and the navigation bar, while built-in pages were authored for 1.9, so cards
+  overlapped. `SceneGeometry.fit` now scales live layers uniformly (centred, not below 0.6) when
+  the safe area is shorter than a page's `designHeight`; decorative layers (artwork, light,
+  effects) bleed to the page edges. `PageSpec.designHeight` defaults to the reference height
+  1.56 (configs store it explicitly, so pages authored for 1.9 keep it and scale down), all
+  twelve built-in pages were re-laid out for it, and `BuiltInLayoutTest` fails if any built-in
+  widget overlaps another or leaves the page at its design height.
+- Verification: `:core:model:test` passes (incl. `BuiltInLayoutTest`); `:app` suite 13/13 under
+  Robolectric with the real `AuraApp` graph: `ShellStateTest` 5, `SmokeTest` 2 (real activity
+  boots, moves between the five destinations, back returns home and stays), `NavBarGalleryTest`
+  6 (images in `docs/images/shell/`); `:feature:home` tests re-run after the geometry change.
+  `:app:assembleDebug` builds `com.aura.launcher` 0.1.0 (debug, unshrunk 37 MB) with the HOME
+  filter verified by `aapt2 dump`. Release shrinking rules in `app/proguard-rules.pro` (Shizuku
+  service and AIDL kept); the release build itself is not yet verified.
+- Not yet verified on hardware: AppWidget binding, haptics, blur cost, refresh-rate request,
+  role dialogs. No physical device or emulator is available in this environment.

@@ -20,7 +20,7 @@
     <string name="agenda_empty">لا توجد أحداث قادمة</string>
     <string name="agenda_title">جدول الأعمال</string>
 
-    <string name="weather_setup">يستخدم الطقس خدمة Open-Meteo بعد موافقتك. اختر مدينة أو استخدم موقعك.</string>
+    <string name="weather_setup">يأتي الطقس من Open-Meteo، بعد موافقتك فقط.</string>
     <string name="weather_no_location">الموقع غير متاح. اختر مدينة من إعدادات الطقس.</string>
     <string name="weather_error">تعذّر تحديث الطقس. ستتم إعادة المحاولة لاحقًا.</string>
     <string name="weather_feels_like">الإحساس %1$s</string>
