@@ -61,6 +61,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.aura.core.model.theme.ReduceMotionMode
+import com.aura.core.system.apps.LaunchAnimations
 
 /**
  * What widgets, the library and search see of Android: real apps, notifications, media sessions,
@@ -123,7 +125,13 @@ class AndroidEnvironment(
         return labels[entry.key]?.takeIf { it.isNotBlank() } ?: labels[entry.packageName]?.takeIf { it.isNotBlank() } ?: entry.label
     }
     override fun launch(entry: AppEntry, bounds: Rect?) {
-        if (!graph.catalog.launch(entry, bounds)) shell.message = activity.getString(R.string.shell_cannot_open, appLabel(entry))
+        // The theme's launch style; the bounds are in window coordinates, which the decor view's are.
+        val motion = graph.config.current.theme.motion
+        val options = LaunchAnimations.options(
+            activity, motion.appLaunch, motion.speed, activity.window.decorView, bounds,
+            reduceMotion = motion.reduceMotion == ReduceMotionMode.On,
+        )
+        if (!graph.catalog.launch(entry, bounds, options)) shell.message = activity.getString(R.string.shell_cannot_open, appLabel(entry))
     }
     override fun showAppActions(entry: AppEntry) { shell.appActions = entry }
     override fun category(entry: AppEntry): AppCategory {
@@ -216,6 +224,8 @@ class AndroidEnvironment(
     }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     override fun tool(tool: QuickToolId) {
+        // The edge panel opens over Aura when it is running; otherwise its settings page explains how to turn it on.
+        if (tool == QuickToolId.EdgePanel && graph.edge.openPanel()) return
         scope.launch {
             when (val outcome = graph.tools.run(tool, activity)) {
                 ToolOutcome.Done, ToolOutcome.OpenedSystemUi -> Unit

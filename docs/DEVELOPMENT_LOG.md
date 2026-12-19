@@ -592,3 +592,105 @@ Verification:
   - Per-app history is kept in memory for 6 h.
   - Alerts fire only while Aura is sampling. Background sampling runs only with the screen on and
     only while Aura's process lives.
+
+### Session 4 (cont.) — Edge panel (`:feature:edge`) and Quick Settings tiles
+
+- `:feature:edge` (new, Android library, no dependency on other features):
+  - `EdgePanelController`: pinned apps (up to 12, reorderable), recent apps (most recent first, never
+    Aura, a pinned app or the app in front), the app in front, window controls, a per-app page
+    (open, floating, split, pin, move, close, stop background, force stop, app info), questions
+    before stopping, notices, idle auto-collapse and the handle drag.
+  - `EdgePanelHost` is implemented in the app over the graph (`AndroidEdgePanelHost`) and faked in
+    tests (`FakeEdgePanelHost`).
+  - UI:
+    - `EdgeHandle`.
+    - `EdgePanelLayer`: the panel placed beside the handle within the safe area. Tapping outside
+      closes it; tapping the panel background does not.
+    - `EdgeNoticeBubble`: notices outlive the panel, which folds away after Close, Minimize or an
+      opened system screen. Needs notices carry a "Set up" button.
+    - Edges are absolute, so the right edge stays right in Arabic.
+- Hosting (`EdgePanelManager`, `EdgePanelHosting`), chosen in this order:
+  1. Aura's accessibility service, through `TYPE_ACCESSIBILITY_OVERLAY` windows: no notification
+     and no overlay permission, and the panel knows the app in front.
+  2. An app overlay (`TYPE_APPLICATION_OVERLAY` with "Display over other apps"), kept alive by
+     `EdgePanelService`. This is a `specialUse` foreground service with a quiet notification and
+     a Turn off action. If Android refuses to start it from the background, it is retried when
+     Aura returns to the front.
+  3. Otherwise `NeedsPermission`, and Settings explains what to turn on.
+- `OverlayWindow` (`:core:design`):
+  - Compose in system windows: optional focus, Back through a key listener and
+    `OnBackInvokedCallback`, outside touches, focus loss and status-bar visibility.
+  - The panel window is focusable, so Back and Home fold it away.
+  - Behind it the app blurs (`FLAG_BLUR_BEHIND` where cross-window blur is on) or dims.
+  - In full-screen apps the handle turns transparent and untouchable rather than being removed,
+    so inset updates keep arriving.
+- Honesty fixes:
+  - `TaskController.openFloating` used to report success on phones without freeform windows,
+    where Android opens the app full screen. It now refuses with `no_freeform`, and the panel says
+    floating windows are not offered here.
+  - `floatingSupported` drives the □ button and the Settings explanation.
+- Launch transitions (`LaunchAnimations`, 18 `res/anim` files):
+  - Fade, slide and depth come in three prepared lengths chosen from the speed setting.
+  - Zoom, card and reveal grow from the tapped view through `ActivityOptions` with Android's timing.
+  - "System" leaves the transition to Android.
+  - Reduced motion uses Android's default.
+  - The home screen's style is now editable in Appearance › Motion ("Opening apps").
+- Settings › Edge panel (`EdgePanelPage`):
+  - Status and what to turn on (accessibility first).
+  - "Show panel now".
+  - X, □, _ and Stopping apps, each marked Works or Limited from the access the phone really has
+    (shell, accessibility service, freeform).
+  - Handle: side, position, length, thickness, opacity, hide in full-screen apps.
+  - Panel: width, opacity, material, backdrop, controls, recents and how many, auto-collapse.
+  - Pinned apps: reorder, remove, add from a searchable sheet; uninstalled ones are marked.
+  - Motion: panel animation and speed, opening style and speed. The speed slider is disabled for
+    styles that use Android's timing, and says so.
+- Quick Settings (`app/tiles`):
+  - Four tiles: "Aura Tools" and three "Aura shortcut" tiles. Each runs a tool chosen in Settings
+    (`QuickTilePrefs.primaryAction`, `slots`); the main tile opens the tools panel by default.
+  - Torch and Do Not Disturb switch inside the tile and show their real state. Without a flash
+    the tile is unavailable, with "Not on this phone".
+  - Everything else goes through `ToolsPanelActivity`, a translucent panel over the current app.
+    Tools that act on the screen (screenshot, lock, recents, split screen, edge panel, volume)
+    close the panel first, the screenshot after the shade is gone. When a tool cannot run, the
+    panel says what it needs and offers the page that grants it.
+  - Windows open only after unlocking (`unlockAndRun`). The torch works on the lock screen, like
+    the system tile.
+  - Android 14+ uses `startActivityAndCollapse(PendingIntent)`. Long-pressing a tile opens
+    Settings › Quick Settings tiles (`TileSettingsActivity`, `QS_TILE_PREFERENCES`).
+  - Tiles listen only while the shade shows them. The torch and DND listeners stop with the shade
+    unless Aura is on screen.
+  - `TileIcons` draws Aura's line icons into white alpha masks for the system to tint.
+- Settings › Quick Settings tiles (`QuickTilesPage`):
+  - What each tile runs, from a picker that says what each tool needs.
+  - "Add" buttons on Android 13+ (`StatusBarManager.requestAddTileService`, Android's answer
+    shown as is). Earlier versions explain the Quick Settings editor.
+  - The tools panel's tools: order, add, remove. The in-app Quick Tools screen follows the same
+    order.
+- Test-harness fix: the Settings `scrollTo` now waits for the fling to end. A tap during a fling
+  only stops the scroll, so the "Pin an app" button never received it.
+- Verification (all on Robolectric):
+  - 520 tests across 20 modules, 0 failures.
+  - `:feature:edge` 44: controller 24, screen 10, gallery 8 + 2 Arabic, in `docs/images/edge/`.
+  - `:feature:settings` 51, new:
+    - The edge page's needs and controls with and without hosting.
+    - Pinned apps added, reordered and removed.
+    - Tiles assigned, added and the panel arranged.
+    - `handle("edge")` and `handle("tiles")`.
+    - Galleries of both pages, in English and Arabic.
+  - App 23, of which 6 are new in `QuickTilesTest`, all against the real graph:
+    - The merged manifest offers 4 tiles, bindable only by the system, plus the long-press page.
+    - Tile icons are white outlines.
+    - The main tile shows the panel, or "Not on this phone" for a missing flash.
+    - A shortcut tile hands its tool to the panel.
+    - The panel opens Aura for in-app tools and closes.
+    - The panel explains a missing permission instead of failing.
+  - Debug APK assembled (44 MB).
+- Limits (in the final report):
+  - Floating windows need a freeform-capable phone or Shizuku/root.
+  - Closing another app's task needs Shizuku/root; otherwise Recents opens.
+  - Launch transitions are requests, and some apps and skins replace them.
+  - Full-screen detection relies on the status bar.
+  - Blur needs cross-window blur.
+  - The overlay mode needs its notification.
+  - Quick Settings placement is up to the user, or Android 13's add prompt.

@@ -8,8 +8,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Optional accessibility service. It performs system navigation actions the user asks for (Recents,
- * Home, split screen, lock screen, screenshot, notification shade) and notes which app is in the
- * foreground from window-change events. It does not read screen content
+ * Home, split screen, lock screen, screenshot, notification shade), notes which app is in the
+ * foreground from window-change events, and hosts the edge panel's windows above other apps. It does not read screen content
  * (`canRetrieveWindowContent` is off) and is only active after the user enables it in Settings.
  */
 class AuraAccessibilityService : AccessibilityService() {
@@ -43,5 +43,12 @@ class AuraAccessibilityService : AccessibilityService() {
         private val transient = setOf("com.android.systemui", "android")
 
         fun perform(action: Int): Boolean = instance?.performGlobalAction(action) ?: false
+
+        /**
+         * The running service, for adding `TYPE_ACCESSIBILITY_OVERLAY` windows (the edge panel):
+         * they need no "Display over other apps" permission and no foreground notification.
+         * Null while the service is off.
+         */
+        fun overlayContext(): android.content.Context? = instance
     }
 }

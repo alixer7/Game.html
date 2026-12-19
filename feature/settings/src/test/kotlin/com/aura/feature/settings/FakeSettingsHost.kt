@@ -15,6 +15,7 @@ import com.aura.core.system.tasks.ControlOutcome
 import com.aura.core.system.tasks.Via
 import com.aura.core.system.weather.Place
 import kotlinx.coroutines.flow.MutableStateFlow
+import com.aura.core.system.edge.EdgePanelHosting
 
 /** In-memory Android for Settings tests: records every request instead of acting. */
 class FakeSettingsHost(granted: Set<Capability> = setOf(Capability.HomeRole, Capability.PostNotifications, Capability.Contacts)) : SettingsHost {
@@ -114,4 +115,18 @@ class FakeSettingsHost(granted: Set<Capability> = setOf(Capability.HomeRole, Cap
     override fun refreshRates(): List<Float> = listOf(120f, 96f, 60f)
     val urls = mutableListOf<String>()
     override fun openUrl(url: String) { urls += url }
+
+    override val edgePanel = MutableStateFlow(EdgePanelHosting.Off)
+    override var floatingWindows = false
+    var edgeShown = 0
+    override fun showEdgePanel(): Boolean {
+        if (edgePanel.value != EdgePanelHosting.Accessibility && edgePanel.value != EdgePanelHosting.Overlay) return false
+        edgeShown++
+        return true
+    }
+
+    override var tileRequestSupported = true
+    var tileResult = TileAddResult.Added
+    val tileRequests = mutableListOf<Int>()
+    override suspend fun requestAddTile(slot: Int): TileAddResult { tileRequests += slot; return tileResult }
 }

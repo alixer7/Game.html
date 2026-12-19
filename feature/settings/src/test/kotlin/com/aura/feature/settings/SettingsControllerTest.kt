@@ -24,6 +24,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import com.aura.core.system.edge.EdgePanelHosting
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -95,6 +96,39 @@ class SettingsControllerTest {
         assertTrue(c.back(), "Back first clears the search")
         assertEquals("", c.query.value)
         assertFalse(c.back(), "then leaves Settings")
+    }
+
+    @Test fun edgePanelPageAndPinnedAppLookups() = runTest {
+        val c = controller(); advanceUntilIdle()
+        c.handle("edge")
+        assertEquals(listOf<SettingsPage>(SettingsPage.EdgePanel), c.pages.value)
+
+        val maps = assertNotNull(c.appForPackage("com.example.maps"))
+        assertTrue(maps.mainProfile)
+        assertNull(c.appForPackage("com.example.uninstalled"), "a pinned package that is gone has no entry")
+        assertEquals("Work Mail", c.appForPackage("com.example.work")?.label, "a work-only app is still found")
+
+        c.rename(maps, "Atlas"); advanceUntilIdle()
+        assertEquals("Atlas", c.labelOf(maps), "the panel's pins use the user's own names")
+
+        assertFalse(c.showEdgePanel(), "nothing to show while the panel is off")
+        host.edgePanel.value = EdgePanelHosting.Overlay
+        assertTrue(c.showEdgePanel())
+        assertEquals(1, host.edgeShown)
+    }
+
+    @Test fun tilePageAndAddingTiles() = runTest {
+        val c = controller()
+        val events = events(c)
+        c.handle("tiles")
+        assertEquals(listOf<SettingsPage>(SettingsPage.QuickTiles), c.pages.value)
+        assertTrue(c.tileRequestSupported)
+        c.addTile(2); advanceUntilIdle()
+        assertEquals(listOf(2), host.tileRequests)
+        assertEquals(SettingsMessage.Tile(TileAddResult.Added), events.last())
+        host.tileResult = TileAddResult.AlreadyAdded
+        c.addTile(0); advanceUntilIdle()
+        assertEquals(SettingsMessage.Tile(TileAddResult.AlreadyAdded), events.last(), "Android's answer is passed on as it is")
     }
 
     @Test fun searchIgnoresCaseAccentsAndArabicLetterForms() = runTest {

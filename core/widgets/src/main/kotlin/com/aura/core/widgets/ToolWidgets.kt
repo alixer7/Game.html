@@ -80,28 +80,29 @@ fun toolIcon(tool: QuickToolId): ImageVector = when (tool) {
 }
 
 @Composable
-fun toolLabel(tool: QuickToolId): String = stringResource(
-    when (tool) {
-        QuickToolId.Flashlight -> R.string.tool_flashlight
-        QuickToolId.LockScreen -> R.string.tool_lock
-        QuickToolId.Screenshot -> R.string.tool_screenshot
-        QuickToolId.Recents -> R.string.tool_recents
-        QuickToolId.SplitScreen -> R.string.tool_split
-        QuickToolId.NotificationShade -> R.string.tool_notifications
-        QuickToolId.QuickSettingsShade -> R.string.tool_quick_settings
-        QuickToolId.InternetPanel -> R.string.tool_internet
-        QuickToolId.VolumePanel -> R.string.tool_volume
-        QuickToolId.NfcPanel -> R.string.tool_nfc
-        QuickToolId.Timer -> R.string.tool_timer
-        QuickToolId.Notes -> R.string.tool_notes
-        QuickToolId.TaskManager -> R.string.tool_task_manager
-        QuickToolId.Luma -> R.string.tool_luma
-        QuickToolId.EdgePanel -> R.string.tool_edge_panel
-        QuickToolId.DoNotDisturb -> R.string.tool_dnd
-        QuickToolId.Brightness -> R.string.tool_brightness
-        QuickToolId.AppInfo -> R.string.tool_app_info
-    },
-)
+fun toolLabel(tool: QuickToolId): String = stringResource(toolLabelRes(tool))
+
+/** The string resource naming [tool], for places outside composition (tiles, notifications). */
+fun toolLabelRes(tool: QuickToolId): Int = when (tool) {
+    QuickToolId.Flashlight -> R.string.tool_flashlight
+    QuickToolId.LockScreen -> R.string.tool_lock
+    QuickToolId.Screenshot -> R.string.tool_screenshot
+    QuickToolId.Recents -> R.string.tool_recents
+    QuickToolId.SplitScreen -> R.string.tool_split
+    QuickToolId.NotificationShade -> R.string.tool_notifications
+    QuickToolId.QuickSettingsShade -> R.string.tool_quick_settings
+    QuickToolId.InternetPanel -> R.string.tool_internet
+    QuickToolId.VolumePanel -> R.string.tool_volume
+    QuickToolId.NfcPanel -> R.string.tool_nfc
+    QuickToolId.Timer -> R.string.tool_timer
+    QuickToolId.Notes -> R.string.tool_notes
+    QuickToolId.TaskManager -> R.string.tool_task_manager
+    QuickToolId.Luma -> R.string.tool_luma
+    QuickToolId.EdgePanel -> R.string.tool_edge_panel
+    QuickToolId.DoNotDisturb -> R.string.tool_dnd
+    QuickToolId.Brightness -> R.string.tool_brightness
+    QuickToolId.AppInfo -> R.string.tool_app_info
+}
 
 // ---------------------------------------------------------------------------------------------
 // Quick toggles

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Opening an app: it grows from the middle of the screen. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="440"
+    android:interpolator="@android:interpolator/fast_out_slow_in"
+    android:shareInterpolator="true">
+    <scale android:fromXScale="0.86" android:fromYScale="0.86" android:pivotX="50%" android:pivotY="50%" android:toXScale="1" android:toYScale="1" />
+    <alpha android:fromAlpha="0" android:toAlpha="1" />
+</set>

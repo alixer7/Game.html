@@ -1,6 +1,17 @@
 package com.aura.app.env
 
 import android.app.Activity
+import android.app.StatusBarManager
+import android.content.ComponentName
+import android.graphics.drawable.Icon
+import com.aura.app.tiles.AuraShortcut1TileService
+import com.aura.app.tiles.AuraShortcut2TileService
+import com.aura.app.tiles.AuraShortcut3TileService
+import com.aura.app.tiles.AuraToolsTileService
+import com.aura.feature.settings.TileAddResult
+import com.aura.launcher.R
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import android.app.LocaleManager
 import android.app.usage.StorageStatsManager
 import android.content.ActivityNotFoundException
@@ -35,6 +46,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import com.aura.core.system.edge.EdgePanelHosting
 
 /**
  * Settings over Android: the capability registry and requester, the app catalog and task control,
@@ -212,6 +224,41 @@ class AndroidSettingsHost(
 
     override fun openUrl(url: String) {
         start(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    }
+
+    override val edgePanel: StateFlow<EdgePanelHosting> get() = graph.edge.hosting
+    override val floatingWindows: Boolean get() = graph.tasks.floatingSupported
+    override fun showEdgePanel(): Boolean = graph.edge.openPanel()
+
+    // Android 13+ can offer to add a tile in one step; earlier versions only through Quick Settings' editor.
+    override val tileRequestSupported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+
+    override suspend fun requestAddTile(slot: Int): TileAddResult {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return TileAddResult.Failed
+        val (service, label) = when (slot) {
+            0 -> AuraToolsTileService::class.java to R.string.tile_tools
+            1 -> AuraShortcut1TileService::class.java to R.string.tile_shortcut_1
+            2 -> AuraShortcut2TileService::class.java to R.string.tile_shortcut_2
+            else -> AuraShortcut3TileService::class.java to R.string.tile_shortcut_3
+        }
+        val bar = activity.getSystemService(StatusBarManager::class.java) ?: return TileAddResult.Failed
+        return suspendCancellableCoroutine { cont ->
+            runCatching {
+                bar.requestAddTileService(
+                    ComponentName(activity, service), activity.getString(label),
+                    Icon.createWithResource(activity, R.drawable.ic_stat_aura), activity.mainExecutor,
+                ) { code ->
+                    if (cont.isActive) cont.resume(
+                        when (code) {
+                            StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> TileAddResult.Added
+                            StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> TileAddResult.AlreadyAdded
+                            StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED -> TileAddResult.NotAdded
+                            else -> TileAddResult.Failed
+                        },
+                    )
+                }
+            }.onFailure { if (cont.isActive) cont.resume(TileAddResult.Failed) }
+        }
     }
 
     // ---------------------------------------------------------------------------------------

@@ -10,6 +10,7 @@ import com.aura.core.system.capability.CapabilityInfo
 import com.aura.core.system.privileged.ShizukuManager
 import com.aura.core.system.tasks.ControlOutcome
 import com.aura.core.system.weather.Place
+import com.aura.core.system.edge.EdgePanelHosting
 import kotlinx.coroutines.flow.StateFlow
 
 /** What Settings shows about one installed app; every value is null when Android does not tell Aura. */
@@ -109,6 +110,22 @@ interface SettingsHost {
     /** Refresh rates the display supports, highest first. */
     fun refreshRates(): List<Float>
     fun openUrl(url: String)
+
+    /** Where the edge panel runs right now (from its switch and the access Aura has). */
+    val edgePanel: StateFlow<EdgePanelHosting>
+    /** Whether this phone lets Aura open other apps in floating windows (freeform, or Shizuku/root). */
+    val floatingWindows: Boolean
+    /** Opens the edge panel over this screen; false when it is not running. */
+    fun showEdgePanel(): Boolean
+
+    /** Whether Android can add an Aura tile to Quick Settings from here (Android 13 and later). */
+    val tileRequestSupported: Boolean
+
+    /** Asks Android to add tile [slot] (0 = Aura Tools, 1–3 = the shortcut tiles) to Quick Settings. */
+    suspend fun requestAddTile(slot: Int): TileAddResult
 }
 
 val LocalSettingsHost = staticCompositionLocalOf<SettingsHost?> { null }
+
+/** Android's answer when Aura asks to add one of its tiles to Quick Settings. */
+enum class TileAddResult { Added, AlreadyAdded, NotAdded, Failed }

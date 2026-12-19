@@ -33,6 +33,7 @@ dependencies {
     implementation(project(":feature:comms"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:tasks"))
+    implementation(project(":feature:edge"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

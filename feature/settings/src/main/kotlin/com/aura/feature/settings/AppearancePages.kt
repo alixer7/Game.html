@@ -59,6 +59,7 @@ import com.aura.core.model.theme.MenuStyle
 import com.aura.core.model.theme.ModePreference
 import com.aura.core.model.theme.NavBarStyle
 import com.aura.core.model.theme.NavIndicator
+import com.aura.core.model.theme.AppLaunchStyle
 import com.aura.core.model.theme.ReduceMotionMode
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.remember
@@ -130,6 +131,11 @@ internal fun AppearancePage(controller: SettingsController, onBack: () -> Unit, 
                     subtitle = stringResource(R.string.set_reduce_motion_sub),
                 )
                 SliderRow(stringResource(R.string.set_anim_speed), theme.motion.speed, { v -> editTheme { it.copy(motion = it.motion.copy(speed = v)) } }, valueRange = 0.5f..2f, valueLabel = { "%.1f×".format(it) })
+                ChipSetting(
+                    stringResource(R.string.set_app_opening), AppLaunchStyle.entries, theme.motion.appLaunch,
+                    { stringResource(launchLabel(it)) }, { s -> editTheme { it.copy(motion = it.motion.copy(appLaunch = s)) } },
+                    subtitle = stringResource(R.string.set_app_opening_sub),
+                )
                 SliderRow(stringResource(R.string.set_anim_intensity), theme.motion.intensity, { v -> editTheme { it.copy(motion = it.motion.copy(intensity = v)) } }, valueRange = 0f..1.5f)
                 ToggleRow(stringResource(R.string.set_haptics), config.general.haptics, { on -> controller.update { it.copy(general = it.general.copy(haptics = on), navigation = it.navigation.copy(haptics = on)) } }, subtitle = stringResource(R.string.set_haptics_sub), icon = AuraIcons.Hand)
             }

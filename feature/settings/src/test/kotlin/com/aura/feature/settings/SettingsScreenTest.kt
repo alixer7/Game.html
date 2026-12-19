@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -26,6 +27,8 @@ import com.aura.core.design.quality.RenderQuality
 import com.aura.core.design.scene.RenderWork
 import com.aura.core.design.theme.AuraTheme
 import com.aura.core.model.config.AuraConfig
+import com.aura.core.model.action.QuickToolId
+import com.aura.core.model.config.EdgeSide
 import com.aura.core.model.config.GeneralPrefs
 import com.aura.core.model.config.PerformanceProfile
 import com.aura.core.model.config.ProviderKind
@@ -34,6 +37,7 @@ import com.aura.core.system.capability.CapStatus
 import com.aura.core.system.capability.Capability
 import com.aura.core.system.capability.CapabilityInfo
 import com.aura.core.system.capability.GrantRoute
+import com.aura.core.system.edge.EdgePanelHosting
 import com.aura.core.system.privileged.ShizukuManager
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.CoroutineScope
@@ -108,11 +112,19 @@ private class SettingsHarness(private val compose: ComposeContentTestRule, priva
         }
     }
 
-    /** Scrolls the page with real swipes (the test clock is manual) until [text] is composed. */
+    /**
+     * Scrolls the page with real swipes (the test clock is manual) until [text] is composed, then
+     * lets the fling run out: a tap during a fling only stops the scroll and never reaches the row.
+     */
     fun scrollTo(text: String) {
+        var swiped = false
         repeat(12) {
-            if (compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()) return
+            if (compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()) {
+                if (swiped) settleIo(8)
+                return
+            }
             compose.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeUp() }
+            swiped = true
             settleIo(2)
         }
         error("\"$text\" never appeared")
@@ -169,6 +181,85 @@ class SettingsScreenTest {
         assertEquals(listOf(Capability.Calendar), h.host.requested)
     }
 
+    @Test fun edgePanelPageSaysWhatItNeedsAndWhatEachControlDoes() {
+        val h = SettingsHarness(compose, tmp, scope).also { harness = it }
+        h.host.edgePanel.value = EdgePanelHosting.NeedsPermission
+        h.start(BuiltInThemes.OBSIDIAN, argument = "edge", config = { it.copy(edgePanel = it.edgePanel.copy(enabled = true)) })
+        compose.onNodeWithText("Needs permission to appear over other apps").assertExists()
+        compose.onNodeWithText("Show panel now").assertDoesNotExist()
+        compose.onNodeWithText("Turn on Aura's accessibility service").performClick(); h.settleIo(1)
+        assertEquals(listOf(Capability.Accessibility), h.host.requested)
+        h.scrollTo("X · Close")
+        compose.onNodeWithText("Needs Shizuku, root or the accessibility service", substring = true).assertExists()
+        h.scrollTo("□ · Floating window")
+        compose.onNodeWithText("This phone doesn't offer floating windows", substring = true).assertExists()
+    }
+
+    @Test fun aHostedEdgePanelCanBeShownAndItsControlsAreExplained() {
+        val h = SettingsHarness(compose, tmp, scope).also { harness = it }
+        h.host.capabilities.value += Capability.Accessibility to CapabilityInfo(Capability.Accessibility, CapStatus.Granted, GrantRoute.Runtime(emptyList()))
+        h.host.edgePanel.value = EdgePanelHosting.Accessibility
+        h.host.floatingWindows = true
+        h.start(BuiltInThemes.PEARL, argument = "edge", config = { it.copy(edgePanel = it.edgePanel.copy(enabled = true)) })
+        compose.onNodeWithText("Running through Aura's accessibility service").assertExists()
+        compose.onNodeWithText("Turn on Aura's accessibility service").assertDoesNotExist()
+        compose.onNodeWithText("Show panel now").performClick(); h.settleIo(1)
+        assertEquals(1, h.host.edgeShown)
+        // Switching the panel off is saved for the running panel to follow.
+        compose.onNodeWithText("Use the edge panel").performClick(); h.settleIo(2)
+        assertFalse(h.store.current.edgePanel.enabled)
+        h.scrollTo("Opens the app in a resizable floating window.")
+        compose.onNodeWithText("so X opens Recents", substring = true).assertExists()
+    }
+
+    @Test fun pinnedAppsCanBeAddedReorderedAndRemoved() {
+        val h = SettingsHarness(compose, tmp, scope).also { harness = it }
+        h.start(BuiltInThemes.AURORA, argument = "edge", config = { it.copy(edgePanel = it.edgePanel.copy(pinned = listOf("com.example.notes", "com.example.gone"))) })
+        h.scrollTo("Pinned apps (2 of 12)")
+        compose.onNodeWithText("Not installed").assertExists()
+        h.scrollTo("Pin an app")
+        compose.onNodeWithText("Pin an app").performClick(); h.settleIo(3)
+        compose.onNodeWithText("Notes").assertExists() // the pinned row behind the sheet
+        compose.onAllNodesWithText("Maps").onLast().performClick(); h.settleIo(3)
+        assertEquals(listOf("com.example.notes", "com.example.gone", "com.example.maps"), h.store.current.edgePanel.pinned)
+        h.scrollTo("Pinned apps (3 of 12)")
+        compose.onAllNodesWithContentDescription("Move up")[2].performClick(); h.settleIo(2)
+        assertEquals(listOf("com.example.notes", "com.example.maps", "com.example.gone"), h.store.current.edgePanel.pinned)
+        compose.onAllNodesWithContentDescription("Unpin")[2].performClick(); h.settleIo(2)
+        assertEquals(listOf("com.example.notes", "com.example.maps"), h.store.current.edgePanel.pinned)
+    }
+
+    @Test fun tilesCanBeAssignedAddedAndThePanelArranged() {
+        val h = SettingsHarness(compose, tmp, scope).also { harness = it }
+        h.start(BuiltInThemes.OBSIDIAN, argument = "tiles", config = { it.copy(quickTiles = it.quickTiles.copy(tools = listOf(QuickToolId.Flashlight, QuickToolId.TaskManager))) })
+        compose.onNodeWithText("Opens the tools panel over the app you're using").assertExists()
+        // The main tile can run one tool instead of opening the panel.
+        compose.onNodeWithText("Aura Tools").performClick(); h.settleIo(3)
+        compose.onNodeWithText("When Aura Tools is tapped").assertExists()
+        compose.onAllNodesWithText("Flashlight").onLast().performClick(); h.settleIo(3)
+        assertEquals(QuickToolId.Flashlight, h.store.current.quickTiles.primaryAction)
+        compose.onNodeWithText("Runs Flashlight").assertExists()
+        // A shortcut tile can be left without a tool.
+        compose.onNodeWithText("Aura shortcut 2").performClick(); h.settleIo(3)
+        compose.onNodeWithText("No tool (opens this page)").performClick(); h.settleIo(3)
+        assertEquals(listOf(QuickToolId.EdgePanel, null, QuickToolId.Luma), h.store.current.quickTiles.slots)
+        // Android is asked to add a tile, with the tile it names.
+        compose.onAllNodesWithText("Add")[1].performClick(); h.settleIo(2)
+        assertEquals(listOf(1), h.host.tileRequests)
+        compose.onNodeWithText("Added to Quick Settings").assertExists()
+        // The panel's tools: added, moved and removed.
+        h.scrollTo("Add a tool")
+        compose.onNodeWithText("Add a tool").performClick(); h.settleIo(3)
+        compose.onAllNodesWithText("Needs Aura's accessibility service").onFirst().assertExists()
+        compose.onAllNodesWithText("Screenshot").onLast().performClick(); h.settleIo(3)
+        assertEquals(listOf(QuickToolId.Flashlight, QuickToolId.TaskManager, QuickToolId.Screenshot), h.store.current.quickTiles.tools)
+        h.scrollTo("Tools panel (3)")
+        compose.onAllNodesWithContentDescription("Move up")[2].performClick(); h.settleIo(2)
+        assertEquals(listOf(QuickToolId.Flashlight, QuickToolId.Screenshot, QuickToolId.TaskManager), h.store.current.quickTiles.tools)
+        compose.onAllNodesWithContentDescription("Remove")[0].performClick(); h.settleIo(2)
+        assertEquals(listOf(QuickToolId.Screenshot, QuickToolId.TaskManager), h.store.current.quickTiles.tools)
+    }
+
     @Test fun firstRunSetupCanBeSkippedAtAnyStep() {
         val h = SettingsHarness(compose, tmp, scope).also { harness = it }
         h.host.capabilities.value += Capability.HomeRole to CapabilityInfo(Capability.HomeRole, CapStatus.Missing(), GrantRoute.Role("android.app.role.HOME"))
@@ -208,6 +299,10 @@ class SettingsGalleryTest(private val name: String, private val themeId: String)
             arrayOf("system", BuiltInThemes.LIVING_WORLD),
             arrayOf("data", BuiltInThemes.PEARL),
             arrayOf("about", BuiltInThemes.AURORA),
+            arrayOf("edge", BuiltInThemes.OBSIDIAN),
+            arrayOf("edge-needs", BuiltInThemes.PEARL),
+            arrayOf("edge-look", BuiltInThemes.CRYSTAL),
+            arrayOf("tiles", BuiltInThemes.AURORA),
             arrayOf("onboarding-welcome", BuiltInThemes.AURORA),
             arrayOf("onboarding-look", BuiltInThemes.PEARL),
             arrayOf("onboarding-access", BuiltInThemes.OBSIDIAN),
@@ -250,6 +345,21 @@ class SettingsGalleryTest(private val name: String, private val themeId: String)
                 c.handle("data")
             }
             "about" -> h.start(themeId, argument = "about")
+            "edge" -> {
+                h.host.capabilities.value += Capability.Accessibility to CapabilityInfo(Capability.Accessibility, CapStatus.Granted, GrantRoute.Runtime(emptyList()))
+                h.host.edgePanel.value = EdgePanelHosting.Accessibility
+                h.host.floatingWindows = true
+                h.start(themeId, argument = "edge", config = { it.copy(edgePanel = it.edgePanel.copy(enabled = true, pinned = listOf("com.example.chat", "com.example.maps"))) })
+            }
+            "edge-needs" -> {
+                h.host.edgePanel.value = EdgePanelHosting.NeedsPermission
+                h.start(themeId, argument = "edge", config = { it.copy(edgePanel = it.edgePanel.copy(enabled = true)) })
+            }
+            "edge-look" -> {
+                h.start(themeId, argument = "edge", config = { it.copy(edgePanel = it.edgePanel.copy(enabled = true, pinned = listOf("com.example.notes", "com.example.gone"))) })
+                h.scrollTo("Pinned apps (2 of 12)")
+            }
+            "tiles" -> h.start(themeId, argument = "tiles", config = { it.copy(quickTiles = it.quickTiles.copy(primaryAction = QuickToolId.Flashlight)) })
             "onboarding-welcome" -> h.start(themeId, onboarding = true)
             "onboarding-look" -> {
                 h.start(themeId, onboarding = true)
@@ -274,7 +384,7 @@ class SettingsArabicGalleryTest(private val name: String) {
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
-        fun params(): List<Array<Any>> = listOf(arrayOf("overview"), arrayOf("assistant"), arrayOf("app-detail"), arrayOf("onboarding"))
+        fun params(): List<Array<Any>> = listOf(arrayOf("overview"), arrayOf("assistant"), arrayOf("app-detail"), arrayOf("onboarding"), arrayOf("edge"), arrayOf("tiles"))
     }
 
     @get:Rule val compose = createComposeRule()
@@ -290,6 +400,12 @@ class SettingsArabicGalleryTest(private val name: String) {
             "assistant" -> h.start(BuiltInThemes.PEARL, argument = "assistant", rtl = true)
             "app-detail" -> h.start(BuiltInThemes.AURORA, argument = "apps:com.example.arabic", rtl = true)
             "onboarding" -> h.start(BuiltInThemes.AURORA, rtl = true, onboarding = true)
+            "tiles" -> h.start(BuiltInThemes.OBSIDIAN, argument = "tiles", rtl = true)
+            "edge" -> {
+                h.host.edgePanel.value = EdgePanelHosting.Overlay
+                h.host.capabilities.value += Capability.Overlay to CapabilityInfo(Capability.Overlay, CapStatus.Granted, GrantRoute.Runtime(emptyList()))
+                h.start(BuiltInThemes.LIVING_WORLD, argument = "edge", rtl = true, config = { it.copy(edgePanel = it.edgePanel.copy(enabled = true, side = EdgeSide.Left)) })
+            }
         }
         h.settleIo(4)
         h.drain()

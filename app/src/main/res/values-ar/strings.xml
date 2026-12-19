@@ -39,4 +39,22 @@
     <string name="tools_note_hint">اكتب شيئًا لتتذكره…</string>
     <string name="channel_general">Aura</string>
     <string name="comms_app_label">الهاتف</string>
+    <string name="tile_tools">أدوات أورا</string>
+    <string name="tile_shortcut_1">اختصار أورا 1</string>
+    <string name="tile_shortcut_2">اختصار أورا 2</string>
+    <string name="tile_shortcut_3">اختصار أورا 3</string>
+    <string name="tile_panel">لوحة الأدوات</string>
+    <string name="tile_choose">اختر أداة</string>
+    <string name="tile_on">يعمل</string>
+    <string name="tile_off">متوقف</string>
+    <string name="tile_needs_setup">يحتاج إعدادًا</string>
+    <string name="tile_unavailable">غير متاح على هذا الهاتف</string>
+    <string name="panel_title">أدوات أورا</string>
+    <string name="panel_all_tools">كل الأدوات</string>
+    <string name="panel_tile_settings">إعدادات البلاطات</string>
+    <string name="panel_set_up">إعداد</string>
+    <string name="panel_needs">يحتاج إذنًا: %1$s</string>
+    <string name="panel_edge_off">اللوحة الجانبية متوقفة</string>
+    <string name="panel_no_front_app">افتح تطبيقًا أولًا ثم اطلب معلوماته</string>
+    <string name="panel_empty">لا أدوات في اللوحة بعد. اخترها من إعدادات أورا.</string>
 </resources>

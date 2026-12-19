@@ -105,5 +105,76 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <!-- Holds the notification while the edge panel runs as an app overlay (not needed when
+             Aura's accessibility service hosts it). Started only while the user keeps the panel on. -->
+        <service
+            android:name="com.aura.app.edge.EdgePanelService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Edge panel: a handle and app sidebar the user keeps on screen above other apps" />
+        </service>
+        <!-- Quick Settings: "Aura Tools" and three shortcut tiles. They only run while the shade shows them. -->
+        <service
+            android:name="com.aura.app.tiles.AuraToolsTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_aura"
+            android:label="@string/tile_tools"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name="com.aura.app.tiles.AuraShortcut1TileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_aura"
+            android:label="@string/tile_shortcut_1"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name="com.aura.app.tiles.AuraShortcut2TileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_aura"
+            android:label="@string/tile_shortcut_2"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name="com.aura.app.tiles.AuraShortcut3TileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_aura"
+            android:label="@string/tile_shortcut_3"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <activity
+            android:name="com.aura.app.tiles.ToolsPanelActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Aura.Panel" />
+        <!-- Long-pressing an Aura tile opens its settings (Android starts this with the tile's component). -->
+        <activity
+            android:name="com.aura.app.tiles.TileSettingsActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

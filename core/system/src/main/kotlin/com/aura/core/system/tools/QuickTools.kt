@@ -140,7 +140,8 @@ class QuickTools(context: Context, private val tasks: TaskController) {
         QuickToolId.Brightness -> ToolOutcome.Navigate(AuraDestination.QuickTools, "brightness")
         QuickToolId.TaskManager -> ToolOutcome.Navigate(AuraDestination.TaskManager)
         QuickToolId.Luma -> ToolOutcome.Navigate(AuraDestination.Luma)
-        QuickToolId.EdgePanel -> ToolOutcome.Navigate(AuraDestination.EdgePanelSettings, "toggle")
+        // Callers that host the panel open it directly; otherwise its settings page shows how to turn it on.
+        QuickToolId.EdgePanel -> ToolOutcome.Navigate(AuraDestination.EdgePanelSettings)
     }
 
     private fun global(action: GlobalAction): ToolOutcome =

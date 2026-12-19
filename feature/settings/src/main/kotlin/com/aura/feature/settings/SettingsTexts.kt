@@ -30,6 +30,14 @@ internal class SettingsTexts(private val context: Context) {
         SettingsMessage.RootDenied -> s(R.string.set_msg_root_denied)
         SettingsMessage.PageUnavailable -> s(R.string.set_msg_page_unavailable)
         SettingsMessage.PlaceSaved -> s(R.string.set_msg_place_saved)
+        is SettingsMessage.Tile -> s(
+            when (m.result) {
+                TileAddResult.Added -> R.string.set_tiles_added
+                TileAddResult.AlreadyAdded -> R.string.set_tiles_already
+                TileAddResult.NotAdded -> R.string.set_tiles_not_added
+                TileAddResult.Failed -> R.string.set_tiles_failed
+            },
+        )
         is SettingsMessage.Control -> when (val o = m.outcome) {
             is ControlOutcome.Done -> when (m.action) {
                 AppControl.ForceStop -> context.getString(R.string.set_msg_stopped, m.label)

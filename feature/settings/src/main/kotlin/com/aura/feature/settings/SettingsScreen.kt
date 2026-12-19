@@ -73,6 +73,7 @@ import com.aura.core.model.config.ProviderKind
 import com.aura.core.model.theme.MaterialRoles
 import com.aura.core.model.theme.MotionCategory
 import com.aura.core.system.capability.Capability
+import com.aura.core.system.edge.EdgePanelHosting
 import com.aura.core.system.capability.CapabilityText
 import kotlinx.coroutines.delay
 
@@ -130,6 +131,8 @@ fun SettingsScreen(
                 SettingsPage.Data -> DataPage(controller, back, bottomInset)
                 SettingsPage.System -> SystemPagesPage(controller, back, bottomInset)
                 SettingsPage.About -> AboutPage(controller, back, bottomInset)
+                SettingsPage.EdgePanel -> EdgePanelPage(controller, back, bottomInset)
+                SettingsPage.QuickTiles -> QuickTilesPage(controller, back, bottomInset)
             }
         }
         SettingsBanner(banner, Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset + 16.dp)) { banner = null }
@@ -191,6 +194,7 @@ private fun Overview(controller: SettingsController, bottomInset: Dp) {
         val granted = important.count { caps[it]?.granted == true }
         val allGranted = Capability.entries.count { caps[it]?.granted == true }
         val isHome = caps[Capability.HomeRole]?.granted == true
+        val edgeHosting by controller.edgePanel.collectAsState()
         val themeName = config.theme.name
         val providerLabel = stringResource(if (config.luma.provider.kind == ProviderKind.Claude && config.luma.provider.consentGiven) R.string.set_provider_claude else R.string.set_provider_local)
 
@@ -229,6 +233,18 @@ private fun Overview(controller: SettingsController, bottomInset: Dp) {
                 SettingsGroup(stringResource(R.string.set_group_apps)) {
                     NavRow(stringResource(R.string.set_apps), { controller.open(SettingsPage.Apps) }, subtitle = stringResource(R.string.set_apps_sub), icon = AuraIcons.Apps)
                     NavRow(stringResource(R.string.set_integrated), { controller.open(SettingsPage.IntegratedApps) }, subtitle = stringResource(R.string.set_integrated_sub), icon = AuraIcons.Folder)
+                    NavRow(
+                        stringResource(R.string.set_edge), { controller.open(SettingsPage.EdgePanel) },
+                        subtitle = stringResource(
+                            when (edgeHosting) {
+                                EdgePanelHosting.Off -> R.string.set_off
+                                EdgePanelHosting.Accessibility, EdgePanelHosting.Overlay -> R.string.set_on
+                                EdgePanelHosting.NeedsPermission -> R.string.set_edge_status_needs
+                            },
+                        ),
+                        icon = AuraIcons.Layers,
+                    )
+                    NavRow(stringResource(R.string.set_tiles), { controller.open(SettingsPage.QuickTiles) }, subtitle = stringResource(R.string.set_tiles_sub), icon = AuraIcons.Sliders)
                 }
             }
             item {
@@ -335,6 +351,9 @@ private fun rememberSearchEntries(controller: SettingsController): List<SearchEn
         page(R.string.set_quiet_hours, R.string.set_assistant, R.string.kw_quiet, AuraIcons.Moon, SettingsPage.Assistant)
         page(R.string.set_apps, apps, R.string.kw_apps, AuraIcons.Apps, SettingsPage.Apps)
         page(R.string.set_integrated, apps, R.string.kw_integrated, AuraIcons.Folder, SettingsPage.IntegratedApps)
+        page(R.string.set_edge, apps, R.string.kw_edge, AuraIcons.Layers, SettingsPage.EdgePanel)
+        page(R.string.set_tiles, apps, R.string.kw_tiles, AuraIcons.Sliders, SettingsPage.QuickTiles)
+        page(R.string.set_app_opening, R.string.set_appearance, R.string.kw_motion, AuraIcons.Motion, SettingsPage.Appearance)
         page(R.string.set_trash, R.string.set_integrated, R.string.kw_trash, AuraIcons.Trash, SettingsPage.IntegratedApps)
         page(R.string.set_delivery_reports, R.string.set_integrated, R.string.kw_delivery, AuraIcons.Message, SettingsPage.IntegratedApps)
         page(R.string.set_permissions, system, R.string.kw_permissions, AuraIcons.Shield, SettingsPage.Permissions())

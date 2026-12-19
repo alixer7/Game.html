@@ -1,5 +1,6 @@
 package com.aura.app
 
+import com.aura.app.edge.EdgePanelManager
 import com.aura.core.system.monitor.AlertNotifier
 import com.aura.core.system.tasks.SystemInsights
 import android.app.Application
@@ -75,6 +76,9 @@ class AuraGraph(private val app: Application) {
     val media = MediaRepository(app)
     val appWidgetHost = AuraAppWidgetHost(app)
 
+    /** The edge panel above other apps (accessibility overlay or app overlay). */
+    val edge = EdgePanelManager(app, this, scope)
+
     val home = HomeController(config, appWidgetHost)
     val library = LibraryController(config)
 
@@ -103,16 +107,24 @@ class AuraGraph(private val app: Application) {
             monitor.start()
         }
         scope.launch { monitor.alerts.collect { alertNotifier.handle(it) } }
+        edge.start()
     }
+
+    /** Whether any of Aura's screens is visible (the launcher, its apps or the tools panel). */
+    @Volatile var inForeground = false
+        private set
 
     /** Aura (any of its screens) became visible. */
     fun onForeground() {
+        inForeground = true
         capabilities.refresh()
         tools.start()
+        edge.onForeground()
     }
 
     /** Nothing of Aura is visible: stop listeners and write pending changes. */
     fun onBackground() {
+        inForeground = false
         tools.stop()
         monitor.setLauncherVisible(false)
         scope.launch { config.flush() }

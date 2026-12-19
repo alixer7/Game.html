@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.aura.core.system.edge.EdgePanelHosting
 
 /** A page of Settings above the overview. */
 sealed interface SettingsPage {
@@ -45,6 +46,8 @@ sealed interface SettingsPage {
     data object Appearance : SettingsPage
     data object HomeAndMenu : SettingsPage
     data object Performance : SettingsPage
+    data object EdgePanel : SettingsPage
+    data object QuickTiles : SettingsPage
     data object Assistant : SettingsPage
     data object IntegratedApps : SettingsPage
     data object Weather : SettingsPage
@@ -76,6 +79,7 @@ sealed interface SettingsMessage {
     data object RootDenied : SettingsMessage
     data object PageUnavailable : SettingsMessage
     data object PlaceSaved : SettingsMessage
+    data class Tile(val result: TileAddResult) : SettingsMessage
 }
 
 sealed interface PlaceSearch {
@@ -103,6 +107,16 @@ class SettingsController(
     val shizuku: StateFlow<ShizukuManager.Status> get() = host.shizuku
     val themeEntries: StateFlow<List<ThemeEntry>> get() = themes.entries
     val about: AboutInfo get() = host.about
+    val edgePanel: StateFlow<EdgePanelHosting> get() = host.edgePanel
+    val floatingWindows: Boolean get() = host.floatingWindows
+    fun showEdgePanel(): Boolean = host.showEdgePanel()
+
+    val tileRequestSupported: Boolean get() = host.tileRequestSupported
+
+    /** Asks Android to add one of Aura's tiles; the answer arrives as a [SettingsMessage.Tile]. */
+    fun addTile(slot: Int) {
+        scope.launch { _messages.emit(SettingsMessage.Tile(runCatching { host.requestAddTile(slot) }.getOrDefault(TileAddResult.Failed))) }
+    }
 
     private val _pages = MutableStateFlow<List<SettingsPage>>(emptyList())
     val pages: StateFlow<List<SettingsPage>> = _pages.asStateFlow()
@@ -179,6 +193,8 @@ class SettingsController(
             "appearance" -> setPages(listOf(SettingsPage.Appearance))
             "home", "menu" -> setPages(listOf(SettingsPage.HomeAndMenu))
             "performance" -> setPages(listOf(SettingsPage.Performance))
+            "edge" -> setPages(listOf(SettingsPage.EdgePanel))
+            "tiles" -> setPages(listOf(SettingsPage.QuickTiles))
             "assistant", "luma" -> setPages(listOf(SettingsPage.Assistant))
             "apps-prefs", "files", "phone" -> setPages(listOf(SettingsPage.IntegratedApps))
             "weather" -> setPages(listOf(SettingsPage.Weather))
@@ -302,6 +318,17 @@ class SettingsController(
     }
 
     fun app(key: String): AppEntry? = host.apps.value.firstOrNull { it.key == key }
+
+    /** Every launchable app, for pickers; the main profile's copy of each package comes first. */
+    val allApps: StateFlow<List<AppEntry>> get() = host.apps
+
+    /** The app a package name refers to (the edge panel pins packages), preferring the main profile. */
+    fun appForPackage(packageName: String): AppEntry? = host.apps.value
+        .filter { it.packageName == packageName }
+        .minByOrNull { if (it.mainProfile) 0 else 1 }
+
+    /** The name the user sees for an app: their own label from the library, or the app's. */
+    fun labelOf(entry: AppEntry): String = store.current.library.labels[entry.key] ?: entry.label
 
     private fun loadDetails(entry: AppEntry) {
         _details.value = null

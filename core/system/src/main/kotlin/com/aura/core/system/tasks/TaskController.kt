@@ -121,9 +121,16 @@ class TaskController(
         return if (global(GlobalAction.Home)) ControlOutcome.Done(Via.Accessibility) else ControlOutcome.Failed("home unavailable")
     }
 
+    /** The device declares freeform windows (or the developer option forces them on). */
     val freeformSupported: Boolean
         get() = pm.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT) ||
             Settings.Global.getInt(app.contentResolver, "enable_freeform_support", 0) != 0
+
+    /**
+     * Whether Aura can open another app in a floating window here: on freeform devices, or through
+     * Shizuku/root, which some skins (Samsung's pop-up view) honour without declaring freeform.
+     */
+    val floatingSupported: Boolean get() = freeformSupported || privileged() != null
 
     suspend fun openFloating(entry: AppEntry, bounds: Rect): ControlOutcome {
         val s = privileged()
@@ -133,6 +140,9 @@ class TaskController(
             }
             if (r?.ok == true && r.out.contains("Error").not()) return ControlOutcome.Done(via(s))
         }
+        // Launch bounds are only honoured on freeform displays; elsewhere Android opens the app full
+        // screen, which must not be reported as a floating window.
+        if (!freeformSupported) return ControlOutcome.Refused("no_freeform")
         val opts = ActivityOptions.makeBasic().setLaunchBounds(bounds)
         val ok = catalog.launch(entry, bounds, opts.toBundle())
         return if (ok) ControlOutcome.Done(Via.PublicApi) else ControlOutcome.Failed("launch failed")

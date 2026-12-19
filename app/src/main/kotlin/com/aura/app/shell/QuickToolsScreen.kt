@@ -65,7 +65,9 @@ fun QuickToolsScreen(graph: AuraGraph, argument: String?, modifier: Modifier = M
             GridCells.Adaptive(104.dp), Modifier.fillMaxSize().navigationBarsPadding(),
             contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            val tools = QuickToolId.entries.filter { it != QuickToolId.Brightness && it != QuickToolId.Notes }
+            // The user's panel tools first, in their order, then the rest.
+            val chosen = graph.config.current.quickTiles.tools
+            val tools = (chosen + (QuickToolId.entries - chosen.toSet())).filter { it != QuickToolId.Brightness && it != QuickToolId.Notes }
             items(tools, key = { it.name }) { tool ->
                 val state = toggles.firstOrNull { it.tool == tool }
                 val on = state?.on == true

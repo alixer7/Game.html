@@ -39,4 +39,22 @@
     <string name="tools_note_hint">Write something to remember…</string>
     <string name="channel_general">Aura</string>
     <string name="comms_app_label">Phone</string>
+    <string name="tile_tools">Aura Tools</string>
+    <string name="tile_shortcut_1">Aura shortcut 1</string>
+    <string name="tile_shortcut_2">Aura shortcut 2</string>
+    <string name="tile_shortcut_3">Aura shortcut 3</string>
+    <string name="tile_panel">Tools panel</string>
+    <string name="tile_choose">Choose a tool</string>
+    <string name="tile_on">On</string>
+    <string name="tile_off">Off</string>
+    <string name="tile_needs_setup">Needs setup</string>
+    <string name="tile_unavailable">Not on this phone</string>
+    <string name="panel_title">Aura Tools</string>
+    <string name="panel_all_tools">All tools</string>
+    <string name="panel_tile_settings">Tile settings</string>
+    <string name="panel_set_up">Set up</string>
+    <string name="panel_needs">Needs permission: %1$s</string>
+    <string name="panel_edge_off">The edge panel is off</string>
+    <string name="panel_no_front_app">Open an app first, then ask for its info</string>
+    <string name="panel_empty">No tools in the panel yet. Choose some in Aura settings.</string>
 </resources>

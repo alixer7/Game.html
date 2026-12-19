@@ -177,7 +177,11 @@ data class EdgePanelPrefs(
     val launchSpeed: Float = 1f,
     val hideInFullscreen: Boolean = true,
     val autoCollapseMs: Long = 5000,
+    /** Behind the open panel: blurred where Android supports window blur, dimmed, or left as is. */
+    val backdrop: EdgeBackdrop = EdgeBackdrop.Blur,
 )
+
+enum class EdgeBackdrop { None, Dim, Blur }
 
 enum class InterruptionLevel { Silent, Essential, Balanced, Proactive }
 
@@ -295,6 +299,11 @@ data class QuickTilePrefs(
         QuickToolId.Flashlight, QuickToolId.TaskManager, QuickToolId.Luma, QuickToolId.EdgePanel,
         QuickToolId.Screenshot, QuickToolId.LockScreen, QuickToolId.InternetPanel, QuickToolId.Notes,
     ),
+    /**
+     * The tools of the three "Aura shortcut" tiles, in tile order; null leaves a tile unassigned
+     * (tapping it opens the tile settings).
+     */
+    val slots: List<QuickToolId?> = listOf(QuickToolId.EdgePanel, QuickToolId.TaskManager, QuickToolId.Luma),
     /** The quick note kept by the Notes tool (plain text, on this device only). */
     val quickNote: String = "",
 )
