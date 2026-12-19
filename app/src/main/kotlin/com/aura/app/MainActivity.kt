@@ -3,20 +3,15 @@ package com.aura.app
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
-import android.view.View
-import android.view.ViewTreeObserver
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
+import com.aura.app.env.AndroidCommsHost
 import com.aura.app.env.AndroidEnvironment
 import com.aura.app.env.AndroidFilesHost
 import com.aura.app.env.CapabilityRequester
@@ -25,9 +20,11 @@ import com.aura.app.shell.ShellNavigator
 import com.aura.app.shell.ShellFeatures
 import com.aura.app.shell.ShellState
 import com.aura.app.shell.WindowLook
+import com.aura.app.shell.applyWindowLook
+import com.aura.app.shell.holdUntilConfigLoaded
+import com.aura.feature.comms.CommsController
 import com.aura.feature.files.FilesController
 import com.aura.feature.home.ActivityAppWidgetBinder
-import kotlinx.coroutines.launch
 
 /** Keeps the launcher's place (tab, open pages) across activity re-creation. */
 class ShellViewModel : ViewModel() {
@@ -43,7 +40,6 @@ class MainActivity : ComponentActivity() {
     private val graph get() = auraGraph
     private val model: ShellViewModel by viewModels()
     private lateinit var binder: ActivityAppWidgetBinder
-    private var ready = false
     private var files: FilesController? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,19 +53,11 @@ class MainActivity : ComponentActivity() {
         val navigator = ShellNavigator(this, graph, shell, env)
         val filesHost = AndroidFilesHost(this, graph, shell, requester)
         val files = FilesController(graph.config, filesHost, lifecycleScope).also { this.files = it }
-        val features = ShellFeatures(files = files, filesHost = filesHost)
+        val commsHost = AndroidCommsHost(this, graph, lifecycleScope, requester::request) { startActivity(it) }
+        val comms = CommsController(graph.config, commsHost, lifecycleScope)
+        val features = ShellFeatures(files = files, filesHost = filesHost, comms = comms, commsHost = commsHost)
 
-        // Hold the system splash until the user's configuration is loaded (a few milliseconds),
-        // so the default theme never flashes before the user's own.
-        val content = findViewById<View>(android.R.id.content)
-        content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
-            override fun onPreDraw(): Boolean {
-                if (!ready) return false
-                content.viewTreeObserver.removeOnPreDrawListener(this)
-                return true
-            }
-        })
-        lifecycleScope.launch { graph.config.awaitLoaded(); ready = true; content.invalidate() }
+        holdUntilConfigLoaded(graph)
 
         setContent { AuraShell(graph, shell, env, navigator, binder, features, onWindowLook = ::applyLook) }
     }
@@ -117,16 +105,6 @@ class MainActivity : ComponentActivity() {
     private fun applyLook(look: WindowLook) {
         if (look == lastLook || !lifecycle.currentState.isAtLeast(Lifecycle.State.CREATED)) return
         lastLook = look
-        val controller = WindowCompat.getInsetsController(window, window.decorView)
-        controller.isAppearanceLightStatusBars = !look.dark
-        controller.isAppearanceLightNavigationBars = !look.dark
-        if (look.showStatusBar) controller.show(WindowInsetsCompat.Type.statusBars())
-        else {
-            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(WindowInsetsCompat.Type.statusBars())
-        }
-        if (look.showWallpaper) window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-        else window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-        window.attributes = window.attributes.apply { preferredRefreshRate = look.maxFps.toFloat() }
+        applyWindowLook(look)
     }
 }

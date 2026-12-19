@@ -7,6 +7,7 @@ import com.aura.core.data.ThemeLibrary
 import com.aura.core.model.config.AuraConfig
 import com.aura.core.system.apps.AppCatalog
 import com.aura.core.system.capability.CapabilityRegistry
+import com.aura.core.system.comms.CommsSystem
 import com.aura.core.system.content.CalendarRepository
 import com.aura.core.system.content.ContactsRepository
 import com.aura.core.system.content.MediaRepository
@@ -26,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -76,6 +78,12 @@ class AuraGraph(private val app: Application) {
             config.load()
             themes.refresh()
             home.releaseOrphanedAppWidgets()
+        }
+        // The SMS/MMS senders and receivers read this synchronously, outside any screen.
+        scope.launch {
+            config.awaitLoaded()
+            val comms = CommsSystem.get(app).settings
+            config.state.map { it.comms.deliveryReports }.distinctUntilChanged().collect { comms.deliveryReports = it }
         }
         catalog.start()
         device.start()

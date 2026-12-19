@@ -5,4 +5,6 @@
     <!-- SD cards and USB drives live outside the primary external storage. -->
     <root-path name="volumes" path="storage/" />
     <cache-path name="cache" path="shared/" />
+    <!-- MMS PDUs handed to the system MMS service for sending and downloading. -->
+    <cache-path name="mms" path="mms/" />
 </paths>

@@ -13,6 +13,7 @@ dependencies {
     api(project(":core:monitor"))
     api(project(":core:files"))
     api(project(":core:assistant"))
+    api(project(":core:comms"))
     api(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.core.ktx)

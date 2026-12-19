@@ -88,4 +88,33 @@
     <string name="cap_reason_no_root">This device is not rooted.</string>
     <string name="cap_reason_role_unavailable">This device does not offer this role.</string>
     <string name="cap_shizuku_not_running">Open Shizuku and start it (needed after each restart).</string>
+
+    <!-- Phone and messages (system services) -->
+    <string name="comms_channel_messages">Messages</string>
+    <string name="comms_channel_messages_desc">New SMS and MMS messages</string>
+    <string name="comms_channel_calls_incoming">Incoming calls</string>
+    <string name="comms_channel_calls_ongoing">Ongoing calls</string>
+    <string name="comms_reply">Reply</string>
+    <string name="comms_reply_hint">Message</string>
+    <string name="comms_mark_read">Mark as read</string>
+    <string name="comms_you">You</string>
+    <string name="comms_unknown_sender">Unknown sender</string>
+    <string name="comms_unknown_caller">Unknown caller</string>
+    <string name="comms_mms_waiting">Multimedia message</string>
+    <string name="comms_photo">Photo</string>
+    <string name="comms_video">Video</string>
+    <string name="comms_audio">Audio</string>
+    <string name="comms_attachment">Attachment</string>
+    <string name="comms_send_failed">Message not sent</string>
+    <string name="comms_send_failed_body">Open the conversation to try again.</string>
+    <string name="comms_incoming_call">Incoming call</string>
+    <string name="comms_ongoing_call">Ongoing call</string>
+    <plurals name="comms_group_title">
+        <item quantity="one">Group of %d</item>
+        <item quantity="other">Group of %d</item>
+    </plurals>
+    <plurals name="comms_conversations_unread">
+        <item quantity="one">%d conversation with new messages</item>
+        <item quantity="other">%d conversations with new messages</item>
+    </plurals>
 </resources>

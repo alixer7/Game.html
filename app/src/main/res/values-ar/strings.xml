@@ -38,4 +38,5 @@
     <string name="tools_note">ملاحظة سريعة</string>
     <string name="tools_note_hint">اكتب شيئًا لتتذكره…</string>
     <string name="channel_general">Aura</string>
+    <string name="comms_app_label">الهاتف</string>
 </resources>

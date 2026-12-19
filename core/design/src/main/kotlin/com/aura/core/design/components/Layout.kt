@@ -6,6 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -34,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -244,9 +248,19 @@ fun NavRow(title: String, onClick: () -> Unit, modifier: Modifier = Modifier, su
     )
 }
 
-/** Tabs with a sliding lit indicator; scrolls when there are many. */
+/**
+ * Tabs with a sliding lit indicator. They scroll when there are many; with [fill] they spread
+ * across the row (still scrolling if a large font makes them overflow). [badges] adds counts.
+ */
 @Composable
-fun AuraTabs(titles: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun AuraTabs(
+    titles: List<String>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    fill: Boolean = false,
+    badges: List<Int> = emptyList(),
+) {
     val theme = Aura.theme
     val c = theme.colors
     val density = LocalDensity.current
@@ -255,18 +269,33 @@ fun AuraTabs(titles: List<String>, selected: Int, onSelect: (Int) -> Unit, modif
     val offsets = remember { mutableStateMapOf<Int, Int>() }
     val x by animateDpAsState(with(density) { (offsets[selected] ?: 0).toDp() }, theme.motion.spring(MotionCategory.Navigation), label = "tabX")
     val w by animateDpAsState(with(density) { (widths[selected] ?: 0).toDp() }, theme.motion.spring(MotionCategory.Navigation), label = "tabW")
-    Box(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        Box(Modifier.offset(x = x).width(w).height(40.dp).clip(RoundedCornerShape(50)).background(c.primary.copy(alpha = if (c.isDark) 0.22f else 0.14f)))
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            titles.forEachIndexed { i, t ->
-                Box(
-                    Modifier.height(40.dp).clip(RoundedCornerShape(50))
-                        .onPlaced { offsets[i] = it.positionInParent().x.roundToInt(); widths[i] = it.size.width }
-                        .selectable(i == selected, role = Role.Tab) { if (i != selected) { haptics.perform(HapticKind.Tick); onSelect(i) } }
-                        .padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(t, style = theme.typography.label.copy(color = if (i == selected) c.primary else c.onSurfaceMuted), maxLines = 1)
+    val pad = if (fill) 12.dp else 16.dp
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val minRow = maxWidth - pad * 2
+        Box(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = pad)) {
+            // Positions are measured from the left edge, so the indicator uses an absolute offset (RTL-safe).
+            Box(Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset(x = x).width(w).height(40.dp).clip(RoundedCornerShape(50)).background(c.primary.copy(alpha = if (c.isDark) 0.22f else 0.14f)))
+            Row(
+                if (fill) Modifier.widthIn(min = minRow) else Modifier,
+                horizontalArrangement = if (fill) Arrangement.SpaceBetween else Arrangement.spacedBy(4.dp),
+            ) {
+                titles.forEachIndexed { i, t ->
+                    Box(
+                        Modifier.height(40.dp).clip(RoundedCornerShape(50))
+                            .onPlaced { offsets[i] = it.positionInParent().x.roundToInt(); widths[i] = it.size.width }
+                            .selectable(i == selected, role = Role.Tab) { if (i != selected) { haptics.perform(HapticKind.Tick); onSelect(i) } }
+                            .padding(horizontal = if (fill) 12.dp else 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(t, style = theme.typography.label.copy(color = if (i == selected) c.primary else c.onSurfaceMuted), maxLines = 1)
+                            val badge = badges.getOrNull(i) ?: 0
+                            if (badge > 0) {
+                                Spacer(Modifier.width(5.dp))
+                                AuraBadge(badge, color = c.primary)
+                            }
+                        }
+                    }
                 }
             }
         }

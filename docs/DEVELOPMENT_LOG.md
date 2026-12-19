@@ -431,3 +431,40 @@ Verification:
   round trip, search by name and kind, favourites, analysis), `FilesScreenTest` 3/3 (overview →
   volume → folder → back, long-press selection → delete confirmation → trash, no-access mode),
   `FilesGalleryTest` 7/7 (images in `docs/images/files/`). App suite 13/13 after wiring.
+
+### Session 3 (cont.) — Phone, contacts and messages (`:core:comms`, `:feature:comms`)
+
+- `:core:comms` (pure JVM): phone-number normalisation and comparison, T9 matching in Latin and
+  Arabic letters, call grouping and day sections, contact search with accent/Arabic folding,
+  SMS segment counting (GSM-7 / UCS-2), contact index letters, and an MMS PDU codec (WSP
+  headers, multipart bodies, SMIL) used to build send requests and read notifications.
+- `:core:system` comms layer: call log, contacts and SMS/MMS providers with change flows; SMS
+  sending (multipart, sent/delivery status), MMS sending through `SmsManager.sendMultimediaMessage`
+  with PDUs served by the FileProvider, SMS_DELIVER / WAP_PUSH_DELIVER receivers (incoming SMS
+  and MMS stored in the providers while Aura is the default SMS app), MMS download,
+  RESPOND_VIA_MESSAGE, message notifications with inline reply and mark-as-read, Telecom calls
+  (place, voicemail, blocked numbers), an `InCallService` with call-style notifications, and
+  `CallHub` (calls and audio route as flows, commands back to Telecom).
+- `:feature:comms`: one screen for Calls, Messages, Contacts and Favorites with the dial pad
+  (contact search by number and letters, DTMF tones, + and voicemail on long press, recall of
+  the last number), call details, conversations (bubbles, attachments, MMS download, resend,
+  copy, delete, subject, SMS counter), new messages with recipient chips, contact details and
+  editing, favorites, message search, blocking, and the in-call screen (answer/decline/quick
+  reply, mute, keypad, speaker and other audio routes, hold, add call, merge/swap). Calls,
+  sends, deletes and blocks only ever follow a user action; deletes and blocks are confirmed.
+- App wiring: `AndroidCommsHost`; the Phone tab hosts the real screen; `CommsActivity` is
+  Phone & Messages as its own app — what Android opens for DIAL, tel:, sms:/smsto:/mms:/mmsto:
+  and shared text/files (a new message; nothing is sent until the user chooses recipients and
+  presses send); `InCallActivity` shows over the lock screen, answers from the notification,
+  holds the proximity wake lock while a call is on the earpiece and closes when the calls end.
+  The merged manifest satisfies the default dialer role (DIAL activities with and without tel:,
+  an InCallService with `IN_CALL_SERVICE_UI`) and the default SMS role (SENDTO activity,
+  SMS_DELIVER and WAP_PUSH_DELIVER receivers, RESPOND_VIA_MESSAGE service).
+- Design system: `AuraTabs` gained full-width tabs and badges, and its indicator is now placed
+  with absolute coordinates (it was misplaced in right-to-left layouts); `AuraIcons.Mail`.
+- Verification: `:core:comms` 20/20; `CommsControllerTest` 20/20, `CommsScreenTest` 4/4
+  (dial pad call, conversation send, permission request, contact delete confirmation),
+  `CommsGalleryTest` 11/11, `CommsArabicGalleryTest` 3/3, `InCallGalleryTest` 3/3 (images in
+  `docs/images/comms/`); app suite 16/16 (`CommsIntentsTest` for intent routing, `SmokeTest`
+  now opens the Phone tab in the real activity); debug APK assembles. Not verifiable without a
+  device: the telephony providers, carrier MMS, role dialogs and live calls.

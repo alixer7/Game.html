@@ -38,4 +38,5 @@
     <string name="tools_note">Quick note</string>
     <string name="tools_note_hint">Write something to remember…</string>
     <string name="channel_general">Aura</string>
+    <string name="comms_app_label">Phone</string>
 </resources>

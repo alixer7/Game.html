@@ -44,6 +44,12 @@ class SmokeTest {
         tab("Library").assertIsSelected()
         compose.onNodeWithText("Search your apps").assertIsDisplayed()
 
+        tab("Phone").performClick()
+        settle(1200)
+        tab("Phone").assertIsSelected()
+        compose.onNodeWithText("Show your call history").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/shell-phone.png")
+
         tab("Settings").performClick()
         settle(1200)
         compose.onNodeWithText("Not in this build yet").assertIsDisplayed()

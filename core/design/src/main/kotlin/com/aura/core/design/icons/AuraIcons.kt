@@ -112,6 +112,7 @@ object AuraIcons {
     val MicOff = icon("mic_off") { rrect(9f, 3.5f, 6f, 11f, 3f); line(4f, 4f, 20f, 20f); path("M5.5 11.5a6.5 6.5 0 0 0 11 4.7"); line(12f, 18f, 12f, 20.5f) }
     val Send = icon("send", true) { path("M4 12 20 4.5 13.5 20l-2.2-6.3z"); line(11.3f, 13.7f, 20f, 4.5f) }
     val Message = icon("message") { path("M6.5 4.5h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H11l-4.5 3.5v-3.5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z") }
+    val Mail = icon("mail") { rrect(3.5f, 5.5f, 17f, 13f, 2.2f); path("M4.5 7.5l7.5 5.5 7.5-5.5") }
     val Person = icon("person") { circle(12f, 8f, 3.8f); path("M4.5 20c.8-3.8 3.8-6 7.5-6s6.7 2.2 7.5 6") }
     val PersonAdd = icon("person_add") { circle(10f, 8f, 3.6f); path("M3 20c.7-3.6 3.6-5.7 7-5.7 1.6 0 3.1.5 4.3 1.3"); path("M18 13.5v6M15 16.5h6") }
     val People = icon("people") { circle(9f, 8.5f, 3.3f); path("M2.8 19.5c.7-3.2 3.2-5 6.2-5s5.5 1.8 6.2 5"); circle(17f, 8f, 2.6f); path("M16.5 13.3c2.5 0 4.2 1.6 4.7 4.2") }
@@ -163,6 +164,13 @@ object AuraIcons {
     val Block = icon("block") { circle(12f, 12f, 8.5f); line(6f, 6f, 18f, 18f) }
     val Speaker = icon("speaker") { path("M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"); path("M15.5 9a4 4 0 0 1 0 6"); path("M18 6.5a7.5 7.5 0 0 1 0 11") }
     val Hold = icon("hold") { circle(12f, 12f, 8.5f); line(10f, 9f, 10f, 15f); line(14f, 9f, 14f, 15f) }
+    val CallIncoming = icon("call_incoming", true) { line(17.5f, 6.5f, 7f, 17f); path("M7 10.5V17h6.5") }
+    val CallOutgoing = icon("call_outgoing", true) { line(6.5f, 17.5f, 17f, 7f); path("M10.5 7H17v6.5") }
+    val CallMissed = icon("call_missed", true) { path("M4.5 8.5l7.5 7.5 7.5-7.5"); path("M4.5 13V8.5H9") }
+    val Bluetooth = icon("bluetooth") { path("M7 7.5l10 9-5 4.5V3l5 4.5-10 9") }
+    val Merge = icon("merge") { path("M7 4.5v3.5c0 3 5 4 5 7.5v4"); path("M17 4.5v3.5c0 3-5 4-5 7.5"); path("M9.5 17l2.5 2.5 2.5-2.5") }
+    val Swap = icon("swap") { path("M5.5 8.5h12l-3.5-3.5"); path("M18.5 15.5h-12l3.5 3.5") }
+    val Voicemail = icon("voicemail") { circle(7f, 12f, 3.5f); circle(17f, 12f, 3.5f); line(7f, 15.5f, 17f, 15.5f) }
     val Heart = icon("heart") { path("M12 19.5S4 15 4 9.3A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 8 2.1c0 5.7-8 10.2-8 10.2z") }
     val History = icon("history") { path("M4.5 12a7.5 7.5 0 1 0 2.2-5.3"); path("M4.5 4.5v4h4"); path("M12 8v4l2.5 1.5") }
     val Tune = icon("tune") { path("M4 7h9M17 7h3"); circle(15f, 7f, 2f); path("M4 17h3M11 17h9"); circle(9f, 17f, 2f); path("M4 12h12"); circle(18f, 12f, 2f) }

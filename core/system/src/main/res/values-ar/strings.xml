@@ -88,4 +88,41 @@
     <string name="cap_reason_no_root">هذا الجهاز غير مروّت.</string>
     <string name="cap_reason_role_unavailable">هذا الجهاز لا يوفّر هذا الدور.</string>
     <string name="cap_shizuku_not_running">افتح Shizuku وشغّله (مطلوب بعد كل إعادة تشغيل).</string>
+
+    <!-- Phone and messages (system services) -->
+    <string name="comms_channel_messages">الرسائل</string>
+    <string name="comms_channel_messages_desc">رسائل SMS وMMS الجديدة</string>
+    <string name="comms_channel_calls_incoming">المكالمات الواردة</string>
+    <string name="comms_channel_calls_ongoing">المكالمات الجارية</string>
+    <string name="comms_reply">رد</string>
+    <string name="comms_reply_hint">رسالة</string>
+    <string name="comms_mark_read">تعليم كمقروءة</string>
+    <string name="comms_you">أنت</string>
+    <string name="comms_unknown_sender">مرسل غير معروف</string>
+    <string name="comms_unknown_caller">متصل غير معروف</string>
+    <string name="comms_mms_waiting">رسالة وسائط متعددة</string>
+    <string name="comms_photo">صورة</string>
+    <string name="comms_video">فيديو</string>
+    <string name="comms_audio">مقطع صوتي</string>
+    <string name="comms_attachment">مرفق</string>
+    <string name="comms_send_failed">لم تُرسل الرسالة</string>
+    <string name="comms_send_failed_body">افتح المحادثة لإعادة المحاولة.</string>
+    <string name="comms_incoming_call">مكالمة واردة</string>
+    <string name="comms_ongoing_call">مكالمة جارية</string>
+    <plurals name="comms_group_title">
+        <item quantity="zero">مجموعة من %d</item>
+        <item quantity="one">مجموعة من شخص</item>
+        <item quantity="two">مجموعة من شخصين</item>
+        <item quantity="few">مجموعة من %d أشخاص</item>
+        <item quantity="many">مجموعة من %d شخصًا</item>
+        <item quantity="other">مجموعة من %d شخص</item>
+    </plurals>
+    <plurals name="comms_conversations_unread">
+        <item quantity="zero">لا محادثات جديدة</item>
+        <item quantity="one">محادثة واحدة فيها رسائل جديدة</item>
+        <item quantity="two">محادثتان فيهما رسائل جديدة</item>
+        <item quantity="few">%d محادثات فيها رسائل جديدة</item>
+        <item quantity="many">%d محادثة فيها رسائل جديدة</item>
+        <item quantity="other">%d محادثة فيها رسائل جديدة</item>
+    </plurals>
 </resources>

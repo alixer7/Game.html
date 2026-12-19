@@ -48,6 +48,7 @@ import com.aura.core.design.quality.RenderQuality
 import com.aura.core.design.quality.ThermalLevel
 import com.aura.core.design.theme.Aura
 import com.aura.core.design.theme.AuraTheme
+import com.aura.core.model.config.PerformancePrefs
 import com.aura.core.model.action.AuraDestination
 import com.aura.core.model.theme.MaterialRoles
 import com.aura.core.model.theme.MotionCategory
@@ -60,6 +61,10 @@ import com.aura.feature.home.LocalAppWidgetBinder
 import com.aura.feature.library.AppActionsSheet
 import com.aura.feature.files.FilesController
 import com.aura.feature.files.FilesHost
+import com.aura.feature.comms.CommsController
+import com.aura.feature.comms.CommsHost
+import com.aura.feature.comms.CommsScreen
+import com.aura.feature.comms.LocalCommsHost
 import com.aura.feature.files.FilesScreen
 import com.aura.feature.files.LocalFilesHost
 import com.aura.feature.library.LibraryHost
@@ -86,11 +91,7 @@ fun AuraShell(
     onWindowLook: (WindowLook) -> Unit = {},
 ) {
     val config by graph.config.state.collectAsState()
-    val thermal by graph.device.thermalStatus.collectAsState()
-    val powerSave by graph.device.powerSave.collectAsState()
-    val quality = remember(config.performance, thermal, powerSave) {
-        RenderQuality.resolve(config.performance, ThermalLevel.entries[thermal.coerceIn(0, ThermalLevel.entries.lastIndex)], powerSave, Build.VERSION.SDK_INT)
-    }
+    val quality = rememberRenderQuality(graph, config.performance)
 
     AuraTheme(config.theme, quality = quality) {
         val dark = Aura.colors.isDark
@@ -100,6 +101,7 @@ fun AuraShell(
             LocalAuraNavigator provides navigator,
             LocalLibraryHost provides env as? LibraryHost,
             LocalFilesHost provides features.filesHost,
+            LocalCommsHost provides features.commsHost,
             LocalSearchSources provides env as? SearchSources,
             LocalAppWidgetBinder provides binder,
         ) {
@@ -118,6 +120,8 @@ fun AuraShell(
                             AuraDestination.Library -> LibraryScreen(graph.library, Modifier.fillMaxSize(), bottomInset = bottom)
                             AuraDestination.Files -> features.files?.let { FilesScreen(it, Modifier.fillMaxSize(), bottomInset = bottom, argument = shell.tabArgument) }
                                 ?: PendingFeature(tab, shell.tabArgument, Modifier.fillMaxSize(), bottomInset = bottom, onBack = null)
+                            AuraDestination.Comms -> features.comms?.let { CommsScreen(it, Modifier.fillMaxSize(), bottomInset = bottom, argument = shell.tabArgument) }
+                                ?: PendingFeature(tab, shell.tabArgument, Modifier.fillMaxSize(), bottomInset = bottom, onBack = null)
                             else -> PendingFeature(tab, shell.tabArgument, Modifier.fillMaxSize(), bottomInset = bottom, onBack = null)
                         }
                     }
@@ -133,19 +137,34 @@ fun AuraShell(
                 StatusMessage(shell, Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 12.dp))
             }
             shell.appActions?.let { entry -> AppActionsSheet(entry, graph.library) { shell.appActions = null } }
-            shell.explanation?.let { e ->
-                AuraDialog(
-                    onDismissRequest = { shell.explanation = null },
-                    title = stringResource(CapabilityText.title(e.capability)),
-                    icon = AuraIcons.Shield,
-                    message = stringResource(CapabilityText.why(e.capability)) +
-                        (if (e.restrictedHint) "\n\n" + stringResource(com.aura.core.system.R.string.cap_restricted_hint) else ""),
-                    confirmText = stringResource(R.string.shell_continue),
-                    onConfirm = e.proceed,
-                    dismissText = stringResource(R.string.shell_not_now),
-                )
-            }
+            ExplanationDialog(shell)
         }
+    }
+}
+
+/** Why Aura is about to open a system screen for a capability, with Continue / Not now. */
+@Composable
+internal fun ExplanationDialog(shell: ShellState) {
+    val e = shell.explanation ?: return
+    AuraDialog(
+        onDismissRequest = { shell.explanation = null },
+        title = stringResource(CapabilityText.title(e.capability)),
+        icon = AuraIcons.Shield,
+        message = stringResource(CapabilityText.why(e.capability)) +
+            (if (e.restrictedHint) "\n\n" + stringResource(com.aura.core.system.R.string.cap_restricted_hint) else ""),
+        confirmText = stringResource(R.string.shell_continue),
+        onConfirm = e.proceed,
+        dismissText = stringResource(R.string.shell_not_now),
+    )
+}
+
+/** Render quality for the configured performance profile and the device's thermal and power-save state. */
+@Composable
+internal fun rememberRenderQuality(graph: AuraGraph, performance: PerformancePrefs): RenderQuality {
+    val thermal by graph.device.thermalStatus.collectAsState()
+    val powerSave by graph.device.powerSave.collectAsState()
+    return remember(performance, thermal, powerSave) {
+        RenderQuality.resolve(performance, ThermalLevel.entries[thermal.coerceIn(0, ThermalLevel.entries.lastIndex)], powerSave, Build.VERSION.SDK_INT)
     }
 }
 
@@ -196,7 +215,7 @@ private fun PageHost(graph: AuraGraph, shell: ShellState) {
 }
 
 @Composable
-private fun StatusMessage(shell: ShellState, modifier: Modifier) {
+internal fun StatusMessage(shell: ShellState, modifier: Modifier) {
     val message = shell.message
     LaunchedEffect(message) {
         if (message != null) { delay(2_800); shell.message = null }
@@ -214,4 +233,6 @@ private fun StatusMessage(shell: ShellState, modifier: Modifier) {
 class ShellFeatures(
     val files: FilesController? = null,
     val filesHost: FilesHost? = null,
+    val comms: CommsController? = null,
+    val commsHost: CommsHost? = null,
 )
