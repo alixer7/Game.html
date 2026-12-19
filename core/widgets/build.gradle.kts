@@ -4,6 +4,11 @@ plugins {
     alias(libs.plugins.roborazzi)
 }
 
+android {
+    // The sample-data widget environment is shared with the feature modules' tests.
+    testFixtures { enable = true }
+}
+
 dependencies {
     api(project(":core:design"))
     api(project(":core:system"))
@@ -16,4 +21,5 @@ dependencies {
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
     debugImplementation(libs.compose.ui.test.manifest)
+    testFixturesImplementation(libs.androidx.core.ktx)
 }

@@ -277,3 +277,40 @@ Verification:
 - Also in this step: `:core:system` gained `content/` (contacts favourites and search, calendar
   agenda and busy days, recent media) and `weather/` (Open-Meteo, consent-gated, coordinates
   rounded to ~1 km, 30-minute cache); `AuraConfig.weather` (`WeatherPrefs`, default not consented).
+
+### Session 3 (cont.) — Home screen (`:feature:home`) and quick tools
+
+- `:core:system` `tools/QuickTools`: runs every `QuickToolId` through real APIs — torch
+  (`CameraManager.setTorchMode`, state from `TorchCallback`), lock/screenshot/recents/split/shades
+  (accessibility global actions, else `NeedsCapability(Accessibility)`), Internet/NFC panels
+  (`Settings.Panel`), volume (`adjustStreamVolume` with the system UI), timers (`AlarmClock`),
+  Do Not Disturb (needs notification-policy access), App info (needs usage access), brightness
+  (needs `WRITE_SETTINGS`). Outcomes are typed (`Done`, `OpenedSystemUi`, `Navigate`,
+  `NeedsCapability`, `Unavailable`); nothing is simulated.
+- Compositor: `SceneRenderer(safeArea = …)` lays live layers out between the status/search bar
+  and the navigation bar while page-covering artwork stays full-bleed; `nudges` apply draw-time
+  moves/scales to one layer during a drag (no recomposition).
+- `:feature:home`:
+  - `HomeController` edits the theme's pages through `ConfigStore` (autosaved): free-spot
+    placement, clamped moves, corner-anchored proportional resize (RTL aware), restacking that
+    never goes behind the background, moving between pages, removal (releases app-widget ids),
+    orphaned app-widget cleanup.
+  - `HomeScreen`: pager of theme pages, search pill, page dots, long press on empty space opens
+    `HomeContextMenu` (Orbit, Bloom, Arc, Bubbles, Stack, List; staggered springs from the touch
+    point, spotlight dim, background blur, Back closes, reduced motion fades), widget tap expands
+    into `ExpandedWidget` with a container transform, long press on a widget/app/Android widget
+    opens `LayerSheet`, arrange mode (drag to move with centre/margin snapping guides and haptic
+    ticks, corner handle to resize, tap for options, lock layout).
+  - `WidgetPicker`: Aura widgets shown live; Android widgets from all profiles with preview
+    images, search, binding through `AppWidgetBinder` (bind permission + configuration via
+    activity results; `ActivityAppWidgetBinder` for the activity).
+  - The default context menu gained an "Arrange" entry (`Navigate(Home, "arrange")`).
+- Expanded widgets got a close button and scroll.
+- `FakeWidgetEnvironment` moved to `:core:widgets` test fixtures so feature tests share it.
+- Verification: `HomeControllerTest` 8/8, `HomeScreenTest` 4/4 (long press → menu → navigate,
+  arrange drag moves the widget in the stored theme, tap expands and Close collapses, long press
+  opens the layer sheet), `HomeMenuGalleryTest` 6/6 (images in `docs/images/home/`). Affected
+  modules re-run: model, data, system, design, widgets — 119 tests, 0 failures. Running every
+  Robolectric native-graphics suite in parallel can abort a test JVM (exit 134, memory); use
+  `--max-workers=2` for full runs.
+- Not verified on a device yet: Android widget binding/configuration, haptics, blur cost.

@@ -22,6 +22,12 @@ import com.aura.core.widgets.host.AuraAppWidgetHost
 /** Called when a hosted Android widget is long-pressed (to move, resize or remove it). */
 val LocalAppWidgetLongPress = staticCompositionLocalOf<(LayerSpec) -> Unit> { {} }
 
+/**
+ * When set (the home screen sets it), long-pressing an app tile layer opens that layer's actions
+ * (move, resize, remove, app actions) instead of going straight to the app's own actions.
+ */
+val LocalAppTileLongPress = staticCompositionLocalOf<((LayerSpec) -> Unit)?> { null }
+
 /** Live content for the compositor: Aura's living widgets, app tiles and hosted Android widgets. */
 @Stable
 class AuraSceneContent(private val appWidgetHost: AuraAppWidgetHost?) : SceneContentProvider {

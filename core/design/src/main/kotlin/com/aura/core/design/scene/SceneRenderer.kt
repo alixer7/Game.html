@@ -5,6 +5,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.animation.core.Animatable
@@ -95,6 +96,17 @@ interface SceneContentProvider {
     @Composable fun AppWidget(layer: LayerSpec, content: LayerContent.AppWidget, modifier: Modifier)
 }
 
+/**
+ * A temporary move and scale applied to one layer while the user drags or resizes it. It is read
+ * at draw time, so a drag redraws only that layer and recomposes nothing.
+ */
+@androidx.compose.runtime.Immutable
+data class LayerNudge(
+    val offset: Offset = Offset.Zero,
+    val scale: Float = 1f,
+    val origin: TransformOrigin = TransformOrigin.Center,
+)
+
 /** Draws nothing for live content; used by previews and thumbnails. */
 object StaticSceneContent : SceneContentProvider {
     @Composable override fun Widget(layer: LayerSpec, content: LayerContent.Widget, modifier: Modifier) = Unit
@@ -104,16 +116,21 @@ object StaticSceneContent : SceneContentProvider {
 
 /** Page geometry shared by the renderer and the Design Studio's selection overlay. */
 object SceneGeometry {
-    fun pageHeight(size: IntSize): Float = if (size.width <= 0) 1f else size.height.toFloat() / size.width
+    /**
+     * Height of the area layers are laid out in, in page-width units. [top] and [bottom] are the
+     * safe-area insets in pixels (status bar, navigation bar); page-covering layers ignore them.
+     */
+    fun pageHeight(size: IntSize, top: Float = 0f, bottom: Float = 0f): Float =
+        if (size.width <= 0) 1f else (size.height - top - bottom).coerceAtLeast(1f) / size.width
 
     /** The layer's rectangle in pixels, mirrored in right-to-left layouts when the layer asks for it. */
-    fun rect(layer: LayerSpec, size: IntSize, rtl: Boolean): Rect {
+    fun rect(layer: LayerSpec, size: IntSize, rtl: Boolean, top: Float = 0f, bottom: Float = 0f): Rect {
         val w = size.width.toFloat()
         if (layer.frame.coversPage) return Rect(0f, 0f, w, size.height.toFloat())
-        val r = layer.frame.toRect(pageHeight(size))
+        val r = layer.frame.toRect(pageHeight(size, top, bottom))
         var left = r.left * w; var right = r.right * w
         if (rtl && layer.mirrorInRtl) { val l = w - right; right = w - left; left = l }
-        return Rect(left, r.top * w, right, r.bottom * w)
+        return Rect(left, top + r.top * w, right, top + r.bottom * w)
     }
 
     /** A drag of (dx, dy) pixels as a move in page units for [layer]. */
@@ -123,11 +140,11 @@ object SceneGeometry {
     }
 
     /** Layers under a point, topmost first (page-covering backgrounds excluded). */
-    fun hitTest(page: PageSpec, x: Float, y: Float, size: IntSize, rtl: Boolean): List<LayerSpec> {
+    fun hitTest(page: PageSpec, x: Float, y: Float, size: IntSize, rtl: Boolean, top: Float = 0f, bottom: Float = 0f): List<LayerSpec> {
         val w = size.width.toFloat().coerceAtLeast(1f)
         return page.drawOrder().asReversed().filter { l ->
-            l.visible && !l.frame.coversPage && l.kind != LayerKind.Group && rect(l, size, rtl).contains(Offset(x, y))
-        }.ifEmpty { if (!rtl) SceneOps.hitTest(page, x / w, y / w, pageHeight(size)) else emptyList() }
+            l.visible && !l.frame.coversPage && l.kind != LayerKind.Group && rect(l, size, rtl, top, bottom).contains(Offset(x, y))
+        }.ifEmpty { if (!rtl) SceneOps.hitTest(page, x / w, (y - top) / w, pageHeight(size, top, bottom)) else emptyList() }
     }
 }
 
@@ -158,6 +175,8 @@ fun SceneRenderer(
     onAction: (AuraAction, LayerSpec) -> Unit = { _, _ -> },
     onLayerMoved: ((LayerSpec, Offset) -> Unit)? = null,
     provideBackdrop: Boolean = true,
+    safeArea: PaddingValues = PaddingValues(0.dp),
+    nudges: Map<String, LayerNudge> = emptyMap(),
 ) {
     val theme = Aura.theme
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -182,13 +201,15 @@ fun SceneRenderer(
         backdrop = bmp?.let { Backdrop(it.asImageBitmap(), size, origin) }
     }
 
+    val safeTop = with(density) { safeArea.calculateTopPadding().toPx() }
+    val safeBottom = with(density) { safeArea.calculateBottomPadding().toPx() }
     CompositionLocalProvider(LocalBackdrop provides backdrop) {
         Layout(
             modifier = modifier
                 .onPlaced { origin.value = it.positionInRoot(); size = it.size },
             content = {
                 for (layer in layers) key(layer.id) {
-                    LayerBox(layer, theme, content, parallax, dayPhase, editing, rtl, size, onAction, onLayerMoved, Modifier.layoutId(layer.id))
+                    LayerBox(layer, theme, content, parallax, dayPhase, editing, rtl, size, onAction, onLayerMoved, { nudges[layer.id] }, Modifier.layoutId(layer.id))
                 }
             },
         ) { measurables, constraints ->
@@ -198,7 +219,7 @@ fun SceneRenderer(
             val byId = layers.associateBy { it.id }
             val placeables = measurables.map { m ->
                 val layer = byId[m.layoutId]
-                val r = layer?.let { SceneGeometry.rect(it, pageSize, rtl) } ?: Rect(0f, 0f, w.toFloat(), h.toFloat())
+                val r = layer?.let { SceneGeometry.rect(it, pageSize, rtl, safeTop, safeBottom) } ?: Rect(0f, 0f, w.toFloat(), h.toFloat())
                 val pw = r.width.roundToInt().coerceAtLeast(0); val ph = r.height.roundToInt().coerceAtLeast(0)
                 Triple(m.measure(Constraints.fixed(pw, ph)), r.left.roundToInt(), r.top.roundToInt())
             }
@@ -226,6 +247,7 @@ private fun LayerBox(
     pageSize: IntSize,
     onAction: (AuraAction, LayerSpec) -> Unit,
     onLayerMoved: ((LayerSpec, Offset) -> Unit)?,
+    nudge: () -> LayerNudge?,
     modifier: Modifier,
 ) {
     val time = LocalAmbientTime.current
@@ -279,6 +301,8 @@ private fun LayerBox(
                 AnimationKind.None -> Unit
             }
         }
+        val n = nudge()
+        if (n != null) { tx += n.offset.x; ty += n.offset.y; scale *= n.scale; if (n.scale != 1f) transformOrigin = n.origin }
         translationX = tx
         translationY = ty
         rotationZ = rot

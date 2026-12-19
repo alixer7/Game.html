@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_menu_title">Home menu</string>
+    <string name="home_menu_task_manager">Task Manager</string>
+    <string name="home_menu_studio">Design Studio</string>
+    <string name="home_menu_widgets">Widgets</string>
+    <string name="home_menu_arrange">Arrange</string>
+    <string name="home_menu_wallpaper">Wallpaper</string>
+    <string name="home_menu_tools">Quick Tools</string>
+    <string name="home_menu_luma">Luma</string>
+    <string name="home_menu_settings">Settings</string>
+    <string name="home_menu_themes">Themes</string>
+    <string name="home_search">Search apps, people and files</string>
+    <string name="home_voice">Ask Luma</string>
+    <string name="home_page">Page %1$d of %2$d</string>
+    <string name="home_locked_title">The layout is locked</string>
+    <string name="home_locked_message">Unlock it to move, resize, add or remove things on the home screen.</string>
+    <string name="home_unlock">Unlock</string>
+    <string name="arrange_hint">Drag to move · drag the corner to resize · tap for options</string>
+    <string name="arrange_add">Add widget</string>
+    <string name="arrange_lock">Lock layout</string>
+    <string name="arrange_done">Done</string>
+    <string name="layer_android_widget">Android widget</string>
+    <string name="layer_expand">Open details</string>
+    <string name="layer_open">Open</string>
+    <string name="layer_app_actions">App options</string>
+    <string name="layer_reconfigure">Widget settings</string>
+    <string name="layer_arrange">Move and resize</string>
+    <string name="layer_smaller">Smaller</string>
+    <string name="layer_bigger">Bigger</string>
+    <string name="layer_front">Bring to front</string>
+    <string name="layer_back">Send back</string>
+    <string name="layer_to_page">Move to page %1$d</string>
+    <string name="layer_edit_studio">Edit in Design Studio</string>
+    <string name="layer_remove">Remove from home</string>
+    <string name="layer_remove_confirm">Tap again to remove</string>
+    <string name="picker_title">Add a widget</string>
+    <string name="picker_aura">Aura widgets</string>
+    <string name="picker_android">Android widgets</string>
+    <string name="picker_search">Search widgets</string>
+    <string name="picker_android_unavailable">Android widgets cannot be added here.</string>
+    <string name="picker_android_empty">No installed app offers home-screen widgets.</string>
+    <string name="picker_bind_failed">The widget was not added (permission refused or setup cancelled).</string>
+</resources>

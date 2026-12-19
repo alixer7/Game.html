@@ -119,13 +119,13 @@ fun parseCategory(value: String?): AppCategory? = value?.let { v -> AppCategory.
  * Makes an element launch [entry] on tap (with its on-screen bounds, so the app opens from it) and
  * show the app's actions on long press.
  */
-fun Modifier.launchesApp(entry: AppEntry, feedback: PressFeedback = PressFeedback.Scale): Modifier = composed {
+fun Modifier.launchesApp(entry: AppEntry, feedback: PressFeedback = PressFeedback.Scale, onLongPress: (() -> Unit)? = null): Modifier = composed {
     val env = LocalWidgetEnvironment.current
     val bounds = remember { arrayOfNulls<Rect>(1) }
     val label = env?.appLabel(entry) ?: entry.label
     this.onGloballyPositioned { bounds[0] = it.boundsInWindow() }
         .semantics(mergeDescendants = true) { contentDescription = label }
-        .press(onLongClick = { env?.showAppActions(entry) }, feedback = feedback) {
+        .press(onLongClick = onLongPress ?: { env?.showAppActions(entry); Unit }, feedback = feedback) {
             env?.launch(entry, bounds[0]?.let { android.graphics.Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) })
         }
 }
@@ -283,6 +283,7 @@ fun AppTile(layer: LayerSpec, content: LayerContent.App, modifier: Modifier = Mo
         all.firstOrNull { it.packageName == content.packageName && (content.activity == null || it.activity == content.activity) && it.mainProfile }
             ?: all.firstOrNull { it.packageName == content.packageName }
     }
+    val tileLongPress = LocalAppTileLongPress.current?.let { f -> { f(layer) } }
     val label = content.label?.takeIf { it.isNotBlank() } ?: entry?.let(env::appLabel) ?: content.packageName.substringAfterLast('.')
     if (entry == null) {
         // The app was uninstalled or is not visible: keep the slot, clearly marked, until the user edits the page.
@@ -295,7 +296,7 @@ fun AppTile(layer: LayerSpec, content: LayerContent.App, modifier: Modifier = Mo
         val side = minOf(maxWidth, maxHeight)
         val tileHeight = maxHeight
         when (content.style) {
-            AppTileStyle.Orb -> Column(Modifier.fillMaxSize().launchesApp(entry, PressFeedback.Glow), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            AppTileStyle.Orb -> Column(Modifier.fillMaxSize().launchesApp(entry, PressFeedback.Glow, tileLongPress), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 val showLabel = tileHeight > 72.dp
                 val iconSize = if (showLabel) minOf(side * 0.7f, tileHeight - 22.dp) else side * 0.8f
                 Box(Modifier.size(iconSize).drawBehind {
@@ -303,16 +304,16 @@ fun AppTile(layer: LayerSpec, content: LayerContent.App, modifier: Modifier = Mo
                 }, contentAlignment = Alignment.Center) { AppIcon(entry, iconSize * 0.84f) }
                 if (showLabel) Text(label, style = Aura.typography.caption, color = ink.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            AppTileStyle.Card -> Column(Modifier.fillMaxSize().launchesApp(entry, PressFeedback.Tilt).padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            AppTileStyle.Card -> Column(Modifier.fillMaxSize().launchesApp(entry, PressFeedback.Tilt, tileLongPress).padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 AppIcon(entry, minOf(side * 0.42f, 52.dp))
                 Text(label, style = Aura.typography.title, color = ink.primary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            AppTileStyle.Pill -> Row(Modifier.fillMaxSize().launchesApp(entry).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            AppTileStyle.Pill -> Row(Modifier.fillMaxSize().launchesApp(entry, PressFeedback.Scale, tileLongPress).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 AppIcon(entry, minOf(tileHeight * 0.7f, 40.dp))
                 Spacer(Modifier.width(10.dp))
                 Text(label, style = Aura.typography.label, color = ink.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            AppTileStyle.Glyph -> Box(Modifier.fillMaxSize().launchesApp(entry, PressFeedback.Ripple), contentAlignment = Alignment.Center) {
+            AppTileStyle.Glyph -> Box(Modifier.fillMaxSize().launchesApp(entry, PressFeedback.Ripple, tileLongPress), contentAlignment = Alignment.Center) {
                 val size = (side.value * 0.5f).coerceIn(14f, 120f)
                 Text(firstLetters(label).take(1), style = Aura.typography.display.copy(fontSize = size.sp), color = ink.accent)
             }

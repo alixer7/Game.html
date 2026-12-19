@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_menu_title">قائمة الشاشة الرئيسية</string>
+    <string name="home_menu_task_manager">مدير المهام</string>
+    <string name="home_menu_studio">استوديو التصميم</string>
+    <string name="home_menu_widgets">الأدوات</string>
+    <string name="home_menu_arrange">ترتيب</string>
+    <string name="home_menu_wallpaper">الخلفية</string>
+    <string name="home_menu_tools">أدوات سريعة</string>
+    <string name="home_menu_luma">لوما</string>
+    <string name="home_menu_settings">الإعدادات</string>
+    <string name="home_menu_themes">السمات</string>
+    <string name="home_search">ابحث في التطبيقات والأشخاص والملفات</string>
+    <string name="home_voice">اسأل لوما</string>
+    <string name="home_page">الصفحة %1$d من %2$d</string>
+    <string name="home_locked_title">التخطيط مقفل</string>
+    <string name="home_locked_message">ألغِ القفل لنقل العناصر أو تغيير حجمها أو إضافتها أو إزالتها من الشاشة الرئيسية.</string>
+    <string name="home_unlock">إلغاء القفل</string>
+    <string name="arrange_hint">اسحب للنقل · اسحب الزاوية لتغيير الحجم · انقر للخيارات</string>
+    <string name="arrange_add">إضافة أداة</string>
+    <string name="arrange_lock">قفل التخطيط</string>
+    <string name="arrange_done">تم</string>
+    <string name="layer_android_widget">أداة أندرويد</string>
+    <string name="layer_expand">عرض التفاصيل</string>
+    <string name="layer_open">فتح</string>
+    <string name="layer_app_actions">خيارات التطبيق</string>
+    <string name="layer_reconfigure">إعدادات الأداة</string>
+    <string name="layer_arrange">نقل وتغيير الحجم</string>
+    <string name="layer_smaller">أصغر</string>
+    <string name="layer_bigger">أكبر</string>
+    <string name="layer_front">إحضار إلى الأمام</string>
+    <string name="layer_back">إرسال إلى الخلف</string>
+    <string name="layer_to_page">نقل إلى الصفحة %1$d</string>
+    <string name="layer_edit_studio">تعديل في استوديو التصميم</string>
+    <string name="layer_remove">إزالة من الشاشة الرئيسية</string>
+    <string name="layer_remove_confirm">انقر مرة أخرى للإزالة</string>
+    <string name="picker_title">إضافة أداة</string>
+    <string name="picker_aura">أدوات Aura</string>
+    <string name="picker_android">أدوات أندرويد</string>
+    <string name="picker_search">ابحث في الأدوات</string>
+    <string name="picker_android_unavailable">لا يمكن إضافة أدوات أندرويد هنا.</string>
+    <string name="picker_android_empty">لا يوفّر أي تطبيق مثبّت أدوات للشاشة الرئيسية.</string>
+    <string name="picker_bind_failed">لم تُضف الأداة (رُفض الإذن أو أُلغي الإعداد).</string>
+</resources>

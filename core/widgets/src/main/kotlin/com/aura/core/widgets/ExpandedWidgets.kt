@@ -17,6 +17,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,11 +54,12 @@ import java.util.Locale
 @Composable
 fun ExpandedWidget(spec: WidgetSpec, layer: LayerSpec?, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val env = LocalWidgetEnvironment.current ?: return
-    Column(modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(widgetTypeIcon(spec.type), null, Modifier.size(20.dp), tint = Aura.colors.primary)
             Spacer(Modifier.width(10.dp))
-            Text(widgetTypeLabel(spec.type), style = Aura.typography.headline, color = Aura.colors.onSurface, modifier = Modifier.weight(1f))
+            Text(widgetTypeLabel(spec.type), style = Aura.typography.headline, color = Aura.colors.onSurface, modifier = Modifier.weight(1f).semantics { heading() })
+            com.aura.core.design.components.AuraIconButton(AuraIcons.Close, stringResource(R.string.expanded_close), onClose)
         }
         when (spec.type) {
             WidgetType.Clock -> Column {

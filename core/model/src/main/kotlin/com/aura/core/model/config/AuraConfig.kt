@@ -101,10 +101,14 @@ data class ContextMenuPrefs(
     val speedOverride: Float? = null,
 ) {
     companion object {
+        /** Argument of `Navigate(Home)` that opens the home screen in arrange mode. */
+        const val ARRANGE = "arrange"
+
         fun defaultMenuItems() = listOf(
             MenuItemPrefs("task_manager", AuraAction.Navigate(AuraDestination.TaskManager), "pulse"),
             MenuItemPrefs("studio", AuraAction.Navigate(AuraDestination.DesignStudio), "palette"),
             MenuItemPrefs("widgets", AuraAction.Navigate(AuraDestination.Widgets), "widgets"),
+            MenuItemPrefs("arrange", AuraAction.Navigate(AuraDestination.Home, ARRANGE), "drag"),
             MenuItemPrefs("wallpaper", AuraAction.Navigate(AuraDestination.Wallpaper), "image"),
             MenuItemPrefs("tools", AuraAction.Navigate(AuraDestination.QuickTools), "bolt"),
             MenuItemPrefs("luma", AuraAction.AskLuma(), "luma"),
