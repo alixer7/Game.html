@@ -17,7 +17,12 @@ data class MediaItem(
     val relativePath: String?,
     val width: Int = 0,
     val height: Int = 0,
+    /** Absolute path when MediaStore reports one (usable directly only with All files access). */
+    val path: String? = null,
 )
+
+/** Shelves of the media index, used to browse by kind with or without All files access. */
+enum class MediaCategory { Images, Videos, Audio, Documents, Archives, Apks, Downloads }
 
 /** Recent photos and files from MediaStore (media permissions or all-files access). */
 class MediaRepository(context: Context) {
@@ -39,6 +44,25 @@ class MediaRepository(context: Context) {
         )
     }
 
+    /** Newest items of one [category]. */
+    suspend fun byCategory(category: MediaCategory, limit: Int = 200): List<MediaItem> = withContext(Dispatchers.IO) {
+        val ready = "${MediaStore.MediaColumns.SIZE} > 0 AND ${MediaStore.MediaColumns.IS_PENDING} = 0"
+        fun files(mimeClause: String, args: Array<String>) =
+            query(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL), limit, "$ready AND ($mimeClause)", args, MediaStore.MediaColumns.DATE_MODIFIED)
+        when (category) {
+            MediaCategory.Images -> query(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL), limit, ready, null, MediaStore.MediaColumns.DATE_MODIFIED)
+            MediaCategory.Videos -> query(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL), limit, ready, null, MediaStore.MediaColumns.DATE_MODIFIED)
+            MediaCategory.Audio -> query(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL), limit, ready, null, MediaStore.MediaColumns.DATE_MODIFIED)
+            MediaCategory.Downloads -> query(MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL), limit, ready, null, MediaStore.MediaColumns.DATE_MODIFIED)
+            MediaCategory.Documents -> {
+                val mimes = DOCUMENT_MIMES
+                files(mimes.joinToString(" OR ") { "${MediaStore.MediaColumns.MIME_TYPE} LIKE ?" }, mimes.toTypedArray())
+            }
+            MediaCategory.Archives -> files(ARCHIVE_MIMES.joinToString(" OR ") { "${MediaStore.MediaColumns.MIME_TYPE} = ?" }, ARCHIVE_MIMES.toTypedArray())
+            MediaCategory.Apks -> files("${MediaStore.MediaColumns.MIME_TYPE} = ? OR ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?", arrayOf("application/vnd.android.package-archive", "%.apk"))
+        }
+    }
+
     /** Files whose name contains [text] (case-insensitive), newest first. Local MediaStore query only. */
     suspend fun search(text: String, limit: Int = 20): List<MediaItem> = withContext(Dispatchers.IO) {
         val q = text.trim()
@@ -57,7 +81,7 @@ class MediaRepository(context: Context) {
         val projection = arrayOf(
             MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.MIME_TYPE,
             MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATE_MODIFIED, MediaStore.MediaColumns.RELATIVE_PATH,
-            MediaStore.MediaColumns.WIDTH, MediaStore.MediaColumns.HEIGHT,
+            MediaStore.MediaColumns.WIDTH, MediaStore.MediaColumns.HEIGHT, MediaStore.MediaColumns.DATA,
         )
         val queryArgs = Bundle().apply {
             putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, selection)
@@ -79,10 +103,23 @@ class MediaRepository(context: Context) {
                         relativePath = c.getString(5),
                         width = c.getInt(6),
                         height = c.getInt(7),
+                        path = c.getString(8),
                     )
                 }
             }
         }
         return out
+    }
+
+    private companion object {
+        val DOCUMENT_MIMES = listOf(
+            "application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.%",
+            "application/vnd.ms-%", "application/vnd.oasis.opendocument.%", "application/rtf", "application/epub+zip",
+            "text/plain", "text/csv", "text/markdown", "text/html",
+        )
+        val ARCHIVE_MIMES = listOf(
+            "application/zip", "application/x-zip-compressed", "application/x-7z-compressed", "application/x-rar-compressed",
+            "application/vnd.rar", "application/x-tar", "application/gzip", "application/x-gzip",
+        )
     }
 }

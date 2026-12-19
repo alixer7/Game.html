@@ -18,11 +18,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
 import com.aura.app.env.AndroidEnvironment
+import com.aura.app.env.AndroidFilesHost
 import com.aura.app.env.CapabilityRequester
 import com.aura.app.shell.AuraShell
 import com.aura.app.shell.ShellNavigator
+import com.aura.app.shell.ShellFeatures
 import com.aura.app.shell.ShellState
 import com.aura.app.shell.WindowLook
+import com.aura.feature.files.FilesController
 import com.aura.feature.home.ActivityAppWidgetBinder
 import kotlinx.coroutines.launch
 
@@ -41,6 +44,7 @@ class MainActivity : ComponentActivity() {
     private val model: ShellViewModel by viewModels()
     private lateinit var binder: ActivityAppWidgetBinder
     private var ready = false
+    private var files: FilesController? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT), SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT))
@@ -51,6 +55,9 @@ class MainActivity : ComponentActivity() {
         val env = AndroidEnvironment(this, graph, shell, requester)
         binder = ActivityAppWidgetBinder(this, graph.appWidgetHost)
         val navigator = ShellNavigator(this, graph, shell, env)
+        val filesHost = AndroidFilesHost(this, graph, shell, requester)
+        val files = FilesController(graph.config, filesHost, lifecycleScope).also { this.files = it }
+        val features = ShellFeatures(files = files, filesHost = filesHost)
 
         // Hold the system splash until the user's configuration is loaded (a few milliseconds),
         // so the default theme never flashes before the user's own.
@@ -64,7 +71,7 @@ class MainActivity : ComponentActivity() {
         })
         lifecycleScope.launch { graph.config.awaitLoaded(); ready = true; content.invalidate() }
 
-        setContent { AuraShell(graph, shell, env, navigator, binder, onWindowLook = ::applyLook) }
+        setContent { AuraShell(graph, shell, env, navigator, binder, features, onWindowLook = ::applyLook) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -83,6 +90,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         graph.monitor.setLauncherVisible(true)
         graph.capabilities.refresh()
+        files?.reload()
     }
 
     override fun onPause() {

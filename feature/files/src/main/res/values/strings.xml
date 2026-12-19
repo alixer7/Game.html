@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="files_access_allow">Allow all files access</string>
+    <string name="files_access_body">To browse folders, copy, move, rename and compress anything on your storage, Android requires All files access. Without it you can still open your photos, videos, music and documents below. Sideloaded builds may first need \"Allow restricted settings\" in App info.</string>
+    <string name="files_access_title">Let Aura manage your files</string>
+    <string name="files_allow">Allow</string>
+    <string name="files_analysis">Storage analysis</string>
+    <string name="files_analyze">Analyze</string>
+    <string name="files_analyzing">Looking through your storage…</string>
+    <string name="files_busy">Another file operation is still running</string>
+    <string name="files_cancel">Cancel</string>
+    <string name="files_categories">Browse by kind</string>
+    <string name="files_cleanup">Free up space</string>
+    <string name="files_cleanup_confirm">Delete %1$d items (%2$s) permanently? This can’t be undone.</string>
+    <string name="files_cleanup_downloads">Old downloads</string>
+    <string name="files_cleanup_duplicates">Duplicate copies</string>
+    <string name="files_cleanup_empty">Empty folders</string>
+    <string name="files_cleanup_installers">App installers (APK)</string>
+    <string name="files_cleanup_thumbnails">Thumbnail caches</string>
+    <string name="files_clear_selection">Clear selection</string>
+    <string name="files_compress">Compress</string>
+    <string name="files_confirm_delete">Ask before deleting</string>
+    <string name="files_copy">Copy</string>
+    <string name="files_create">Create</string>
+    <string name="files_delete">Delete</string>
+    <string name="files_delete_forever">Delete permanently</string>
+    <string name="files_delete_message">These items will be removed from your storage for good.</string>
+    <string name="files_detail_location">Location</string>
+    <string name="files_detail_modified">Modified</string>
+    <string name="files_detail_size">Size</string>
+    <string name="files_details">Details</string>
+    <string name="files_done_with_errors">%1$d done, %2$d failed: %3$s</string>
+    <string name="files_duplicates">Duplicates</string>
+    <string name="files_duplicates_partial">Duplicate search stopped early to save battery; some copies may be missing.</string>
+    <string name="files_empty_folder">This folder is empty</string>
+    <string name="files_empty_folder_hint">Paste here or create a folder from the menu.</string>
+    <string name="files_empty_trash">Empty trash</string>
+    <string name="files_err_denied">Android doesn’t allow Aura to change this location</string>
+    <string name="files_err_exists">Something with that name is already there</string>
+    <string name="files_err_into_itself">A folder can’t go inside itself</string>
+    <string name="files_err_io">The file couldn’t be read or written</string>
+    <string name="files_err_name">That name can’t be used</string>
+    <string name="files_err_not_found">It no longer exists</string>
+    <string name="files_err_space">Not enough free space</string>
+    <string name="files_err_unsupported">This format isn’t supported</string>
+    <string name="files_extract">Extract</string>
+    <string name="files_favorite">Favorite</string>
+    <string name="files_favorites">Favorites</string>
+    <string name="files_folders_first">Folders first</string>
+    <string name="files_free_up">Free up</string>
+    <string name="files_keep_both">Keep both</string>
+    <string name="files_kind_code">Code</string>
+    <string name="files_kind_folders">Folders</string>
+    <string name="files_kind_other">Other</string>
+    <string name="files_kind_text">Text</string>
+    <string name="files_largest_files">Largest files</string>
+    <string name="files_largest_folders">Largest folders</string>
+    <string name="files_measuring">Measuring…</string>
+    <string name="files_media_needed">Allow media access to see your photos, videos and music</string>
+    <string name="files_move">Move</string>
+    <string name="files_move_here">Move here</string>
+    <string name="files_move_to_trash">Move to trash</string>
+    <string name="files_name_hint">Name</string>
+    <string name="files_new_folder">New folder</string>
+    <string name="files_no_recent">Nothing changed recently</string>
+    <string name="files_no_results">No matching files</string>
+    <string name="files_op_compress">Compressing…</string>
+    <string name="files_op_copy">Copying…</string>
+    <string name="files_op_delete">Deleting…</string>
+    <string name="files_op_extract">Extracting…</string>
+    <string name="files_op_move">Moving…</string>
+    <string name="files_open">Open</string>
+    <string name="files_open_with">Open with…</string>
+    <string name="files_paste_here">Paste here</string>
+    <string name="files_recent">Recent</string>
+    <string name="files_refresh">Refresh</string>
+    <string name="files_rename">Rename</string>
+    <string name="files_replace">Replace</string>
+    <string name="files_restore">Restore</string>
+    <string name="files_restored">Restored %1$s</string>
+    <string name="files_results_capped">Showing the first %1$d results — refine your search</string>
+    <string name="files_retry">Try again</string>
+    <string name="files_search">Search files</string>
+    <string name="files_search_hint">File name</string>
+    <string name="files_searching">Searching…</string>
+    <string name="files_select_all">Select all</string>
+    <string name="files_share">Share</string>
+    <string name="files_shelf_apks">APKs</string>
+    <string name="files_shelf_archives">Archives</string>
+    <string name="files_shelf_audio">Audio</string>
+    <string name="files_shelf_documents">Documents</string>
+    <string name="files_shelf_downloads">Downloads</string>
+    <string name="files_shelf_empty">Nothing here yet</string>
+    <string name="files_shelf_images">Images</string>
+    <string name="files_shelf_videos">Videos</string>
+    <string name="files_show_hidden">Show hidden files</string>
+    <string name="files_show_in_folder">Show in folder</string>
+    <string name="files_skip">Skip</string>
+    <string name="files_sort">Sort</string>
+    <string name="files_sort_modified">Date modified</string>
+    <string name="files_sort_name">Name</string>
+    <string name="files_sort_size">Size</string>
+    <string name="files_sort_type">Type</string>
+    <string name="files_storage">Storage</string>
+    <string name="files_title">Files</string>
+    <string name="files_trash">Trash</string>
+    <string name="files_trash_empty">Trash is empty</string>
+    <string name="files_trash_hint">Deleted items stay here for 30 days, then they’re removed for good.</string>
+    <string name="files_trash_message">You can restore them from Trash for 30 days.</string>
+    <string name="files_use_trash">Use trash</string>
+    <string name="files_view">View</string>
+    <string name="files_view_columns">Columns</string>
+    <string name="files_view_gallery">Gallery</string>
+    <string name="files_view_grid">Grid</string>
+    <string name="files_view_list">List</string>
+    <string name="files_volume_usage">%1$s of %2$s used</string>
+    <plurals name="files_archive_entries">
+        <item quantity="one">%d item in the archive</item>
+        <item quantity="other">%d items in the archive</item>
+    </plurals>
+    <plurals name="files_conflict_title">
+        <item quantity="one">%d item already exists</item>
+        <item quantity="other">%d items already exist</item>
+    </plurals>
+    <plurals name="files_copies">
+        <item quantity="one">%d copy</item>
+        <item quantity="other">%d copies</item>
+    </plurals>
+    <plurals name="files_delete_title">
+        <item quantity="one">Delete %d item permanently?</item>
+        <item quantity="other">Delete %d items permanently?</item>
+    </plurals>
+    <plurals name="files_done_compress">
+        <item quantity="one">Compressed %d item</item>
+        <item quantity="other">Compressed %d items</item>
+    </plurals>
+    <plurals name="files_done_copy">
+        <item quantity="one">Copied %d item</item>
+        <item quantity="other">Copied %d items</item>
+    </plurals>
+    <plurals name="files_done_delete">
+        <item quantity="one">Deleted %d item</item>
+        <item quantity="other">Deleted %d items</item>
+    </plurals>
+    <plurals name="files_done_extract">
+        <item quantity="one">Extracted %d item</item>
+        <item quantity="other">Extracted %d items</item>
+    </plurals>
+    <plurals name="files_done_move">
+        <item quantity="one">Moved %d item</item>
+        <item quantity="other">Moved %d items</item>
+    </plurals>
+    <plurals name="files_empty_trash_confirm">
+        <item quantity="one">Permanently delete %d item in the trash?</item>
+        <item quantity="other">Permanently delete all %d items in the trash?</item>
+    </plurals>
+    <plurals name="files_files">
+        <item quantity="one">%d file</item>
+        <item quantity="other">%d files</item>
+    </plurals>
+    <plurals name="files_folders">
+        <item quantity="one">%d folder</item>
+        <item quantity="other">%d folders</item>
+    </plurals>
+    <plurals name="files_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <plurals name="files_scanned">
+        <item quantity="one">%d file checked</item>
+        <item quantity="other">%d files checked</item>
+    </plurals>
+    <plurals name="files_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="files_skipped">
+        <item quantity="one">Skipped %d item</item>
+        <item quantity="other">Skipped %d items</item>
+    </plurals>
+    <plurals name="files_to_copy">
+        <item quantity="one">%d item to copy</item>
+        <item quantity="other">%d items to copy</item>
+    </plurals>
+    <plurals name="files_to_move">
+        <item quantity="one">%d item to move</item>
+        <item quantity="other">%d items to move</item>
+    </plurals>
+    <plurals name="files_trash_title">
+        <item quantity="one">Move %d item to trash?</item>
+        <item quantity="other">Move %d items to trash?</item>
+    </plurals>
+</resources>

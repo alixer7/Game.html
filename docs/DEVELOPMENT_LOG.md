@@ -400,3 +400,34 @@ Verification:
   service and AIDL kept); the release build itself is not yet verified.
 - Not yet verified on hardware: AppWidget binding, haptics, blur cost, refresh-rate request,
   role dialogs. No physical device or emulator is available in this environment.
+
+### Session 3 (cont.) — Integrated file manager (`:feature:files`)
+
+- `FilesController` on top of `:core:files`: per-folder listing with the user's sort/filters,
+  breadcrumbs, up/overview navigation, multi-selection, a copy/cut clipboard, paste with an
+  explicit conflict question (keep both / replace / skip; pasting into the same folder makes a
+  copy), rename and new folder with name validation, delete to a per-volume trash
+  (`<volume>/.aura-trash`, same filesystem so it is a rename; restored or purged, 30-day
+  retention) or permanently when the trash is off/unavailable, zip compression and extraction
+  (zip/tar/tgz/gz, extraction limits from `Archives`), streaming name/kind search, storage
+  analysis (kinds, largest files/folders, duplicates, cleanup suggestions deleted only after an
+  explicit confirmation), favourites. Every operation reports progress, can be cancelled, and
+  tells Android's media index about changed paths.
+- `FilesScreen`: overview (volumes with usage and Analyze, shelves by kind from the media index,
+  favourites, recent files), folder browsing in four views (list, grid, gallery, Miller
+  columns), preview sheet (large thumbnail, text excerpt, archive listing, folder size, actions),
+  selection/paste/progress bar above the navigation, search pane with kind chips, storage
+  analysis and trash pages; Arabic and English strings with full Arabic plural forms.
+- Without All files access the screen says why it is needed (with the restricted-settings note
+  for sideloaded builds) and still works through the media index: shelves for images, videos,
+  audio, documents, downloads, archives and APKs; open/share; deletion through
+  `MediaStore.createDeleteRequest`, i.e. Android's own confirmation.
+- `AndroidFilesHost` (app): volumes from `StorageManager`, FileProvider URIs with one-time read
+  grants for open/open with/share, APK install through the system installer, thumbnails
+  (`ThumbnailUtils` images/video/audio art, APK icons, first PDF page via `PdfRenderer`),
+  `MediaScannerConnection` after changes. The Files tab now hosts the real file manager.
+- Verification: `FilesControllerTest` 10/10 (navigation, sort direction, copy/duplicate/conflict
+  policies, move, trash and restore, permanent delete with trash off, rename validation, zip
+  round trip, search by name and kind, favourites, analysis), `FilesScreenTest` 3/3 (overview →
+  volume → folder → back, long-press selection → delete confirmation → trash, no-access mode),
+  `FilesGalleryTest` 7/7 (images in `docs/images/files/`). App suite 13/13 after wiring.

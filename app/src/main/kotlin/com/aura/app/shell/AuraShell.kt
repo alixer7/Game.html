@@ -58,6 +58,10 @@ import com.aura.feature.home.AppWidgetBinder
 import com.aura.feature.home.HomeScreen
 import com.aura.feature.home.LocalAppWidgetBinder
 import com.aura.feature.library.AppActionsSheet
+import com.aura.feature.files.FilesController
+import com.aura.feature.files.FilesHost
+import com.aura.feature.files.FilesScreen
+import com.aura.feature.files.LocalFilesHost
 import com.aura.feature.library.LibraryHost
 import com.aura.feature.library.LibraryScreen
 import com.aura.feature.library.LocalLibraryHost
@@ -78,6 +82,7 @@ fun AuraShell(
     env: WidgetEnvironment,
     navigator: AuraNavigator,
     binder: AppWidgetBinder?,
+    features: ShellFeatures = ShellFeatures(),
     onWindowLook: (WindowLook) -> Unit = {},
 ) {
     val config by graph.config.state.collectAsState()
@@ -94,6 +99,7 @@ fun AuraShell(
             LocalWidgetEnvironment provides env,
             LocalAuraNavigator provides navigator,
             LocalLibraryHost provides env as? LibraryHost,
+            LocalFilesHost provides features.filesHost,
             LocalSearchSources provides env as? SearchSources,
             LocalAppWidgetBinder provides binder,
         ) {
@@ -110,6 +116,8 @@ fun AuraShell(
                                 homeSignal = shell.homeSignal, arrangeSignal = shell.arrangeSignal, pickerSignal = shell.pickerSignal,
                             )
                             AuraDestination.Library -> LibraryScreen(graph.library, Modifier.fillMaxSize(), bottomInset = bottom)
+                            AuraDestination.Files -> features.files?.let { FilesScreen(it, Modifier.fillMaxSize(), bottomInset = bottom, argument = shell.tabArgument) }
+                                ?: PendingFeature(tab, shell.tabArgument, Modifier.fillMaxSize(), bottomInset = bottom, onBack = null)
                             else -> PendingFeature(tab, shell.tabArgument, Modifier.fillMaxSize(), bottomInset = bottom, onBack = null)
                         }
                     }
@@ -201,3 +209,9 @@ private fun StatusMessage(shell: ShellState, modifier: Modifier) {
         )
     }
 }
+
+/** Activity-scoped feature controllers and their Android hosts (absent in previews and tests). */
+class ShellFeatures(
+    val files: FilesController? = null,
+    val filesHost: FilesHost? = null,
+)

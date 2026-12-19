@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Paths Aura may hand to other apps for open/share (with a one-time read grant). -->
+<paths>
+    <external-path name="storage" path="." />
+    <!-- SD cards and USB drives live outside the primary external storage. -->
+    <root-path name="volumes" path="storage/" />
+    <cache-path name="cache" path="shared/" />
+</paths>
