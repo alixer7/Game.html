@@ -125,6 +125,32 @@ user setting) replaces motion with fades.
 The thermal listener downgrades one level at `THERMAL_STATUS_MODERATE` and to Economy at
 `SEVERE`. Nothing animates while the launcher is stopped or the screen is off.
 
+### 3.7 Design Studio (`:feature:studio`)
+
+The Studio edits the same `ThemeSpec` the home screen renders; there is no second model.
+
+* **Controller** (`StudioController`): holds the draft, the selection, the page and the module.
+  Every change goes through `editTheme`, which records an `EditHistory` step (slider steps with
+  the same key within 700 ms merge into one) and commits the draft to the live configuration
+  300 ms later, so Home always shows the latest design and nothing is lost on a crash.
+* **Recovery**: checkpoints in `files/studio/checkpoints/` (on opening, every three minutes
+  while editing, before applying a theme or a page template, before any restore, and on request),
+  "undo this session", and the built-in original a theme came from.
+* **Canvas** (`StudioCanvas`): the real `SceneRenderer` at phone proportions, scaled to fit,
+  with a selection layer for direct manipulation (move, resize, rotate), alignment guides and
+  snapping. Hosted Android widgets are drawn as still previews (`AuraEditorSceneContent`):
+  Android sends a widget's updates to one view only, and that view stays on Home.
+* **Modules**: Layers, Widgets, Wallpaper, Color, Lighting, Material, Shapes, Motion,
+  Interaction (ordinary tap, long press and drag only) and Themes (library, recovery,
+  templates). Each writes through the controller, so undo, autosave and recovery cover them all.
+* **Host** (`StudioHost`, `AndroidStudioHost` in the app): live content, the app catalog, theme
+  files through picker URIs, and picture import. Pictures are decoded no larger than the screen
+  and copied into `files/studio/images/`; unreferenced ones are removed at most every six hours,
+  and only after every saved file (configuration, backups, themes, checkpoints, templates) has
+  been searched for their names.
+* **Exports** leave pictures and Android widgets out (`ThemeSanitizer.shareable`); imports are
+  sanitized (`ThemeSanitizer.sanitize`).
+
 ## 4. Luma
 
 * **Rig** (`:luma:rig`): ~60 float channels (body, face, eyes, lids, brows, mouth, fins, hands, tail,
@@ -145,14 +171,21 @@ The thermal listener downgrades one level at `THERMAL_STATUS_MODERATE` and to Ec
 
 ## 5. Persistence formats
 
-* `files/config/aura-config.json` — `AuraConfig` (`schemaVersion`), written atomically; the last
-  5 good versions are kept in `files/config/backups/`. Loading runs JSON-level migrations, then
-  decodes; failure falls back to the newest valid backup, then to defaults.
+* `files/config/aura.json` — `AuraConfig` (`schemaVersion`), written atomically 400 ms after
+  the last change. Snapshots in `files/config/backups/` (the newest 8) are taken before
+  migrations, imports, resets and restores, and at most hourly. Loading runs JSON-level
+  migrations, then decodes; failure falls back to the newest valid backup, then to defaults.
 * `files/themes/<id>.json` — saved themes (`format: "aura-theme"`), importable/exportable.
-* `databases/aura-history.db` — performance samples and alerts (ring-buffered).
-* Secrets (AI key) never enter exported JSON; they live in an encrypted preference file.
+* `files/studio/checkpoints/cp-<time>_<reason>.json` — Studio recovery points (theme format, the
+  newest 16 kept); `files/studio/templates/<id>.json` — the user's page and element templates
+  (`format: "aura-template"`); `files/studio/images/img-<id>.(jpg|png)` — pictures copied in for
+  image layers.
+* `files/monitor/history.aurm` — performance history (binary, retention from Task Manager
+  settings); `files/monitor/alerts.tsv` — the alert log.
+* `files/secrets` — the AI key and other secrets, sealed with AES-256-GCM under an Android
+  Keystore key. They never enter exported JSON or backups.
 
-See `docs/CONFIG_FORMAT.md` for the schema.
+See `docs/CONFIG_FORMAT.md` for the formats, the migration rules and what is backed up.
 
 ## 6. Android capability model
 

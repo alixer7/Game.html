@@ -24,6 +24,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.ime
@@ -156,17 +160,6 @@ private fun StudioContent(controller: StudioController, onBack: () -> Unit) {
         ) {
             AuraIconButton(AuraIcons.Undo, history.undoLabel?.let { stringResource(R.string.studio_undo_label, it) } ?: stringResource(R.string.studio_undo), controller::undo, enabled = history.canUndo)
             AuraIconButton(AuraIcons.Redo, history.redoLabel?.let { stringResource(R.string.studio_redo_label, it) } ?: stringResource(R.string.studio_redo), controller::redo, enabled = history.canRedo)
-            AuraIconButton(
-                when (canvasMode) { CanvasMode.Theme -> AuraIcons.Palette; CanvasMode.Light -> AuraIcons.Sun; CanvasMode.Dark -> AuraIcons.Moon },
-                stringResource(
-                    when (canvasMode) {
-                        CanvasMode.Theme -> R.string.studio_canvas_theme
-                        CanvasMode.Light -> R.string.studio_canvas_light
-                        CanvasMode.Dark -> R.string.studio_canvas_dark
-                    },
-                ),
-                { canvasMode = CanvasMode.entries[(canvasMode.ordinal + 1) % CanvasMode.entries.size] },
-            )
             Box {
                 AuraIconButton(AuraIcons.More, stringResource(R.string.studio_more), { menu = true })
                 AuraDropdown(
@@ -197,6 +190,20 @@ private fun StudioContent(controller: StudioController, onBack: () -> Unit) {
                 dayPhase = dayPhase ?: now,
                 showInterface = showInterface,
                 snap = snap,
+            )
+            // Light / dark preview of the canvas, beside the page rather than in the crowded top bar.
+            AuraIconButton(
+                when (canvasMode) { CanvasMode.Theme -> AuraIcons.Palette; CanvasMode.Light -> AuraIcons.Sun; CanvasMode.Dark -> AuraIcons.Moon },
+                stringResource(
+                    when (canvasMode) {
+                        CanvasMode.Theme -> R.string.studio_canvas_theme
+                        CanvasMode.Light -> R.string.studio_canvas_light
+                        CanvasMode.Dark -> R.string.studio_canvas_dark
+                    },
+                ),
+                { canvasMode = CanvasMode.entries[(canvasMode.ordinal + 1) % CanvasMode.entries.size] },
+                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                background = Aura.colors.surfaceElevated.copy(alpha = 0.72f),
             )
             StudioToast(message, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
             if (preview != null) PreviewBanner(controller, preview!!.name, Modifier.align(Alignment.TopCenter))
@@ -381,11 +388,26 @@ private fun StudioPanel(
                 Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(if (expanded) R.string.studio_panel_collapse else R.string.studio_panel_expand), onClick = onToggleExpanded).padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) { Box(Modifier.size(width = 40.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(Aura.colors.onSurfaceMuted.copy(alpha = 0.5f))) }
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+            // The selected module's tab is brought into view when it is off screen (opened from a link,
+            // a layer, or Luma), without shifting a row the user is looking at.
+            val tabs = rememberLazyListState()
+            LaunchedEffect(module) {
+                val index = ModuleOrder.indexOf(module).coerceAtLeast(0)
+                val info = tabs.layoutInfo
+                val item = info.visibleItemsInfo.firstOrNull { it.index == index }
+                when {
+                    info.visibleItemsInfo.isEmpty() -> tabs.scrollToItem((index - 1).coerceAtLeast(0))
+                    item == null || item.offset < info.viewportStartOffset || item.offset + item.size > info.viewportEndOffset ->
+                        tabs.animateScrollToItem((index - 1).coerceAtLeast(0))
+                }
+            }
+            LazyRow(
+                Modifier.fillMaxWidth(),
+                state = tabs,
+                contentPadding = PaddingValues(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                ModuleOrder.forEach { m ->
+                items(ModuleOrder, key = { it.name }) { m ->
                     val selected = m == module
                     Row(
                         Modifier

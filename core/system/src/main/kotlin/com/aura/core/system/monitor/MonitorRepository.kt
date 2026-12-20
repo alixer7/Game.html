@@ -173,7 +173,7 @@ class MonitorRepository(
         if (rows != null) {
             val now = System.currentTimeMillis()
             rows.filter { it.packageName != null && it.isAppProcess }.groupBy { it.packageName!! }.forEach { (pkg, procs) ->
-                appStore.record("app.rss.$pkg", now, procs.sumOf { it.rssBytes ?: 0L } / 1_048_576f)
+                procs.mapNotNull { it.rssBytes }.takeIf { it.isNotEmpty() }?.let { appStore.record("app.rss.$pkg", now, it.sum() / 1_048_576f) }
                 procs.mapNotNull { it.cpuPercent }.takeIf { it.isNotEmpty() }?.let { appStore.record("app.cpu.$pkg", now, it.sum()) }
             }
         }

@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
+    <!-- Settings, saved themes and Design Studio templates travel. Pictures copied in for image
+         layers (studio/images/) only move with a device transfer: cloud backup has a 25 MB quota
+         per app and a larger backup fails as a whole. Secrets are bound to this device's keystore. -->
     <cloud-backup>
         <include domain="file" path="config/" />
         <include domain="file" path="themes/" />
+        <include domain="file" path="studio/templates/" />
         <exclude domain="file" path="secrets/" />
         <exclude domain="file" path="monitor/" />
         <exclude domain="file" path="weather/" />
@@ -10,6 +14,8 @@
     <device-transfer>
         <include domain="file" path="config/" />
         <include domain="file" path="themes/" />
+        <include domain="file" path="studio/templates/" />
+        <include domain="file" path="studio/images/" />
         <exclude domain="file" path="secrets/" />
         <exclude domain="file" path="monitor/" />
         <exclude domain="file" path="weather/" />

@@ -353,6 +353,8 @@ class StudioControllerTest {
         c.applyPageTemplate(other)
         assertEquals(pageTemplate.name, c.currentPage().name, "the page keeps its name")
         assertEquals(other.layers.size, c.currentPage().layers.size)
+        advanceUntilIdle()
+        assertTrue(storage.checkpoints.value.any { it.reason == CheckpointReason.BeforeApply }, "the replaced page can be recovered")
 
         c.deleteTemplate(template.id); advanceUntilIdle()
         assertTrue(c.userTemplates.value.isEmpty())

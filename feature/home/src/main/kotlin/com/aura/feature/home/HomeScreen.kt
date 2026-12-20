@@ -538,6 +538,7 @@ private fun ArrangeOverlay(
         guideY?.let { drawLine(primary, Offset(0f, it), Offset(this.size.width, it), 2f, pathEffect = effect) }
     }
     for (layer in layers) {
+        val label = homeLayerLabel(layer)
         val r = SceneGeometry.rect(layer, size, rtl, top, bottom, page.designHeight)
         LaunchedEffect(layer.frame) { nudges.remove(layer.id) }
         val isSelected = layer.id == selected
@@ -592,7 +593,7 @@ private fun ArrangeOverlay(
                         }
                     }
                     .pointerInput(layer.id) { detectTapGestures(onTap = { onOpen(layer) }) }
-                    .semantics { contentDescription = layer.name; role = Role.Button },
+                    .semantics { contentDescription = label; role = Role.Button },
             ) {
                 if (layer.locked) Icon(AuraIcons.Lock, null, Modifier.align(Alignment.TopEnd).padding(8.dp).size(16.dp), tint = primary)
             }
@@ -625,7 +626,7 @@ private fun ArrangeOverlay(
                                 nudges[layer.id] = (nudges[layer.id] ?: LayerNudge()).copy(scale = f, origin = origin)
                             }
                         }
-                        .semantics { contentDescription = layer.name; role = Role.Button },
+                        .semantics { contentDescription = label; role = Role.Button },
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(Modifier.size(if (isSelected) 22.dp else 16.dp).background(primary, CircleShape).border(2.dp, Color.White.copy(alpha = 0.9f), CircleShape))

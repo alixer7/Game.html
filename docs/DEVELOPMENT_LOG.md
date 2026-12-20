@@ -808,3 +808,111 @@ Verification:
     add through the picker).
   - Test note: her figure animates while on screen, so the looper is never idle. The app test
     pauses Robolectric's Choreographer at 16 ms frames and advances time a frame at a time.
+
+### Session 1 (cont.) — Aura Design Studio (`:feature:studio`)
+
+- `StudioController` edits the live `ThemeSpec`. Every change is an `EditHistory` step (slider
+  steps with the same key within 700 ms merge) committed to the configuration 300 ms later.
+  Undo and redo carry a label ("Undo: Glow").
+- Recovery: checkpoints on opening, every three minutes while editing, before applying a theme
+  or a page template, before any restore, and on request (newest 16 kept); "undo this session";
+  restore the built-in original a theme came from.
+- Canvas: the real `SceneRenderer` at phone proportions with a selection layer for moving,
+  resizing and rotating, alignment guides, snapping, grouping, layout locking, light/dark
+  preview, the interface ghost (status bar, search, navigation) and the time of day.
+- Modules:
+  - Layers: hierarchy, reorder, visibility, lock, duplicate, copy and paste, group, align and
+    distribute, per-layer frame, depth, opacity, rotation, parallax, blend and clip.
+  - Widgets: add and configure living widgets (variant, options, accent, shape); Android
+    widgets through Home's picker.
+  - Wallpaper: system wallpaper, page backgrounds, artwork with parameters, pictures, effects
+    and parallax.
+  - Color: appearance, light and dark palettes, accents and gradients.
+  - Lighting: neon glow, saturation, brightness, ambient lights and the day cycle.
+  - Material: every material role with opacity, blur, tint, reflection, roughness, refraction,
+    highlight, border, shadow and glow, with a live sample.
+  - Shapes: per-role and per-layer shapes (rounded, squircle, circle, ellipse, capsule,
+    polygon, star, organic).
+  - Motion: speed and intensity, categories, easing, and per-layer animation with a preview.
+  - Interaction: tap, long press and drag for Aura's own elements, and tappable areas in
+    artwork. No system-wide gestures (§19).
+  - Themes: the library (save, save as, duplicate, rename, delete, preview, apply keeping or
+    replacing the layout, import, export), recovery and templates (pages and selections,
+    inserted as layers or as a page).
+- `AndroidStudioHost` (app):
+  - Pictures are decoded no larger than the screen's longest side (1080–3200 px) and copied
+    into `files/studio/images/` as PNG when transparent, JPEG otherwise, through a temporary
+    file.
+  - Unreferenced pictures are deleted at most every six hours, only when older than six hours
+    and only after every saved JSON file (configuration, backups, themes, checkpoints and
+    templates) has been searched for their names.
+  - Theme files go through the URIs the system picker grants.
+- The canvas draws hosted Android widgets as still previews (`AuraEditorSceneContent`): Android
+  delivers a widget's updates to one view only, and that view stays on Home.
+- Theme export leaves private pictures and device-bound Android widgets out
+  (`ThemeSanitizer.shareable`). Import stays sanitized.
+- Built-in layer names: the internal keys built-in themes use as names ("AppDock",
+  "world.forest", "Sparkles") read as unnamed, so the Studio and Home's arrange mode call those
+  layers by what they show, in the user's language. Names the user gives are kept.
+- The shell pauses the tabs' ambient clock and Luma's frame loop while an opaque page (Studio,
+  Task Manager, Luma, Search) or the first-run setup covers them.
+- Signing: debug and release builds use `keystore/aura-debug.keystore`, the one key
+  `.gitignore` lets into git. It is the development key that signed the interim build, so new
+  builds install over it and keep the user's settings. It is not a secret (standard debug
+  credentials); published builds need their own key.
+- Limitations for the final report:
+  - Pictures are not part of exported themes; the receiver picks their own.
+  - Android widgets are added through Home's picker and shown as still previews in the Studio.
+  - Undo labels and built-in page names ("Today", "Core") are English.
+- Verification (Robolectric):
+  - 631 tests in 22 modules, 0 failures.
+  - `StudioControllerTest` (16): history and merging, autosave into the live configuration,
+    outside changes, arguments (modules, pages, layers in both Home's and the Studio's forms),
+    page and Home locking, grouping, alignment, templates (now leaving a checkpoint when a page
+    template replaces a page), checkpoints, the library, import and export, and hosted widgets
+    never being copied.
+  - `StudioStorageTest` (2): unused old pictures are removed; referenced, recent and unscanned
+    ones are kept.
+  - `StudioScreenTest` (4): module tabs (including bringing an off-screen tab into view), undo
+    and redo from the top bar, Back clearing the selection first, and saving from the library.
+  - Galleries: 13 screens across the six themes and 4 in Arabic. Copies in
+    `docs/images/studio/`.
+  - `ThemeLibraryTest`: export leaves pictures and Android widgets out and keeps the rest.
+
+### Session 1 (cont.) — Release build, formats document, 0.2.0
+
+- Release build (R8, resource shrinking) now completes:
+  - `-dontwarn com.google.auto.value.AutoValue`: OpenTelemetry, pulled in by the Anthropic SDK,
+    annotates internal classes with this compile-time-only annotation. It was the only missing
+    class R8 reported. The SDK ships its own rules for its Jackson reflection.
+  - `META-INF/native-image/**` is excluded from the APK. It is GraalVM configuration that
+    nothing on Android reads; the SDK's reflection list alone is 4.9 MB uncompressed.
+  - `lifecycle-viewmodel` is now declared by `:core:design`, whose overlay windows use
+    `ViewModelStore`. Debug builds had it only by accident, through a test-manifest dependency.
+- Version 0.2.0 (code 2). The release APK is 9.5 MB; the debug APK is 110 MB because nothing is
+  shrunk. Both are signed with the development key, certificate SHA-256 `64a20129…7ecc5588`,
+  the same as the interim build.
+- `docs/CONFIG_FORMAT.md`, which `ARCHITECTURE.md` already linked to, now exists. It covers
+  every stored file, the JSON conventions, `aura.json` and its migrations, theme and template
+  documents, export and import rules, theme switching, Studio files and the binary history.
+  Writing it from the code turned up stale facts in `ARCHITECTURE.md` §5, now corrected: the
+  configuration file is `aura.json` (not `aura-config.json`), 8 snapshots are kept (not 5),
+  history is a binary file (not a database) and secrets are a Keystore-sealed file.
+- Backups: Studio templates are now in cloud backup and device transfer, and Studio pictures in
+  device transfer. Before, a restored design pointed at pictures that did not come along.
+  Pictures stay out of cloud backup because of its 25 MB limit per app; a larger backup fails
+  entirely.
+- Per-app memory in the Task Manager history no longer records 0 MB for an app whose processes
+  report no memory figure. Unknown values are skipped, as CPU already was.
+- Removed `ConfigCodec.compact`: it was unused, despite its comment.
+- Known intermittent test failure: once, `CommsGalleryTest render[dialpad-aura.aurora]` threw a
+  `NullPointerException` inside the Compose runtime
+  (`CompositionImpl.addPendingInvalidationsLocked`, during the initial composition). There
+  were no Aura frames in the stack. The same test passed in the run before and the run after.
+  Aura's code writes no Compose state off the main thread, so the cause is not settled; the
+  harness runs controllers on background dispatchers while composing. Watch for it again.
+- Verification: 631 tests in 22 modules, 0 failures, on the final sources. Both APKs were then
+  confirmed up to date with those sources. Checked with `apksigner` and `aapt2`: the APK
+  signature verifies, the GraalVM files are gone, and the packaged backup rules include the
+  Studio entries. The release build has not been run on a device yet; R8 behaviour at runtime
+  is unverified.

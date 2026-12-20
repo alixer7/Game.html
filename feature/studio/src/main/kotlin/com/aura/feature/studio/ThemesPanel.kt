@@ -94,7 +94,7 @@ private fun LibraryTab(controller: StudioController) {
     val modified = remember(draft, entries) { controller.isModified(draft) }
     val original = remember(draft.id, draft.baseId) { controller.original() }
     val differsFromOriginal = remember(draft, original) {
-        original != null && original.copy(id = draft.id, name = draft.name, baseId = draft.baseId, builtIn = false, revision = draft.revision) != draft
+        original != null && original.copy(id = draft.id, name = draft.name, baseId = draft.baseId, builtIn = draft.builtIn, revision = draft.revision) != draft
     }
 
     PanelSection(stringResource(R.string.studio_current_design)) {
@@ -204,6 +204,7 @@ private fun ThemeRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RecoveryTab(controller: StudioController) {
     val draft by controller.draft.collectAsState()
@@ -214,7 +215,7 @@ private fun RecoveryTab(controller: StudioController) {
     val now = remember(checkpoints) { System.currentTimeMillis() }
 
     PanelNote(stringResource(R.string.studio_recovery_note), Modifier.padding(top = 4.dp))
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AuraButton(stringResource(R.string.studio_checkpoint_now), { controller.saveCheckpoint() }, icon = AuraIcons.History, style = AuraButtonStyle.Tonal, compact = true)
         AuraButton(stringResource(R.string.studio_revert_session), { controller.revertToSessionStart() }, icon = AuraIcons.Undo, style = AuraButtonStyle.Tonal, compact = true, enabled = draft != start)
     }

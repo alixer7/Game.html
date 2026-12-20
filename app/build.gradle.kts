@@ -9,17 +9,37 @@ android {
     defaultConfig {
         applicationId = "com.aura.launcher"
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+    }
+    signingConfigs {
+        // The development key that signed every test build so far, kept with the project so that a
+        // new build installs over the previous one and keeps the user's designs and settings. It is
+        // not a secret (Android's standard debug credentials): sign published builds with your own.
+        create("dev") {
+            storeFile = rootProject.file("keystore/aura-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("dev")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = signingConfigs.getByName("dev")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
     testOptions { unitTests { isIncludeAndroidResources = true } }
+    packaging {
+        // GraalVM native-image configuration from the Anthropic SDK and OpenTelemetry: nothing on
+        // Android reads it, and the SDK's reflection list alone is 4.9 MB uncompressed.
+        resources { excludes += "META-INF/native-image/**" }
+    }
 }
 
 dependencies {

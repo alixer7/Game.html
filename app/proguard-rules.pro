@@ -13,3 +13,7 @@
 # Keep source file names and line numbers for readable crash reports.
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
+
+# The Anthropic SDK depends on opentelemetry-api, whose internal value classes carry the
+# compile-time @AutoValue annotation. The annotation is not shipped and is never read at runtime.
+-dontwarn com.google.auto.value.AutoValue

@@ -81,14 +81,6 @@ object ConfigCodec {
         prettyPrintIndent = "  "
     }
 
-    /** Compact variant for snapshots (undo history, autosave journal). */
-    val compact: Json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-        explicitNulls = false
-        coerceInputValues = true
-    }
-
     fun encode(config: AuraConfig): String = json.encodeToString(AuraConfig.serializer(), config)
 
     fun decode(text: String, migrations: ConfigMigrations = ConfigMigrations.Default): DecodeResult = try {

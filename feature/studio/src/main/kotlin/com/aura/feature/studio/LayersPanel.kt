@@ -357,7 +357,7 @@ private fun LayerRow(
 /** A readable name for a layer: its own name, or one derived from what it shows. */
 @Composable
 internal fun layerTitle(layer: LayerSpec): String {
-    if (layer.name.isNotBlank()) return layer.name
+    if (layer.hasOwnName) return layer.name
     return when (val c = layer.content) {
         is LayerContent.Widget -> widgetTypeLabel(c.widget.type)
         is LayerContent.Text -> c.text.ifBlank { stringResource(R.string.studio_add_text) }
@@ -372,6 +372,24 @@ internal fun layerTitle(layer: LayerSpec): String {
         LayerContent.Group -> stringResource(R.string.studio_group)
     }
 }
+
+/**
+ * False for blank names and for the internal keys built-in themes and older versions used as
+ * names ("AppDock", "world.forest", "Fireflies", "Background"), so those layers are called by what
+ * they show, in the user's language.
+ */
+internal val LayerSpec.hasOwnName: Boolean
+    get() {
+        val n = name.trim()
+        if (n.isEmpty()) return false
+        return when (val c = content) {
+            is LayerContent.Widget -> n != c.widget.type.name
+            is LayerContent.Artwork -> n != c.painter
+            is LayerContent.Effect -> n != c.effect.name
+            is LayerContent.Gradient, is LayerContent.Solid -> !(frame.coversPage && n == "Background")
+            else -> true
+        }
+    }
 
 internal fun layerIcon(layer: LayerSpec): ImageVector = when (val c = layer.content) {
     is LayerContent.Widget -> widgetTypeIcon(c.widget.type)

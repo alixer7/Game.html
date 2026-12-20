@@ -146,3 +146,18 @@ internal fun LayerSheet(
 private fun ActionRow(title: String, icon: ImageVector, onClick: () -> Unit) {
     AuraListRow(title = title, leading = { Icon(icon, null, Modifier.padding(8.dp), tint = Aura.colors.primary) }, onClick = onClick)
 }
+
+/**
+ * What Home calls a widget, app tile or Android widget: the name the user gave it, or what it is
+ * in the user's language (built-in themes use the widget type's key, such as "AppDock", as name).
+ */
+@Composable
+internal fun homeLayerLabel(layer: LayerSpec): String {
+    val own = layer.name.trim()
+    return when (val c = layer.content) {
+        is LayerContent.Widget -> own.takeIf { it.isNotEmpty() && it != c.widget.type.name } ?: widgetTypeLabel(c.widget.type)
+        is LayerContent.App -> c.label?.takeIf { it.isNotBlank() } ?: own.ifEmpty { c.packageName.substringAfterLast('.') }
+        is LayerContent.AppWidget -> c.label.ifBlank { own.ifEmpty { stringResource(R.string.layer_android_widget) } }
+        else -> layer.name
+    }
+}

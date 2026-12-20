@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import com.aura.feature.tasks.TaskManagerScreen
+import com.aura.core.design.motion.PauseWhenCovered
 import com.aura.feature.studio.StudioController
 import com.aura.feature.studio.StudioScreen
 import com.aura.feature.tasks.TaskManagerController
@@ -132,22 +133,25 @@ fun AuraShell(
             val navSpec = config.theme.nav
             val bottom = navBarHeight(navSpec)
             Box(Modifier.fillMaxSize()) {
-                AuraBackground(Modifier.fillMaxSize(), lights = shell.tab != AuraDestination.Home) {
-                    TabHost(shell.tab) { tab ->
-                        when (tab) {
-                            AuraDestination.Home -> HomeScreen(
-                                graph.home, Modifier.fillMaxSize(), bottomInset = bottom,
-                                homeSignal = shell.homeSignal, arrangeSignal = shell.arrangeSignal, pickerSignal = shell.pickerSignal,
-                            )
-                            AuraDestination.Library -> LibraryScreen(graph.library, Modifier.fillMaxSize(), bottomInset = bottom)
-                            AuraDestination.Files -> features.files?.let { FilesScreen(it, Modifier.fillMaxSize(), bottomInset = bottom, argument = shell.tabArgument) }
-                                ?: PendingFeature(tab, shell.tabArgument, Modifier.fillMaxSize(), bottomInset = bottom, onBack = null)
-                            AuraDestination.Comms -> features.comms?.let { CommsScreen(it, Modifier.fillMaxSize(), bottomInset = bottom, argument = shell.tabArgument) }
-                                ?: PendingFeature(tab, shell.tabArgument, Modifier.fillMaxSize(), bottomInset = bottom, onBack = null)
-                            AuraDestination.Settings -> features.settings?.let {
-                                SettingsScreen(it, Modifier.fillMaxSize(), bottomInset = bottom, argument = shell.tabArgument, argumentKey = shell.tabArgumentSerial)
-                            } ?: PendingFeature(tab, shell.tabArgument, Modifier.fillMaxSize(), bottomInset = bottom, onBack = null)
-                            else -> PendingFeature(tab, shell.tabArgument, Modifier.fillMaxSize(), bottomInset = bottom, onBack = null)
+                // Pages above the tabs are opaque: while one is open, the tabs stop animating.
+                PauseWhenCovered(covered = shell.stack.isNotEmpty() || (features.settings != null && !config.general.onboardingDone)) {
+                    AuraBackground(Modifier.fillMaxSize(), lights = shell.tab != AuraDestination.Home) {
+                        TabHost(shell.tab) { tab ->
+                            when (tab) {
+                                AuraDestination.Home -> HomeScreen(
+                                    graph.home, Modifier.fillMaxSize(), bottomInset = bottom,
+                                    homeSignal = shell.homeSignal, arrangeSignal = shell.arrangeSignal, pickerSignal = shell.pickerSignal,
+                                )
+                                AuraDestination.Library -> LibraryScreen(graph.library, Modifier.fillMaxSize(), bottomInset = bottom)
+                                AuraDestination.Files -> features.files?.let { FilesScreen(it, Modifier.fillMaxSize(), bottomInset = bottom, argument = shell.tabArgument) }
+                                    ?: PendingFeature(tab, shell.tabArgument, Modifier.fillMaxSize(), bottomInset = bottom, onBack = null)
+                                AuraDestination.Comms -> features.comms?.let { CommsScreen(it, Modifier.fillMaxSize(), bottomInset = bottom, argument = shell.tabArgument) }
+                                    ?: PendingFeature(tab, shell.tabArgument, Modifier.fillMaxSize(), bottomInset = bottom, onBack = null)
+                                AuraDestination.Settings -> features.settings?.let {
+                                    SettingsScreen(it, Modifier.fillMaxSize(), bottomInset = bottom, argument = shell.tabArgument, argumentKey = shell.tabArgumentSerial)
+                                } ?: PendingFeature(tab, shell.tabArgument, Modifier.fillMaxSize(), bottomInset = bottom, onBack = null)
+                                else -> PendingFeature(tab, shell.tabArgument, Modifier.fillMaxSize(), bottomInset = bottom, onBack = null)
+                            }
                         }
                     }
                 }

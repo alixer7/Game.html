@@ -341,6 +341,9 @@ class StudioController(
     /** Replaces the current page's layers with a page template's, keeping the page itself. */
     fun applyPageTemplate(template: StudioTemplate) {
         if (template.kind != TemplateKind.Page) return
+        // It replaces everything on the page, so the design is kept as a checkpoint first.
+        val before = _draft.value
+        scope.launch { storage.checkpoint(before, CheckpointReason.BeforeApply) }
         val page = Templates.page(template, _pageId.value, currentPage().name, newId)
         _selection.value = emptySet()
         editPage("Use ${template.name}") { it.copy(layers = page.layers, parallax = page.parallax, designHeight = page.designHeight) }

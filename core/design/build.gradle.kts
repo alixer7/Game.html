@@ -15,6 +15,8 @@ dependencies {
     api(libs.compose.material3)
     api(libs.androidx.core.ktx)
     api(libs.androidx.lifecycle.runtime.compose)
+    // Overlay windows (edge panel, floating Luma) give their Compose views a ViewModelStoreOwner.
+    implementation(libs.androidx.lifecycle.viewmodel)
     api(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)

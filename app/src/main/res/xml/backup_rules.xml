@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Settings and themes are backed up; secrets (bound to this device's keystore), caches and
-     performance history are not. -->
+<!-- Android 11 and older use this file; Aura needs Android 12, which reads
+     data_extraction_rules.xml instead. Kept equal to its cloud-backup section. -->
 <full-backup-content>
     <include domain="file" path="config/" />
     <include domain="file" path="themes/" />
+    <include domain="file" path="studio/templates/" />
     <exclude domain="file" path="secrets/" />
     <exclude domain="file" path="monitor/" />
     <exclude domain="file" path="weather/" />

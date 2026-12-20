@@ -217,7 +217,7 @@ object BuiltInThemes {
         val core = PageSpec(
             id = "obsidian.core", name = "Core",
             layers = listOf(
-                LayerSpec(id = "obsidian.bg", name = "Black", kind = LayerKind.Background, depth = -100f, content = LayerContent.Solid("background".c)),
+                LayerSpec(id = "obsidian.bg", name = "", kind = LayerKind.Background, depth = -100f, content = LayerContent.Solid("background".c)),
                 art("obsidian.lines", "obsidian.lightlines", -90f, listOf("cyan".c, "violet".c, "blue".c), mapOf("lines" to 7f, "angle" to -24f, "intensity" to 0.55f), parallax = 0.18f, animation = anim(AnimationKind.Shimmer, 1f, 9f)),
                 art("obsidian.horizon", "obsidian.horizon", -85f, listOf("violet".c, "cyan".c), mapOf("height" to 0.22f), frame = Frame(0f, 0f, 1f, 0.9f, Anchor.Bottom), parallax = 0.08f, animation = anim(AnimationKind.Breathe, 0.5f, 14f)),
                 widget("obsidian.clock", WidgetType.Clock, Frame(M, 0.04f, FULL, 0.32f), material = null, variant = "neon-thin", options = mapOf("style" to "digital", "date" to "true")),
@@ -230,7 +230,7 @@ object BuiltInThemes {
         val grid = PageSpec(
             id = "obsidian.grid", name = "Grid",
             layers = listOf(
-                LayerSpec(id = "obsidian.grid.bg", name = "Black", kind = LayerKind.Background, depth = -100f, content = LayerContent.Solid("background".c)),
+                LayerSpec(id = "obsidian.grid.bg", name = "", kind = LayerKind.Background, depth = -100f, content = LayerContent.Solid("background".c)),
                 art("obsidian.grid.lines", "obsidian.lightlines", -90f, listOf("violet".c, "rose".c), mapOf("lines" to 4f, "angle" to 18f, "intensity" to 0.4f), parallax = 0.18f, animation = anim(AnimationKind.Shimmer, 1f, 12f), seed = 5),
                 widget("obsidian.toggles", WidgetType.QuickToggles, Frame(M, 0.02f, FULL, 0.2f)),
                 widget("obsidian.agenda", WidgetType.Agenda, Frame(M, 0.26f, FULL, 0.42f)),
@@ -448,7 +448,7 @@ object BuiltInThemes {
                 gradientBg("crystal.bg", GradientSpec.linear(120f, "background".c, "backgroundAlt".c)),
                 art("crystal.rays", "crystal.rays", -92f, listOf("cyan@0.5".c, "violet@0.4".c), mapOf("rays" to 5f), parallax = 0.06f, animation = anim(AnimationKind.Shimmer, 0.6f, 11f), blend = LayerBlend.Plus),
                 art("crystal.prisms", "crystal.prisms", -88f, listOf("cyan".c, "violet".c, "blue".c, "rose".c), mapOf("count" to 6f, "dispersion" to 0.8f), parallax = 0.26f, animation = anim(AnimationKind.Sway, 0.6f, 20f)),
-                art("crystal.slab", "crystal.slab", 4f, listOf("cyan@0.35".c, "violet@0.3".c), frame = Frame(0.1f, 0.05f, 0.82f, 0.46f), rotation = 6f, parallax = 0.12f, opacity = 0.75f, name = "Glass slab", clip = ShapeSpec.Rounded(28f), material = "panel"),
+                art("crystal.slab", "crystal.slab", 4f, listOf("cyan@0.35".c, "violet@0.3".c), frame = Frame(0.1f, 0.05f, 0.82f, 0.46f), rotation = 6f, parallax = 0.12f, opacity = 0.75f, clip = ShapeSpec.Rounded(28f), material = "panel"),
                 widget("crystal.clock", WidgetType.Clock, Frame(M, 0.04f, FULL, 0.32f), depth = 10f, rotation = -3f, variant = "crystal", options = mapOf("style" to "digital", "date" to "true")),
                 widget("crystal.calendar", WidgetType.Calendar, Frame(M, 0.42f, HALF, 0.4f), depth = 12f, rotation = 2f),
                 widget("crystal.storage", WidgetType.Storage, Frame(RIGHT, 0.42f, HALF, 0.4f), depth = 12f, variant = "facet", shape = ShapeSpec.Polygon(6, 0.18f, 30f)),

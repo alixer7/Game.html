@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
+import com.aura.core.design.motion.LocalContentVisible
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -71,7 +72,9 @@ fun LumaCharacter(
     }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(puppet, cap) {
+    val visible = LocalContentVisible.current
+    LaunchedEffect(puppet, cap, visible) {
+        if (!visible) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 if (puppet.hidden) puppet.state.first { it != LumaState.Hidden }
