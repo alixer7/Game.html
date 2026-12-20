@@ -5,6 +5,8 @@ import android.hardware.display.DisplayManager
 import android.view.Display
 import android.view.WindowManager
 import com.aura.app.AuraGraph
+import com.aura.app.overlay.OverlayReason
+import com.aura.app.overlay.OverlayService
 import com.aura.core.system.capability.Capability
 import com.aura.core.system.edge.EdgePanelHosting
 import com.aura.core.system.tasks.AuraAccessibilityService
@@ -20,7 +22,7 @@ import kotlinx.coroutines.launch
 /**
  * Runs the edge panel where it costs the user least: inside Aura's accessibility service when it
  * is on (no notification, no extra permission), otherwise as an app overlay ("Display over other
- * apps") kept alive by [EdgePanelService]. [hosting] says which, or that a permission is missing.
+ * apps") kept alive by [OverlayService]. [hosting] says which, or that a permission is missing.
  */
 class EdgePanelManager(private val app: Application, private val graph: AuraGraph, private val scope: CoroutineScope) {
     private val _hosting = MutableStateFlow(EdgePanelHosting.Off)
@@ -89,10 +91,11 @@ class EdgePanelManager(private val app: Application, private val graph: AuraGrap
         if (mode == EdgePanelHosting.Overlay && !serviceRunning) startService()
     }
 
-    private fun startService() { serviceRunning = EdgePanelService.start(app) }
+    private fun startService() { serviceRunning = OverlayService.hold(app, OverlayReason.EdgePanel, true) }
 
+    /** Unconditional: after a restart by the system the service waits for every manager to decide. */
     private fun stopService() {
-        if (serviceRunning) EdgePanelService.stop(app)
+        OverlayService.hold(app, OverlayReason.EdgePanel, false)
         serviceRunning = false
     }
 }

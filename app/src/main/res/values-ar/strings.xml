@@ -57,4 +57,12 @@
     <string name="panel_edge_off">اللوحة الجانبية متوقفة</string>
     <string name="panel_no_front_app">افتح تطبيقًا أولًا ثم اطلب معلوماته</string>
     <string name="panel_empty">لا أدوات في اللوحة بعد. اخترها من إعدادات أورا.</string>
+    <string name="overlay_channel">الظهور فوق التطبيقات الأخرى</string>
+    <string name="overlay_luma_title">لوما تطفو فوق التطبيقات</string>
+    <string name="overlay_luma_text">يعرض Android هذا الإشعار ما دامت لوما تطفو فوق التطبيقات الأخرى. عند تفعيل خدمة إمكانية الوصول في Aura تطفو دونه.</string>
+    <string name="overlay_luma_off">إخفاء لوما</string>
+    <string name="overlay_both_title">أورا يظهر فوق التطبيقات الأخرى</string>
+    <string name="overlay_both_text">اللوحة الجانبية ولوما تظهران فوق التطبيقات الأخرى. عند تفعيل خدمة إمكانية الوصول في Aura لا يحتاج Android إلى هذا الإشعار.</string>
+    <string name="overlay_edge_off">إيقاف اللوحة الجانبية</string>
+    <string name="overlay_starting">جارٍ التجهيز…</string>
 </resources>

@@ -108,6 +108,7 @@ class SettingsController(
     val themeEntries: StateFlow<List<ThemeEntry>> get() = themes.entries
     val about: AboutInfo get() = host.about
     val edgePanel: StateFlow<EdgePanelHosting> get() = host.edgePanel
+    val floatingLuma: StateFlow<EdgePanelHosting> get() = host.floatingLuma
     val floatingWindows: Boolean get() = host.floatingWindows
     fun showEdgePanel(): Boolean = host.showEdgePanel()
 

@@ -1,11 +1,10 @@
 package com.aura.app
 
-import com.aura.app.edge.EdgePanelManager
-import com.aura.app.luma.LumaEngine
-import com.aura.core.system.monitor.AlertNotifier
-import com.aura.core.system.tasks.SystemInsights
 import android.app.Application
 import android.content.ComponentName
+import com.aura.app.edge.EdgePanelManager
+import com.aura.app.luma.FloatingLumaManager
+import com.aura.app.luma.LumaEngine
 import com.aura.core.data.AndroidKeystoreKeyProvider
 import com.aura.core.data.ConfigStore
 import com.aura.core.data.SecretStore
@@ -18,10 +17,12 @@ import com.aura.core.system.content.CalendarRepository
 import com.aura.core.system.content.ContactsRepository
 import com.aura.core.system.content.MediaRepository
 import com.aura.core.system.device.DeviceState
+import com.aura.core.system.monitor.AlertNotifier
 import com.aura.core.system.monitor.MonitorRepository
 import com.aura.core.system.notify.AuraNotificationListener
 import com.aura.core.system.privileged.PrivilegedAccess
 import com.aura.core.system.tasks.AuraAccessibilityService
+import com.aura.core.system.tasks.SystemInsights
 import com.aura.core.system.tasks.TaskController
 import com.aura.core.system.tools.QuickTools
 import com.aura.core.system.weather.WeatherService
@@ -31,8 +32,10 @@ import com.aura.feature.library.LibraryController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -86,6 +89,9 @@ class AuraGraph(private val app: Application) {
     /** Luma: one conversation, character and voice for her page, the floating assistant and widgets. */
     val luma = LumaEngine(app, this)
 
+    /** Luma floating above other apps (accessibility overlay or app overlay). */
+    val floatingLuma = FloatingLumaManager(app, this, scope)
+
     private var started = false
 
     fun start() {
@@ -116,23 +122,27 @@ class AuraGraph(private val app: Application) {
             config.awaitLoaded()
             luma.start()
         }
+        floatingLuma.start()
     }
 
+    private val _visible = MutableStateFlow(false)
+
     /** Whether any of Aura's screens is visible (the launcher, its apps or the tools panel). */
-    @Volatile var inForeground = false
-        private set
+    val visible: StateFlow<Boolean> = _visible.asStateFlow()
+    val inForeground: Boolean get() = _visible.value
 
     /** Aura (any of its screens) became visible. */
     fun onForeground() {
-        inForeground = true
+        _visible.value = true
         capabilities.refresh()
         tools.start()
         edge.onForeground()
+        floatingLuma.onForeground()
     }
 
     /** Nothing of Aura is visible: stop listeners and write pending changes. */
     fun onBackground() {
-        inForeground = false
+        _visible.value = false
         tools.stop()
         monitor.setLauncherVisible(false)
         scope.launch { config.flush() }

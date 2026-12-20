@@ -746,3 +746,65 @@ Verification:
     - End task and Force stop without Shizuku say what they need or what opened.
     - End to end through the engine in English and Arabic: "turn on dark mode" changes the
       configuration, Luma replies in the request's language and Undo restores it.
+
+### Session 1 (cont.) — Floating Luma
+
+- `:luma:ui` `FloatingLuma.kt`:
+  - `FloatingRules` (pure, JVM-tested) decides her mode from the switches, the app in front and
+    the user's tuck: hidden over Aura (her page and widget are there), in full-screen apps and
+    games when those switches are on, and per the app's rule. An explicit Show rule for an app
+    outranks the full-screen and game switches. It also filters bubbles by mode (tucked away,
+    only approvals and High or Critical notices peek out), times them (approvals 30 s, warnings
+    12 s, the rest 7 s), picks the dock side from position or fling, and the resting height with
+    a little momentum.
+  - `FloatingFigure`: the character in her own window. Drag with raw screen coordinates, tap,
+    long press to tuck her into the edge, puppet reactions (look, grab, drag, release), an unseen
+    badge, and click and long-click semantics for TalkBack.
+  - `FloatingBubbleCard` (a notice or an approval beside her, with Review and Close) and
+    `FloatingChatPanel` (the compact conversation with Stop, Open page, Close and voice errors).
+  - Her bubble and chat use an opacity floor of 0.97 over other apps: Aura cannot blur another
+    app's pixels, so glass there needs a denser tint to stay readable.
+- App (`app/luma`, `app/overlay`):
+  - `FloatingLumaManager` hosts her like the edge panel: inside Aura's accessibility service when
+    it is on (no notification), otherwise as an app overlay under the shared foreground service.
+  - `FloatingLumaOverlay` has three windows. The figure window stays as an invisible, untouchable
+    1 px sentinel while she is hidden, so full-screen changes keep being reported. The bubble
+    window never takes focus. The chat window takes focus for typing, closes on an outside touch
+    or Back, and sits above her when she is low and below her when she is high. Placement is in
+    absolute pixels clear of system bars and cutouts; the settle animation follows the motion
+    speed and is skipped with reduced motion or animator scale 0. Size, side, height and opacity
+    follow Settings live, and a drag docks her to the nearer edge (or the fling's side) and is
+    saved.
+  - `OverlayService` replaces `EdgePanelService`: one `specialUse` foreground service and one
+    notification for the edge panel and Luma, with an action to turn off each.
+  - `AuraGraph.visible` is now a flow: Luma steps aside whenever any Aura screen is visible.
+- Settings → Luma: where she runs (the same status and two ways to allow it as the edge panel),
+  and per-app visibility (Show, Minimized, Hidden) with an app picker and a note when the rules
+  cannot apply without the accessibility service.
+- Limitations for the final report:
+  - Per-app rules and game detection need the accessibility service: it is the only source of the
+    app in front that does not poll usage statistics.
+  - Full-screen detection reads whether the status bar is visible in her window's insets.
+  - Accessibility overlays are drawn above the keyboard, so the chat is placed high while she
+    sits low.
+- Verification (Robolectric):
+  - 589 tests across 21 modules, 0 failures (Gradle re-ran the changed modules: app 42,
+    `:luma:ui` 47, Settings 52).
+  - `FloatingRulesTest` (7): the switches, Aura in front, full screen and games, per-app rules
+    and the tuck, Show outranking the full-screen and game switches, bubbles per mode and their
+    durations, docking and momentum.
+  - `FloatingLumaUiTest` (5): tap and drag deltas, long press, the unseen announcement, a bubble's
+    Review, Close and timeout, and the compact chat sending and handing over to her page.
+  - Galleries: notice (Obsidian), approval (Pearl), chat (Aurora), tucked (Crystal), and Arabic
+    chat and bubble. Copies in `docs/images/luma/`.
+  - `FloatingLumaOverlayTest` (2), against the real graph and Robolectric's window manager:
+    - Without access she adds no window, holds no service and reports the missing permission.
+    - With "Display over other apps" she gets a real overlay window of her size that never takes
+      focus, under the shared service.
+    - With Aura in front she becomes the invisible, untouchable 1 px sentinel, and a warning
+      waits; back over another app the warning comes in a bubble window.
+    - Switching her off removes every window and stops the service.
+  - Settings: the floating status, its two ways to allow it, and per-app rules (change, remove,
+    add through the picker).
+  - Test note: her figure animates while on screen, so the looper is never idle. The app test
+    pauses Robolectric's Choreographer at 16 ms frames and advances time a frame at a time.

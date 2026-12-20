@@ -4,10 +4,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -15,9 +19,10 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.aura.core.data.ConfigStore
@@ -26,8 +31,9 @@ import com.aura.core.design.components.AuraBackground
 import com.aura.core.design.quality.RenderQuality
 import com.aura.core.design.scene.RenderWork
 import com.aura.core.design.theme.AuraTheme
-import com.aura.core.model.config.AuraConfig
 import com.aura.core.model.action.QuickToolId
+import com.aura.core.model.config.AppVisibility
+import com.aura.core.model.config.AuraConfig
 import com.aura.core.model.config.EdgeSide
 import com.aura.core.model.config.GeneralPrefs
 import com.aura.core.model.config.PerformanceProfile
@@ -40,6 +46,9 @@ import com.aura.core.system.capability.GrantRoute
 import com.aura.core.system.edge.EdgePanelHosting
 import com.aura.core.system.privileged.ShizukuManager
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -52,9 +61,6 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 private fun ComposeContentTestRule.settle(ms: Long = 400) {
     repeat((ms / 50).toInt()) { Snapshot.sendApplyNotifications(); mainClock.advanceTimeBy(50) }
@@ -210,6 +216,62 @@ class SettingsScreenTest {
         assertFalse(h.store.current.edgePanel.enabled)
         h.scrollTo("Opens the app in a resizable floating window.")
         compose.onNodeWithText("so X opens Recents", substring = true).assertExists()
+    }
+
+    @Test fun floatingLumaSaysWhereSheRunsAndKeepsPerAppRules() {
+        val h = SettingsHarness(compose, tmp, scope).also { harness = it }
+        h.host.floatingLuma.value = EdgePanelHosting.NeedsPermission
+        h.start(BuiltInThemes.OBSIDIAN, argument = "assistant", config = {
+            it.copy(luma = it.luma.copy(floating = true, appRules = mapOf("com.example.chat" to AppVisibility.Minimized, "com.example.gone" to AppVisibility.Show)))
+        })
+        // Exact scrolling: these sections are taller than one swipe.
+        // Slow drags that leave no fling, until the text sits inside the page: these sections are
+        // taller than one swipe, and a fling would carry them past. Text that is not composed at
+        // all is searched for down the page first, then back up once the list stops moving.
+        fun reveal(text: String) {
+            val list = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst()
+            fun offset() = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+            var down = true
+            repeat(60) {
+                val view = list.fetchSemanticsNode().boundsInRoot
+                // A prefetched item is composed but not placed yet: it has no size.
+                val target = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().map { it.boundsInRoot }.firstOrNull { it.width > 0f && it.height > 0f }
+                if (target != null && target.top >= view.top && target.bottom <= view.bottom - 200f) return
+                if (target != null) down = target.top >= view.top
+                val before = offset()
+                list.performTouchInput {
+                    val (from, to) = if (down) centerY + 150f to centerY - 150f else centerY - 150f to centerY + 150f
+                    swipe(Offset(centerX, from), Offset(centerX, to), durationMillis = 900)
+                }
+                h.settleIo(3)
+                if (target == null && offset() == before) down = !down
+            }
+            error("\"$text\" never came into view")
+        }
+        reveal("Keeps a quiet notification while Luma floats")
+        compose.onNodeWithText("Needs permission to appear over other apps").assertExists()
+        compose.onNodeWithText("Turn on Aura's accessibility service").performClick(); h.settleIo(1)
+        assertEquals(listOf(Capability.Accessibility), h.host.requested)
+        // Rules only work when Aura can tell which app is in front.
+        reveal("only it can tell which app is in front")
+        reveal("Not installed")
+        // Rows are sorted by name: Chat first, then the missing package.
+        compose.onAllNodesWithText("Hidden")[0].performClick(); h.settleIo(2)
+        assertEquals(AppVisibility.Hidden, h.store.current.luma.appRules["com.example.chat"])
+        compose.onAllNodesWithContentDescription("Remove rule")[1].performClick(); h.settleIo(2)
+        assertEquals(mapOf("com.example.chat" to AppVisibility.Hidden), h.store.current.luma.appRules)
+        reveal("Add an app")
+        compose.onNodeWithText("Add an app").performClick(); h.settleIo(3)
+        compose.onAllNodesWithText("Maps").onLast().performClick(); h.settleIo(3)
+        assertEquals(AppVisibility.Hidden, h.store.current.luma.appRules["com.example.maps"], "a new rule hides her in that app")
+        // Once the accessibility service hosts her, the status says so and the rules apply.
+        h.host.capabilities.value += Capability.Accessibility to CapabilityInfo(Capability.Accessibility, CapStatus.Granted, GrantRoute.Runtime(emptyList()))
+        h.host.floatingLuma.value = EdgePanelHosting.Accessibility
+        h.settleIo(2)
+        reveal("per-app rules apply")
+        compose.onNodeWithText("Running through Aura's accessibility service").assertExists()
+        compose.onNodeWithText("Turn on Aura's accessibility service").assertDoesNotExist()
+        compose.onNodeWithText("only it can tell which app is in front", substring = true).assertDoesNotExist()
     }
 
     @Test fun pinnedAppsCanBeAddedReorderedAndRemoved() {

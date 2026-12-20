@@ -117,6 +117,7 @@ class FakeSettingsHost(granted: Set<Capability> = setOf(Capability.HomeRole, Cap
     override fun openUrl(url: String) { urls += url }
 
     override val edgePanel = MutableStateFlow(EdgePanelHosting.Off)
+    override val floatingLuma = MutableStateFlow(EdgePanelHosting.Off)
     override var floatingWindows = false
     var edgeShown = 0
     override fun showEdgePanel(): Boolean {

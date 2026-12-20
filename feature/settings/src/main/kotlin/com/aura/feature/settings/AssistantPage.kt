@@ -8,26 +8,36 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.aura.core.design.components.AuraBottomSheet
 import com.aura.core.design.components.AuraButton
 import com.aura.core.design.components.AuraButtonStyle
 import com.aura.core.design.components.AuraCard
 import com.aura.core.design.components.AuraDialog
 import com.aura.core.design.components.AuraIconButton
+import com.aura.core.design.components.AuraListRow
+import com.aura.core.design.components.AuraSearchBar
+import com.aura.core.design.components.AuraSegmented
 import com.aura.core.design.components.AuraTextField
 import com.aura.core.design.components.IconBadge
 import com.aura.core.design.components.NavRow
@@ -36,6 +46,7 @@ import com.aura.core.design.components.StatusPill
 import com.aura.core.design.components.ToggleRow
 import com.aura.core.design.icons.AuraIcons
 import com.aura.core.design.theme.Aura
+import com.aura.core.model.config.AppVisibility
 import com.aura.core.model.config.AssistantEffort
 import com.aura.core.model.config.EdgeSide
 import com.aura.core.model.config.InterruptionLevel
@@ -43,6 +54,7 @@ import com.aura.core.model.config.ProviderKind
 import com.aura.core.model.config.SpeakingStyle
 import com.aura.core.model.theme.MaterialRoles
 import com.aura.core.system.capability.Capability
+import com.aura.core.system.edge.EdgePanelHosting
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -65,6 +77,10 @@ internal fun AssistantPage(controller: SettingsController, onBack: () -> Unit, b
     var askConsent by remember { mutableStateOf(false) }
     var editKey by remember { mutableStateOf(false) }
     val claude = provider.kind == ProviderKind.Claude && provider.consentGiven
+    val floating by controller.floatingLuma.collectAsState()
+    val accessibility = caps[Capability.Accessibility]?.granted == true
+    val overlay = caps[Capability.Overlay]?.granted == true
+    var pickingRule by rememberSaveable { mutableStateOf(false) }
     SettingsPageScaffold(stringResource(R.string.set_assistant), onBack, bottomInset) {
         item {
             AuraCard(Modifier.fillMaxWidth(), role = MaterialRoles.PANEL, contentPadding = PaddingValues(18.dp)) {
@@ -121,11 +137,13 @@ internal fun AssistantPage(controller: SettingsController, onBack: () -> Unit, b
         }
         item {
             SettingsGroup(stringResource(R.string.set_luma_floating)) {
-                val overlay = caps[Capability.Overlay]?.granted == true
-                ToggleRow(stringResource(R.string.set_luma_floating_on), luma.floating, { on -> controller.updateLuma { it.copy(floating = on) }; if (on && !overlay) controller.request(Capability.Overlay) }, subtitle = stringResource(R.string.set_luma_floating_sub), icon = AuraIcons.Window)
-                if (luma.floating && !overlay) {
-                    Note(stringResource(R.string.set_luma_needs_overlay), icon = AuraIcons.Warning, color = Aura.colors.warning)
-                    Box(Modifier.padding(start = 20.dp, bottom = 8.dp)) { AuraButton(stringResource(R.string.set_cap_allow), { controller.request(Capability.Overlay) }, compact = true) }
+                ToggleRow(stringResource(R.string.set_luma_floating_on), luma.floating, { on -> controller.updateLuma { it.copy(floating = on) } }, subtitle = stringResource(R.string.set_luma_floating_sub), icon = AuraIcons.Window, enabled = luma.enabled)
+                if (luma.enabled && luma.floating) {
+                    FloatingStatus(
+                        floating, accessibility, overlay,
+                        onAccessibility = { controller.request(Capability.Accessibility) },
+                        onOverlay = { controller.request(Capability.Overlay) },
+                    )
                 }
                 SliderRow(stringResource(R.string.set_luma_size), luma.size, { v -> controller.updateLuma { it.copy(size = v) } }, valueRange = 0.6f..1.6f, valueLabel = { "${(it * 100).toInt()}%" })
                 SliderRow(stringResource(R.string.set_luma_opacity), luma.opacity, { v -> controller.updateLuma { it.copy(opacity = v) } }, valueRange = 0.3f..1f)
@@ -137,6 +155,13 @@ internal fun AssistantPage(controller: SettingsController, onBack: () -> Unit, b
                 ToggleRow(stringResource(R.string.set_luma_hide_fullscreen), luma.hideInFullscreen, { on -> controller.updateLuma { it.copy(hideInFullscreen = on) } })
                 ToggleRow(stringResource(R.string.set_luma_hide_games), luma.hideInGames, { on -> controller.updateLuma { it.copy(hideInGames = on) } })
             }
+        }
+        item {
+            AppRulesGroup(
+                controller, luma.appRules, accessibility,
+                onSet = { pkg, rule -> controller.updateLuma { it.copy(appRules = if (rule == null) it.appRules - pkg else it.appRules + (pkg to rule)) } },
+                onAdd = { pickingRule = true },
+            )
         }
         item {
             SettingsGroup(stringResource(R.string.set_luma_brain)) {
@@ -177,6 +202,13 @@ internal fun AssistantPage(controller: SettingsController, onBack: () -> Unit, b
                 }
             }
         }
+    }
+    if (pickingRule) {
+        AppRulePicker(
+            controller, luma.appRules.keys,
+            onPick = { pkg -> controller.updateLuma { it.copy(appRules = it.appRules + (pkg to AppVisibility.Hidden)) } },
+            onDismiss = { pickingRule = false },
+        )
     }
     if (askConsent) {
         AuraDialog(
@@ -221,4 +253,110 @@ private fun TimeStepper(label: String, minutes: Int, onChange: (Int) -> Unit) {
         Text(text, style = Aura.typography.title, color = Aura.colors.onSurface, modifier = Modifier.width(76.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         AuraIconButton(AuraIcons.Plus, stringResource(R.string.set_later, label), { onChange(Math.floorMod(minutes + 30, 24 * 60)) }, size = 40.dp)
     }
+}
+
+/** Where floating Luma runs now, and the two ways to let her float when she cannot. */
+@Composable
+private fun FloatingStatus(hosting: EdgePanelHosting, accessibility: Boolean, overlay: Boolean, onAccessibility: () -> Unit, onOverlay: () -> Unit) {
+    val c = Aura.colors
+    val (text, color) = when (hosting) {
+        EdgePanelHosting.Off -> stringResource(R.string.set_edge_status_off) to c.onSurfaceMuted
+        EdgePanelHosting.Accessibility -> stringResource(R.string.set_edge_status_accessibility) to c.success
+        EdgePanelHosting.Overlay -> stringResource(R.string.set_edge_status_overlay) to c.success
+        EdgePanelHosting.NeedsPermission -> stringResource(R.string.set_edge_status_needs) to c.warning
+    }
+    Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) { StatusPill(text, color) }
+    Text(
+        stringResource(
+            when (hosting) {
+                EdgePanelHosting.Accessibility -> R.string.set_luma_how_accessibility
+                EdgePanelHosting.Overlay -> R.string.set_luma_how_overlay
+                else -> R.string.set_luma_how
+            },
+        ),
+        style = Aura.typography.bodySmall, color = c.onSurfaceMuted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+    )
+    // As for the edge panel, accessibility comes first: no notification, and per-app rules work.
+    if (!accessibility) {
+        NavRow(stringResource(R.string.set_edge_use_accessibility), onAccessibility, subtitle = stringResource(R.string.set_edge_use_accessibility_sub), icon = AuraIcons.Hand, accent = c.emerald)
+    }
+    if (!accessibility && !overlay) {
+        NavRow(stringResource(R.string.set_edge_use_overlay), onOverlay, subtitle = stringResource(R.string.set_luma_use_overlay_sub), icon = AuraIcons.Layers, accent = c.cyan)
+    }
+}
+
+/** Per-app visibility: each rule names an app and whether Luma shows, stays tucked away or hides there. */
+@Composable
+private fun AppRulesGroup(
+    controller: SettingsController,
+    rules: Map<String, AppVisibility>,
+    accessibility: Boolean,
+    onSet: (String, AppVisibility?) -> Unit,
+    onAdd: () -> Unit,
+) {
+    val c = Aura.colors
+    SettingsGroup(stringResource(R.string.set_luma_rules)) {
+        if (rules.isEmpty()) {
+            Text(stringResource(R.string.set_luma_rules_none), style = Aura.typography.bodySmall, color = c.onSurfaceMuted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
+        } else if (!accessibility) {
+            Note(stringResource(R.string.set_luma_rules_needs), icon = AuraIcons.Warning, color = c.warning)
+        }
+        val labels = rules.keys.associateWith { pkg -> controller.appForPackage(pkg)?.let(controller::labelOf) }
+        rules.entries.sortedBy { (labels[it.key] ?: it.key).lowercase() }.forEach { (pkg, rule) ->
+            val entry = controller.appForPackage(pkg)
+            AuraListRow(
+                title = labels[pkg] ?: pkg,
+                subtitle = if (entry == null) stringResource(R.string.set_edge_pinned_missing) else null,
+                maxTitleLines = 2,
+                leading = { if (entry != null) AppIcon(controller, entry, 36.dp) else IconBadge(AuraIcons.Apps, c.onSurfaceMuted) },
+                trailing = {
+                    IconButton(onClick = { onSet(pkg, null) }) {
+                        Icon(AuraIcons.Close, stringResource(R.string.set_luma_rule_remove), tint = c.rose)
+                    }
+                },
+            )
+            AuraSegmented(
+                AppVisibility.entries.map { stringResource(ruleLabel(it)) }, AppVisibility.entries.indexOf(rule),
+                { i -> onSet(pkg, AppVisibility.entries[i]) },
+                Modifier.fillMaxWidth().padding(start = 70.dp, end = 20.dp, bottom = 10.dp),
+            )
+        }
+        Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+            AuraButton(stringResource(R.string.set_luma_rules_add), onAdd, icon = AuraIcons.Plus, style = AuraButtonStyle.Outline, compact = true)
+        }
+        Text(stringResource(R.string.set_luma_rules_hint), style = Aura.typography.caption, color = c.onSurfaceMuted, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp))
+    }
+}
+
+@Composable
+private fun AppRulePicker(controller: SettingsController, taken: Set<String>, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    var query by remember { mutableStateOf("") }
+    val all = controller.allApps.collectAsState().value
+    val apps = remember(all, query, taken) {
+        all.asSequence().filter { it.mainProfile && it.packageName !in taken }
+            .map { it to controller.labelOf(it) }
+            .filter { (_, label) -> query.isBlank() || label.contains(query.trim(), ignoreCase = true) }
+            .distinctBy { it.first.packageName }
+            .sortedBy { it.second.lowercase() }
+            .toList()
+    }
+    AuraBottomSheet(onDismiss) {
+        Text(stringResource(R.string.set_luma_rules_add), style = Aura.typography.headline, color = Aura.colors.onSurface, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp))
+        AuraSearchBar(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), placeholder = stringResource(R.string.set_apps_search))
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+            items(apps, key = { it.first.key }) { (entry, label) ->
+                AuraListRow(
+                    title = label,
+                    leading = { AppIcon(controller, entry, 36.dp) },
+                    onClick = { onPick(entry.packageName); onDismiss() },
+                )
+            }
+        }
+    }
+}
+
+private fun ruleLabel(v: AppVisibility): Int = when (v) {
+    AppVisibility.Show -> R.string.set_luma_rule_show
+    AppVisibility.Minimized -> R.string.set_luma_rule_minimized
+    AppVisibility.Hidden -> R.string.set_luma_rule_hidden
 }

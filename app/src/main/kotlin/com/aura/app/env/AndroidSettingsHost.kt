@@ -227,6 +227,7 @@ class AndroidSettingsHost(
     }
 
     override val edgePanel: StateFlow<EdgePanelHosting> get() = graph.edge.hosting
+    override val floatingLuma: StateFlow<EdgePanelHosting> get() = graph.floatingLuma.hosting
     override val floatingWindows: Boolean get() = graph.tasks.floatingSupported
     override fun showEdgePanel(): Boolean = graph.edge.openPanel()
 

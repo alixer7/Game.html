@@ -28,7 +28,7 @@ Last full run: **520 tests in 20 modules, 0 failures**, debug APK assembled (202
 | 6 | Home context menu | 🧪 | Configurable items, order and styles. |
 | 7 | Luma: character, rig, animation and behaviour | 🧪 | `:luma:rig`, with exported artwork in `luma/artwork/`. |
 | 7 | Luma: understanding, planning, authorization, providers | 🧪 | `:core:assistant` (English and Arabic, deterministic, local) and optional Claude (`:core:assistant-claude`, consent first). |
-| 7 | Luma on Android: renderer, chat, voice, floating overlay | 🟡 | `:luma:ui` (renderer, page, chat, approvals, voice) and the app's engine (actions, speech, proactive signals) are done and tested. The floating overlay is in progress. |
+| 7 | Luma on Android: renderer, chat, voice, floating overlay | 🧪 | `:luma:ui` (renderer, page, chat, approvals, voice, floating figure, bubbles, compact chat) and the app's engine and overlay (actions, speech, proactive signals, accessibility or app-overlay hosting) are done and tested in Robolectric. Not yet run on a device. |
 | 8 | Quick Settings tiles | 🧪 | "Aura Tools" plus three shortcut tiles, a tools panel over the current app, and an Android 13+ add prompt. |
 | 9–13 | Visual system | 🧪 | Layered scenes, lighting, materials, motion, living widgets, AppWidget hosting. |
 | 14 | Design Studio | ⬜ | Home arrange mode and the layer sheet exist (`:feature:home`); the studio itself is next. |
@@ -83,6 +83,5 @@ Last full run: **520 tests in 20 modules, 0 failures**, debug APK assembled (202
    `build/outputs/roborazzi/*.png`. Images are only written in record mode. Copies for the docs
    are half-size JPEGs in `docs/images/`.
 5. Next work, in order:
-   - Luma's floating overlay (character, notice bubbles, compact chat) and its settings.
    - Design Studio.
    - Final integration, device profiling, release APK, ZIP and reports.

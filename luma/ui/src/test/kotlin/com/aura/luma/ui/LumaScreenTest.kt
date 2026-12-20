@@ -1,6 +1,7 @@
 package com.aura.luma.ui
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
@@ -58,14 +59,20 @@ class FakeLumaHost(mic: Boolean = true, private val granted: Set<String> = empty
     override fun openSettings() { requests += "settings" }
 }
 
-/** Luma's page with a scripted brain, rendered with the real theme, character and cards. */
-private class LumaHarness(private val compose: ComposeContentTestRule) {
+/** Luma with a scripted brain, rendered with the real theme, character and cards. */
+internal class LumaHarness(private val compose: ComposeContentTestRule) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val brain = FakeBrain()
     val host = FakeLumaHost()
     val session = LumaSession(scope, LumaPuppet(), SpeechOutput.None, FakeEars(), { LumaPrefs() }).also { it.brain = brain }
 
-    fun start(themeId: String, rtl: Boolean = false, argument: String? = null) {
+    /** Luma's page. */
+    fun start(themeId: String, rtl: Boolean = false, argument: String? = null) = startWith(themeId, rtl) {
+        AuraBackground(Modifier.fillMaxSize()) { LumaScreen(session, Modifier.fillMaxSize(), argument = argument, onBack = {}) }
+    }
+
+    /** Any of Luma's surfaces, in the theme [themeId]. */
+    fun startWith(themeId: String, rtl: Boolean = false, content: @Composable () -> Unit) {
         val theme = requireNotNull(BuiltInThemes.byId(themeId))
         val dark = themeId != BuiltInThemes.PEARL
         compose.mainClock.autoAdvance = false
@@ -75,9 +82,8 @@ private class LumaHarness(private val compose: ComposeContentTestRule) {
                 CompositionLocalProvider(
                     LocalLumaHost provides host,
                     LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
-                ) {
-                    AuraBackground(Modifier.fillMaxSize()) { LumaScreen(session, Modifier.fillMaxSize(), argument = argument, onBack = {}) }
-                }
+                    content = content,
+                )
             }
         }
         settle(1_600)

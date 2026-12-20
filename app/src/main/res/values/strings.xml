@@ -57,4 +57,12 @@
     <string name="panel_edge_off">The edge panel is off</string>
     <string name="panel_no_front_app">Open an app first, then ask for its info</string>
     <string name="panel_empty">No tools in the panel yet. Choose some in Aura settings.</string>
+    <string name="overlay_channel">Shown above other apps</string>
+    <string name="overlay_luma_title">Luma is floating</string>
+    <string name="overlay_luma_text">Android shows this while Luma floats above other apps. With Aura\'s accessibility service on, she floats without it.</string>
+    <string name="overlay_luma_off">Hide Luma</string>
+    <string name="overlay_both_title">Aura is showing above other apps</string>
+    <string name="overlay_both_text">The edge panel and Luma float above other apps. With Aura\'s accessibility service on, Android doesn\'t need this notification.</string>
+    <string name="overlay_edge_off">Turn off edge panel</string>
+    <string name="overlay_starting">Getting ready…</string>
 </resources>

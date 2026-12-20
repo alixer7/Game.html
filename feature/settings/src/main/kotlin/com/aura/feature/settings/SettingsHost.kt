@@ -113,6 +113,8 @@ interface SettingsHost {
 
     /** Where the edge panel runs right now (from its switch and the access Aura has). */
     val edgePanel: StateFlow<EdgePanelHosting>
+    /** Where floating Luma runs right now (from her switches and the access Aura has). */
+    val floatingLuma: StateFlow<EdgePanelHosting>
     /** Whether this phone lets Aura open other apps in floating windows (freeform, or Shizuku/root). */
     val floatingWindows: Boolean
     /** Opens the edge panel over this screen; false when it is not running. */

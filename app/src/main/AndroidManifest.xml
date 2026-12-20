@@ -121,15 +121,16 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
-        <!-- Holds the notification while the edge panel runs as an app overlay (not needed when
-             Aura's accessibility service hosts it). Started only while the user keeps the panel on. -->
+        <!-- Holds the notification while the edge panel or floating Luma runs as an app overlay
+             (not needed when Aura's accessibility service hosts them). Started only while the user
+             keeps one of them on. -->
         <service
-            android:name="com.aura.app.edge.EdgePanelService"
+            android:name="com.aura.app.overlay.OverlayService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Edge panel: a handle and app sidebar the user keeps on screen above other apps" />
+                android:value="User-enabled windows above other apps: an edge handle and app sidebar, and the assistant's floating character" />
         </service>
         <!-- Quick Settings: "Aura Tools" and three shortcut tiles. They only run while the shade shows them. -->
         <service

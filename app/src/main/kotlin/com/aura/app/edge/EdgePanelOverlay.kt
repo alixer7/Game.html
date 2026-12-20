@@ -14,9 +14,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import com.aura.app.AuraGraph
-import com.aura.app.shell.rememberRenderQuality
+import com.aura.app.overlay.OverlayTheme
 import com.aura.core.design.overlay.OverlayWindow
-import com.aura.core.design.theme.AuraTheme
 import com.aura.core.model.config.EdgeBackdrop
 import com.aura.core.model.config.EdgeSide
 import com.aura.core.model.theme.ReduceMotionMode
@@ -222,13 +221,8 @@ class EdgePanelOverlay(
 
     private fun hideBubble() { bubble.hide() }
 
-    /** The user's theme and render quality, as in Aura's own windows. */
     @Composable
-    private fun Themed(content: @Composable () -> Unit) {
-        val config by graph.config.state.collectAsState()
-        val quality = rememberRenderQuality(graph, config.performance)
-        AuraTheme(config.theme, quality = quality, content = content)
-    }
+    private fun Themed(content: @Composable () -> Unit) = OverlayTheme(graph, content)
 
     private companion object {
         const val BLUR_DP = 18f
