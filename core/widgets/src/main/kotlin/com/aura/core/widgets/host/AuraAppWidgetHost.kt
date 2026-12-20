@@ -9,6 +9,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.Bundle
 import android.os.UserHandle
 import android.util.SizeF
@@ -94,6 +96,30 @@ class AuraAppWidgetHost(context: Context, hostId: Int = HOST_ID) {
     fun createView(context: Context, id: Int): AuraHostView? {
         val info = info(id) ?: return null
         return runCatching { host.createView(context, id, info) as? AuraHostView }.getOrNull()
+    }
+
+    /**
+     * The provider's preview picture (or its icon when it has none), drawn no larger than [maxPx]
+     * on its longest side. For editors: Android sends a widget's updates to one view only, so a
+     * second live view would leave the one on Home frozen. Call off the main thread.
+     */
+    fun previewBitmap(context: Context, id: Int, maxPx: Int): Bitmap? {
+        val info = info(id) ?: return null
+        val dpi = context.resources.displayMetrics.densityDpi
+        val drawable = runCatching { info.loadPreviewImage(context, dpi) }.getOrNull()
+            ?: runCatching { info.loadIcon(context, dpi) }.getOrNull()
+            ?: return null
+        val w = drawable.intrinsicWidth.takeIf { it > 0 } ?: maxPx
+        val h = drawable.intrinsicHeight.takeIf { it > 0 } ?: maxPx
+        val k = minOf(1f, maxPx.toFloat() / maxOf(w, h))
+        val bw = (w * k).roundToInt().coerceAtLeast(1)
+        val bh = (h * k).roundToInt().coerceAtLeast(1)
+        return runCatching {
+            Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888).also { bmp ->
+                drawable.setBounds(0, 0, bw, bh)
+                drawable.draw(Canvas(bmp))
+            }
+        }.getOrNull()
     }
 
     /** IDs bound to this host that are not on any page any more (left by crashes or old themes). */

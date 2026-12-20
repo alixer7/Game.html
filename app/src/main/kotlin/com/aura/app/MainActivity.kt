@@ -1,8 +1,5 @@
 package com.aura.app
 
-import com.aura.core.system.AuraLinks
-import com.aura.feature.tasks.TaskManagerController
-import com.aura.app.env.AndroidTaskManagerHost
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -16,21 +13,28 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
 import com.aura.app.env.AndroidCommsHost
 import com.aura.app.env.AndroidEnvironment
-import com.aura.app.luma.AndroidLumaHost
 import com.aura.app.env.AndroidFilesHost
+import com.aura.app.env.AndroidSettingsHost
+import com.aura.app.env.AndroidStudioHost
+import com.aura.app.env.AndroidTaskManagerHost
 import com.aura.app.env.CapabilityRequester
+import com.aura.app.luma.AndroidLumaHost
 import com.aura.app.shell.AuraShell
-import com.aura.app.shell.ShellNavigator
 import com.aura.app.shell.ShellFeatures
+import com.aura.app.shell.ShellNavigator
 import com.aura.app.shell.ShellState
 import com.aura.app.shell.WindowLook
 import com.aura.app.shell.applyWindowLook
 import com.aura.app.shell.holdUntilConfigLoaded
-import com.aura.app.env.AndroidSettingsHost
+import com.aura.core.system.AuraLinks
 import com.aura.feature.comms.CommsController
-import com.aura.feature.settings.SettingsController
 import com.aura.feature.files.FilesController
 import com.aura.feature.home.ActivityAppWidgetBinder
+import com.aura.feature.settings.SettingsController
+import com.aura.feature.studio.StudioController
+import com.aura.feature.studio.StudioStorage
+import com.aura.feature.tasks.TaskManagerController
+import java.io.File
 
 /** Keeps the launcher's place (tab, open pages) across activity re-creation. */
 class ShellViewModel : ViewModel() {
@@ -66,10 +70,15 @@ class MainActivity : ComponentActivity() {
         val tasksHost = AndroidTaskManagerHost(this, graph, lifecycleScope, requester::request, shell::navigate)
         val tasks = TaskManagerController(graph.config, tasksHost, lifecycleScope)
         val lumaHost = AndroidLumaHost(graph, shell, lifecycleScope, requester::request)
+        val studioStorage = StudioStorage(File(filesDir, "studio"))
+        val studio = StudioController(
+            graph.config, graph.themes, studioStorage,
+            AndroidStudioHost(this, graph, studioStorage.imagesDir, shell::navigate), lifecycleScope,
+        )
         val features = ShellFeatures(
             files = files, filesHost = filesHost, comms = comms, commsHost = commsHost,
             settings = settings, settingsHost = settingsHost, tasks = tasks,
-            luma = graph.luma.session, lumaHost = lumaHost,
+            luma = graph.luma.session, lumaHost = lumaHost, studio = studio,
         )
         // A notification, the Quick Settings tile or the edge panel asked for a page (navigation only).
         if (savedInstanceState == null) AuraLinks.parse(intent)?.let { (destination, argument) -> shell.navigate(destination, argument) }

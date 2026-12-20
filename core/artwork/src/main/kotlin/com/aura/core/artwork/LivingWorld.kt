@@ -96,6 +96,7 @@ internal object WorldSky : ArtPainter {
 /** Living World stars, visible only at night. Params: density. */
 internal object WorldStars : ArtPainter {
     override val id = "world.stars"
+    override val params = listOf(ArtParam("density", 1f, 0.2f, 2.5f))
     override val followsTimeOfDay = true
 
     override fun paint(canvas: VectorCanvas, ctx: ArtContext) {
@@ -137,6 +138,7 @@ internal object WorldCelestial : ArtPainter {
 /** Living World clouds tinted by the time of day. Params: count. */
 internal object WorldClouds : ArtPainter {
     override val id = "world.clouds"
+    override val params = listOf(ArtParam("count", 5f, 1f, 10f, whole = true))
     override val followsTimeOfDay = true
 
     override fun paint(canvas: VectorCanvas, ctx: ArtContext) {
@@ -175,6 +177,7 @@ internal object WorldClouds : ArtPainter {
 /** Living World mountain ridges. Params: layer (0 far, 1 near), ridge (height scale). */
 internal object WorldMountains : ArtPainter {
     override val id = "world.mountains"
+    override val params = listOf(ArtParam("layer", 0f, 0f, 2f, whole = true), ArtParam("ridge", 1f, 0.5f, 2f))
     override val followsTimeOfDay = true
 
     override fun paint(canvas: VectorCanvas, ctx: ArtContext) {

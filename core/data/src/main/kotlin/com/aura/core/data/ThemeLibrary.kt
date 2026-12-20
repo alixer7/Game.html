@@ -56,6 +56,20 @@ class ThemeLibrary(
         return stored
     }
 
+    /** Saves [theme] as a new user theme called [name] ("Save as"), leaving any existing entry alone. */
+    suspend fun saveCopy(theme: ThemeSpec, name: String): ThemeSpec {
+        val copy = theme.copy(
+            id = newId(),
+            name = name.trim().take(80).ifBlank { theme.name },
+            builtIn = false,
+            baseId = theme.baseId ?: theme.id.takeIf { BuiltInThemes.byId(it) != null },
+            revision = 1,
+        )
+        mutex.withLock { withContext(io) { write(copy) } }
+        refresh()
+        return copy
+    }
+
     suspend fun duplicate(id: String, name: String? = null): ThemeSpec? {
         val source = find(id)?.theme ?: return null
         val copy = source.copy(
@@ -87,7 +101,8 @@ class ThemeLibrary(
     /** The built-in theme a user theme was derived from, for "restore original". */
     fun original(theme: ThemeSpec): ThemeSpec? = (theme.baseId ?: theme.id).let { BuiltInThemes.byId(it) }
 
-    fun export(theme: ThemeSpec): String = ConfigCodec.encodeTheme(theme.copy(builtIn = false))
+    /** The theme as a document to share; see [ThemeSanitizer.shareable] for what stays behind. */
+    fun export(theme: ThemeSpec): String = ConfigCodec.encodeTheme(ThemeSanitizer.shareable(theme).copy(builtIn = false))
 
     data class Imported(val theme: ThemeSpec, val report: ThemeSanitizer.Report)
 

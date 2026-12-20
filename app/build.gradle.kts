@@ -34,6 +34,7 @@ dependencies {
     implementation(project(":feature:settings"))
     implementation(project(":feature:tasks"))
     implementation(project(":feature:edge"))
+    implementation(project(":feature:studio"))
     implementation(project(":luma:ui"))
     implementation(project(":core:assistant-claude"))
     implementation(libs.androidx.core.ktx)

@@ -16,6 +16,7 @@ import kotlin.math.sqrt
 /** Aura Pearl: translucent silk ribbons with a pearly sheen. Params: waves, sheen. */
 internal object PearlSilk : ArtPainter {
     override val id = "pearl.silk"
+    override val params = listOf(ArtParam("waves", 4f, 1f, 8f, whole = true), ArtParam("sheen", 0.8f, 0f, 1f))
 
     override fun paint(canvas: VectorCanvas, ctx: ArtContext) {
         val h = ctx.height
@@ -64,6 +65,7 @@ internal object PearlSilk : ArtPainter {
 /** Aura Pearl: floating pearlescent orbs. Params: count. */
 internal object PearlOrbs : ArtPainter {
     override val id = "pearl.orbs"
+    override val params = listOf(ArtParam("count", 7f, 1f, 14f, whole = true))
 
     override fun paint(canvas: VectorCanvas, ctx: ArtContext) {
         val h = ctx.height
@@ -94,6 +96,7 @@ internal object PearlOrbs : ArtPainter {
 /** Aura Obsidian: thin luminous light lines on deep black. Params: lines, angle, intensity. */
 internal object ObsidianLightLines : ArtPainter {
     override val id = "obsidian.lightlines"
+    override val params = listOf(ArtParam("lines", 7f, 1f, 14f, whole = true), ArtParam("intensity", 0.55f, 0f, 1f))
 
     override fun paint(canvas: VectorCanvas, ctx: ArtContext) {
         val h = ctx.height
@@ -142,6 +145,7 @@ internal object ObsidianLightLines : ArtPainter {
 /** Aura Obsidian: planet-rim horizon glowing at the bottom of the page. Params: height. */
 internal object ObsidianHorizon : ArtPainter {
     override val id = "obsidian.horizon"
+    override val params = listOf(ArtParam("height", 0.22f, 0.05f, 0.5f))
 
     override fun paint(canvas: VectorCanvas, ctx: ArtContext) {
         val h = ctx.height
@@ -171,6 +175,7 @@ internal object ObsidianHorizon : ArtPainter {
 /** Starfield (Aurora theme). Params: density, constellations. */
 internal object SkyStars : ArtPainter {
     override val id = "sky.stars"
+    override val params = listOf(ArtParam("density", 1f, 0.2f, 2.5f), ArtParam("constellations", 0f, 0f, 1f, whole = true))
 
     override fun paint(canvas: VectorCanvas, ctx: ArtContext) {
         val color = ctx.color(0, ctx.palette.onBackground)
@@ -249,6 +254,7 @@ internal object Stars {
 /** Aura Aurora: curtains of light with vertical rays. Params: ribbons, height. */
 internal object AuroraRibbons : ArtPainter {
     override val id = "aurora.ribbons"
+    override val params = listOf(ArtParam("ribbons", 3f, 1f, 6f, whole = true), ArtParam("height", 0.5f, 0.2f, 0.9f))
 
     override fun paint(canvas: VectorCanvas, ctx: ArtContext) {
         val h = ctx.height
@@ -298,6 +304,7 @@ internal object AuroraRibbons : ArtPainter {
 /** Aura Organic: soft fluid shapes. Params: count, softness. */
 internal object OrganicBlobs : ArtPainter {
     override val id = "organic.blobs"
+    override val params = listOf(ArtParam("count", 5f, 1f, 10f, whole = true), ArtParam("softness", 0.85f, 0.3f, 1f))
 
     override fun paint(canvas: VectorCanvas, ctx: ArtContext) {
         val h = ctx.height
@@ -352,6 +359,7 @@ internal object NoiseGrain : ArtPainter {
 /** Aura Crystal: light rays falling from the upper left. Params: rays. */
 internal object CrystalRays : ArtPainter {
     override val id = "crystal.rays"
+    override val params = listOf(ArtParam("rays", 5f, 1f, 10f, whole = true))
 
     override fun paint(canvas: VectorCanvas, ctx: ArtContext) {
         val h = ctx.height
@@ -378,6 +386,7 @@ internal object CrystalRays : ArtPainter {
 /** Aura Crystal: floating faceted prisms with chromatic dispersion. Params: count, dispersion. */
 internal object CrystalPrisms : ArtPainter {
     override val id = "crystal.prisms"
+    override val params = listOf(ArtParam("count", 6f, 1f, 12f, whole = true), ArtParam("dispersion", 0.8f, 0f, 1f))
 
     override fun paint(canvas: VectorCanvas, ctx: ArtContext) {
         val h = ctx.height

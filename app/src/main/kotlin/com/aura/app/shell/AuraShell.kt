@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import com.aura.feature.tasks.TaskManagerScreen
+import com.aura.feature.studio.StudioController
+import com.aura.feature.studio.StudioScreen
 import com.aura.feature.tasks.TaskManagerController
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -49,6 +51,7 @@ import com.aura.core.design.icons.AuraIcons
 import com.aura.core.design.material.auraSurface
 import com.aura.core.design.nav.AuraNavigator
 import com.aura.core.design.nav.LocalAuraNavigator
+import com.aura.core.design.nav.navBarHeight
 import com.aura.core.design.quality.RenderQuality
 import com.aura.core.design.quality.ThermalLevel
 import com.aura.core.design.theme.Aura
@@ -232,6 +235,11 @@ private fun PageHost(graph: AuraGraph, shell: ShellState, features: ShellFeature
         },
     ) { entry ->
         if (entry == null) return@AnimatedContent
+        if (entry.destination == AuraDestination.DesignStudio && features.studio != null) {
+            // The Studio draws its own background in the look the session started with.
+            StudioScreen(features.studio, Modifier.fillMaxSize(), argument = entry.argument, argumentKey = entry.serial, onBack = { shell.back() })
+            return@AnimatedContent
+        }
         AuraBackground(Modifier.fillMaxSize()) {
             when (entry.destination) {
                 AuraDestination.Search -> SearchScreen(graph.library, entry.argument.orEmpty(), Modifier.fillMaxSize()) { shell.back() }
@@ -283,6 +291,7 @@ class ShellFeatures(
     val tasks: TaskManagerController? = null,
     val luma: LumaSession? = null,
     val lumaHost: LumaHost? = null,
+    val studio: StudioController? = null,
 )
 
 /** Luma's avatar for widgets (the shared character), or nothing where Luma is absent. */

@@ -28,6 +28,25 @@ object ThemeSanitizer {
         val clean: Boolean get() = removedLayers == 0 && changedValues == 0
     }
 
+    /**
+     * What leaves the device when a theme is exported: hosted Android widgets are removed (their
+     * ids belong to this device's widget host) and pictures are emptied (they are copies in Aura's
+     * private storage, or picker grants that do not travel). Image layers stay, so the composition
+     * is kept and the receiver can choose their own picture. Everything else is kept as it is.
+     */
+    fun shareable(theme: ThemeSpec): ThemeSpec {
+        fun page(p: PageSpec) = p.copy(
+            layers = p.layers.mapNotNull { l ->
+                when (val c = l.content) {
+                    is LayerContent.AppWidget -> null
+                    is LayerContent.Image -> if (c.uri.startsWith("android.resource://")) l else l.copy(content = c.copy(uri = ""))
+                    else -> l
+                }
+            },
+        )
+        return theme.copy(scene = theme.scene.copy(pages = theme.scene.pages.map(::page)))
+    }
+
     fun sanitize(theme: ThemeSpec): Pair<ThemeSpec, Report> {
         var removed = 0
         var changed = 0

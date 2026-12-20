@@ -65,16 +65,6 @@ private val items = listOf(
 )
 
 /** Height the bar occupies above the bottom edge (including the system navigation inset). */
-@Composable
-fun navBarHeight(spec: NavStyleSpec): Dp {
-    val system = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    return when (spec.style) {
-        NavBarStyle.FloatingPill, NavBarStyle.Orbital -> spec.height.dp + 14.dp + system
-        NavBarStyle.Docked -> spec.height.dp + system
-        NavBarStyle.Minimal -> spec.height.dp + system
-    }
-}
-
 /**
  * Aura's five-destination bar (Library · Files · Home · Phone · Settings) in the theme's style:
  * a floating pill, a docked bar, a minimal row or an orbital bar with a raised Home orb, with a

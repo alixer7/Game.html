@@ -86,6 +86,20 @@ class ArtworkTest {
     }
 
     @Test
+    fun declaredParametersAreSaneAndActuallyReadByTheirPainter() {
+        val declared = ArtPainters.all.values.filter { it.params.isNotEmpty() }
+        assertEquals(12, declared.size)
+        for (painter in declared) {
+            assertEquals(painter.params.size, painter.params.map { it.name }.toSet().size, "${painter.id} repeats a parameter")
+            for (param in painter.params) {
+                assertTrue(param.min < param.max && param.default in param.min..param.max, "${painter.id}.${param.name} range")
+                fun drawn(v: Float) = render(painter.id, ArtContext(2.17f, emptyList(), mapOf(param.name to v), seed = 5, dayPhase = 0.3f, quality = ArtQuality.High)).log.toString()
+                assertNotEquals(drawn(param.min), drawn(param.max), "${painter.id} ignores ${param.name}")
+            }
+        }
+    }
+
+    @Test
     fun paintersDrawFiniteGeometryInEveryConfiguration() {
         val colorsSets = listOf(emptyList(), listOf(0x5922E4F0, 0x4DA26BFF), listOf(0xFFFF4FA3.toInt()))
         val params = listOf(emptyMap(), mapOf("count" to 500f, "lines" to 99f, "waves" to 50f, "ribbons" to 40f, "rays" to 60f, "density" to 10f, "height" to 5f, "layer" to 1f, "ridge" to 9f), mapOf("count" to 0f, "density" to 0f, "height" to -1f, "sheen" to Float.NaN))

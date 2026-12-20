@@ -67,8 +67,13 @@ class ArtContext(
     fun blur(r: Float): Float = if (quality == ArtQuality.Low) r * 0.6f else r
 }
 
+/** A number a painter reads from its layer's parameters, with the range that makes sense for it. */
+data class ArtParam(val name: String, val default: Float, val min: Float, val max: Float, val whole: Boolean = false)
+
 interface ArtPainter {
     val id: String
+    /** The parameters this painter reads (editable in the Design Studio). */
+    val params: List<ArtParam> get() = emptyList()
     /** Output depends on [ArtContext.dayPhase]; the renderer re-renders it as the time of day changes. */
     val followsTimeOfDay: Boolean get() = false
     fun paint(canvas: VectorCanvas, ctx: ArtContext)

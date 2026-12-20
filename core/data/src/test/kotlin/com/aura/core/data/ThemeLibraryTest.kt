@@ -80,6 +80,29 @@ class ThemeLibraryTest {
         assertTrue(l.import("{\"format\":\"something-else\"}").isFailure)
     }
 
+    @Test fun exportLeavesPrivatePicturesAndAndroidWidgetsBehind() = runTest {
+        val l = lib(StandardTestDispatcher(testScheduler))
+        val base = BuiltInThemes.obsidian()
+        val page = base.scene.pages.first()
+        val extra = listOf(
+            LayerSpec("photo", "Photo", LayerKind.Artwork, content = LayerContent.Image("file:///data/user/0/com.aura.launcher/files/studio/images/img-1.jpg")),
+            LayerSpec("res", "Bundled", LayerKind.Artwork, content = LayerContent.Image("android.resource://com.aura.launcher/drawable/art")),
+            LayerSpec("aw", "Clock", LayerKind.Widget, content = LayerContent.AppWidget(appWidgetId = 42, provider = "com.example/.Clock")),
+        )
+        val theme = base.copy(scene = base.scene.copy(pages = listOf(page.copy(layers = page.layers + extra)) + base.scene.pages.drop(1)))
+        val text = l.export(theme)
+        assertFalse("img-1.jpg" in text)
+        assertFalse("com.example/.Clock" in text)
+        val decoded = ConfigCodec.decodeTheme(text).getOrThrow()
+        val layers = decoded.scene.pages.first().layers
+        assertEquals("", (layers.first { it.id == "photo" }.content as LayerContent.Image).uri)
+        assertEquals("android.resource://com.aura.launcher/drawable/art", (layers.first { it.id == "res" }.content as LayerContent.Image).uri)
+        assertNull(layers.firstOrNull { it.id == "aw" })
+        assertEquals(page.layers.map { it.id }, layers.map { it.id }.filter { it != "photo" && it != "res" })
+        // The rest of the design is untouched.
+        assertEquals(theme.copy(builtIn = false, scene = decoded.scene), decoded)
+    }
+
     @Test fun exportRoundTrips() = runTest {
         val l = lib(StandardTestDispatcher(testScheduler))
         val again = l.import(l.export(BuiltInThemes.livingWorld())).getOrThrow()

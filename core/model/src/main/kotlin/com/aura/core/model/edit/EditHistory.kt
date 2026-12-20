@@ -54,6 +54,16 @@ class EditHistory<T>(
         head = head.copy(coalesceKey = null)
     }
 
+    /**
+     * Rewrites every recorded state, current and past, without adding a step. Used when something
+     * outside the edited content changes for good, such as the identity a design is saved under.
+     */
+    fun rewrite(transform: (T) -> T) {
+        head = head.copy(state = transform(head.state))
+        for (i in undoStack.indices) undoStack[i] = undoStack[i].let { it.copy(state = transform(it.state)) }
+        for (i in redoStack.indices) redoStack[i] = redoStack[i].let { it.copy(state = transform(it.state)) }
+    }
+
     fun reset(state: T) {
         undoStack.clear(); redoStack.clear()
         head = Entry(state, "reset", null, 0L)

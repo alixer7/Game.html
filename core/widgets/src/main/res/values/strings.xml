@@ -174,4 +174,5 @@
     <string name="contacts_message">Message</string>
     <string name="storage_volumes">Storage volumes</string>
     <string name="storage_removable">Removable</string>
+    <string name="appwidget_still">%1$s · live on Home</string>
 </resources>

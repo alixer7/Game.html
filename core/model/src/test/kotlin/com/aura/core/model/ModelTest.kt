@@ -177,6 +177,19 @@ class EditHistoryTest {
         (1..10).forEach { h.push(it, "e$it", nowMs = it * 10_000L) }
         assertEquals(3, h.size)
     }
+
+    @Test fun rewriteChangesEveryStateWithoutAddingSteps() {
+        val h = EditHistory("a1")
+        h.push("b1", "x", nowMs = 0)
+        h.push("c1", "y", nowMs = 10_000)
+        h.undo()
+        h.rewrite { it.replace('1', '2') }
+        assertEquals("b2", h.current)
+        assertEquals(1, h.size)
+        assertEquals("c2", h.redo())
+        assertEquals("b2", h.undo())
+        assertEquals("a2", h.undo())
+    }
 }
 
 class SceneOpsTest {

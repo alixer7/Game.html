@@ -1,6 +1,23 @@
 package com.aura.core.widgets
 
 import android.view.ViewGroup
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.aura.core.design.theme.Aura
+import androidx.compose.material3.Text
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -34,6 +51,17 @@ class AuraSceneContent(private val appWidgetHost: AuraAppWidgetHost?) : SceneCon
     @Composable override fun Widget(layer: LayerSpec, content: LayerContent.Widget, modifier: Modifier) = LivingWidget(content.widget, layer, modifier)
     @Composable override fun App(layer: LayerSpec, content: LayerContent.App, modifier: Modifier) = AppTile(layer, content, modifier)
     @Composable override fun AppWidget(layer: LayerSpec, content: LayerContent.AppWidget, modifier: Modifier) = HostedAppWidget(appWidgetHost, layer, content, modifier)
+}
+
+/**
+ * Content for editors such as the Design Studio: the same living widgets and app tiles, but hosted
+ * Android widgets as still pictures ([AppWidgetPreview]), because the live view stays on Home.
+ */
+@Stable
+class AuraEditorSceneContent(private val appWidgetHost: AuraAppWidgetHost?) : SceneContentProvider {
+    @Composable override fun Widget(layer: LayerSpec, content: LayerContent.Widget, modifier: Modifier) = LivingWidget(content.widget, layer, modifier)
+    @Composable override fun App(layer: LayerSpec, content: LayerContent.App, modifier: Modifier) = AppTile(layer, content, modifier)
+    @Composable override fun AppWidget(layer: LayerSpec, content: LayerContent.AppWidget, modifier: Modifier) = AppWidgetPreview(appWidgetHost, layer, content, modifier)
 }
 
 @Composable
@@ -128,6 +156,33 @@ fun HostedAppWidget(host: AuraAppWidgetHost?, layer: LayerSpec, content: LayerCo
             factory = { (view.parent as? ViewGroup)?.removeView(view); view },
             modifier = Modifier.fillMaxSize(),
             update = { it.onLongPress = { onLongPress(layer) } },
+        )
+    }
+}
+
+/**
+ * A still picture of a hosted Android widget: the provider's preview image (or icon) under its
+ * name. Editors show this instead of [HostedAppWidget], which keeps the one live view on Home.
+ */
+@Composable
+fun AppWidgetPreview(host: AuraAppWidgetHost?, layer: LayerSpec, content: LayerContent.AppWidget, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val ink = widgetInk(layer)
+    val maxPx = with(LocalDensity.current) { 280.dp.roundToPx() }
+    val label = content.label.ifBlank { content.provider.substringAfterLast('.') }
+    val image by produceState<ImageBitmap?>(null, host, content.appWidgetId, maxPx) {
+        value = withContext(Dispatchers.IO) { host?.previewBitmap(context, content.appWidgetId, maxPx)?.asImageBitmap() }
+    }
+    val picture = image
+    if (picture == null) {
+        WidgetMessage(AuraIcons.Widgets, stringResource(R.string.appwidget_still, label), ink, modifier)
+        return
+    }
+    Column(modifier.fillMaxSize().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Image(picture, contentDescription = null, modifier = Modifier.weight(1f).fillMaxWidth(), contentScale = ContentScale.Fit)
+        Text(
+            stringResource(R.string.appwidget_still, label), style = Aura.typography.caption, color = ink.muted,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp),
         )
     }
 }

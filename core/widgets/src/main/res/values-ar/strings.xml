@@ -174,4 +174,5 @@
     <string name="contacts_message">رسالة</string>
     <string name="storage_volumes">وحدات التخزين</string>
     <string name="storage_removable">قابلة للإزالة</string>
+    <string name="appwidget_still">%1$s · يعمل مباشرةً في الشاشة الرئيسية</string>
 </resources>
