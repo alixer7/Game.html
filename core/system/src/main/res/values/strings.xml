@@ -2,8 +2,8 @@
 <resources>
     <string name="aura_notification_listener_label">Aura notifications and media</string>
     <string name="aura_accessibility_label">Aura system actions</string>
-    <string name="aura_accessibility_summary">Lets Aura open Recents, go Home, split the screen, lock the screen or take a screenshot when you ask. Aura does not read what is on your screen.</string>
-    <string name="aura_accessibility_description">Aura uses this service only to perform system navigation actions that you request from the edge panel, Quick Tools or Luma (Recents, Home, Back, split screen, lock screen, screenshot, notification shade) and to know which app is in the foreground so the edge panel can act on it. It cannot see or read screen content, and nothing is sent off the device.</string>
+    <string name="aura_accessibility_summary">Lets Aura open Recents, go Home, split the screen or take a screenshot when you ask, and lets Luma read and operate the app on screen while it works on a task you gave it.</string>
+    <string name="aura_accessibility_description">Aura uses this service to perform the navigation actions you request from the edge panel, Quick Tools or Luma (Recents, Home, Back, split screen, lock screen, screenshot, notification shade), to know which app is in front, and, when you ask Luma to do something inside an app, to read the elements on screen and tap, type and scroll for you. Luma reads the screen only while it is working on your request, never types into password fields, stays out of apps you block in Settings, Luma, and asks before taps that send, pay, buy, delete or call. What it reads stays on the phone unless you turn on screen sharing for an online AI provider.</string>
 
     <string name="cap_group_launcher">Launcher</string>
     <string name="cap_group_communication">Phone and messages</string>
@@ -127,4 +127,9 @@
     <string name="alert_battery_temp_body">%1$.1f °C. Closing heavy apps or unplugging the charger helps it cool down.</string>
     <string name="alert_thermal_title">Phone is getting hot</string>
     <string name="alert_thermal_body">Android may slow it down to cool off. Open Task Manager to see the temperatures.</string>
+    <string name="luma_channel">Luma</string>
+    <string name="luma_tap_to_open">Tap to open %1$s</string>
+    <string name="luma_tap_to_open_body">Android didn\'t let Luma open it from the background.</string>
+    <string name="luma_reminders_channel">Luma reminders</string>
+    <string name="luma_reminder_title">Reminder from Luma</string>
 </resources>

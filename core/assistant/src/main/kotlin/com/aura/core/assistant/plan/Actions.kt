@@ -9,6 +9,7 @@ import com.aura.core.model.config.PerformanceProfile
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import java.security.MessageDigest
 
 /**
@@ -24,7 +25,27 @@ enum class Risk { Safe, Undoable, Sensitive }
 @Serializable
 sealed interface Action {
     @Serializable @SerialName("open_app")
-    data class OpenApp(val packageName: String, val label: String) : Action
+    data class OpenApp(val packageName: String, val label: String, val activity: String? = null) : Action
+
+    /** Search inside [packageName] (its own search screen, not Aura's). */
+    @Serializable @SerialName("search_in_app")
+    data class SearchInApp(val packageName: String, val label: String, val query: String) : Action
+
+    /**
+     * Send [body] to [recipient] through a messaging app. [number] is used by apps that open a chat
+     * from a phone number (WhatsApp's click-to-chat link); others get the text and the user, or
+     * Luma's screen control, picks the chat.
+     */
+    @Serializable @SerialName("send_via_app")
+    data class SendViaApp(val packageName: String, val label: String, val recipient: String, val number: String?, val body: String) : Action {
+        companion object {
+            /** Apps whose public click-to-chat link opens a chat from a phone number with the text filled in. */
+            val NUMBER_LINK_APPS = setOf("com.whatsapp", "com.whatsapp.w4b")
+        }
+    }
+
+    @Serializable @SerialName("directions")
+    data class Directions(val place: String, val walking: Boolean = false) : Action
 
     @Serializable @SerialName("navigate")
     data class Navigate(val destination: AuraDestination, val argument: String? = null) : Action
@@ -75,13 +96,28 @@ sealed interface Action {
 
     @Serializable @SerialName("cleanup")
     data object CleanupScan : Action
+
+    /**
+     * An agent tool call (the screen of another app, notifications, the calendar…) as the device
+     * previewed it: arguments resolved, risk assessed, [summary] shown on the approval card.
+     */
+    @Serializable @SerialName("agent")
+    data class Agent(
+        val tool: String,
+        val args: JsonObject,
+        val summary: String,
+        val risk: Risk,
+        val capability: String? = null,
+        val voiceApprovable: Boolean = false,
+    ) : Action
 }
 
 object Actions {
     private val json = Json { encodeDefaults = true; classDiscriminator = "type" }
 
     fun risk(a: Action): Risk = when (a) {
-        is Action.PlaceCall, is Action.SendMessage, is Action.DeleteFiles, is Action.ForceStop -> Risk.Sensitive
+        is Action.Agent -> a.risk
+        is Action.PlaceCall, is Action.SendMessage, is Action.SendViaApp, is Action.DeleteFiles, is Action.ForceStop -> Risk.Sensitive
         is Action.ApplyTheme, is Action.SetDarkMode, is Action.SetPerformance -> Risk.Undoable
         else -> Risk.Safe
     }
@@ -90,7 +126,7 @@ object Actions {
      * Sensitive actions that may be approved by saying "yes". Deleting files and force-stopping apps
      * always need a tap on the approval card.
      */
-    fun voiceApprovable(a: Action): Boolean = a is Action.PlaceCall || a is Action.SendMessage
+    fun voiceApprovable(a: Action): Boolean = a is Action.PlaceCall || a is Action.SendMessage || a is Action.SendViaApp || (a is Action.Agent && a.voiceApprovable)
 
     /**
      * Runtime capability an action cannot run without (checked by the Android capability registry
@@ -98,6 +134,7 @@ object Actions {
      * Shizuku/root is unavailable — report null and handle the fallback themselves.
      */
     fun capability(a: Action): String? = when (a) {
+        is Action.Agent -> a.capability
         is Action.PlaceCall -> "phone.call"
         is Action.SendMessage -> "sms.send"
         is Action.ShowContact -> "contacts.read"

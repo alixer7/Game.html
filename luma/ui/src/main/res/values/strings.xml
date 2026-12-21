@@ -89,4 +89,7 @@
         <item quantity="one">%1$d new message from Luma</item>
         <item quantity="other">%1$d new messages from Luma</item>
     </plurals>
+    <string name="luma_act_search_in">Search %2$s for “%1$s”</string>
+    <string name="luma_act_message_app">Message %1$s on %2$s</string>
+    <string name="luma_act_directions">Directions to %1$s</string>
 </resources>

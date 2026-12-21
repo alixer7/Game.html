@@ -49,8 +49,9 @@ class PlannerTest {
         assertEquals(Action.OpenApp("com.whatsapp", "WhatsApp"), step("open whatsapp").action)
         assertEquals("com.sec.android.app.camera", (step("افتح الكاميرا").action as Action.OpenApp).packageName)
         assertEquals("com.sec.android.gallery3d", (Resolvers.resolveApp("photos", dir.apps) as Resolution.Found).item.packageName)
-        // A typo is offered as "did you mean", never launched blindly.
-        val typo = plan("open watsap")
+        // A name that sounds the same opens; a typo that only looks close is offered as "did you mean".
+        assertEquals("com.whatsapp", (step("open watsap").action as Action.OpenApp).packageName)
+        val typo = plan("open whatsapq")
         assertIs<PlanResult.Clarify>(typo)
         assertEquals(listOf("WhatsApp"), typo.options)
         assertEquals("com.whatsapp", (planner.resume(typo.pending, "yes the first", Lang.En) as PlanResult.Steps).steps.single().let { (it.action as Action.OpenApp).packageName })

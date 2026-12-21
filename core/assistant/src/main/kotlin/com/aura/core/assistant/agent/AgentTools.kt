@@ -1,0 +1,226 @@
+package com.aura.core.assistant.agent
+
+import com.aura.core.assistant.exec.ActionResult
+import com.aura.core.assistant.plan.Risk
+import com.aura.core.assistant.provider.ToolSpec
+import com.aura.core.model.config.AiProviderPrefs
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+
+/**
+ * What a tool's result may reveal, and so which sharing choice must be on before the tool is
+ * offered to an external provider. Every tool is offered to the on-device model: nothing it
+ * reads leaves the phone.
+ */
+enum class Exposure { None, AppNames, Screen, Notifications, Messages, Contacts, Calendar, Files }
+
+/** One of Luma's agent tools: its definition for models and how much care it needs. */
+data class AgentTool(
+    val spec: ToolSpec,
+    val exposure: Exposure,
+    /** Runtime capability it cannot run without (checked before it runs), if any. */
+    val capability: String? = null,
+    /** Risk before the device looks at the arguments; [AgentHost.preview] may raise it. */
+    val baseRisk: Risk = Risk.Safe,
+    /** Brings something new on screen; the result then includes it, if the model may see screens. */
+    val showsScreen: Boolean = false,
+) {
+    /** Reads or operates other apps' screens, which the user can switch off. */
+    val needsScreenControl: Boolean get() = capability == "accessibility.screen"
+}
+
+/** A tool call from a model, with its arguments as given (nulls removed). */
+data class AgentCall(val tool: String, val args: JsonObject) {
+    fun str(k: String): String? = (args[k] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+    fun int(k: String): Int? = (args[k] as? JsonPrimitive)?.let { it.intOrNull ?: it.contentOrNull?.toDoubleOrNull()?.toInt() }
+    fun bool(k: String): Boolean? = (args[k] as? JsonPrimitive)?.booleanOrNull
+}
+
+/**
+ * What the device makes of a call before running it: the call with names resolved (an element
+ * number pinned to its label, a contact to a number), how risky it is, and one line describing
+ * it for the approval card. [error] instead when the call cannot be run as given.
+ */
+data class AgentPreview(
+    val call: AgentCall,
+    val risk: Risk,
+    val summary: String,
+    val voiceApprovable: Boolean = false,
+    val error: String? = null,
+)
+
+/** Runs agent tools on the device (implemented by the Android layer). */
+interface AgentHost {
+    suspend fun preview(call: AgentCall): AgentPreview
+
+    /** Runs a previewed call; [ActionResult.Done.output] is what the model reads back. */
+    suspend fun run(call: AgentCall): ActionResult
+
+    /** What is on screen once whatever was just opened has settled; null when it can't be read. */
+    suspend fun screenNow(): String? = null
+}
+
+/**
+ * The agent tools Luma can call besides its command tools ([com.aura.core.assistant.provider.ToolBridge]):
+ * working inside other apps through the screen, notifications, messages, the calendar, reminders,
+ * notes, media, device settings, the web and files.
+ */
+object AgentTools {
+    private fun str(desc: String) = buildJsonObject { put("type", "string"); put("description", desc) }
+    private fun int(desc: String, min: Int, max: Int) = buildJsonObject { put("type", "integer"); put("description", desc); put("minimum", min); put("maximum", max) }
+    private fun bool(desc: String) = buildJsonObject { put("type", "boolean"); put("description", desc) }
+    private fun enum(desc: String, values: List<String>) = buildJsonObject {
+        put("type", "string")
+        put("description", desc)
+        putJsonArray("enum") { values.forEach { add(JsonPrimitive(it)) } }
+    }
+
+    private fun tool(
+        name: String,
+        description: String,
+        exposure: Exposure = Exposure.None,
+        capability: String? = null,
+        risk: Risk = Risk.Safe,
+        required: List<String> = emptyList(),
+        props: Map<String, JsonObject> = emptyMap(),
+        showsScreen: Boolean = false,
+    ) = AgentTool(
+        ToolSpec(
+            name, description,
+            buildJsonObject {
+                put("type", "object")
+                putJsonObject("properties") { props.forEach { (k, v) -> put(k, v) } }
+                putJsonArray("required") { required.forEach { add(JsonPrimitive(it)) } }
+                put("additionalProperties", false)
+            },
+        ),
+        exposure, capability, risk, showsScreen,
+    )
+
+    private const val SCREEN = "accessibility.screen"
+
+    val all: List<AgentTool> = listOf(
+        // ---- Working in other apps ----
+        tool("read_screen", "List what is on screen now, in the app in front: numbered elements with their text. Do this after opening an app and after every change, before tapping or typing.", Exposure.Screen, SCREEN),
+        tool("tap", "Tap element number `element` from the latest read_screen. `label` is its text as listed.", Exposure.Screen, SCREEN,
+            required = listOf("element", "label"), props = mapOf("element" to int("Element number", 1, 400), "label" to str("The element's text"))),
+        tool("long_press", "Long-press element number `element` from the latest read_screen.", Exposure.Screen, SCREEN,
+            required = listOf("element", "label"), props = mapOf("element" to int("Element number", 1, 400), "label" to str("The element's text"))),
+        tool("type_text", "Type into text field number `element` (replaces its text). submit=true also presses the keyboard's action key (search, go, send).", Exposure.Screen, SCREEN,
+            required = listOf("element", "text"), props = mapOf("element" to int("Element number", 1, 400), "text" to str("Text to type"), "submit" to bool("Press the keyboard action key afterwards"))),
+        tool("scroll", "Scroll the screen, or scrollable element `element`, to see more.", Exposure.Screen, SCREEN,
+            required = listOf("direction"), props = mapOf("direction" to enum("Where the content should move from", listOf("down", "up", "left", "right")), "element" to int("Scrollable element number", 1, 400))),
+        tool("go_back", "Press Back.", capability = "accessibility.global_action", showsScreen = true),
+        tool("go_home", "Go to the home screen.", capability = "accessibility.global_action"),
+        tool("wait", "Wait for the screen to finish loading.", required = listOf("seconds"), props = mapOf("seconds" to int("Seconds", 1, 10)), showsScreen = true),
+
+        // ---- Notifications ----
+        tool("list_notifications", "List current notifications with their keys (newest first), optionally from one app.", Exposure.Notifications, "notifications.read",
+            props = mapOf("app" to str("App name to filter by"))),
+        tool("open_notification", "Open a notification (as tapping it).", Exposure.Notifications, "notifications.read", required = listOf("key"), props = mapOf("key" to str("Notification key from list_notifications")), showsScreen = true),
+        tool("reply_notification", "Reply to a message notification with text. The user approves the exact text.", Exposure.Notifications, "notifications.read", Risk.Sensitive,
+            required = listOf("key", "text"), props = mapOf("key" to str("Notification key"), "text" to str("Reply text"))),
+        tool("dismiss_notification", "Dismiss a notification.", Exposure.Notifications, "notifications.read", required = listOf("key"), props = mapOf("key" to str("Notification key"))),
+
+        // ---- People and messages ----
+        tool("read_messages", "Read recent text messages (SMS), optionally only with one contact.", Exposure.Messages, "sms.read",
+            props = mapOf("who" to str("Contact name or number"), "count" to int("How many", 1, 30))),
+        tool("recent_calls", "List recent phone calls.", Exposure.Messages, "calllog.read", props = mapOf("count" to int("How many", 1, 30))),
+        tool("contact_details", "Look up a contact's phone numbers and email.", Exposure.Contacts, "contacts.read", required = listOf("who"), props = mapOf("who" to str("Contact name"))),
+
+        // ---- Time ----
+        tool("list_events", "List calendar events from today for the next `days` days.", Exposure.Calendar, "calendar.read", required = listOf("days"), props = mapOf("days" to int("Days ahead", 0, 31))),
+        tool("add_event", "Add an event to the calendar.", Exposure.None, "calendar.write", Risk.Undoable,
+            required = listOf("title", "start"),
+            props = mapOf("title" to str("Title"), "start" to str("Start, YYYY-MM-DD HH:MM"), "end" to str("End, YYYY-MM-DD HH:MM"), "location" to str("Place"))),
+        tool("add_reminder", "Remind the user of something at a time (Luma shows a notification).", Exposure.None, risk = Risk.Undoable,
+            required = listOf("text", "at"), props = mapOf("text" to str("What to remind"), "at" to str("When, YYYY-MM-DD HH:MM"))),
+        tool("list_reminders", "List Luma's upcoming reminders with their ids."),
+        tool("cancel_reminder", "Cancel a reminder by id.", risk = Risk.Undoable, required = listOf("id"), props = mapOf("id" to str("Reminder id"))),
+
+        // ---- Notes ----
+        tool("add_note", "Save a note in Luma's notes.", risk = Risk.Undoable, required = listOf("text"), props = mapOf("text" to str("Note text"))),
+        tool("find_notes", "List Luma's notes, optionally only those containing `query`.", props = mapOf("query" to str("Words to look for"))),
+        tool("delete_note", "Delete one of Luma's notes by id.", risk = Risk.Undoable, required = listOf("id"), props = mapOf("id" to str("Note id"))),
+
+        // ---- Media and device ----
+        tool("media", "Control what is playing.", required = listOf("action"), props = mapOf("action" to enum("Command", listOf("play", "pause", "toggle", "next", "previous")))),
+        tool("play_media", "Play a song, artist, video or podcast by searching for it.", required = listOf("query"), props = mapOf("query" to str("What to play"), "app" to str("App to play it in"))),
+        tool("set_volume", "Set a volume level.", risk = Risk.Undoable, required = listOf("stream", "percent"),
+            props = mapOf("stream" to enum("Which volume", listOf("media", "ring", "notification", "alarm")), "percent" to int("Level", 0, 100))),
+        tool("set_brightness", "Set the screen brightness.", capability = "settings.write", risk = Risk.Undoable, required = listOf("percent"), props = mapOf("percent" to int("Level", 0, 100))),
+        tool("set_ringer", "Set the ringer to normal, vibrate or silent.", risk = Risk.Undoable, required = listOf("mode"), props = mapOf("mode" to enum("Mode", listOf("normal", "vibrate", "silent")))),
+
+        // ---- Web, places and files ----
+        tool("web_search", "Search the web in the browser.", required = listOf("query"), props = mapOf("query" to str("Search words")), showsScreen = true),
+        tool("open_url", "Open a web address.", required = listOf("url"), props = mapOf("url" to str("https address")), showsScreen = true),
+        tool("list_files", "List files on the phone by name, kind or date.", Exposure.Files, "storage.read",
+            props = mapOf("query" to str("Part of the name"), "kind" to enum("Kind", listOf("any", "image", "video", "audio", "document", "screenshot", "download", "apk", "archive")), "days" to int("Changed within this many days", 0, 3650))),
+        tool("open_file", "Open a file with its app.", Exposure.Files, "storage.read", required = listOf("path"), props = mapOf("path" to str("File path from list_files")), showsScreen = true),
+        tool("share", "Share text or a file through Android's share sheet.", props = mapOf("text" to str("Text to share"), "path" to str("File path to share"))),
+
+        // ---- Apps, clipboard, maths ----
+        tool("list_apps", "List installed apps, optionally matching a name.", Exposure.AppNames, props = mapOf("query" to str("Part of the name"))),
+        tool("app_info", "Open an app's info page in Android settings (storage, permissions, force stop).", required = listOf("name"), props = mapOf("name" to str("App name")), showsScreen = true),
+        tool("uninstall_app", "Ask Android to uninstall an app (Android asks the user to confirm).", risk = Risk.Sensitive, required = listOf("name"), props = mapOf("name" to str("App name"))),
+        tool("read_clipboard", "Read the text on the clipboard.", Exposure.Screen),
+        tool("copy_text", "Put text on the clipboard.", required = listOf("text"), props = mapOf("text" to str("Text"))),
+        tool("calculate", "Work out arithmetic exactly (+ - * / % ^, parentheses, sqrt).", required = listOf("expression"), props = mapOf("expression" to str("Expression, e.g. (120*3)/4"))),
+    )
+
+    private val byName = all.associateBy { it.spec.name }
+
+    fun find(name: String): AgentTool? = byName[name]
+
+    /** The tools an external provider may see under the user's sharing choices. */
+    fun forExternal(p: AiProviderPrefs): List<AgentTool> = all.filter { allowedExternally(it.exposure, p) }
+
+    fun allowedExternally(e: Exposure, p: AiProviderPrefs): Boolean = when (e) {
+        Exposure.None -> true
+        Exposure.AppNames -> p.shareAppNames
+        Exposure.Screen -> p.shareScreen
+        Exposure.Notifications -> p.shareNotifications
+        Exposure.Messages -> p.shareMessages
+        Exposure.Contacts -> p.shareContactNames
+        Exposure.Calendar -> p.shareCalendar
+        Exposure.Files -> p.shareFileNames
+    }
+
+    /** Arguments with JSON nulls removed (the on-device grammar writes null for unused ones). */
+    fun clean(args: JsonObject): JsonObject = JsonObject(args.filterValues { it !is JsonNull && !(it is JsonPrimitive && it.isString && it.content.isBlank()) })
+
+    /** Checks the call against the tool's schema: required arguments present, numbers in range, enums valid. */
+    fun validate(tool: AgentTool, args: JsonObject): String? {
+        val schema = tool.spec.schema
+        val props = schema["properties"] as? JsonObject ?: JsonObject(emptyMap())
+        val required = (schema["required"] as? kotlinx.serialization.json.JsonArray)?.map { it.jsonPrimitive.content }.orEmpty()
+        for (r in required) if (args[r] == null) return "missing argument '$r'"
+        for ((k, v) in args) {
+            val p = props[k] as? JsonObject ?: return "unknown argument '$k'"
+            val prim = v as? JsonPrimitive ?: return "argument '$k' must be a single value"
+            when (p["type"]?.jsonPrimitive?.content) {
+                "integer" -> {
+                    val n = prim.intOrNull ?: prim.contentOrNull?.toDoubleOrNull()?.toInt() ?: return "argument '$k' must be a whole number"
+                    val min = p["minimum"]?.jsonPrimitive?.intOrNull
+                    val max = p["maximum"]?.jsonPrimitive?.intOrNull
+                    if ((min != null && n < min) || (max != null && n > max)) return "argument '$k' must be between $min and $max"
+                }
+                "boolean" -> if (prim.booleanOrNull == null) return "argument '$k' must be true or false"
+                else -> {
+                    val values = (p["enum"] as? kotlinx.serialization.json.JsonArray)?.map { it.jsonPrimitive.content }
+                    if (values != null && prim.content !in values) return "argument '$k' must be one of ${values.joinToString()}"
+                }
+            }
+        }
+        return null
+    }
+}

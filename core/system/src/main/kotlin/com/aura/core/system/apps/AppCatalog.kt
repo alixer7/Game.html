@@ -29,8 +29,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Every launchable app in every profile of the user (main, work, private), kept current through
@@ -51,6 +53,9 @@ class AppCatalog(context: Context, private val scope: CoroutineScope) {
     val apps: StateFlow<List<AppEntry>> = _apps.asStateFlow()
     private val _loading = MutableStateFlow(true)
     val loading: StateFlow<Boolean> = _loading.asStateFlow()
+    private val translations = AppLabelTranslations(app)
+    /** Each app's names in English and Arabic besides its label (filled in after loading). */
+    private val otherNames = MutableStateFlow<Map<String, List<String>>>(emptyMap())
     private var reloadJob: Job? = null
     private var started = false
 
@@ -90,8 +95,13 @@ class AppCatalog(context: Context, private val scope: CoroutineScope) {
             val list = withContext(Dispatchers.IO) { query() }
             _apps.value = list
             _loading.value = false
+            otherNames.value = withContext(Dispatchers.IO) { translations.labelsFor(list) }
         }
     }
+
+    /** Waits (briefly) for the first load, for callers that may run right after Aura starts. */
+    suspend fun awaitLoaded(timeoutMs: Long = 4_000): Boolean =
+        withTimeoutOrNull(timeoutMs) { _loading.first { !it } } != null
 
     private fun query(): List<AppEntry> {
         val profiles = runCatching { launcher.profiles }.getOrElse { listOf(android.os.Process.myUserHandle()) }
@@ -231,11 +241,27 @@ class AppCatalog(context: Context, private val scope: CoroutineScope) {
         order.entries.sortedByDescending { it.value }.map { it.key }.filter { pkg -> _apps.value.any { it.packageName == pkg } }.take(limit)
     }
 
-    fun toRefs(labels: Map<String, String> = emptyMap(), running: Set<String> = emptySet()): List<AppRef> =
-        _apps.value.filter { it.mainProfile }.distinctBy { it.packageName }.map { e ->
+    /**
+     * The apps for Luma, one per launcher entry: a package with two entries (a phone app that also
+     * lists "Contacts") gives two references told apart by [AppRef.activity]. Names are Aura's own
+     * label if the user set one, the app's label, and its English and Arabic names.
+     */
+    fun toRefs(labels: Map<String, String> = emptyMap(), running: Set<String> = emptySet()): List<AppRef> {
+        val main = _apps.value.filter { it.mainProfile }.distinctBy { it.key }
+        val perPackage = main.groupingBy { it.packageName }.eachCount()
+        val names = otherNames.value
+        return main.map { e ->
             val custom = labels[e.key] ?: labels[e.packageName]
-            AppRef(e.packageName, custom ?: e.label, listOfNotNull(e.label.takeIf { custom != null }), running = e.packageName in running)
+            val alt = (listOfNotNull(e.label.takeIf { custom != null }) + names[e.key].orEmpty()).distinct().filter { it != (custom ?: e.label) }
+            AppRef(
+                packageName = e.packageName,
+                label = custom ?: e.label,
+                altLabels = alt,
+                running = e.packageName in running,
+                activity = e.activity.takeIf { (perPackage[e.packageName] ?: 0) > 1 },
+            )
         }
+    }
 
     companion object {
         fun hasPackage(pm: PackageManager, packageName: String) = runCatching { pm.getPackageInfo(packageName, 0); true }.getOrDefault(false)

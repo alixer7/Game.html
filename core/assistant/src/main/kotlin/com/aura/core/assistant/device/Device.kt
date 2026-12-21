@@ -35,9 +35,12 @@ enum class ThermalLevel { None, Light, Moderate, Severe, Critical, Emergency, Sh
 data class AppRef(
     val packageName: String,
     val label: String,
+    /** Other names it goes by: Aura's own label for it, its name in English and Arabic. */
     val altLabels: List<String> = emptyList(),
     /** True when the app currently has a task or running process that Aura can see. */
     val running: Boolean = false,
+    /** The launcher entry, for apps with more than one (a phone app that also lists "Contacts"). */
+    val activity: String? = null,
 )
 
 data class PhoneRef(val number: String, val type: PhoneType = PhoneType.Other, val primary: Boolean = false)

@@ -157,7 +157,7 @@ enum class PanelAnimation { Slide, Fade, Elastic, Scale }
 
 @Serializable
 data class EdgePanelPrefs(
-    val enabled: Boolean = false,
+    val enabled: Boolean = true,
     val side: EdgeSide = EdgeSide.Right,
     /** Handle centre as a fraction of screen height. */
     val handleY: Float = 0.38f,
@@ -189,7 +189,11 @@ enum class SpeakingStyle { Calm, Cheerful, Concise, Playful }
 
 enum class AppVisibility { Show, Minimized, Hidden }
 
-enum class ProviderKind { Local, Claude }
+/**
+ * Who handles what Luma's built-in commands don't cover: nobody ([Local], built-in commands only),
+ * a language model running on the phone ([OnDevice]), or Claude over the internet ([Claude]).
+ */
+enum class ProviderKind { Local, OnDevice, Claude }
 
 enum class AssistantEffort { Low, Medium, High }
 
@@ -205,6 +209,38 @@ data class AiProviderPrefs(
     val shareNotifications: Boolean = false,
     val shareContactNames: Boolean = false,
     val shareFileNames: Boolean = false,
+    /** What is on screen in other apps (for Luma working in them). */
+    val shareScreen: Boolean = false,
+    /** Text messages, call history and notification contents. */
+    val shareMessages: Boolean = false,
+    val shareCalendar: Boolean = false,
+)
+
+/** The language model Luma runs on the phone. */
+@Serializable
+data class LocalModelPrefs(
+    /** File name of the chosen model in Aura's models folder; null until one is added. */
+    val file: String? = null,
+    /** Tokens the model keeps in mind at once: the conversation, the tools and what it read. */
+    val contextTokens: Int = 4096,
+    /** CPU threads; 0 picks from the phone's fast cores. */
+    val threads: Int = 0,
+    val temperature: Float = 0.2f,
+    /** Load the model when Aura starts, so the first request is quick (uses memory). */
+    val loadOnStart: Boolean = true,
+    /** Most tool calls Luma makes for one request. */
+    val maxSteps: Int = 16,
+)
+
+/** What Luma may do on its own when it works for the user. */
+@Serializable
+data class AgentPrefs(
+    /** Read and operate other apps' screens through Aura's accessibility service. */
+    val screenControl: Boolean = true,
+    /** Ask before every tap in another app, not only before sending, paying or deleting. */
+    val confirmEveryTap: Boolean = false,
+    /** Apps Luma never reads or operates (package names). */
+    val blockedApps: List<String> = emptyList(),
 )
 
 @Serializable
@@ -236,6 +272,8 @@ data class LumaPrefs(
     val idleSleepMinutes: Int = 3,
     val animationQuality: Float = 1f,
     val provider: AiProviderPrefs = AiProviderPrefs(),
+    val localModel: LocalModelPrefs = LocalModelPrefs(),
+    val agent: AgentPrefs = AgentPrefs(),
 )
 
 enum class PerformanceProfile { Economy, Balanced, Ultra }

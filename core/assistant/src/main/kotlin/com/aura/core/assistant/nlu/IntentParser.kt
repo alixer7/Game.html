@@ -3,6 +3,7 @@ package com.aura.core.assistant.nlu
 import com.aura.core.assistant.text.Lang
 import com.aura.core.assistant.text.Numbers
 import com.aura.core.assistant.text.TextNormalizer
+import com.aura.core.assistant.text.TimeWords
 import com.aura.core.model.action.AuraDestination
 import com.aura.core.model.action.QuickToolId
 import com.aura.core.model.config.PerformanceProfile
@@ -46,7 +47,7 @@ class IntentParser {
     }
 
     private val splitter = Regex("\\s*(?:,?\\s+and then\\s+|,?\\s+then\\s+|,\\s*then\\s+|\\s+after that\\s+|\\s+ثم\\s+|\\s+وبعدين\\s+|\\s+وبعدها\\s+|\\s+بعد ذلك\\s+)\\s*")
-    private val commandVerbs = Regex("^(?:open|launch|start|call|text|message|send|set|turn|show|find|close|play|switch|change|lock|take|افتح|شغل|اتصل|ارسل|اضبط|اطفي|اغلق|ابحث|غير|اقفل|خذ)(?=\\s|$)")
+    private val commandVerbs = Regex("^(?:open|launch|start|call|text|message|send|set|turn|show|find|close|play|switch|change|lock|take|search|look up|google|navigate|remind|add|create|write|type|reply|read|share|copy|watch|افتح|شغل|اتصل|ارسل|اضبط|اطفي|اغلق|ابحث|دور|غير|اقفل|خذ|خذني|اكتب|رد|اقرا|ذكرني|اضف|شارك|انسخ)(?=\\s|$)")
 
     private fun splitCompound(s: String): List<String> {
         val parts = s.split(splitter).filter { it.isNotBlank() }.toMutableList()
@@ -97,103 +98,11 @@ class IntentParser {
         ::panel,
         ::findFiles,
         ::search,
+        ::directions,
         ::open,
     )
 
     // ---- Slots ------------------------------------------------------------------------------ //
-
-    internal fun duration(s: String): Int? {
-        val toks = s.split(' ')
-        var total = 0.0
-        var found = false
-        var lastUnit = 0.0
-        var i = 0
-        while (i < toks.size) {
-            val t = toks[i]
-            when {
-                t == "half" && toks.getOrNull(i + 1) in setOf("an", "a") && toks.getOrNull(i + 2)?.startsWith("hour") == true -> { total += 1800; found = true; i += 3; continue }
-                t == "quarter" && toks.getOrNull(i + 2)?.startsWith("hour") == true -> { total += 900; found = true; i += 3; continue }
-                t == "ربع" && toks.getOrNull(i + 1) == "ساعه" -> { total += 900; found = true; i += 2; continue }
-                (t == "نص" || t == "نصف") && toks.getOrNull(i + 1) == "ساعه" -> { total += 1800; found = true; i += 2; continue }
-                t == "دقيقتين" -> { total += 120; found = true; i++; continue }
-                t == "ساعتين" -> { total += 7200; found = true; i++; continue }
-                t == "and" && toks.getOrNull(i + 1) == "a" && toks.getOrNull(i + 2) == "half" -> { total += lastUnit / 2; i += 3; continue }
-                (t == "ونص" || t == "ونصف") && found -> { total += lastUnit / 2; i++; continue }
-            }
-            val unitOnly = unit(t)
-            if (unitOnly != null && (t == "دقيقه" || t == "ساعه" || t == "ثانيه") && (i == 0 || Numbers.token(toks[i - 1]) == null)) {
-                total += unitOnly; lastUnit = unitOnly; found = true; i++; continue
-            }
-            val n = Numbers.parse(toks, i)
-            if (n != null) {
-                val (value, used) = n
-                // Allow "5min" style tokens and units after the number.
-                val u = unit(toks.getOrNull(i + used) ?: "")
-                if (u != null) {
-                    total += value * u
-                    lastUnit = u
-                    found = true
-                    i += used + 1
-                    continue
-                }
-            }
-            Regex("^(\\d+(?:\\.\\d+)?)(s|sec|secs|m|min|mins|h|hr|hrs)$").find(t)?.let { r ->
-                total += r.groupValues[1].toDouble() * (unit(r.groupValues[2]) ?: 1.0)
-                found = true
-            }
-            i++
-        }
-        return if (found && total > 0) total.toInt() else null
-    }
-
-    private fun unit(t: String): Double? = when (t) {
-        "s", "sec", "secs", "second", "seconds", "ثانيه", "ثواني", "ثانيتين" -> 1.0
-        "m", "min", "mins", "minute", "minutes", "دقيقه", "دقايق" -> 60.0
-        "h", "hr", "hrs", "hour", "hours", "ساعه", "ساعات" -> 3600.0
-        else -> null
-    }
-
-    private val arHours = mapOf(
-        "الواحده" to 1, "الثانيه" to 2, "الثالثه" to 3, "الرابعه" to 4, "الخامسه" to 5, "السادسه" to 6,
-        "السابعه" to 7, "الثامنه" to 8, "التاسعه" to 9, "العاشره" to 10, "الحاديه عشر" to 11, "الثانيه عشر" to 12,
-    )
-
-    /** Parses a time of day; returns (hour 0..23, minute). */
-    internal fun timeOfDay(raw: String): Pair<Int, Int>? {
-        val s = " $raw "
-        var hour: Int? = null
-        var minute = 0
-        Regex("(\\d{1,2})[:.](\\d{2})").find(s)?.let { hour = it.groupValues[1].toInt(); minute = it.groupValues[2].toInt() }
-        if (hour == null) Regex("\\b(\\d{1,2})\\s*(am|pm|a\\.m|p\\.m)\\b").find(s)?.let { hour = it.groupValues[1].toInt() }
-        if (hour == null) Regex("\\b(\\d{1,2})\\s+(\\d{2})\\b").find(s)?.let { hour = it.groupValues[1].toInt(); minute = it.groupValues[2].toInt() }
-        if (hour == null) Regex("(?:at|الساعه|ساعه)\\s+(\\d{1,2})\\b").find(s)?.let { hour = it.groupValues[1].toInt() }
-        if (hour == null) for ((k, v) in arHours.entries.sortedByDescending { it.key.length }) if (s.contains(k)) { hour = v; break }
-        if (hour == null) {
-            // Spoken English: "seven thirty", "six".
-            val toks = raw.split(' ')
-            for (i in toks.indices) {
-                val v = Numbers.token(toks[i])?.toInt() ?: continue
-                if (v in 1..12 && toks[i] !in setOf("a", "an")) {
-                    hour = v
-                    val next = toks.getOrNull(i + 1)?.let { Numbers.parse(toks, i + 1) }
-                    if (next != null && next.first.toInt() in 0..59) minute = next.first.toInt()
-                    break
-                }
-            }
-        }
-        if (Regex("\\bnoon\\b|الظهر$").containsMatchIn(raw) && hour == null) hour = 12
-        if (Regex("\\bmidnight\\b|منتصف الليل").containsMatchIn(raw) && hour == null) hour = 0
-        var h = hour ?: return null
-        if (s.contains(" ونص") || s.contains(" والنصف") || s.contains("half past")) minute = 30
-        if (s.contains(" وربع") || s.contains("quarter past")) minute = 15
-        if (s.contains(" الا ربع") || s.contains("quarter to")) { minute = 45; h = (h + 11) % 12 }
-        val pm = Regex("\\b(pm|p\\.m|tonight|evening|afternoon)\\b|مساء|بالليل|العصر|المغرب|الليل").containsMatchIn(raw)
-        val am = Regex("\\b(am|a\\.m|morning)\\b|صباحا|الصبح|الفجر|صباح").containsMatchIn(raw)
-        if (pm && h in 1..11) h += 12
-        if (am && h == 12) h = 0
-        if (h !in 0..23 || minute !in 0..59) return null
-        return h to minute
-    }
 
     internal fun fileKind(s: String): FileKind? = when {
         Regex("\\b(photos?|pictures?|pics|images?|screenshots?|selfies?)\\b|صور|صوره|الصور|لقطات").containsMatchIn(s) -> FileKind.Image
@@ -228,18 +137,34 @@ class IntentParser {
 
     private fun timer(s: String): Intent? {
         if (!Regex("\\b(timer|countdown)\\b|موقت|عداد تنازلي|^عداد").containsMatchIn(s)) return null
-        val secs = duration(s) ?: return null
+        val secs = TimeWords.duration(s) ?: return null
         return Intent.Timer(secs)
     }
 
     private fun alarm(s: String): Intent? {
         if (!Regex("\\balarm\\b|wake me|منبه|صحيني|ايقظني|نبهني الساعه|فيقني").containsMatchIn(s)) return null
-        val (h, mi) = timeOfDay(s.replace(Regex("^.*?(?:alarm|wake me(?: up)?|منبه|صحيني|ايقظني|نبهني|فيقني)\\s*(?:for|at|on)?\\s*"), "")) ?: timeOfDay(s) ?: return null
+        val (h, mi) = TimeWords.timeOfDay(s.replace(Regex("^.*?(?:alarm|wake me(?: up)?|منبه|صحيني|ايقظني|نبهني|فيقني)\\s*(?:for|at|on)?\\s*"), "")) ?: TimeWords.timeOfDay(s) ?: return null
         return Intent.Alarm(h, mi)
     }
 
+    private val sayEn = "(?:saying|that says|that|telling (?:him|her|them)|and say|to say)"
+    private val viaWordEn = "(?:on|via|using|through|over|in)"
+    private val messengers = "(?:whatsapp|telegram|signal|messenger|viber)"
+    private val sayAr = "(?:تقول|يقول|قل|قل له|قل لها|مفادها|ان|انه|انها|:)"
+    private val viaWordAr = "(?:علي|عبر|في|من خلال|باستخدام)"
+    private val messengerAr = "(?:واتساب|واتس اب|الواتساب|الواتس|واتس|تلجرام|التلجرام|تليجرام|التليجرام|تيليجرام|ماسنجر|الماسنجر|سيجنال|فايبر|انستا|الانستا|انستغرام|انستقرام|الانستقرام|سناب شات|سناب|السناب|تويتر)"
+
     private fun message(s: String): Intent? {
-        m("^(?:send )?(?:a )?(?:text|message|sms|msg)(?: to)?\\s+(\\S+(?:\\s+\\S+)?)\\s+(?:saying|that says|that|telling (?:him|her|them)|and say|to say)\\s+(.+)$", s)?.let { return Intent.Message(it.groupValues[1], it.groupValues[2]) }
+        // "text Sara on WhatsApp saying hi", "whatsapp Sara saying hi", "send a WhatsApp to Sara that ...".
+        m("^(?:send )?(?:a )?(?:text|message|sms|msg)(?: to)?\\s+(\\S+(?:\\s+\\S+)?)\\s+$viaWordEn\\s+(?:the\\s+|my\\s+)?(\\S+(?:\\s+\\S+)?)\\s+$sayEn\\s+(.+)$", s)?.let { return Intent.Message(it.groupValues[1], it.groupValues[3], it.groupValues[2]) }
+        m("^(?:send )?(?:a )?$messengers(?: message)?(?: to)?\\s+(\\S+(?:\\s+\\S+)?)\\s+$sayEn\\s+(.+)$", s)?.let { r ->
+            return Intent.Message(r.groupValues[1], r.groupValues[2], Regex(messengers).find(s)?.value)
+        }
+        m("^(?:send )?(?:a )?(?:text|message|msg)(?: to)?\\s+(\\S+(?:\\s+\\S+)?)\\s+$viaWordEn\\s+(?:the\\s+|my\\s+)?($messengers)$", s)?.let { return Intent.Message(it.groupValues[1], null, it.groupValues[2]) }
+        // "ارسل لسارة على الواتس اني متأخر", "ابعث رسالة واتساب لأحمد تعال".
+        m("^(?:ارسل|ابعث|ابعت|اكتب)\\s+(?:رساله|مسج)?\\s*(?:الي\\s*|ل)(\\S+)\\s+$viaWordAr\\s+($messengerAr|[a-z][a-z0-9.]*)(?:\\s+$sayAr)?(?:\\s+(.+))?$", s)?.let { return Intent.Message(it.groupValues[1], it.groupValues[3].ifBlank { null }, it.groupValues[2]) }
+        m("^(?:ارسل|ابعث|ابعت)\\s+(?:رساله|مسج)?\\s*($messengerAr)\\s+(?:الي\\s*|ل)(\\S+)(?:\\s+$sayAr)?(?:\\s+(.+))?$", s)?.let { return Intent.Message(it.groupValues[2], it.groupValues[3].ifBlank { null }, it.groupValues[1]) }
+        m("^(?:send )?(?:a )?(?:text|message|sms|msg)(?: to)?\\s+(\\S+(?:\\s+\\S+)?)\\s+$sayEn\\s+(.+)$", s)?.let { return Intent.Message(it.groupValues[1], it.groupValues[2]) }
         m("^(?:text|message|sms)\\s+(.+?)(?:\\s*:\\s*(.+))?$", s)?.let { return Intent.Message(it.groupValues[1].trim(), it.groupValues[2].ifBlank { null }) }
         m("^send (?:a )?(?:text|message|sms)(?: to)?\\s+(.+)$", s)?.let { return Intent.Message(it.groupValues[1].trim(), null) }
         m("^(?:ارسل|ابعث|ابعت|اكتب)\\s+(?:رساله|مسج)?\\s*(?:الي|ل)\\s*(\\S+)(?:\\s+(?:تقول|يقول|قل|قل له|قل لها|مفادها|ان|انه|انها|:)\\s*(.+))?$", s)?.let { return Intent.Message(it.groupValues[1], it.groupValues[2].ifBlank { null }) }
@@ -351,34 +276,48 @@ class IntentParser {
         return Intent.Tool(t, onOff(s))
     }
 
+    private val panels: List<Pair<Regex, SystemPanel>> = listOf(
+        Regex("\\b(wi-?fi|wireless)\\b|الواي فاي|الوايفاي|واي فاي") to SystemPanel.Wifi,
+        Regex("\\bbluetooth\\b|البلوتوث|بلوتوث") to SystemPanel.Bluetooth,
+        Regex("\\bmobile data\\b|بيانات الجوال|البيانات الخلويه") to SystemPanel.MobileData,
+        Regex("\\binternet\\b|الانترنت") to SystemPanel.Internet,
+        Regex("\\bnfc\\b") to SystemPanel.Nfc,
+        Regex("\\b(display|screen settings)\\b|العرض|الشاشه") to SystemPanel.Display,
+        Regex("\\b(sound|ringtone)\\b|الصوت|النغمات") to SystemPanel.Sound,
+        Regex("\\bbattery\\b|البطاريه") to SystemPanel.Battery,
+        Regex("\\bstorage\\b|التخزين") to SystemPanel.Storage,
+        Regex("\\bnotification\\b|الاشعارات") to SystemPanel.Notifications,
+        Regex("\\b(location|gps)\\b|الموقع") to SystemPanel.Location,
+        Regex("\\b(security|privacy)\\b|الامان|الخصوصيه") to SystemPanel.Security,
+        Regex("\\baccessibility\\b|امكانيه الوصول|سهوله الاستخدام") to SystemPanel.Accessibility,
+        Regex("\\b(date|time)\\b|التاريخ|الوقت") to SystemPanel.DateTime,
+        Regex("\\blanguage\\b|اللغه") to SystemPanel.Language,
+        Regex("\\bdeveloper\\b|المطور") to SystemPanel.Developer,
+        Regex("\\babout (?:phone|device)\\b|حول الهاتف|عن الهاتف") to SystemPanel.About,
+        Regex("\\bdefault apps\\b|التطبيقات الافتراضيه") to SystemPanel.DefaultApps,
+        Regex("\\b(apps?|applications?) settings\\b|اعدادات التطبيقات") to SystemPanel.Apps,
+        Regex("\\b(android|system|phone|device) settings\\b|اعدادات النظام|اعدادات الهاتف|اعدادات الجهاز|اعدادات اندرويد") to SystemPanel.Settings,
+    )
+    private val settingsWord = Regex("\\bsettings?\\b|اعدادات|الاعدادات|ضبط")
+    private val panelVerb = Regex("^(?:open|show|turn on|turn off|turn|switch on|switch off|enable|disable|افتح|اعرض|شغل|اطفي|طفي|فعل|عطل)\\s+(?:the\\s+|my\\s+)?")
+
+    /**
+     * System settings screens. With the word "settings" the topic may sit anywhere ("sound
+     * settings", "اعدادات الصوت"); after a bare "open" it must be the whole request, so "open
+     * voice recorder" in Arabic ("افتح مسجل الصوت") opens the app rather than sound settings.
+     */
     private fun panel(s: String): Intent? {
-        val settingsy = Regex("\\bsettings?\\b|اعدادات|الاعدادات|ضبط").containsMatchIn(s) ||
-            Regex("^(?:open|show|turn|enable|disable|افتح|اعرض|شغل|اطفي|فعل)(?=\\s|$)").containsMatchIn(s)
-        if (!settingsy) return null
-        val p: SystemPanel = when {
-            Regex("\\b(wi-?fi|wireless)\\b|الواي فاي|الوايفاي|واي فاي").containsMatchIn(s) -> SystemPanel.Wifi
-            Regex("\\bbluetooth\\b|البلوتوث|بلوتوث").containsMatchIn(s) -> SystemPanel.Bluetooth
-            Regex("\\bmobile data\\b|بيانات الجوال|البيانات الخلويه").containsMatchIn(s) -> SystemPanel.MobileData
-            Regex("\\binternet\\b|الانترنت").containsMatchIn(s) -> SystemPanel.Internet
-            Regex("\\bnfc\\b").containsMatchIn(s) -> SystemPanel.Nfc
-            Regex("\\b(display|screen settings)\\b|العرض|الشاشه").containsMatchIn(s) -> SystemPanel.Display
-            Regex("\\b(sound|ringtone)\\b|الصوت|النغمات").containsMatchIn(s) -> SystemPanel.Sound
-            Regex("\\bbattery\\b|البطاريه").containsMatchIn(s) -> SystemPanel.Battery
-            Regex("\\bstorage\\b|التخزين").containsMatchIn(s) -> SystemPanel.Storage
-            Regex("\\bnotification\\b|الاشعارات").containsMatchIn(s) -> SystemPanel.Notifications
-            Regex("\\b(location|gps)\\b|الموقع").containsMatchIn(s) -> SystemPanel.Location
-            Regex("\\b(security|privacy)\\b|الامان|الخصوصيه").containsMatchIn(s) -> SystemPanel.Security
-            Regex("\\baccessibility\\b|امكانيه الوصول|سهوله الاستخدام").containsMatchIn(s) -> SystemPanel.Accessibility
-            Regex("\\b(date|time)\\b|التاريخ|الوقت").containsMatchIn(s) -> SystemPanel.DateTime
-            Regex("\\blanguage\\b|اللغه").containsMatchIn(s) -> SystemPanel.Language
-            Regex("\\bdeveloper\\b|المطور").containsMatchIn(s) -> SystemPanel.Developer
-            Regex("\\babout (?:phone|device)\\b|حول الهاتف|عن الهاتف").containsMatchIn(s) -> SystemPanel.About
-            Regex("\\bdefault apps\\b|التطبيقات الافتراضيه").containsMatchIn(s) -> SystemPanel.DefaultApps
-            Regex("\\b(apps?|applications?) settings\\b|اعدادات التطبيقات").containsMatchIn(s) -> SystemPanel.Apps
-            Regex("\\b(android|system|phone|device) settings\\b|اعدادات النظام|اعدادات الهاتف|اعدادات الجهاز|اعدادات اندرويد").containsMatchIn(s) -> SystemPanel.Settings
-            else -> return null
+        val explicit = settingsWord.containsMatchIn(s)
+        val verb = panelVerb.find(s)
+        if (!explicit && verb == null) return null
+        val target = (if (verb != null) s.substring(verb.range.last + 1).trim() else s).replace(Regex("\\s+(?:on|off)$"), "")
+        for ((re, p) in panels) {
+            val hit = if (explicit) re.containsMatchIn(s)
+                // "Internet" alone is also the name of Samsung's browser.
+                else p != SystemPanel.Internet && Regex("^(?:${re.pattern})$").matches(target)
+            if (hit) return Intent.OpenPanel(p)
         }
-        return Intent.OpenPanel(p)
+        return null
     }
 
     private fun findFiles(s: String): Intent? {
@@ -390,6 +329,13 @@ class IntentParser {
         if (kind == FileKind.Any && Regex("^(?:files|file manager|my files|الملفات|مدير الملفات)$").matches(rest)) return null
         val q = nameQuery(rest) ?: screenshotQuery(rest) ?: rest.replace(Regex("\\b(photos?|pictures?|images?|screenshots?|videos?|songs?|music|documents?|docs?|pdfs?|files?|downloads?|from|of|in|this|last|week|month|today|yesterday|recent|my|the|all)\\b|صور|الصور|فيديو|ملفات|الملفات|ملف|مستندات|اليوم|امس|من|في"), " ").trim().ifBlank { null }
         return Intent.FindFiles(q?.takeIf { it.length > 1 }, kind, timeRange(rest))
+    }
+
+    private fun directions(s: String): Intent? {
+        m("^(?:navigate|navigation|directions|get directions|drive|route|how do i get|how to get)\\s+(?:me\\s+)?to\\s+(.+)$", s)?.let { return Intent.Directions(it.groupValues[1].removePrefix("the ").trim()) }
+        m("^(?:walk|walking directions|walk me)\\s+(?:me\\s+)?to\\s+(.+)$", s)?.let { return Intent.Directions(it.groupValues[1].removePrefix("the ").trim(), walking = true) }
+        m("^(?:دلني|وصلني|اتجاهات|الاتجاهات|الطريق|طريق|كيف اروح|كيف اوصل|ودني)\\s+(?:علي|الي|ل|لل)?\\s*(.+)$", s)?.let { return Intent.Directions(it.groupValues[1].trim()) }
+        return null
     }
 
     private fun search(s: String): Intent? {
@@ -427,11 +373,22 @@ class IntentParser {
         return destinations.firstOrNull { it.first.matches(target) }?.let { Intent.Navigate(it.second) }
     }
 
+    // Longer verbs first: "افتح لي اليوتيوب" must not leave "لي اليوتيوب" as the app's name.
+    private val openEn = Regex("^(?:open up|open|launch|start up|start|run|go to|go into|show me|show|bring up|pull up|fire up|take me to|switch to|jump to)\\s+(?:the\\s+|my\\s+)?(.+?)$")
+    private val openAr = Regex(
+        "^(?:افتحيلي|افتحي لي|افتحلي|افتح لي|افتحي|افتح|فتحلي|فتح لي|تفتحلي|تفتح لي|تفتحي|تفتح|شغليلي|شغلي لي|شغللي|شغل لي|شغلي|شغل|تشغل|" +
+            "ادخل علي|ادخلي علي|ادخل|ادخلي|روح علي|روح الي|اذهب الي|اعرض|خذني الي|خذني علي|ودني علي|ودني)\\s+(.+)$",
+    )
+    private val appWordEn = Regex("\\s+(?:app|application)$")
+    private val appWordAr = Regex("^(?:تطبيق|برنامج)\\s+")
+
     private fun open(s: String): Intent? {
-        val target = (m("^(?:open|launch|start|run|go to|show me|show|bring up|take me to|switch to)\\s+(?:the\\s+|my\\s+)?(.+?)(?:\\s+app(?:lication)?)?$", s)
-            ?: m("^(?:افتح|افتحلي|افتح لي|شغل|شغللي|شغل لي|ادخل|ادخل علي|روح الي|اذهب الي|اعرض|خذني الي|ودني)\\s+(?:تطبيق\\s+)?(.+)$", s))?.groupValues?.get(1)?.trim()
+        val raw = (openEn.find(s) ?: openAr.find(s))?.groupValues?.get(1)?.trim()
             ?: return destinations.firstOrNull { it.first.matches(s) }?.let { Intent.Navigate(it.second) }
-        destinations.firstOrNull { it.first.matches(target) }?.let { return Intent.Navigate(it.second) }
+        // "the calendar app" is the app; "calendar" alone is Aura's own page of that name.
+        val saidApp = appWordEn.containsMatchIn(raw) || appWordAr.containsMatchIn(raw)
+        val target = raw.replace(appWordEn, "").replace(appWordAr, "").trim().ifEmpty { raw }
+        if (!saidApp) destinations.firstOrNull { it.first.matches(target) }?.let { return Intent.Navigate(it.second) }
         return Intent.OpenApp(target)
     }
 }

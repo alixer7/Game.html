@@ -51,6 +51,8 @@ data class SharedContext(
     val deviceStatus: String? = null,
     val installedApps: List<String>? = null,
     val recentNotifications: List<String>? = null,
+    /** The app on screen, for the on-device model (never shared externally without screen sharing on). */
+    val foregroundApp: String? = null,
 )
 
 data class ProviderRequest(
@@ -133,8 +135,8 @@ object ToolBridge {
         tool("quick_tool", "Run a quick tool such as the flashlight, screenshot or Do Not Disturb.", listOf("tool"),
             mapOf("tool" to enumSchema(QuickToolId.entries.map { it.name }), "on" to bool("For toggles: true to turn on, false to turn off"))),
         tool("call_contact", "Place a phone call. The user must approve it on the device.", listOf("who"), mapOf("who" to str("Contact name or phone number"))),
-        tool("send_message", "Send an SMS. The user must approve the exact text on the device.", listOf("who", "body"),
-            mapOf("who" to str("Contact name or phone number"), "body" to str("Message text"))),
+        tool("send_message", "Send a message: by SMS, or through a messaging app when 'app' is given (WhatsApp, Telegram...). The user approves the exact text on the device.", listOf("who", "body"),
+            mapOf("who" to str("Contact name or phone number"), "body" to str("Message text"), "app" to str("Messaging app, empty for SMS"))),
         tool("show_contact", "Show a contact card.", listOf("who"), mapOf("who" to str("Contact name"))),
         tool("find_files", "Open the file manager filtered to matching files.", emptyList(),
             mapOf("query" to str("Part of the file name"), "kind" to enumSchema(FileKind.entries.map { it.name }), "range" to enumSchema(TimeRange.entries.map { it.name }))),
@@ -147,7 +149,9 @@ object ToolBridge {
         tool("set_dark_mode", "Turn Aura's dark mode on or off.", listOf("dark"), mapOf("dark" to bool("true for dark, false for light"))),
         tool("set_performance_profile", "Change Aura's performance profile.", listOf("profile"), mapOf("profile" to enumSchema(PerformanceProfile.entries.map { it.name }))),
         tool("close_app", "Close an app; force=true force-stops it (needs approval).", listOf("name"), mapOf("name" to str("App name"), "force" to bool("Force stop"))),
-        tool("search", "Open Aura's universal search with a query.", listOf("query"), mapOf("query" to str("Search text"))),
+        tool("search", "Search: inside an app when 'app' is given (YouTube, Play Store, Spotify...), otherwise Aura's universal search.", listOf("query"),
+            mapOf("query" to str("Search text"), "app" to str("App to search inside"))),
+        tool("directions", "Start directions to a place in the maps app.", listOf("place"), mapOf("place" to str("Address or place name"), "walking" to bool("true for walking, otherwise driving"))),
     )
 
     /** Maps a proposed tool call to an intent, or null if it is malformed or unknown. */
@@ -164,7 +168,7 @@ object ToolBridge {
                 "open_system_settings" -> e("panel", SystemPanel.entries)?.let { Intent.OpenPanel(it) }
                 "quick_tool" -> e("tool", QuickToolId.entries)?.let { Intent.Tool(it, b("on")) }
                 "call_contact" -> s("who")?.let { Intent.Call(it) }
-                "send_message" -> s("who")?.let { who -> s("body")?.let { Intent.Message(who, it) } }
+                "send_message" -> s("who")?.let { who -> s("body")?.let { Intent.Message(who, it, s("app")) } }
                 "show_contact" -> s("who")?.let { Intent.FindContact(it) }
                 "find_files" -> Intent.FindFiles(s("query"), e("kind", FileKind.entries) ?: FileKind.Any, e("range", TimeRange.entries))
                 "set_timer" -> i("seconds")?.takeIf { it in 1..86_400 }?.let { Intent.Timer(it, s("label")) }
@@ -177,7 +181,8 @@ object ToolBridge {
                 "set_dark_mode" -> b("dark")?.let { Intent.DarkMode(it) }
                 "set_performance_profile" -> e("profile", PerformanceProfile.entries)?.let { Intent.Performance(it) }
                 "close_app" -> s("name")?.let { Intent.CloseApp(it, b("force") == true) }
-                "search" -> s("query")?.let { Intent.Search(it) }
+                "search" -> s("query")?.let { Intent.Search(it, s("app")) }
+                "directions" -> s("place")?.let { Intent.Directions(it, b("walking") == true) }
                 else -> null
             }
         }.getOrNull()

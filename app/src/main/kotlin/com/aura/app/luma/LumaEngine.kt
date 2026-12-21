@@ -26,6 +26,8 @@ import com.aura.core.assistant.text.Lang
 import com.aura.core.data.SecretKeys
 import com.aura.core.model.config.LumaPrefs
 import com.aura.core.model.config.ProviderKind
+import com.aura.core.system.agent.ScreenControl
+import com.aura.core.system.agent.LumaNotebook
 import com.aura.core.system.notify.NotificationHub
 import com.aura.core.system.notify.NotificationItem
 import com.aura.core.system.tasks.AuraAccessibilityService
@@ -85,8 +87,16 @@ class LumaEngine(private val app: Application, private val graph: AuraGraph) {
     private val directory = AndroidDeviceDirectory(
         app, graph.config, graph.catalog, graph.capabilities, graph.contacts, graph.media, graph.themes, graph.device, graph.monitor,
     )
+    /** Reading and operating other apps on screen (needs the accessibility service). */
+    val screen = ScreenControl(app) { prefs().agent.blockedApps }
+    val notebook = LumaNotebook(app)
+    private val inApp = InAppActions(app, graph.opener, screen)
+    private val agentHost = AndroidAgentHost(
+        app, screen, inApp, graph.opener, graph.catalog, directory, graph.calendar, notebook,
+        prefs = { prefs().agent }, lang = { currentLang() },
+    )
     private val handler = AndroidActionHandler(
-        app, graph.config, graph.themes, graph.catalog, graph.capabilities, graph.tasks, graph.tools,
+        app, graph.config, graph.themes, graph.catalog, graph.opener, graph.capabilities, graph.tasks, graph.tools, inApp, agentHost,
         lang = { currentLang() }, activity = { activityRef?.get() },
     )
     private val ledger = AuthorizationLedger(clock)
@@ -104,6 +114,8 @@ class LumaEngine(private val app: Application, private val graph: AuraGraph) {
         prefs = ::prefs,
         providerFor = ::providerFor,
         contextFor = ::contextFor,
+        agentHost = agentHost,
+        appNames = { directory.apps().map { it.label } },
         listener = session::onOutput,
     )
     private val policy = ProactivePolicy(clock, prefs())

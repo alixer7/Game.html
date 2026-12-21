@@ -38,8 +38,10 @@ import kotlin.math.roundToInt
 /**
  * The edge panel above other apps, in three windows so that only the thin handle stays on screen:
  *
- *  - the handle on the screen edge, never focusable. In full-screen apps it is made invisible and
- *    untouchable rather than removed, so Android keeps telling it when the status bar returns;
+ *  - the handle on the screen edge, never focusable. It keeps its touches from gesture navigation,
+ *    so a swipe inwards from it opens the panel instead of going Back. In full-screen apps it is
+ *    made invisible and untouchable rather than removed, so Android keeps telling it when the
+ *    status bar returns;
  *  - while the panel is open, a full-screen window that takes focus, so Back and a tap outside
  *    close it, with the app behind blurred (where Android allows window blur) or dimmed;
  *  - a small bubble with the result of an action, which outlives the panel.
@@ -61,7 +63,7 @@ class EdgePanelOverlay(
     private var backdropLevel = 0f
     private var backdropJob: Job? = null
 
-    private val handle: OverlayWindow = OverlayWindow(context, windowType, onFullscreenChanged = ::onFullscreen) {
+    private val handle: OverlayWindow = OverlayWindow(context, windowType, onFullscreenChanged = ::onFullscreen, excludeSystemGestures = true) {
         Themed {
             val prefs by controller.prefs.collectAsState()
             val expanded by controller.expanded.collectAsState()

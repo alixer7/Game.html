@@ -12,6 +12,12 @@ import android.os.Looper
 import android.provider.AlarmClock
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
+import com.aura.core.system.agent.ScreenControl
+import com.aura.core.system.agent.LumaNotebook
+import com.aura.core.model.config.AgentPrefs
+import com.aura.app.luma.InAppActions
+import com.aura.app.luma.AndroidDeviceDirectory
+import com.aura.app.luma.AndroidAgentHost
 import com.aura.app.luma.AndroidActionHandler
 import com.aura.core.assistant.exec.ActionResult
 import com.aura.core.assistant.exec.FailReason
@@ -60,8 +66,21 @@ class LumaActionsTest {
     private val graph get() = context.auraGraph
     private val storage: File get() = Environment.getExternalStorageDirectory()
 
+    private val screen by lazy { ScreenControl(context) }
+    private val directory by lazy {
+        AndroidDeviceDirectory(context, graph.config, graph.catalog, graph.capabilities, graph.contacts, graph.media, graph.themes, graph.device, graph.monitor)
+    }
+    private val inApp by lazy { InAppActions(context, graph.opener, screen) }
+    private val notebook by lazy { LumaNotebook(context) }
+    private val agent by lazy {
+        AndroidAgentHost(
+            context, screen, inApp, graph.opener, graph.catalog, directory, graph.calendar, notebook,
+            prefs = { AgentPrefs() }, lang = { Lang.En }, now = { NOW },
+        )
+    }
+
     private fun handler() = AndroidActionHandler(
-        context, graph.config, graph.themes, graph.catalog, graph.capabilities, graph.tasks, graph.tools,
+        context, graph.config, graph.themes, graph.catalog, graph.opener, graph.capabilities, graph.tasks, graph.tools, inApp, agent,
         lang = { Lang.En }, now = { NOW },
     )
 

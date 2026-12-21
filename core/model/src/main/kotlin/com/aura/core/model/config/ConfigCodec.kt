@@ -43,7 +43,17 @@ class ConfigMigrations(private val steps: Map<Int, JsonMigration>) {
             JsonObject(root.entries.associate { (k, v) -> (renames[k] ?: k) to v })
         }
 
-        val Default = ConfigMigrations(mapOf(0 to V0_TO_V1))
+        /**
+         * v1 -> v2: the edge panel used to be off until switched on in Settings, so nobody found
+         * its handle. It is now on by default, and turned on in files written before this change
+         * (where `false` was the untouched default rather than a choice).
+         */
+        private val V1_TO_V2 = JsonMigration { root ->
+            val edge = (root["edgePanel"] as? JsonObject) ?: JsonObject(emptyMap())
+            JsonObject(root + ("edgePanel" to JsonObject(edge + ("enabled" to JsonPrimitive(true)))))
+        }
+
+        val Default = ConfigMigrations(mapOf(0 to V0_TO_V1, 1 to V1_TO_V2))
     }
 }
 
@@ -68,7 +78,7 @@ private data class ThemeEnvelope(
 )
 
 object ConfigCodec {
-    const val CURRENT_SCHEMA = 1
+    const val CURRENT_SCHEMA = 2
     const val THEME_FORMAT = "aura-theme"
     const val THEME_FORMAT_VERSION = 1
 

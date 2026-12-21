@@ -48,6 +48,11 @@
     <!-- Assistant. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Luma's add_event tool (asks first, can be undone). -->
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <!-- Luma's reminders: on time when the user allows exact alarms, rescheduled after a restart. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <queries>
@@ -140,5 +145,15 @@
         <receiver
             android:name="com.aura.core.system.comms.CallActionReceiver"
             android:exported="false" />
+
+        <!-- Luma's reminders: the alarm itself, and rescheduling after a restart or app update. -->
+        <receiver
+            android:name="com.aura.core.system.agent.ReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

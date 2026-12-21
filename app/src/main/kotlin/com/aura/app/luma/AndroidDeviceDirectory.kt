@@ -55,7 +55,11 @@ class AndroidDeviceDirectory(
 
     @Volatile private var contactCache: Pair<Long, List<ContactRef>>? = null
 
-    override fun apps(): List<AppRef> = catalog.toRefs(config.current.library.labels)
+    /** Waits for the first app list if Luma is asked something right after Aura starts. */
+    override fun apps(): List<AppRef> {
+        if (catalog.loading.value) runBlocking { catalog.awaitLoaded() }
+        return catalog.toRefs(config.current.library.labels)
+    }
 
     override fun contacts(): Lookup<ContactRef> {
         if (!capabilities.has(Capability.Contacts)) return Lookup.PermissionMissing("contacts.read")

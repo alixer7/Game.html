@@ -8,6 +8,7 @@ import com.aura.core.assistant.device.PhoneType
 import com.aura.core.assistant.device.ThemeRef
 import com.aura.core.assistant.nlu.TimeRange
 import com.aura.core.assistant.text.Fuzzy
+import com.aura.core.assistant.text.Phonetic
 import com.aura.core.assistant.text.TextNormalizer
 import com.aura.core.model.theme.BuiltInThemes
 import java.time.Instant
@@ -71,7 +72,7 @@ object Resolvers {
             val names = listOf(c.name) + c.nicknames
             var best = 0f
             for (v in variants) {
-                best = maxOf(best, names.maxOf { Fuzzy.score(v, it) })
+                best = maxOf(best, names.maxOf { Phonetic.best(v, it) })
                 relationGroup(v)?.let { group ->
                     // Relation words must match a whole word of the saved name ("Mom ❤", "Mama Huda").
                     if (names.any { n -> TextNormalizer.normalize(n).split(' ').any { it in group } }) best = maxOf(best, 0.96f)
@@ -115,8 +116,9 @@ object Resolvers {
     // ---- Apps --------------------------------------------------------------------------------- //
 
     /**
-     * Common generic and Arabic names for app categories, expanded into English keywords that are
-     * matched against installed app labels ("الكاميرا" → camera, "browser" → chrome/internet/…).
+     * Generic and Arabic names for kinds of app, expanded into English keywords that are matched
+     * against installed app labels ("الكاميرا" → camera, "browser" → chrome/internet/…). Brand
+     * names need no entry: [Phonetic] matches their Arabic spellings ("سبوتيفاي" → Spotify).
      */
     private val appAliases: Map<String, List<String>> = mapOf(
         "كاميرا" to listOf("camera"), "الكاميرا" to listOf("camera"), "كميرا" to listOf("camera"),
@@ -143,21 +145,56 @@ object Resolvers {
         "email" to listOf("gmail", "email", "outlook"), "mail" to listOf("gmail", "email", "outlook"), "store" to listOf("play store", "galaxy store"),
         "music" to listOf("music", "spotify", "youtube music"), "alarm" to listOf("clock"), "notes" to listOf("notes", "keep", "samsung notes"),
         "maps" to listOf("maps", "google maps"), "camera" to listOf("camera"),
+        "الترجمه" to listOf("translate", "translator"), "مترجم" to listOf("translate", "translator"), "المترجم" to listOf("translate", "translator"),
+        "translator" to listOf("translate"), "الصحه" to listOf("health", "samsung health", "fit"), "المحفظه" to listOf("wallet", "pay"),
+        "اعدادات الجهاز" to listOf("settings"), "اعدادات النظام" to listOf("settings"), "اعدادات الهاتف" to listOf("settings"), "اعدادات الجوال" to listOf("settings"),
+        "system settings" to listOf("settings"), "phone settings" to listOf("settings"), "android settings" to listOf("settings"), "device settings" to listOf("settings"),
+        "الرسايل" to listOf("messages", "messaging"), "رسايل" to listOf("messages", "messaging"), "الهاتف" to listOf("phone", "dialer"), "التلفون" to listOf("phone", "dialer"),
+        "جهات الاتصال" to listOf("contacts"), "الاسماء" to listOf("contacts"), "ملفاتي" to listOf("my files", "files"), "الملفات" to listOf("my files", "files"),
+        "المتصفح الافتراضي" to listOf("chrome", "internet", "browser"), "انترنت" to listOf("internet", "chrome"), "الانترنت" to listOf("internet", "chrome"),
+        "مسجل الصوت" to listOf("voice recorder", "recorder"), "تسجيل الصوت" to listOf("voice recorder", "recorder"), "ساعه" to listOf("clock"),
+        "البحث" to listOf("google"), "جوجل" to listOf("google"), "الفيديو" to listOf("video", "youtube"), "الافلام" to listOf("netflix", "video", "shahid"),
+        "الملاحظه" to listOf("notes", "keep"), "مفكره" to listOf("notes", "keep"), "المفكره" to listOf("notes", "keep"), "dialer" to listOf("phone"),
+        "texts" to listOf("messages"), "sms" to listOf("messages"), "video" to listOf("youtube", "video", "netflix"), "files" to listOf("my files", "files"),
     )
 
-    fun appQueryVariants(query: String): List<String> {
+    fun appQueryVariants(query: String): List<String> = weightedAppQueries(query).map { it.first }
+
+    /**
+     * The query as said, then the keywords it stands for. A keyword counts slightly less, so
+     * "gallery" opens Gallery rather than tying with Photos (which "gallery" also stands for).
+     */
+    private fun weightedAppQueries(query: String): List<Pair<String, Float>> {
         val q = TextNormalizer.normalize(query).removePrefix("the ").removeSuffix(" app").removePrefix("تطبيق ").trim()
-        val out = linkedSetOf(q)
-        appAliases[q]?.let { out += it }
-        appAliases[TextNormalizer.stemAr(q)]?.let { out += it }
+        val out = LinkedHashMap<String, Float>()
+        out[q] = 1f
+        val aliases = (appAliases[q] ?: emptyList()) + (appAliases[TextNormalizer.stemAr(q)] ?: emptyList())
+        for (a in aliases) out.putIfAbsent(a, ALIAS_WEIGHT)
         return out.toList()
     }
 
+    private const val ALIAS_WEIGHT = 0.95f
+
+    /**
+     * The app [words] clearly name, or null: used for an app mentioned inside a longer request
+     * ("cats on YouTube"), where a loose match would turn ordinary words into an app.
+     */
+    fun appNamed(words: String, apps: List<AppRef>): AppRef? {
+        val variants = weightedAppQueries(words)
+        if (variants.first().first.length < 2) return null
+        val scored = apps.map { a -> a to variants.maxOf { (v, w) -> w * (listOf(a.label) + a.altLabels).maxOf { Phonetic.best(v, it) } } }
+            .filter { it.second >= 0.86f }.sortedByDescending { it.second }
+        val best = scored.firstOrNull() ?: return null
+        // Two different apps scoring the same is not "clearly".
+        val rival = scored.drop(1).firstOrNull { it.first.packageName != best.first.packageName }
+        return if (rival != null && rival.second >= best.second - 0.02f) null else best.first
+    }
+
     fun resolveApp(query: String, apps: List<AppRef>, preferRunning: Boolean = false): Resolution<AppRef> {
-        val variants = appQueryVariants(query)
+        val variants = weightedAppQueries(query)
         val scored = apps.mapNotNull { a ->
             val names = listOf(a.label) + a.altLabels
-            val s = variants.maxOf { v -> names.maxOf { Fuzzy.score(v, it) } }
+            val s = variants.maxOf { (v, w) -> w * names.maxOf { Phonetic.best(v, it) } }
             if (s >= 0.62f) Fuzzy.Match(a, s + if (preferRunning && a.running) 0.05f else 0f) else null
         }.sortedByDescending { it.score }
         if (scored.isEmpty()) return Resolution.NotFound

@@ -39,12 +39,17 @@ class LumaTexts(private val res: Resources) {
         is Action.EndTask -> res.getString(R.string.luma_act_end, a.label)
         is Action.ForceStop -> res.getString(R.string.luma_act_force, a.label)
         Action.CleanupScan -> res.getString(R.string.luma_act_cleanup)
+        is Action.SearchInApp -> res.getString(R.string.luma_act_search_in, a.query, a.label)
+        is Action.SendViaApp -> res.getString(R.string.luma_act_message_app, a.recipient, a.label)
+        is Action.Directions -> res.getString(R.string.luma_act_directions, a.place)
+        is Action.Agent -> a.summary
     }
 
     /** The second line of an approval card: who, what and how much, exactly as it will run. */
     fun detail(a: Action): String? = when (a) {
         is Action.PlaceCall -> a.number
         is Action.SendMessage -> res.getString(R.string.luma_message_to, a.displayName, a.number)
+        is Action.SendViaApp -> a.number?.let { res.getString(R.string.luma_message_to, a.recipient, it) } ?: a.recipient
         is Action.DeleteFiles -> res.getString(
             R.string.luma_delete_detail,
             res.getQuantityString(R.plurals.luma_files, a.paths.size, a.paths.size),

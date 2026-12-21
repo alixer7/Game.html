@@ -3,6 +3,7 @@ package com.aura.core.design.overlay
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.os.Build
 import android.view.Gravity
 import android.view.KeyEvent
@@ -38,6 +39,10 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
  *
  * A [focusable] window takes input focus while shown, so Back reaches [onBack] instead of the app
  * underneath, and [onFocusLost] tells when the user moved on (Home, Recents, the notification shade).
+ *
+ * With [excludeSystemGestures], touches that start on the window are kept from gesture navigation:
+ * without it, a swipe that starts on a window at the screen edge is taken as the system Back
+ * gesture. Android honours at most 200 dp of such exclusion per screen edge.
  */
 class OverlayWindow(
     private val context: Context,
@@ -48,6 +53,7 @@ class OverlayWindow(
     focusable: Boolean = false,
     private val onBack: (() -> Unit)? = null,
     private val onFocusLost: (() -> Unit)? = null,
+    private val excludeSystemGestures: Boolean = false,
     private val content: @Composable () -> Unit,
 ) : LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
     private val windowManager = context.getSystemService(WindowManager::class.java)
@@ -91,7 +97,7 @@ class OverlayWindow(
         params.configure()
         view?.let { v -> return runCatching { windowManager.updateViewLayout(v, params) }.isSuccess }
         val compose = ComposeView(context).apply { setContent(content) }
-        val root = Root(context, onBack).apply {
+        val root = Root(context, onBack, excludeSystemGestures).apply {
             setViewTreeLifecycleOwner(this@OverlayWindow)
             setViewTreeSavedStateRegistryOwner(this@OverlayWindow)
             setViewTreeViewModelStoreOwner(this@OverlayWindow)
@@ -146,7 +152,12 @@ class OverlayWindow(
     }
 
     /** The window's root: delivers the Back key where Android still sends it as a key. */
-    private class Root(context: Context, private val onBack: (() -> Unit)?) : FrameLayout(context) {
+    private class Root(context: Context, private val onBack: (() -> Unit)?, private val exclude: Boolean) : FrameLayout(context) {
+        override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+            super.onLayout(changed, left, top, right, bottom)
+            if (exclude && changed) systemGestureExclusionRects = listOf(Rect(0, 0, right - left, bottom - top))
+        }
+
         override fun dispatchKeyEvent(event: KeyEvent): Boolean {
             if (onBack != null && event.keyCode == KeyEvent.KEYCODE_BACK) {
                 if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) onBack.invoke()

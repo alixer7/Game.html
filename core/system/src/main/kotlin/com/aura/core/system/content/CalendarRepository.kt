@@ -45,6 +45,41 @@ class CalendarRepository(context: Context) {
         out
     }
 
+    /**
+     * Adds an event to the user's primary writable calendar (the one Android marks primary, else
+     * the first the user owns). Returns the event id, or null without a writable calendar.
+     */
+    suspend fun insert(title: String, beginMs: Long, endMs: Long, location: String?, zone: String): Long? = withContext(Dispatchers.IO) {
+        val calendarId = resolver.query(
+            CalendarContract.Calendars.CONTENT_URI,
+            arrayOf(CalendarContract.Calendars._ID, CalendarContract.Calendars.IS_PRIMARY),
+            "${CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL} >= ${CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR} AND ${CalendarContract.Calendars.VISIBLE} = 1",
+            null, null,
+        )?.use { c ->
+            var first: Long? = null
+            var primary: Long? = null
+            while (c.moveToNext()) {
+                if (first == null) first = c.getLong(0)
+                if (!c.isNull(1) && c.getInt(1) == 1) { primary = c.getLong(0); break }
+            }
+            primary ?: first
+        } ?: return@withContext null
+        val values = android.content.ContentValues().apply {
+            put(CalendarContract.Events.CALENDAR_ID, calendarId)
+            put(CalendarContract.Events.TITLE, title)
+            put(CalendarContract.Events.DTSTART, beginMs)
+            put(CalendarContract.Events.DTEND, endMs)
+            put(CalendarContract.Events.EVENT_TIMEZONE, zone)
+            if (!location.isNullOrBlank()) put(CalendarContract.Events.EVENT_LOCATION, location)
+        }
+        resolver.insert(CalendarContract.Events.CONTENT_URI, values)?.let { ContentUris.parseId(it) }
+    }
+
+    /** Deletes an event this app added (undo for [insert]). */
+    suspend fun delete(eventId: Long): Boolean = withContext(Dispatchers.IO) {
+        resolver.delete(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId), null, null) > 0
+    }
+
     /** Days of [year]/[month] (1-12) that have at least one event, for the month view. */
     suspend fun busyDays(year: Int, month: Int): Set<Int> = withContext(Dispatchers.IO) {
         val cal = java.util.Calendar.getInstance().apply { clear(); set(year, month - 1, 1) }

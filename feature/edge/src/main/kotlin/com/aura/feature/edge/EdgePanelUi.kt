@@ -106,8 +106,11 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.setValue
 
-/** Width of the handle's touch area: wider than the visible pill, so it is easy to hit. */
-val HandleTouchWidth: Dp = 24.dp
+/**
+ * Width of the handle's touch area: wider than the visible pill and at least as wide as the edge
+ * strip that gesture navigation watches for Back, so a swipe from the very edge lands on it.
+ */
+val HandleTouchWidth: Dp = 28.dp
 
 /**
  * The always-there handle on the screen edge. Tap or pull it inwards to open the panel; hold and

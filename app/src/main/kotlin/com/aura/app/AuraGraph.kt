@@ -11,6 +11,8 @@ import com.aura.core.data.SecretStore
 import com.aura.core.data.ThemeLibrary
 import com.aura.core.model.config.AuraConfig
 import com.aura.core.system.apps.AppCatalog
+import com.aura.core.system.apps.AppOpener
+import com.aura.core.system.apps.ForegroundWatcher
 import com.aura.core.system.capability.CapabilityRegistry
 import com.aura.core.system.comms.CommsSystem
 import com.aura.core.system.content.CalendarRepository
@@ -60,6 +62,9 @@ class AuraGraph(private val app: Application) {
     val device = DeviceState(app)
     val privileged = PrivilegedAccess(app, scope, slice { it.privileged })
     val catalog = AppCatalog(app, scope)
+    val foregroundWatcher = ForegroundWatcher(app)
+    /** Opens apps for Luma and checks they really came up. */
+    val opener = AppOpener(app, catalog, foregroundWatcher)
     val capabilities = CapabilityRegistry(
         context = app,
         shizuku = privileged.shizuku,

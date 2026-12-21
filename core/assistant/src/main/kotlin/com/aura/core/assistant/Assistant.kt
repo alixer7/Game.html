@@ -1,5 +1,11 @@
 package com.aura.core.assistant
 
+import com.aura.core.assistant.agent.AgentCall
+import com.aura.core.assistant.agent.AgentHost
+import com.aura.core.assistant.agent.AgentRouting
+import com.aura.core.assistant.agent.AgentTool
+import com.aura.core.assistant.agent.AgentTools
+import com.aura.core.assistant.agent.Exposure
 import com.aura.core.assistant.auth.ApprovalChannel
 import com.aura.core.assistant.auth.ApprovalRequest
 import com.aura.core.assistant.auth.AuthorizationLedger
@@ -27,6 +33,7 @@ import com.aura.core.assistant.provider.SharedContext
 import com.aura.core.assistant.provider.ToolBridge
 import com.aura.core.assistant.provider.ToolCall
 import com.aura.core.assistant.provider.ToolResult
+import com.aura.core.assistant.provider.ToolSpec
 import com.aura.core.assistant.reply.Emotion
 import com.aura.core.assistant.reply.Names
 import com.aura.core.assistant.reply.Phrase
@@ -72,13 +79,18 @@ class Assistant(
     private val prefs: () -> LumaPrefs,
     private val providerFor: (ProviderKind) -> AssistantProvider? = { null },
     private val contextFor: (Lang) -> SharedContext = { SharedContext(localTime = "", language = it) },
+    /** Runs agent tools (other apps' screens, notifications, calendar…); null where there are none. */
+    private val agentHost: AgentHost? = null,
+    /** Installed apps, to notice a request aimed at one ("message Sara on WhatsApp"). */
+    private val appNames: () -> List<String> = { emptyList() },
     private val listener: (AssistantOutput) -> Unit,
 ) {
-    var maxToolRounds = 4
+    /** Most tool calls an external provider may make for one request. */
+    var maxToolRounds = 8
 
     private data class Clarification(val result: PlanResult.Clarify, val queue: List<Intent>, val acc: List<PlannedStep>, val lang: Lang)
     private data class Offer(val action: Action, val atMs: Long)
-    private data class Outcome(val completed: Int, val total: Int, val failure: ActionResult.Failed?, val texts: List<String>)
+    private data class Outcome(val completed: Int, val total: Int, val failure: ActionResult.Failed?, val texts: List<String>, val outputs: List<String> = emptyList())
 
     private val inputLock = Mutex()
     private var lang = Lang.En
@@ -93,8 +105,11 @@ class Assistant(
 
     val busy: Boolean get() = job?.isActive == true
 
-    /** Handles a typed or transcribed utterance. */
-    fun submit(text: String): Job = scope.launch { inputLock.withLock { handle(text) } }
+    /**
+     * Handles a typed or transcribed utterance. [toBrain] skips the built-in commands: for a request
+     * they took for something else.
+     */
+    fun submit(text: String, toBrain: Boolean = false): Job = scope.launch { inputLock.withLock { handle(text, toBrain) } }
 
     /** Handles a tap on option [index] of the current question. */
     fun choose(index: Int): Job = scope.launch {
@@ -140,9 +155,16 @@ class Assistant(
 
     // ---------------------------------------------------------------------------------------- //
 
-    private suspend fun handle(text: String) {
+    private suspend fun handle(text: String, toBrain: Boolean) {
         val u = parser.parse(text)
         if (text.any { it.isLetter() }) lang = u.lang
+        if (toBrain) brain()?.let { b ->
+            clarification = null
+            offer = null
+            val turnLang = lang
+            startJob { converse(b, text, turnLang) }
+            return
+        }
         val single = u.intents.singleOrNull()
         val control = single == Intent.Confirm || single == Intent.Deny || single == Intent.Cancel
 
@@ -198,18 +220,40 @@ class Assistant(
             return
         }
 
-        // 4. Not understood locally: an external provider, only with consent.
-        if (!u.understood) {
-            val p = prefs().provider
-            val provider = if (p.kind != ProviderKind.Local && p.consentGiven) providerFor(p.kind) else null
-            if (provider != null) {
+        // 4. Beyond the built-in commands, or a task in another app: Luma's brain, on the phone or
+        //    (only with consent) external.
+        val brain = brain()
+        val intents = planner.combine(u.intents)
+        if (!u.understood || (brain != null && (AgentRouting.wantsAgent(text, intents, appNames(), planner::handlesNatively) || intents.any { planner.cannotResolve(it, lang) }))) {
+            if (brain != null) {
                 val turnLang = lang
-                startJob { converse(provider, text, turnLang) }
+                startJob { converse(brain, text, turnLang) }
+            } else if (prefs().provider.kind == ProviderKind.OnDevice) {
+                say(Phrase("brain_not_ready"), Emotion.Sheepish)
             } else say(Phrase(if (looksLikeQuestion(text)) "external_ai_hint" else "not_understood"), Emotion.Confused)
             return
         }
 
-        planAll(u.intents, lang, emptyList())
+        planAll(intents, lang, emptyList())
+    }
+
+    private fun brain(): AssistantProvider? {
+        val p = prefs().provider
+        return when (p.kind) {
+            ProviderKind.Local -> null
+            ProviderKind.OnDevice -> providerFor(ProviderKind.OnDevice)
+            ProviderKind.Claude -> if (p.consentGiven) providerFor(ProviderKind.Claude) else null
+        }
+    }
+
+    /**
+     * The tools a brain may call: all of them on the phone; externally, only what the user shares.
+     * Those for other apps' screens are left out while the user keeps Luma off them.
+     */
+    fun toolsFor(onDevice: Boolean): List<ToolSpec> {
+        val p = prefs()
+        val agent = if (agentHost == null) emptyList() else if (onDevice) AgentTools.all else AgentTools.forExternal(p.provider)
+        return ToolBridge.specs + agent.filter { p.agent.screenControl || !it.needsScreenControl }.map { it.spec }
     }
 
     private fun undoLast() {
@@ -263,6 +307,7 @@ class Assistant(
         var completed = 0
         var failure: ActionResult.Failed? = null
         val texts = ArrayList<String>()
+        val outputs = ArrayList<String>()
         runner.run(steps).collect { e ->
             listener(AssistantOutput.Task(e))
             when (e) {
@@ -275,6 +320,7 @@ class Assistant(
                 is TaskEvent.ApprovalResolved -> listener(AssistantOutput.ApprovalClosed(e.requestId, e.decision))
                 is TaskEvent.StepDone -> {
                     (e.result.phrase ?: e.step.done)?.let { texts += if (narrate) say(it, Emotion.Happy, lang) else render(it, lang) }
+                    e.result.output?.let { outputs += it }
                     e.result.undo?.let { lastUndo = it }
                 }
                 is TaskEvent.StepFailed -> {
@@ -291,14 +337,18 @@ class Assistant(
                 is TaskEvent.Started -> Unit
             }
         }
-        return Outcome(completed, steps.size, failure, texts)
+        return Outcome(completed, steps.size, failure, texts, outputs)
     }
 
     // ---- External provider loop ------------------------------------------------------------ //
 
     private suspend fun converse(provider: AssistantProvider, text: String, lang: Lang) {
         val p = prefs()
+        val onDevice = p.provider.kind == ProviderKind.OnDevice
+        val tools = toolsFor(onDevice)
+        val rounds = if (onDevice) p.localModel.maxSteps.coerceIn(1, 40) else maxToolRounds
         val exchange = ArrayList<ExchangeItem>()
+        val recentCalls = ArrayDeque<String>()
         var final: String? = null
         // Fixed for the whole exchange: every round must resend exactly the same prefix, or a provider
         // that replays its own reasoning (Claude's thinking blocks) would see an edited history.
@@ -306,10 +356,10 @@ class Assistant(
         val pastTurns = synchronized(history) { history.toList() }
         listener(AssistantOutput.Thinking(true))
         try {
-            for (round in 0..maxToolRounds) {
+            for (round in 0..rounds) {
                 val request = ProviderRequest(
                     history = pastTurns, userText = text, context = context,
-                    tools = ToolBridge.specs, exchange = exchange.toList(), model = p.provider.model, effort = p.provider.effort, style = p.style,
+                    tools = tools, exchange = exchange.toList(), model = p.provider.model, effort = p.provider.effort, style = p.style,
                 )
                 val response = try {
                     provider.respond(request)
@@ -328,14 +378,22 @@ class Assistant(
                         return
                     }
                     is ProviderResponse.Reply -> {
-                        if (response.toolCalls.isEmpty() || round == maxToolRounds) {
-                            final = response.text
+                        if (response.toolCalls.isEmpty() || round == rounds) {
+                            final = response.text.ifBlank { if (round == rounds) render(Phrase("agent_step_limit"), lang) else response.text }
+                            break
+                        }
+                        // A model stuck repeating the same call gets stopped rather than looping.
+                        val signature = response.toolCalls.joinToString { it.name + it.arguments }
+                        recentCalls.addLast(signature)
+                        if (recentCalls.size > 3) recentCalls.removeFirst()
+                        if (recentCalls.size == 3 && recentCalls.all { it == signature }) {
+                            final = render(Phrase("agent_stuck"), lang)
                             break
                         }
                         exchange += ExchangeItem.Calls(response.text.ifBlank { null }, response.toolCalls, response.opaque)
                         val results = ArrayList<ToolResult>()
                         for (call in response.toolCalls) {
-                            val (result, stop) = runToolCall(call, lang, p)
+                            val (result, stop) = runToolCall(call, lang, p, external = !onDevice)
                             results += result
                             // Luma asked the user a question on the device; the conversation continues locally.
                             if (stop) return
@@ -357,8 +415,12 @@ class Assistant(
         }
     }
 
-    private suspend fun runToolCall(call: ToolCall, lang: Lang, p: LumaPrefs): Pair<ToolResult, Boolean> {
-        val intent = ToolBridge.toIntent(call) ?: return ToolResult(call.id, "error: unknown tool or invalid arguments", isError = true) to false
+    private suspend fun runToolCall(call: ToolCall, lang: Lang, p: LumaPrefs, external: Boolean): Pair<ToolResult, Boolean> {
+        val intent = ToolBridge.toIntent(call)
+        if (intent == null) {
+            val tool = AgentTools.find(call.name) ?: return ToolResult(call.id, "error: unknown tool or invalid arguments", isError = true) to false
+            return runAgentTool(tool, call, lang, external) to false
+        }
         return when (val plan = planner.plan(intent, lang)) {
             is PlanResult.Answer -> {
                 val content = if (intent is Intent.Status && !p.provider.shareDeviceStatus) "not shared: the user has not allowed sharing device status"
@@ -371,8 +433,10 @@ class Assistant(
             }
             is PlanResult.Steps -> {
                 val o = execute(plan.steps, lang, narrate = false)
+                val opened = plan.steps.any { it.action is Action.OpenApp || it.action is Action.SearchInApp || it.action is Action.OpenPanel }
                 val content = when {
-                    o.completed == o.total -> "done: " + o.texts.joinToString(" ")
+                    // What happened as the device reports it, else as Luma would have told the user.
+                    o.completed == o.total -> "done: " + o.outputs.ifEmpty { o.texts }.joinToString(" ") + if (opened) screenNote(external) else ""
                     o.failure?.reason == FailReason.Denied -> "declined by the user"
                     o.failure?.reason == FailReason.Expired -> "not approved in time"
                     else -> "failed: " + o.texts.lastOrNull().orEmpty()
@@ -380,6 +444,42 @@ class Assistant(
                 ToolResult(call.id, content, isError = o.completed != o.total) to false
             }
         }
+    }
+
+    /**
+     * An agent tool call: checked against its schema and the user's sharing choices, previewed by
+     * the device (names resolved, risk assessed), then run as a task step, so a sensitive one waits
+     * for the user's approval like any other.
+     */
+    private suspend fun runAgentTool(tool: AgentTool, call: ToolCall, lang: Lang, external: Boolean): ToolResult {
+        val host = agentHost ?: return ToolResult(call.id, "error: not available on this device", isError = true)
+        if (external && !AgentTools.allowedExternally(tool.exposure, prefs().provider)) {
+            return ToolResult(call.id, "not shared: the user has not allowed sharing this with an online assistant", isError = true)
+        }
+        val args = AgentTools.clean(call.arguments)
+        AgentTools.validate(tool, args)?.let { return ToolResult(call.id, "error: $it", isError = true) }
+        val preview = host.preview(AgentCall(call.name, args))
+        preview.error?.let { return ToolResult(call.id, "error: $it", isError = true) }
+        val risk = maxOf(preview.risk, tool.baseRisk)
+        val action = Action.Agent(call.name, preview.call.args, preview.summary, risk, tool.capability, preview.voiceApprovable)
+        val o = execute(listOf(PlannedStep(action, confirm = Phrase("agent_confirm", "summary" to preview.summary))), lang, narrate = false)
+        val content = when {
+            o.completed == o.total -> o.outputs.joinToString("\n").ifBlank { "done" } + if (tool.showsScreen) screenNote(external) else ""
+            o.failure?.reason == FailReason.Denied -> "declined by the user"
+            o.failure?.reason == FailReason.Expired -> "not approved in time"
+            else -> "failed: " + (o.texts.lastOrNull() ?: "unknown error")
+        }
+        return ToolResult(call.id, content, isError = o.completed != o.total)
+    }
+
+    /**
+     * The screen a step brought up, for the model to go on from without asking for it: a step saved
+     * is seconds saved on a phone. Empty when the model may not see screens.
+     */
+    private suspend fun screenNote(external: Boolean): String {
+        val p = prefs()
+        if (!p.agent.screenControl || (external && !AgentTools.allowedExternally(Exposure.Screen, p.provider))) return ""
+        return agentHost?.screenNow()?.let { "\nNow on screen:\n$it" }.orEmpty()
     }
 
     // ---- Helpers ------------------------------------------------------------------------------- //
@@ -397,7 +497,7 @@ class Assistant(
         FailReason.Denied -> Phrase("denied")
         FailReason.Expired -> Phrase("approval_expired")
         FailReason.Cancelled -> Phrase("cancelled")
-        FailReason.NotFound, FailReason.Unsupported, FailReason.Error ->
+        FailReason.NotFound, FailReason.Unsupported, FailReason.Blocked, FailReason.Error ->
             Phrase("failed", "reason" to if (lang == Lang.Ar) "حدث خطأ غير متوقع" else "something went wrong")
     }
 

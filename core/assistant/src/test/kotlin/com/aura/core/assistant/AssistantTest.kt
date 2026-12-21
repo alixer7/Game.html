@@ -158,7 +158,7 @@ class AssistantTest {
         val h = harness(provider, LumaPrefs(provider = AiProviderPrefs(kind = ProviderKind.Claude, consentGiven = false)))
         say(h, "why is the sky blue?")
         assertTrue(provider.requests.isEmpty(), "no consent, no external request")
-        assertTrue(h.said().single().startsWith("I can only handle device commands offline"))
+        assertTrue(h.said().single().startsWith("For that I need a brain"))
     }
 
     @Test

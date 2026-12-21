@@ -70,7 +70,7 @@ class ConfigStoreTest {
         assertFalse(s.current.luma.enabled)
         assertTrue(s.current.luma.floating)
         assertTrue(s.backups().any { it.reason == "before-migration-v0" })
-        assertTrue(File(tmp.root, ConfigStore.FILE_NAME).readText().contains("\"schemaVersion\": 1"))
+        assertTrue(File(tmp.root, ConfigStore.FILE_NAME).readText().contains("\"schemaVersion\": ${ConfigCodec.CURRENT_SCHEMA}"))
     }
 
     @Test fun aDamagedFileIsRecoveredFromTheNewestReadableBackup() = runTest {

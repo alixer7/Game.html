@@ -123,7 +123,7 @@ class CapabilityRegistry(
         Capability.Phone -> runtime(c, listOf(Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE))
         Capability.Sms -> runtime(c, listOf(Manifest.permission.SEND_SMS, Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS, Manifest.permission.RECEIVE_MMS))
         Capability.Microphone -> runtime(c, listOf(Manifest.permission.RECORD_AUDIO))
-        Capability.Calendar -> runtime(c, listOf(Manifest.permission.READ_CALENDAR))
+        Capability.Calendar -> runtime(c, listOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
         Capability.Location -> runtime(c, listOf(Manifest.permission.ACCESS_COARSE_LOCATION))
         Capability.Media -> runtime(c, buildList {
             add(Manifest.permission.READ_MEDIA_IMAGES); add(Manifest.permission.READ_MEDIA_VIDEO); add(Manifest.permission.READ_MEDIA_AUDIO)
@@ -211,7 +211,11 @@ class CapabilityRegistry(
         "shizuku" -> state(Capability.Shizuku)
         "camera.torch" -> if (hasTorch) CapabilityState.Available else CapabilityState.Unavailable
         "notification.policy" -> state(Capability.NotificationPolicy)
-        "accessibility.global_action" -> state(Capability.Accessibility)
+        "accessibility.global_action", "accessibility.screen" -> state(Capability.Accessibility)
+        "notifications.read" -> state(Capability.NotificationAccess)
+        "sms.read" -> state(Capability.Sms)
+        "calllog.read" -> state(Capability.CallLog)
+        "calendar.read", "calendar.write" -> state(Capability.Calendar)
         "settings.write" -> state(Capability.WriteSettings)
         "usage.access" -> state(Capability.UsageAccess)
         "notification.access" -> state(Capability.NotificationAccess)

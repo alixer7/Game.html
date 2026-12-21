@@ -6,6 +6,7 @@ import com.aura.core.model.config.AuraConfig
 import com.aura.core.model.config.ConfigCodec
 import com.aura.core.model.config.ConfigMigrations
 import com.aura.core.model.config.DecodeResult
+import com.aura.core.model.config.EdgeSide
 import com.aura.core.model.config.JsonMigration
 import com.aura.core.model.config.LumaPrefs
 import com.aura.core.model.edit.EditHistory
@@ -116,6 +117,22 @@ class ThemeAndConfigTest {
         assertEquals(25, decoded.config.luma.batteryLowPercent)
         assertTrue(decoded.config.edgePanel.enabled)
         assertEquals(ConfigCodec.CURRENT_SCHEMA, decoded.config.schemaVersion)
+    }
+
+    @Test fun version1FilesTurnTheEdgePanelOn() {
+        val v1 = """{"schemaVersion": 1, "edgePanel": {"enabled": false, "side": "Left"}, "general": {"haptics": false}}"""
+        val decoded = ConfigCodec.decode(v1) as DecodeResult.Success
+        assertEquals(1, decoded.fromVersion)
+        assertTrue(decoded.migrated)
+        assertTrue(decoded.config.edgePanel.enabled)
+        assertEquals(EdgeSide.Left, decoded.config.edgePanel.side)
+        assertFalse(decoded.config.general.haptics)
+        // A file without the section gets one.
+        val bare = ConfigCodec.decode("""{"schemaVersion": 1}""") as DecodeResult.Success
+        assertTrue(bare.config.edgePanel.enabled)
+        // From version 2 on, switching it off sticks.
+        val v2 = ConfigCodec.decode("""{"schemaVersion": 2, "edgePanel": {"enabled": false}}""") as DecodeResult.Success
+        assertFalse(v2.config.edgePanel.enabled)
     }
 
     @Test fun migrationChainRunsInOrder() {

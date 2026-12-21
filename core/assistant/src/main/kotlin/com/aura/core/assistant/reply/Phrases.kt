@@ -74,6 +74,11 @@ object Phrases {
         p("force_stop_unavailable", listOf("Android only lets me force-stop apps with Shizuku or root. I've opened {name}'s app info so you can tap Force stop."), listOf("لا يسمح أندرويد بالإيقاف الإجباري إلا عبر Shizuku أو الروت. فتحت معلومات {name} لتضغط على إيقاف إجباري."))
 
         p("app_unavailable", listOf("I couldn't open {name}."), listOf("تعذّر فتح {name}."))
+        p(
+            "app_launch_blocked",
+            listOf("Android didn't let me open {name} from here. Tap the notification to open it; with Aura's accessibility service on, I can open apps directly."),
+            listOf("لم يسمح لي أندرويد بفتح {name} من هنا. اضغط على الإشعار لفتحه؛ وعند تفعيل خدمة إمكانية الوصول في أورا أستطيع فتح التطبيقات مباشرة."),
+        )
         p("panel_unavailable", listOf("Your phone doesn't offer a shortcut to that settings screen."), listOf("لا يوفّر هاتفك اختصارًا لشاشة الإعدادات هذه."))
         p("tool_already", listOf("{name} is already {state}."), listOf("{name} {state} بالفعل."))
         p("tool_finish_there", listOf("I've opened the controls for {name} — finish there.", "Android wants you to do this one: the controls for {name} are open."), listOf("فتحت عناصر التحكم في {name} — أكمل من هناك.", "يريدك أندرويد أن تفعل هذا بنفسك: عناصر التحكم في {name} مفتوحة."))
@@ -106,7 +111,19 @@ object Phrases {
         p("done", listOf("Done.", "All done!", "Done and dusted!"), listOf("تم.", "انتهيت!", "تم بنجاح!"))
         p("failed", listOf("That didn't work: {reason}.", "Hmm, that didn't work: {reason}."), listOf("لم ينجح ذلك: {reason}.", "همم، لم ينجح ذلك: {reason}."))
         p("not_understood", listOf("I'm not sure how to do that yet. Say \"help\" to see what I can do.", "Hmm, I didn't catch that. Say \"help\" to see what I can do."), listOf("لست متأكدة كيف أفعل ذلك بعد. قل \"مساعدة\" لترى ما أستطيعه.", "همم، لم أفهم ذلك. قل \"مساعدة\" لترى ما أستطيعه."))
-        p("external_ai_hint", listOf("I can only handle device commands offline. To chat about anything, enable an AI provider in Luma settings."), listOf("أستطيع تنفيذ أوامر الجهاز فقط دون اتصال. للدردشة في أي موضوع، فعّل مزود ذكاء اصطناعي من إعدادات لوما."))
+        p("external_ai_hint", listOf("For that I need a brain: add an on-device model in Settings, Luma (it stays on your phone), or turn on Claude there."), listOf("لهذا أحتاج إلى عقل: أضف نموذجًا على الجهاز من الإعدادات، لوما (يبقى على هاتفك)، أو فعّل Claude من هناك."))
+        p("directions", listOf("Getting directions to {place}."), listOf("أجلب الاتجاهات إلى {place}."))
+        p("searching_in", listOf("Searching {app} for “{query}”."), listOf("أبحث في {app} عن «{query}»."))
+        p("search_in_unsupported", listOf("{app} doesn't take searches from other apps, so I opened it for you."), listOf("لا يقبل {app} البحث من تطبيقات أخرى، لذا فتحته لك."))
+        p("confirm_message_app", listOf("Send “{body}” to {name} on {app}?"), listOf("أرسل «{body}» إلى {name} على {app}؟"))
+        p("message_sent_app", listOf("Sent to {name} on {app}."), listOf("أُرسلت إلى {name} على {app}."))
+        p("message_written_app", listOf("I've written it to {name} in {app}. Tap Send to send it."), listOf("كتبتها إلى {name} في {app}. اضغط إرسال لإرسالها."))
+        p("message_pick_chat", listOf("I've put the message in {app}. Choose {name} there to send it."), listOf("وضعت الرسالة في {app}. اختر {name} هناك لإرسالها."))
+        p("message_app_no_number", listOf("{name} has no phone number, which {app} needs to open the chat."), listOf("ليس لدى {name} رقم هاتف، و{app} يحتاجه لفتح المحادثة."))
+        p("brain_not_ready", listOf("My on-device brain isn't loaded yet. Add or load a model in Settings, Luma, Brain."), listOf("عقلي على الجهاز غير محمّل بعد. أضف نموذجًا أو حمّله من الإعدادات، لوما، العقل."))
+        p("agent_confirm", listOf("{summary}. Shall I?"), listOf("{summary}. هل أتابع؟"))
+        p("agent_step_limit", listOf("I've taken as many steps as I'm allowed for one request and stopped here."), listOf("وصلت إلى أقصى عدد من الخطوات لطلب واحد وتوقفت هنا."))
+        p("agent_stuck", listOf("I kept trying the same step without progress, so I stopped."), listOf("كنت أكرر الخطوة نفسها دون تقدّم، فتوقفت."))
         p("external_ai_error", listOf("I couldn't reach the AI service. Device commands still work offline."), listOf("تعذّر الوصول إلى خدمة الذكاء الاصطناعي. أوامر الجهاز ما زالت تعمل دون اتصال."))
         p("external_ai_refused", listOf("I can't help with that request."), listOf("لا أستطيع المساعدة في هذا الطلب."))
         p("nothing_pending", listOf("There's nothing waiting for confirmation."), listOf("لا يوجد شيء بانتظار التأكيد."))

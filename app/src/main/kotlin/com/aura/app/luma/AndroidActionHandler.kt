@@ -8,6 +8,8 @@ import android.os.Environment
 import android.os.storage.StorageManager
 import android.provider.AlarmClock
 import android.provider.Settings
+import com.aura.core.assistant.agent.AgentCall
+import com.aura.core.assistant.agent.AgentHost
 import com.aura.core.assistant.exec.ActionHandler
 import com.aura.core.assistant.exec.ActionResult
 import com.aura.core.assistant.exec.FailReason
@@ -30,6 +32,7 @@ import com.aura.core.model.theme.ModePreference
 import com.aura.core.model.theme.ThemeSwitch
 import com.aura.core.system.AuraLinks
 import com.aura.core.system.apps.AppCatalog
+import com.aura.core.system.apps.AppOpener
 import com.aura.core.system.capability.Capability
 import com.aura.core.system.capability.CapabilityRegistry
 import com.aura.core.system.comms.CommsSystem
@@ -57,9 +60,12 @@ class AndroidActionHandler(
     private val config: ConfigStore,
     private val themes: ThemeLibrary,
     private val catalog: AppCatalog,
+    private val opener: AppOpener,
     private val capabilities: CapabilityRegistry,
     private val tasks: TaskController,
     private val tools: QuickTools,
+    private val inApp: InAppActions,
+    private val agent: AgentHost,
     /** Language of the request being carried out (for sizes and names inside replies). */
     private val lang: () -> Lang,
     /** The visible Aura activity, if any: system panels open on top of it. */
@@ -71,6 +77,10 @@ class AndroidActionHandler(
 
     override suspend fun execute(action: Action): ActionResult = when (action) {
         is Action.OpenApp -> openApp(action)
+        is Action.SearchInApp -> inApp.search(action.packageName, action.label, action.query)
+        is Action.SendViaApp -> inApp.send(action)
+        is Action.Directions -> inApp.directions(action.place, action.walking)
+        is Action.Agent -> agent.run(AgentCall(action.tool, action.args))
         is Action.Navigate -> navigate(action.destination, action.argument)
         is Action.OpenPanel -> openPanel(action.panel)
         is Action.Tool -> tool(action)
@@ -106,12 +116,21 @@ class AndroidActionHandler(
 
     // ---- Apps, pages and system screens ---------------------------------------------------- //
 
+    /**
+     * Opens the app and checks it came up. When Android silently refuses to start it from the
+     * background, Luma says so (and a notification offers to open it) instead of claiming success.
+     */
     private suspend fun openApp(a: Action.OpenApp): ActionResult {
         val entries = catalog.forPackage(a.packageName)
-        val entry = entries.firstOrNull { it.mainProfile } ?: entries.firstOrNull()
+        val entry = entries.firstOrNull { it.mainProfile && (a.activity == null || it.activity == a.activity) }
+            ?: entries.firstOrNull { it.mainProfile } ?: entries.firstOrNull()
             ?: return ActionResult.Failed(FailReason.NotFound, Phrase("app_not_found", "query" to a.label))
-        val ok = withContext(main) { catalog.launch(entry) }
-        return if (ok) ActionResult.Done() else ActionResult.Failed(FailReason.Error, Phrase("app_unavailable", "name" to a.label))
+        return when (opener.open(entry)) {
+            AppOpener.Outcome.Opened -> ActionResult.Done(output = "${a.label} is now on screen")
+            AppOpener.Outcome.Unconfirmed -> ActionResult.Done(output = "asked Android to open ${a.label}")
+            AppOpener.Outcome.Blocked -> ActionResult.Failed(FailReason.Blocked, Phrase("app_launch_blocked", "name" to a.label))
+            AppOpener.Outcome.Failed -> ActionResult.Failed(FailReason.Error, Phrase("app_unavailable", "name" to a.label))
+        }
     }
 
     private suspend fun navigate(destination: AuraDestination, argument: String?): ActionResult =

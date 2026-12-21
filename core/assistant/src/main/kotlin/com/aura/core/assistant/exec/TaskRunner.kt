@@ -14,7 +14,8 @@ import kotlinx.coroutines.flow.flow
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 
-enum class FailReason { NotFound, PermissionMissing, CapabilityUnavailable, Unsupported, Denied, Expired, Cancelled, Error }
+/** Why a step failed. [Blocked]: Android refused it (a background app start), and the user can finish it with a tap. */
+enum class FailReason { NotFound, PermissionMissing, CapabilityUnavailable, Unsupported, Denied, Expired, Cancelled, Blocked, Error }
 
 /** Reverts an [com.aura.core.assistant.plan.Risk.Undoable] change. */
 fun interface UndoHandle {
@@ -22,7 +23,8 @@ fun interface UndoHandle {
 }
 
 sealed interface ActionResult {
-    data class Done(val phrase: Phrase? = null, val undo: UndoHandle? = null) : ActionResult
+    /** [output]: what happened, for a model that called the action as a tool (not spoken). */
+    data class Done(val phrase: Phrase? = null, val undo: UndoHandle? = null, val output: String? = null) : ActionResult
     data class Failed(val reason: FailReason, val phrase: Phrase? = null, val capability: String? = null) : ActionResult
 }
 

@@ -23,7 +23,8 @@ sealed interface Intent {
     data class OpenPanel(val panel: SystemPanel) : Intent
     data class Tool(val tool: QuickToolId, val on: Boolean? = null) : Intent
     data class Call(val who: String) : Intent
-    data class Message(val who: String?, val body: String?) : Intent
+    /** [via]: the app named for it ("on WhatsApp"); null means a plain SMS. */
+    data class Message(val who: String?, val body: String?, val via: String? = null) : Intent
     data class FindContact(val who: String) : Intent
     data class FindFiles(val query: String?, val kind: FileKind, val range: TimeRange?) : Intent
     data class DeleteFiles(val query: String?, val kind: FileKind, val range: TimeRange?) : Intent
@@ -34,7 +35,10 @@ sealed interface Intent {
     data class DarkMode(val dark: Boolean?) : Intent
     data class Performance(val profile: PerformanceProfile) : Intent
     data class CloseApp(val query: String, val force: Boolean) : Intent
-    data class Search(val query: String) : Intent
+    /** [inApp]: the app to search inside ("cats on YouTube"), filled in by the planner. */
+    data class Search(val query: String, val inApp: String? = null) : Intent
+    /** Directions to a place in the maps app; [walking] for on foot, otherwise driving. */
+    data class Directions(val place: String, val walking: Boolean = false) : Intent
     data object Cleanup : Intent
     data object Greeting : Intent
     data object Thanks : Intent
