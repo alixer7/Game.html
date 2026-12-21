@@ -3,6 +3,7 @@ package com.aura.core.assistant.reply
 import com.aura.core.assistant.device.NetworkKind
 import com.aura.core.assistant.device.PhoneType
 import com.aura.core.assistant.device.ThermalLevel
+import com.aura.core.assistant.nlu.DeviceSwitch
 import com.aura.core.assistant.nlu.FileKind
 import com.aura.core.assistant.nlu.SystemPanel
 import com.aura.core.assistant.text.Lang
@@ -86,6 +87,18 @@ object Names {
         QuickToolId.AppInfo -> pick(lang, "app info", "معلومات التطبيق")
     }
 
+    fun switch(s: DeviceSwitch, lang: Lang): String = when (s) {
+        DeviceSwitch.Wifi -> pick(lang, "Wi-Fi", "الواي فاي")
+        DeviceSwitch.Bluetooth -> pick(lang, "Bluetooth", "البلوتوث")
+        DeviceSwitch.MobileData -> pick(lang, "mobile data", "بيانات الجوال")
+        DeviceSwitch.AirplaneMode -> pick(lang, "airplane mode", "وضع الطيران")
+        DeviceSwitch.Location -> pick(lang, "location", "الموقع")
+        DeviceSwitch.AutoRotate -> pick(lang, "auto-rotate", "التدوير التلقائي")
+        DeviceSwitch.BatterySaver -> pick(lang, "battery saver", "توفير الطاقة")
+        DeviceSwitch.Hotspot -> pick(lang, "the hotspot", "نقطة الاتصال")
+        DeviceSwitch.Nfc -> pick(lang, "NFC", "NFC")
+    }
+
     fun profile(p: PerformanceProfile, lang: Lang): String = when (p) {
         PerformanceProfile.Economy -> pick(lang, "Economy", "التوفير")
         PerformanceProfile.Balanced -> pick(lang, "Balanced", "المتوازن")
@@ -155,6 +168,14 @@ object Names {
         "notification.policy" -> pick(lang, "Do Not Disturb access", "صلاحية عدم الإزعاج")
         "accessibility.global_action" -> pick(lang, "Aura's accessibility service", "خدمة إمكانية الوصول في أورا")
         "settings.write" -> pick(lang, "changing system settings", "تعديل إعدادات النظام")
+        "accessibility.screen" -> pick(lang, "working inside other apps", "العمل داخل التطبيقات الأخرى")
+        "notifications.read" -> pick(lang, "your notifications", "إشعاراتك")
+        "calendar.read" -> pick(lang, "your calendar", "تقويمك")
+        "calendar.write" -> pick(lang, "adding to your calendar", "الإضافة إلى تقويمك")
+        "sms.read" -> pick(lang, "your messages", "رسائلك")
+        "calllog.read" -> pick(lang, "your call history", "سجل مكالماتك")
+        "usage.access" -> pick(lang, "app usage", "استخدام التطبيقات")
+        "overlay" -> pick(lang, "showing over other apps", "الظهور فوق التطبيقات")
         else -> pick(lang, "this feature", "هذه الميزة")
     }
 

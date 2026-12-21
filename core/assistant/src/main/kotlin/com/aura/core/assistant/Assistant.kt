@@ -18,6 +18,7 @@ import com.aura.core.assistant.exec.UndoHandle
 import com.aura.core.assistant.nlu.Intent
 import com.aura.core.assistant.nlu.IntentParser
 import com.aura.core.assistant.plan.Action
+import com.aura.core.assistant.plan.EverydayPending
 import com.aura.core.assistant.plan.PlanResult
 import com.aura.core.assistant.plan.PlannedStep
 import com.aura.core.assistant.plan.Planner
@@ -101,6 +102,8 @@ class Assistant(
     private var offer: Offer? = null
     private var job: Job? = null
     @Volatile private var lastUndo: UndoHandle? = null
+    /** Luma mentions that she could use a bigger brain once, not with every question. */
+    private var brainHinted = false
     private val history = ArrayDeque<ChatTurn>()
 
     val busy: Boolean get() = job?.isActive == true
@@ -190,7 +193,8 @@ class Assistant(
                 proceed(resumed, c.queue, c.acc, c.lang)
                 return
             }
-            if (!u.understood) {
+            // An offer that got no yes is dropped; a question about the request is asked again.
+            if (!u.understood && c.result.pending !is EverydayPending.Offer) {
                 ask(c.result, c.queue, c.acc, c.lang)
                 return
             }
@@ -228,13 +232,22 @@ class Assistant(
             if (brain != null) {
                 val turnLang = lang
                 startJob { converse(brain, text, turnLang) }
-            } else if (prefs().provider.kind == ProviderKind.OnDevice) {
-                say(Phrase("brain_not_ready"), Emotion.Sheepish)
-            } else say(Phrase(if (looksLikeQuestion(text)) "external_ai_hint" else "not_understood"), Emotion.Confused)
+            } else withoutBrain(text)
             return
         }
 
         planAll(intents, lang, emptyList())
+    }
+
+    /** Beyond the built-in commands, and no brain to ask: Luma offers to look a question up instead. */
+    private fun withoutBrain(text: String) {
+        val chosen = prefs().provider.kind == ProviderKind.OnDevice
+        if (!looksLikeQuestion(text)) return say(Phrase(if (chosen) "brain_not_ready" else "not_understood"), if (chosen) Emotion.Sheepish else Emotion.Confused).let { }
+        val hint = if (chosen) "brain_not_ready" else "external_ai_hint"
+        if (agentHost == null) return say(Phrase(hint), Emotion.Confused).let { }
+        val question = if (brainHinted && !chosen) Phrase("offer_web_search") else Phrase("offer_web_search_first", "hint" to render(Phrase(hint), lang))
+        brainHinted = true
+        ask(planner.offerWebSearch(text.trim(), question, lang), emptyList(), emptyList(), lang)
     }
 
     private fun brain(): AssistantProvider? {
@@ -260,7 +273,7 @@ class Assistant(
         val undo = lastUndo
         if (undo == null) say(Phrase("undo_nothing")) else {
             lastUndo = null
-            startJob { if (undo.undo()) say(Phrase("undone"), Emotion.Happy) else say(Phrase("failed", "reason" to Names.capability(null, lang)), Emotion.Sad) }
+            startJob { if (undo.undo()) say(Phrase("undone"), Emotion.Happy) else say(Phrase("undo_failed"), Emotion.Sad) }
         }
     }
 
@@ -303,6 +316,10 @@ class Assistant(
         job = scope.launch { block() }
     }
 
+    /**
+     * Runs [steps] and tells the user how they go. With [narrate] off a brain is running them and does
+     * the talking: only a missing permission is still said, since just the user can grant it.
+     */
     private suspend fun execute(steps: List<PlannedStep>, lang: Lang, narrate: Boolean = true): Outcome {
         var completed = 0
         var failure: ActionResult.Failed? = null
@@ -325,7 +342,9 @@ class Assistant(
                 }
                 is TaskEvent.StepFailed -> {
                     failure = e.result
-                    texts += say(failurePhrase(e.result, lang), failureEmotion(e.result), lang)
+                    val phrase = failurePhrase(e.result, lang)
+                    val userMustAct = e.result.reason == FailReason.PermissionMissing || e.result.reason == FailReason.CapabilityUnavailable
+                    texts += if (narrate || userMustAct) say(phrase, failureEmotion(e.result), lang) else render(phrase, lang)
                 }
                 is TaskEvent.Finished -> {
                     completed = e.completed
@@ -374,7 +393,7 @@ class Assistant(
                         return
                     }
                     is ProviderResponse.Failure -> {
-                        say(Phrase("external_ai_error"), Emotion.Sad, lang)
+                        say(Phrase(if (onDevice) "brain_failed" else "external_ai_error"), Emotion.Sad, lang)
                         return
                     }
                     is ProviderResponse.Reply -> {
@@ -423,7 +442,7 @@ class Assistant(
         }
         return when (val plan = planner.plan(intent, lang)) {
             is PlanResult.Answer -> {
-                val content = if (intent is Intent.Status && !p.provider.shareDeviceStatus) "not shared: the user has not allowed sharing device status"
+                val content = if (external && intent is Intent.Status && !p.provider.shareDeviceStatus) "not shared: the user has not allowed sharing device status"
                 else render(plan.phrase, lang)
                 ToolResult(call.id, content) to false
             }
@@ -437,9 +456,7 @@ class Assistant(
                 val content = when {
                     // What happened as the device reports it, else as Luma would have told the user.
                     o.completed == o.total -> "done: " + o.outputs.ifEmpty { o.texts }.joinToString(" ") + if (opened) screenNote(external) else ""
-                    o.failure?.reason == FailReason.Denied -> "declined by the user"
-                    o.failure?.reason == FailReason.Expired -> "not approved in time"
-                    else -> "failed: " + o.texts.lastOrNull().orEmpty()
+                    else -> why(o)
                 }
                 ToolResult(call.id, content, isError = o.completed != o.total) to false
             }
@@ -465,11 +482,16 @@ class Assistant(
         val o = execute(listOf(PlannedStep(action, confirm = Phrase("agent_confirm", "summary" to preview.summary))), lang, narrate = false)
         val content = when {
             o.completed == o.total -> o.outputs.joinToString("\n").ifBlank { "done" } + if (tool.showsScreen) screenNote(external) else ""
-            o.failure?.reason == FailReason.Denied -> "declined by the user"
-            o.failure?.reason == FailReason.Expired -> "not approved in time"
-            else -> "failed: " + (o.texts.lastOrNull() ?: "unknown error")
+            else -> why(o)
         }
         return ToolResult(call.id, content, isError = o.completed != o.total)
+    }
+
+    /** Why a task stopped, for the model that asked for it. */
+    private fun why(o: Outcome): String = when (o.failure?.reason) {
+        FailReason.Denied -> "declined by the user"
+        FailReason.Expired -> "not approved in time"
+        else -> "failed: " + (o.failure?.output ?: o.texts.lastOrNull() ?: "unknown error")
     }
 
     /**

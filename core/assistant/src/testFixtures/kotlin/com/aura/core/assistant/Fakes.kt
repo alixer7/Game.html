@@ -4,14 +4,19 @@ import com.aura.core.assistant.device.AppRef
 import com.aura.core.assistant.device.ContactRef
 import com.aura.core.assistant.device.DeviceDirectory
 import com.aura.core.assistant.device.DeviceSnapshot
+import com.aura.core.assistant.device.EventRef
 import com.aura.core.assistant.device.FileQuery
 import com.aura.core.assistant.device.FileRef
 import com.aura.core.assistant.device.Lookup
 import com.aura.core.assistant.device.NetworkKind
+import com.aura.core.assistant.device.NoteRef
+import com.aura.core.assistant.device.NotificationRef
 import com.aura.core.assistant.device.PhoneRef
 import com.aura.core.assistant.device.PhoneType
+import com.aura.core.assistant.device.ReminderRef
 import com.aura.core.assistant.device.ThemeRef
 import com.aura.core.assistant.device.ThermalLevel
+import com.aura.core.assistant.device.WeatherAccess
 import com.aura.core.assistant.exec.ActionHandler
 import com.aura.core.assistant.exec.ActionResult
 import com.aura.core.assistant.nlu.FileKind
@@ -85,6 +90,17 @@ class FakeDirectory : DeviceDirectory {
         ThemeRef("aura.living_world", listOf("Aura Living World")),
     )
 
+    var reminders: List<ReminderRef> = emptyList()
+    var notes: List<NoteRef> = emptyList()
+    var notifications: Lookup<NotificationRef> = Lookup.Ok(emptyList())
+    var events: Lookup<EventRef> = Lookup.Ok(emptyList())
+    var weather = WeatherAccess()
+
+    override fun reminders() = reminders
+    override fun notes() = notes
+    override fun notifications() = notifications
+    override fun events(days: Int) = events
+    override fun weather() = weather
     override fun apps() = apps
     override fun contacts() = contacts
     override fun themes() = themeRefs

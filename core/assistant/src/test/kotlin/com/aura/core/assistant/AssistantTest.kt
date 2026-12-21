@@ -192,7 +192,7 @@ class AssistantTest {
             },
         )
         val h = harness(provider, LumaPrefs(provider = AiProviderPrefs(kind = ProviderKind.Claude, consentGiven = true)))
-        say(h, "let sara know hi from me somehow")
+        say(h, "sara should somehow hear hi from me")
         val card = h.approvals().single()
         assertTrue(h.handler.executed.isEmpty())
         h.assistant.deny(card.request.id)

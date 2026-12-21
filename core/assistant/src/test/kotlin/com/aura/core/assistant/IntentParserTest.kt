@@ -37,7 +37,9 @@ class IntentParserTest {
 
     @Test
     fun openAppsAndDestinationsArabic() {
-        check(Intent.OpenApp("الكاميرا"), "افتح الكاميرا", "لوما افتح الكاميرا من فضلك", "شغّل الكاميرا")
+        check(Intent.OpenApp("الكاميرا"), "افتح الكاميرا", "لوما افتح الكاميرا من فضلك", "ممكن تفتحي الكاميرا")
+        // "شغّل" is both "start" and "play": the planner settles which by looking for the app.
+        check(Intent.OpenApp("الكاميرا", orPlay = true), "شغّل الكاميرا", "شغلي الكاميرا")
         check(Intent.OpenApp("واتساب"), "افتح تطبيق واتساب")
         check(Intent.Navigate(AuraDestination.TaskManager), "افتح مدير المهام")
         check(Intent.Navigate(AuraDestination.Files), "افتح الملفات")
@@ -93,8 +95,8 @@ class IntentParserTest {
         check(Intent.Tool(QuickToolId.Screenshot, null), "take a screenshot", "خذ لقطة شاشة")
         check(Intent.Tool(QuickToolId.LockScreen, null), "lock the screen", "اقفل الشاشة")
         check(Intent.Tool(QuickToolId.DoNotDisturb, true), "turn on do not disturb", "فعل عدم الازعاج")
-        check(Intent.OpenPanel(SystemPanel.Wifi), "open wifi settings", "turn on wifi", "افتح إعدادات الواي فاي")
-        check(Intent.OpenPanel(SystemPanel.Bluetooth), "bluetooth settings", "شغل البلوتوث")
+        check(Intent.OpenPanel(SystemPanel.Wifi), "open wifi settings", "افتح إعدادات الواي فاي")
+        check(Intent.OpenPanel(SystemPanel.Bluetooth), "bluetooth settings", "اعدادات البلوتوث")
         check(Intent.Performance(PerformanceProfile.Economy), "switch to battery saver mode", "وضع توفير الطاقة")
         check(Intent.Performance(PerformanceProfile.Ultra), "ultra performance mode")
         check(Intent.Theme("obsidian"), "switch theme to obsidian", "change the theme to Obsidian", "apply obsidian theme")

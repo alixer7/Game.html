@@ -22,22 +22,35 @@ class IntentParser {
 
     fun parse(text: String): Understanding {
         val lang = Lang.detect(text)
+        EverydayRules.calculation(text)?.let { return Understanding(text, lang, listOf(it)) }
         val norm = stripPreface(TextNormalizer.normalize(text))
         val parts = splitCompound(norm)
+        // "search YouTube for lofi and play the first one" depends on what the search finds: no rule can plan that.
+        if (parts.drop(1).any { refersBack.containsMatchIn(it) }) return Understanding(text, lang, listOf(Intent.Unknown(text)))
         var intents = parts.map { parseOne(it) }
-        // A split that produced an unknown fragment is probably not a real compound command.
-        if (intents.size > 1 && intents.any { it is Intent.Unknown }) intents = listOf(parseOne(norm))
+        if (intents.size > 1 && intents.any { it is Intent.Unknown }) {
+            // Perhaps not a compound at all ("how do I open and close an account"). If the whole reads as
+            // no more than one of its parts, though, the rest of the request would be quietly dropped.
+            val whole = parseOne(norm)
+            intents = listOf(if (intents.any { it::class == whole::class }) Intent.Unknown(text) else whole)
+        }
         return Understanding(text, lang, intents.ifEmpty { listOf(Intent.Unknown(text)) }.map { restoreOriginal(it, text) })
     }
 
-    /** Message bodies are matched on normalised text but must be sent exactly as the user said them. */
-    private fun restoreOriginal(intent: Intent, original: String): Intent =
-        if (intent is Intent.Message && intent.body != null) intent.copy(body = TextNormalizer.recoverOriginal(intent.body, original)) else intent
+    /** Messages, notes and the like are matched on normalised text but must be kept exactly as the user said them. */
+    private fun restoreOriginal(intent: Intent, original: String): Intent = when {
+        intent is Intent.Message && intent.body != null -> intent.copy(body = TextNormalizer.recoverOriginal(intent.body, original))
+        intent is Everyday -> intent.mapText { TextNormalizer.recoverOriginal(it, original) }
+        else -> intent
+    }
 
     // ---------------------------------------------------------------------------------------- //
 
     private val prefaceEn = Regex("^(?:(?:hey|hi|ok|okay)\\s+)?(?:luma\\s*)?(?:please\\s+|can you\\s+|could you\\s+|would you\\s+|will you\\s+|i want to\\s+|i'd like to\\s+|i would like to\\s+|i need to\\s+|let's\\s+|lets\\s+)*")
-    private val prefaceAr = Regex("^(?:(?:يا|هاي)\\s+)?(?:لوما\\s*)?(?:من فضلك\\s+|لو سمحت\\s+|ممكن\\s+|اريد ان\\s+|اريد\\s+|ابغي\\s+|بدي\\s+|عايز\\s+|حابب\\s+)*")
+    private val prefaceAr = Regex(
+        "^(?:(?:يا|هاي|طيب|اوكي|يلا)\\s+)*(?:لوما\\s*)?(?:من فضلك\\s+|لو تكرمت(?:ي)?\\s+|رجاء\\s+|لو سمحت(?:ي)?\\s+|بليز\\s+|ممكن\\s+|اريد(?:ك)? ان\\s+|اريد(?:ك)?\\s+|ابغي\\s+|ابغاك(?:ي)?\\s+|ابي\\s+|ابيك(?:ي)?\\s+|بدي(?: ياك(?:ي)?)?\\s+|" +
+            "عايز(?:ه|ك)?\\s+|حابب\\s+|ودي\\s+|تقدر(?:ي)?\\s+|فيك(?:ي)?\\s+|هل (?:يمكنك|تستطيع|تستطيعين|بامكانك)(?: ان)?\\s+)*",
+    )
     private val trailing = Regex("\\s+(?:please|for me|now|right now|لو سمحت|من فضلك|الان|هلا|هلق)$")
 
     private fun stripPreface(s: String): String {
@@ -47,25 +60,45 @@ class IntentParser {
     }
 
     private val splitter = Regex("\\s*(?:,?\\s+and then\\s+|,?\\s+then\\s+|,\\s*then\\s+|\\s+after that\\s+|\\s+ثم\\s+|\\s+وبعدين\\s+|\\s+وبعدها\\s+|\\s+بعد ذلك\\s+)\\s*")
-    private val commandVerbs = Regex("^(?:open|launch|start|call|text|message|send|set|turn|show|find|close|play|switch|change|lock|take|search|look up|google|navigate|remind|add|create|write|type|reply|read|share|copy|watch|افتح|شغل|اتصل|ارسل|اضبط|اطفي|اغلق|ابحث|دور|غير|اقفل|خذ|خذني|اكتب|رد|اقرا|ذكرني|اضف|شارك|انسخ)(?=\\s|$)")
+    private val conjunction = Regex("\\s+(?:and\\s+|و\\s*)(?=\\S)")
+    private val commandVerbs = Regex(
+        "^(?:open|launch|start|call|text|message|send|set|turn|show|find|close|play|switch|change|lock|take|search|look up|google|navigate|remind|add|create|write|type|reply|read|share|copy|watch|" +
+            "pause|resume|skip|stop|mute|unmute|silence|put|dim|raise|lower|increase|decrease|enable|disable|clear|delete|cancel|schedule|check|tell|note|record|what|what's|what're|how's|when|when's|who|brief|" +
+            "افتح|شغل|اتصل|ارسل|اضبط|اطفي|طفي|اغلق|ابحث|دور|غير|اقفل|خذ|خذني|اكتب|رد|اقرا|ذكرني|اضف|ضيف|شارك|انسخ|وقف|اوقف|كمل|سجل|ارفع|اخفض|خفض|وطي|نزل|زيد|علي الصوت|فعل|عطل|الغي|الغ|" +
+            "احذف|امسح|حط|خلي|سكر|انشي|قول|قل|بلغ|خبر|اخبر|شوف|اعرض|وريني|صور|كلم|دق|وش|ايش|شو|كيف|متي|كم|مين|لخص)(?=\\s|$)",
+    )
+    /** Commands whose rest is the user's own words, where "and" is most likely part of them. */
+    private val dictated = Regex("^(?:remind|don't let me forget|note|take a note|make a note|write|jot|text|message|tell|let|reply|respond|send|email|ذكرني|سجل|اكتب|دون|قول|قل|بلغ|خبر|اخبر|رد|ارسل|ابعث|ابعت)(?=\\s|$)")
+    /** A step on something an earlier one finds or makes: "open the first one", "send it to Sara", "وشغلها". */
+    private val refersBack = Regex(
+        "^(?:open|play|call|send|share|text|message|read|show|tap|click|save|delete|email|copy|translate|add)\\s+(?:me\\s+)?(?:it|that|them|those|the (?:first|top|second|third|last|best|nearest|closest|cheapest|result|link|one))(?=\\s|$)|" +
+            "^(?:افتح|شغل|ارسل|ابعث|ابعت|شارك|انسخ|احفظ|اقرا|ترجم|احذف|امسح|كلم)(?:ه|ها|هم)(?=\\s|$)|^(?:افتح|شغل|ارسل|اقرا|اتصل ب|كلم)\\s*(?:لي\\s+)?(?:اول|اخر|افضل|اقرب|ارخص|هذا|هذي|هذه)(?=\\s|$)",
+    )
+    /** What is looked up may contain any verb: "how to open and close files". */
+    private val lookup = Regex("^(?:search|google|look up|ابحث|دور)(?=\\s|$)")
+    private val remindMe = Regex("^(?:remind me|ذكرني)(?=\\s|$)")
 
-    private fun splitCompound(s: String): List<String> {
-        val parts = s.split(splitter).filter { it.isNotBlank() }.toMutableList()
-        // "open camera and turn on the flashlight": split on "and"/"و" only before another command verb.
-        val out = ArrayList<String>()
-        for (p in parts) {
-            val m = Regex("\\s+(?:and|و)\\s+(?=\\S)").findAll(p).firstOrNull { commandVerbs.containsMatchIn(p.substring(it.range.last + 1)) }
-            if (m != null) {
-                out += p.substring(0, m.range.first).trim()
-                out += p.substring(m.range.last + 1).trim()
-            } else out += p
-        }
-        return out
+    /**
+     * "open the camera and turn on the flashlight" is two commands: split at "then", and at "and" or
+     * "و" before another command verb. A dictated text keeps its "and" ("remind me to buy bread and
+     * call the bank"), except before "remind me", which is always meant for Luma.
+     */
+    private fun splitCompound(s: String): List<String> = s.split(splitter).filter { it.isNotBlank() }.flatMap(::splitAnd)
+
+    private fun splitAnd(s: String): List<String> {
+        val command = ArabicVerbs.imperative(s)
+        val verbs = if (dictated.containsMatchIn(command) || lookup.containsMatchIn(command)) remindMe else commandVerbs
+        val m = conjunction.findAll(s).firstOrNull { c ->
+            val rest = ArabicVerbs.imperative(s.substring(c.range.last + 1))
+            verbs.containsMatchIn(rest) || (!dictated.containsMatchIn(command) && refersBack.containsMatchIn(rest))
+        } ?: return listOf(s)
+        return listOf(s.substring(0, m.range.first).trim()) + splitAnd(s.substring(m.range.last + 1).trim())
     }
 
-    private fun parseOne(s: String): Intent {
+    private fun parseOne(said: String): Intent {
+        val s = ArabicVerbs.imperative(said)
         for (rule in rules) rule(s)?.let { return it }
-        return Intent.Unknown(s)
+        return Intent.Unknown(said)
     }
 
     private fun m(regex: String, s: String): MatchResult? = Regex(regex).find(s)
@@ -82,6 +115,7 @@ class IntentParser {
         { s -> if (m("(?:who are you|what are you|what's your name|what is your name|^your name|من انت|مين انت|ما اسمك|شو اسمك)", s) != null) Intent.WhoAreYou else null },
         { s -> if (m("(?:what time is it|what's the time|what is the time|current time|^time$|time now|كم الساعه|ما الوقت|الوقت الان|الساعه كم)", s) != null) Intent.TimeNow else null },
         { s -> if (m("(?:what's the date|what is the date|what day is it|today's date|date today|^date$|ما التاريخ|تاريخ اليوم|اي يوم اليوم|ما هو اليوم|شو التاريخ)", s) != null) Intent.DateToday else null },
+        EverydayRules::match,
         ::destinationExact,
         ::timer,
         ::alarm,
@@ -183,9 +217,9 @@ class IntentParser {
     }
 
     private fun findContact(s: String): Intent? {
-        m("^(?:find|show|search for|look up|lookup|get)\\s+(?:the\\s+)?(?:contact|number of|phone number (?:of|for)|number for|contact info for)\\s+(.+)$", s)?.let { return Intent.FindContact(it.groupValues[1]) }
-        m("^(?:what's|what is)\\s+(.+?)'s\\s+(?:number|phone number|phone)$", s)?.let { return Intent.FindContact(it.groupValues[1]) }
-        m("^(?:رقم|جهه اتصال|ابحث عن جهه اتصال|اعرض رقم|ما رقم|شو رقم)\\s+(.+)$", s)?.let { return Intent.FindContact(it.groupValues[1]) }
+        m("^(?:find|show|search for|look up|lookup|get|what's|what is|give me|tell me)\\s+(?:me\\s+)?(?:the\\s+)?(?:contact|number of|phone number (?:of|for)|number for|contact info for)\\s+(.+)$", s)?.let { return Intent.FindContact(it.groupValues[1]) }
+        m("^(?:what's|what is|show|find|get|tell me|give me)\\s+(?:me\\s+)?(.+?)'s\\s+(?:(?:phone|mobile|cell|home|work)\\s+)*(?:number|phone|mobile)$", s)?.let { return Intent.FindContact(it.groupValues[1]) }
+        m("^(?:رقم|جهه اتصال|ابحث عن جهه اتصال|(?:اعرض|ما|ما هو|شو|كم|وش|ايش|ايه|عطني|اعطني|هات|جيب|طلع|دور لي)\\s+(?:لي\\s+)?رقم)\\s+(?:(?:جوال|هاتف|تلفون|موبايل|تليفون|شغل)\\s+)?(.+)$", s)?.let { return Intent.FindContact(it.groupValues[1]) }
         return null
     }
 
@@ -379,16 +413,19 @@ class IntentParser {
         "^(?:افتحيلي|افتحي لي|افتحلي|افتح لي|افتحي|افتح|فتحلي|فتح لي|تفتحلي|تفتح لي|تفتحي|تفتح|شغليلي|شغلي لي|شغللي|شغل لي|شغلي|شغل|تشغل|" +
             "ادخل علي|ادخلي علي|ادخل|ادخلي|روح علي|روح الي|اذهب الي|اعرض|خذني الي|خذني علي|ودني علي|ودني)\\s+(.+)$",
     )
+    private val playVerbAr = Regex("^(?:شغليلي|شغلي لي|شغللي|شغل لي|شغلي|شغل)\\s")
     private val appWordEn = Regex("\\s+(?:app|application)$")
     private val appWordAr = Regex("^(?:تطبيق|برنامج)\\s+")
 
     private fun open(s: String): Intent? {
+        // "شغل" opens apps and plays music alike: which one is settled against the installed apps.
+        val orPlay = playVerbAr.containsMatchIn(s)
         val raw = (openEn.find(s) ?: openAr.find(s))?.groupValues?.get(1)?.trim()
             ?: return destinations.firstOrNull { it.first.matches(s) }?.let { Intent.Navigate(it.second) }
         // "the calendar app" is the app; "calendar" alone is Aura's own page of that name.
         val saidApp = appWordEn.containsMatchIn(raw) || appWordAr.containsMatchIn(raw)
         val target = raw.replace(appWordEn, "").replace(appWordAr, "").trim().ifEmpty { raw }
         if (!saidApp) destinations.firstOrNull { it.first.matches(target) }?.let { return Intent.Navigate(it.second) }
-        return Intent.OpenApp(target)
+        return Intent.OpenApp(target, orPlay = orPlay && !saidApp)
     }
 }

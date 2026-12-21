@@ -6,6 +6,7 @@ import com.aura.core.assistant.device.DeviceDirectory
 import com.aura.core.assistant.device.FileQuery
 import com.aura.core.assistant.device.Lookup
 import com.aura.core.assistant.device.PhoneRef
+import com.aura.core.assistant.nlu.Everyday
 import com.aura.core.assistant.nlu.FileKind
 import com.aura.core.assistant.nlu.Intent
 import com.aura.core.assistant.reply.Emotion
@@ -75,8 +76,17 @@ class Planner(
     /** The most files a single delete request may cover; larger requests must be narrowed down. */
     var maxDeleteFiles = 500
 
+    private val everyday = EverydayPlanner(
+        directory, clock, settings,
+        splitApp = { splitTrailingApp(it, directory.apps()) },
+        message = { who, body, lang -> planMessage(Intent.Message(who, body), lang) },
+    )
+
     fun plan(intent: Intent, lang: Lang): PlanResult = when (intent) {
-        is Intent.OpenApp -> planApp(intent.query, AppPurpose.Open, lang)
+        // "شغل فيروز" plays her songs unless there is an app by that name.
+        is Intent.OpenApp -> if (intent.orPlay && Resolvers.appNamed(intent.query, directory.apps()) == null) everyday.plan(Everyday.Play(intent.query), lang)
+        else planApp(intent.query, AppPurpose.Open, lang)
+        is Everyday -> everyday.plan(intent, lang)
         is Intent.Navigate -> steps(PlannedStep(Action.Navigate(intent.destination), announce = Phrase("navigating", "name" to Names.destination(intent.destination, lang))))
         is Intent.OpenPanel -> steps(PlannedStep(Action.OpenPanel(intent.panel), announce = Phrase("navigating", "name" to Names.panel(intent.panel, lang))))
         is Intent.Tool -> {
@@ -136,6 +146,7 @@ class Planner(
         is Pending.MessageBody -> answer.trim().takeIf { it.isNotEmpty() }?.let { messageStep(pending.contact.name, pending.phone, it, pending.via) }
         is Pending.MessageRecipient -> answer.trim().takeIf { it.isNotEmpty() }?.let { planContact(it, ContactPurpose.Message(pending.body, pending.via), lang) }
         is Pending.PickApp -> OptionPicker.pick(answer, pending.candidates.map { it.label })?.let { appStep(pending.candidates[it], pending.purpose, lang) }
+        is EverydayPending -> everyday.resume(pending, answer, lang)
     }
 
     /** Resolves a tap on option [index] of a clarification. */
@@ -144,11 +155,20 @@ class Planner(
         is Pending.PickNumber -> pending.phones.getOrNull(index)?.let { withPhone(pending.contact, it, pending.purpose) }
         is Pending.PickApp -> pending.candidates.getOrNull(index)?.let { appStep(it, pending.purpose, lang) }
         is Pending.MessageBody, is Pending.MessageRecipient -> null
+        is EverydayPending -> everyday.choose(pending, index, lang)
     }
+
+    /** Offers to look [query] up on the web, for a question Luma has no answer to herself. */
+    fun offerWebSearch(query: String, question: Phrase, lang: Lang): PlanResult.Clarify = PlanResult.Clarify(
+        question,
+        if (lang == Lang.Ar) listOf("ابحث في الويب", "لا") else listOf("Search the web", "No"),
+        EverydayPending.Offer(everyday.webSearch(query, lang).steps),
+    )
 
     /**
      * Folds "open X and <do something in X>" into one in-app request: "open YouTube and search for
-     * cats" searches YouTube, "open WhatsApp and text Sara saying hi" messages her there.
+     * cats" searches YouTube, "open WhatsApp and text Sara saying hi" messages her there, "open
+     * Spotify and play Fairuz" plays her there.
      */
     fun combine(intents: List<Intent>): List<Intent> {
         val out = ArrayList<Intent>()
@@ -158,6 +178,7 @@ class Planner(
                 prev == null || Resolvers.appNamed(prev.query, directory.apps()) == null -> null
                 i is Intent.Search && i.inApp == null -> i.copy(inApp = prev.query)
                 i is Intent.Message && i.via == null -> i.copy(via = prev.query)
+                i is Everyday.Play && i.query != null && splitTrailingApp(i.query, directory.apps()) == null -> Everyday.Play("${i.query} on ${prev.query}")
                 else -> null
             }
             if (merged != null) out[out.lastIndex] = merged else out += i
@@ -172,17 +193,22 @@ class Planner(
     fun handlesNatively(intent: Intent): Boolean = when (intent) {
         is Intent.Message -> intent.via != null && Resolvers.appNamed(intent.via, directory.apps())?.packageName in Action.SendViaApp.NUMBER_LINK_APPS
         is Intent.Search -> intent.inApp != null || splitTrailingApp(intent.query, directory.apps()) != null
+        is Everyday -> true
         else -> false
     }
 
     /**
-     * True when [intent] names an app, contact or theme that isn't there: often a sign that the
-     * request was not the simple command it looked like ("text Sara the time of my meeting"), so
-     * Luma's brain should read it instead, when there is one.
+     * True when [intent] names an app, contact, theme, event or the like that isn't there: often a
+     * sign that the request was not the simple command it looked like ("text Sara the time of my
+     * meeting"), so Luma's brain should read it instead, when there is one.
      */
     fun cannotResolve(intent: Intent, lang: Lang): Boolean = when (intent) {
-        is Intent.OpenApp, is Intent.CloseApp, is Intent.Call, is Intent.Message, is Intent.FindContact, is Intent.Theme, is Intent.Search ->
-            (plan(intent, lang) as? PlanResult.Answer)?.phrase?.key in NOT_FOUND
+        is Intent.OpenApp, is Intent.CloseApp, is Intent.Call, is Intent.Message, is Intent.FindContact, is Intent.Theme, is Intent.Search,
+        is Everyday.Remind, is Everyday.CancelReminder, is Everyday.DeleteNote, is Everyday.Reply -> when (val r = plan(intent, lang)) {
+            is PlanResult.Answer -> r.phrase.key in NOT_FOUND
+            is PlanResult.Clarify -> r.question.key in NOT_FOUND
+            is PlanResult.Steps -> false
+        }
         else -> false
     }
 
@@ -262,9 +288,7 @@ class Planner(
     }
 
     private fun withContact(contact: ContactRef, purpose: ContactPurpose, lang: Lang): PlanResult {
-        if (purpose is ContactPurpose.Show) {
-            return steps(PlannedStep(Action.ShowContact(contact.id, contact.name), announce = Phrase("contact_shown", "name" to contact.name)))
-        }
+        if (purpose is ContactPurpose.Show) return showContact(contact, lang)
         // Apps other than click-to-chat ones pick the chat themselves: no number needed.
         if (purpose is ContactPurpose.Message && purpose.via != null && purpose.via.packageName !in Action.SendViaApp.NUMBER_LINK_APPS) {
             return messageOrAsk(contact, null, purpose)
@@ -292,6 +316,13 @@ class Planner(
         )
         is ContactPurpose.Message -> messageOrAsk(contact, phone, purpose)
         ContactPurpose.Show -> steps(PlannedStep(Action.ShowContact(contact.id, contact.name), announce = Phrase("contact_shown", "name" to contact.name)))
+    }
+
+    /** Opens the contact's card and says the numbers, which is what "what's Omar's number" asks. */
+    private fun showContact(contact: ContactRef, lang: Lang): PlanResult {
+        val numbers = contact.phones.map { if (contact.phones.size == 1) it.number else "${Names.phoneType(it.type, lang)} ${it.number}" }
+        val phrase = if (numbers.isEmpty()) Phrase("contact_shown", "name" to contact.name) else Phrase("contact_details", "name" to contact.name, "numbers" to Names.list(numbers, lang))
+        return steps(PlannedStep(Action.ShowContact(contact.id, contact.name), announce = phrase))
     }
 
     private fun messageOrAsk(contact: ContactRef, phone: PhoneRef?, purpose: ContactPurpose.Message): PlanResult =
@@ -370,7 +401,7 @@ class Planner(
     }
 
     private companion object {
-        /** Answers that mean a named app, contact or theme isn't there. */
-        val NOT_FOUND = setOf("app_not_found", "contact_not_found", "theme_not_found")
+        /** Answers and questions that mean something the user named isn't there. */
+        val NOT_FOUND = setOf("app_not_found", "contact_not_found", "theme_not_found", "event_not_found_when", "reminder_not_found", "note_not_found")
     }
 }

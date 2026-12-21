@@ -119,8 +119,8 @@ class BrainTest {
         fun approvals() = out.filterIsInstance<AssistantOutput.ApprovalNeeded>()
     }
 
-    private fun TestScope.say(h: Harness, text: String) {
-        h.assistant.submit(text)
+    private fun TestScope.say(h: Harness, text: String, toBrain: Boolean = false) {
+        h.assistant.submit(text, toBrain)
         runCurrent()
     }
 
@@ -137,7 +137,7 @@ class BrainTest {
             ),
         )
         val h = Harness(backgroundScope, llm, onDevice)
-        say(h, "tell Sara on WhatsApp that I'm on my way")
+        say(h, "tell Sara on WhatsApp that I'm on my way", toBrain = true)
         // Everything up to the send ran; the send waits for the user.
         val card = h.approvals().single()
         assertTrue("Send" in card.text, card.text)
@@ -183,7 +183,7 @@ class BrainTest {
 
     @Test fun withoutALoadedModelLumaSaysSo() = runTest {
         val h = Harness(backgroundScope, null, onDevice)
-        say(h, "summarize my day")
+        say(h, "plan a picnic for my family")
         assertTrue(h.said().single().contains("isn't loaded"), h.said().toString())
     }
 
@@ -285,8 +285,8 @@ class BrainTest {
         assertEquals(emptySet(), used - defined)
         assertTrue("\"\\\"down\\\"\"" in g)
         // Optional arguments may be null; required ones may not.
-        val volume = g.lines().first { it.startsWith("call-set-volume ::=") }
-        assertFalse("null" in volume)
+        val ringer = g.lines().first { it.startsWith("call-set-ringer ::=") }
+        assertFalse("null" in ringer)
         val scroll = g.lines().first { it.startsWith("call-scroll ::=") }
         assertTrue("( integer | \"null\" )" in scroll)
     }

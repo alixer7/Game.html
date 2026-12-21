@@ -1,6 +1,8 @@
 package com.aura.core.assistant.device
 
 import com.aura.core.assistant.nlu.FileKind
+import java.time.LocalDate
+import java.time.ZonedDateTime
 
 /**
  * What Luma can know about the device right now. Every field is nullable: a value the platform does
@@ -67,11 +69,53 @@ data class FileQuery(
 
 data class ThemeRef(val id: String, val names: List<String>)
 
+/** A calendar event. An all-day one runs from midnight to midnight. */
+data class EventRef(val title: String, val start: ZonedDateTime, val end: ZonedDateTime, val allDay: Boolean = false, val place: String? = null)
+
+/** One of Luma's own reminders. */
+data class ReminderRef(val id: Int, val text: String, val at: ZonedDateTime)
+
+/** One of Luma's own notes. */
+data class NoteRef(val id: Int, val text: String, val created: ZonedDateTime)
+
+/** A notification on the shade; [key] finds it again. */
+data class NotificationRef(val key: String, val app: String, val title: String, val text: String, val canReply: Boolean, val at: ZonedDateTime)
+
+/** A text message or a chat notification. [with]: the other person; [via]: the app, null for SMS. */
+data class MessageRef(val with: String, val text: String, val at: ZonedDateTime, val outgoing: Boolean = false, val unread: Int = 0, val via: String? = null)
+
+enum class CallKind { Incoming, Outgoing, Missed, Rejected, Other }
+
+data class CallRef(val who: String, val kind: CallKind, val at: ZonedDateTime, val seconds: Int = 0)
+
+/** What is playing, as the media app reports it. */
+data class SongRef(val title: String, val artist: String?, val app: String?, val playing: Boolean)
+
+enum class Sky { Clear, PartlyCloudy, Cloudy, Fog, Drizzle, Rain, Snow, Thunder }
+
+data class DayWeather(val date: LocalDate, val minC: Double, val maxC: Double, val sky: Sky)
+
+/** The weather now and the coming days at [place] (null: where the user is). */
+data class WeatherRef(
+    val place: String?,
+    val temperatureC: Double,
+    val feelsLikeC: Double?,
+    val windKmh: Double?,
+    val sky: Sky,
+    val isDay: Boolean,
+    val days: List<DayWeather>,
+    /** Celsius and km/h, else Fahrenheit and mph. */
+    val metric: Boolean = true,
+)
+
 /** A lookup that may be refused because the user has not granted the needed permission. */
 sealed interface Lookup<out T> {
     data class Ok<T>(val items: List<T>) : Lookup<T>
     data class PermissionMissing(val capability: String) : Lookup<Nothing>
 }
+
+/** Forecasts come from an online service: it is only asked once the user [allowed] it, and needs a place. */
+data class WeatherAccess(val allowed: Boolean = true, val hasPlace: Boolean = true)
 
 /**
  * Read-only access to device data used to resolve names in commands. Implemented on Android with
@@ -84,4 +128,17 @@ interface DeviceDirectory {
     fun files(query: FileQuery): Lookup<FileRef>
     fun themes(): List<ThemeRef>
     fun snapshot(): DeviceSnapshot
+
+    /** Luma's reminders and notes, to find the one meant by "cancel my reminder about the dentist". */
+    fun reminders(): List<ReminderRef> = emptyList()
+    fun notes(): List<NoteRef> = emptyList()
+
+    /** What is on the notification shade, newest first ("reply to Khaled"). */
+    fun notifications(): Lookup<NotificationRef> = Lookup.Ok(emptyList())
+
+    /** Calendar events of the coming [days], soonest first ("an hour before my dentist appointment"). */
+    fun events(days: Int): Lookup<EventRef> = Lookup.Ok(emptyList())
+
+    /** What asking for the weather would need first. */
+    fun weather(): WeatherAccess = WeatherAccess()
 }

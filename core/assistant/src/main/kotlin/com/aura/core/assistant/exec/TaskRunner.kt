@@ -25,7 +25,8 @@ fun interface UndoHandle {
 sealed interface ActionResult {
     /** [output]: what happened, for a model that called the action as a tool (not spoken). */
     data class Done(val phrase: Phrase? = null, val undo: UndoHandle? = null, val output: String? = null) : ActionResult
-    data class Failed(val reason: FailReason, val phrase: Phrase? = null, val capability: String? = null) : ActionResult
+    /** [output]: why, for a model that called the action as a tool. */
+    data class Failed(val reason: FailReason, val phrase: Phrase? = null, val capability: String? = null, val output: String? = null) : ActionResult
 }
 
 /** Executes actions on the device. Implemented by the Android automation layer. */

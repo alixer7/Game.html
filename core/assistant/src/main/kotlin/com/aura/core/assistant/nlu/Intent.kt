@@ -18,7 +18,8 @@ enum class SystemPanel {
 
 /** What the user asked for, before resolving names against device data. */
 sealed interface Intent {
-    data class OpenApp(val query: String) : Intent
+    /** [orPlay]: said with a verb that also means "play" ("شغل فيروز"), so it may be music instead of an app. */
+    data class OpenApp(val query: String, val orPlay: Boolean = false) : Intent
     data class Navigate(val destination: AuraDestination) : Intent
     data class OpenPanel(val panel: SystemPanel) : Intent
     data class Tool(val tool: QuickToolId, val on: Boolean? = null) : Intent
@@ -53,3 +54,78 @@ sealed interface Intent {
     data object Undo : Intent
     data class Unknown(val text: String) : Intent
 }
+
+enum class VolumeStream { Media, Ring, Notification, Alarm }
+
+enum class RingerMode { Normal, Vibrate, Silent }
+
+enum class MediaCommand { Play, Pause, Next, Previous }
+
+/** Phone settings that are simply on or off. */
+enum class DeviceSwitch { Wifi, Bluetooth, MobileData, AirplaneMode, Location, AutoRotate, BatterySaver, Hotspot, Nfc }
+
+/**
+ * Everyday requests Luma carries out herself, without a language model: reminders, notes, the
+ * calendar, sound and screen, music, messages, notifications, the weather. Free text ("call the
+ * dentist tomorrow at 10") keeps the user's own spelling; times inside it are read by the planner.
+ */
+sealed interface Everyday : Intent {
+    /** Requests that hold the user's own words restore them through this. */
+    fun mapText(f: (String) -> String): Everyday = this
+
+    data class Remind(val body: String?) : Everyday {
+        override fun mapText(f: (String) -> String) = copy(body = body?.let(f))
+    }
+    data object Reminders : Everyday
+    data class CancelReminder(val about: String?, val all: Boolean = false) : Everyday
+
+    data class AddNote(val text: String?) : Everyday {
+        override fun mapText(f: (String) -> String) = copy(text = text?.let(f))
+    }
+    data class FindNotes(val about: String?) : Everyday
+    data class DeleteNote(val about: String?) : Everyday
+
+    /** [days]: the words naming the day or days ("tomorrow", "this week"); [next]: only the next one. */
+    data class Agenda(val days: String?, val about: String? = null, val next: Boolean = false) : Everyday
+    data class AddEvent(val what: String?, val time: String? = null) : Everyday {
+        override fun mapText(f: (String) -> String) = copy(what = what?.let(f), time = time?.let(f))
+    }
+
+    /** An exact [percent], or a [change] up or down in points. */
+    data class Volume(val stream: VolumeStream, val percent: Int? = null, val change: Int? = null) : Everyday
+    data class Brightness(val percent: Int? = null, val change: Int? = null) : Everyday
+    data class Ringer(val mode: RingerMode) : Everyday
+    data class Switch(val what: DeviceSwitch, val on: Boolean) : Everyday
+    data class ScreenTimeout(val seconds: Int) : Everyday
+
+    data class Media(val command: MediaCommand) : Everyday
+    data object NowPlaying : Everyday
+    /** [query] may end in the app's name ("Fairuz on Spotify"); null plays whatever the music app suggests. */
+    data class Play(val query: String?) : Everyday {
+        override fun mapText(f: (String) -> String) = copy(query = query?.let(f))
+    }
+
+    data class Calculate(val expression: String) : Everyday
+    data class WebSearch(val query: String) : Everyday {
+        override fun mapText(f: (String) -> String) = copy(query = f(query))
+    }
+    data class Weather(val place: String?, val day: String? = null) : Everyday {
+        override fun mapText(f: (String) -> String) = copy(place = place?.let(f))
+    }
+
+    data class Notifications(val app: String? = null) : Everyday
+    data class ClearNotifications(val app: String? = null) : Everyday
+    data class Reply(val who: String?, val text: String?) : Everyday {
+        override fun mapText(f: (String) -> String) = copy(text = text?.let(f))
+    }
+    data class ReadMessages(val who: String? = null) : Everyday
+    data object MissedCalls : Everyday
+
+    data class TakePhoto(val video: Boolean = false, val selfie: Boolean = false) : Everyday
+    /** The clock app's alarms or timers: say the next one, show them all, or stop one. */
+    data class Clock(val timers: Boolean, val action: ClockAction) : Everyday
+    /** The day ahead, or ([missed]) what came in while the user was away. */
+    data class Briefing(val missed: Boolean = false) : Everyday
+}
+
+enum class ClockAction { Next, Show, Cancel }

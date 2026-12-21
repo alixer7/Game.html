@@ -9,6 +9,8 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.time.temporal.TemporalAdjusters
+import java.time.temporal.WeekFields
+import java.util.Locale
 
 /**
  * Reads dates and times the way people and models put them, in English and Arabic: "2026-12-21
@@ -48,6 +50,104 @@ object AgentTime {
         return Split(out.toString().replace(Regex("\\s+"), " ").trim(' ', ',', '،'), time)
     }
 
+    /** The days [text] names, both ends included ("tomorrow", "this week", "يوم الاحد"); null if it names none. */
+    fun days(text: String, now: ZonedDateTime, weekStart: DayOfWeek = WeekFields.of(Locale.getDefault()).firstDayOfWeek): ClosedRange<LocalDate>? {
+        val t = TextNormalizer.normalize(text)
+        val today = now.toLocalDate()
+        isoRange.find(t)?.let { m ->
+            val (a, b) = m.destructured
+            runCatching { LocalDate.parse(a)..LocalDate.parse(b) }.getOrNull()?.takeIf { !it.isEmpty() }?.let { return it }
+        }
+        fun has(p: String) = Regex("(?:^|\\s)(?:$p)(?=\\s|$)").containsMatchIn(t)
+        fun week(from: LocalDate) = from..from.plusDays(6)
+        if (has("next week|الاسبوع (?:القادم|الجاي|المقبل|الجي)")) return week(today.with(TemporalAdjusters.next(weekStart)))
+        if (has("weekend|weekends|نهايه الاسبوع|الويكند|ويكند")) {
+            // Friday and Saturday where people say it in Arabic, Saturday and Sunday otherwise.
+            val first = if (Regex("[\\u0600-\\u06FF]").containsMatchIn(t)) DayOfWeek.FRIDAY else DayOfWeek.SATURDAY
+            if (today.dayOfWeek == first.plus(1)) return today..today
+            return today.with(TemporalAdjusters.nextOrSame(first)).let { it..it.plusDays(1) }
+        }
+        if (has("week|الاسبوع|هالاسبوع|اسبوعي")) return week(today)
+        if (has("next month|الشهر (?:القادم|الجاي|المقبل)")) return today.plusMonths(1).let { it.withDayOfMonth(1)..it.with(TemporalAdjusters.lastDayOfMonth()) }
+        if (has("month|الشهر|هالشهر")) return today..today.with(TemporalAdjusters.lastDayOfMonth())
+        Regex("(?:^|\\s)(?:next|coming|following|خلال)\\s+(\\S+)\\s+(?:days|ايام)(?=\\s|$)").find(t)?.let { m ->
+            Numbers.token(m.groupValues[1])?.toLong()?.takeIf { it in 1..60 }?.let { return today..today.plusDays(it - 1) }
+        }
+        return date(t, now).first?.let { it..it }
+    }
+
+    /**
+     * The time a model gave for something the user asked for in [said]. The user's own words win where
+     * they are clear, since small models drop the day or get the sum wrong: one counted from now ("in
+     * half an hour") always; a named one when the model's shows the same clock, or no day at all.
+     */
+    fun forModel(given: String, said: String, now: ZonedDateTime): ZonedDateTime? {
+        val own = split(said)?.time
+        val ownTime = own?.let { parse(it, now) }?.takeIf { it.isAfter(now) }
+        if (ownTime != null && Regex("^(?:in|after|بعد|خلال)\\s").containsMatchIn(own)) return ownTime
+        val model = parse(given, now)
+        if (ownTime == null) return model
+        if (model == null || !model.isAfter(now)) return ownTime
+        val sameClock = model.hour % 12 == ownTime.hour % 12 && model.minute == ownTime.minute
+        return if (sameClock || Regex("\\d{1,2}(?::\\d{2})?(?:\\s*[ap]m)?").matches(TextNormalizer.normalize(given))) ownTime else model
+    }
+
+    /** What to put on the calendar: the words left, when it starts, and when it ends if that was said. */
+    data class Span(val rest: String, val time: String, val start: ZonedDateTime, val end: ZonedDateTime?)
+
+    /** Reads "lunch with Sara tomorrow from 1 to 2:30" or "standup at 9 for 15 minutes"; null without a time. */
+    fun span(text: String, now: ZonedDateTime): Span? {
+        var left = text
+        fun cut(m: MatchResult, mapped: TextNormalizer.Mapped, with: String) {
+            val r = mapped.originalRange(m.range.first, m.range.last + 1)
+            left = left.replaceRange(r.first, r.last + 1, " $with ")
+        }
+
+        var length: Int? = null
+        TextNormalizer.normalizeMapped(left).let { t ->
+            lasting.find(t.text)?.let { m -> TimeWords.duration(m.groupValues[1])?.let { length = it; cut(m, t, "") } }
+        }
+        var endClock: LocalTime? = null
+        TextNormalizer.normalizeMapped(left).let { t ->
+            fromTo.find(t.text)?.takeIf { it.groupValues[1].isNotBlank() || it.groupValues[3].isNotEmpty() || it.groupValues[5].isNotEmpty() || ':' in it.value || it.value.contains(Regex("[-–]")) }?.let { m ->
+                val (h1, m1) = m.groupValues[2].split(':').let { it[0].toInt() to (it.getOrNull(1)?.toInt() ?: 0) }
+                val (h2, m2) = m.groupValues[4].split(':').let { it[0].toInt() to (it.getOrNull(1)?.toInt() ?: 0) }
+                if (h1 > 23 || h2 > 23 || m1 > 59 || m2 > 59) return@let
+                val half2 = half(m.groupValues[5])
+                // "3 to 5pm" is the afternoon for both; "11 to 1pm" starts in the morning.
+                val half1 = half(m.groupValues[3]) ?: half2?.let { if (h1 % 12 <= h2 % 12) it else if (it == "pm") "am" else "pm" }
+                endClock = LocalTime.of(if (half2 == null) h2 else h2 % 12 + if (half2 == "pm") 12 else 0, m2)
+                cut(m, t, "at $h1:${m1.toString().padStart(2, '0')}${half1?.let { " $it" } ?: ""}")
+            }
+        }
+        val s = split(left) ?: return null
+        val start = parse(s.time, now) ?: return null
+        val end = endClock?.let { e ->
+            var z = start.toLocalDate().atTime(e).atZone(now.zone)
+            // "1 to 2" said without am or pm: the end follows the start.
+            if (!z.isAfter(start) && e.hour <= 12) z = z.plusHours(12)
+            if (!z.isAfter(start)) z = z.plusDays(1)
+            z
+        } ?: length?.let { start.plusSeconds(it.toLong()) }
+        return Span(s.rest, s.time, start, end)
+    }
+
+    /** True when [time] names a clock time or part of a day, not just a day. */
+    fun hasClock(time: String, now: ZonedDateTime): Boolean {
+        val t = TextNormalizer.normalize(time)
+        if (relative(t, now) != null) return true
+        val rest = date(t, now).second.replace(Regex("(?:^|\\s)(?:on|the|next|this|coming|of|in|by|يوم|القادم|القادمه|الجاي|الجايه|المقبل|هذا|في)(?=\\s|$)"), " ").trim()
+        return dayPart(rest) != null || clockTime(rest) != null
+    }
+
+    private fun half(s: String): String? = when (s) { "am", "ص" -> "am"; "pm", "م" -> "pm"; else -> null }
+
+    private val isoRange = Regex("(\\d{4}-\\d{2}-\\d{2})\\s*(?:to|-|–|/)\\s*(\\d{4}-\\d{2}-\\d{2})")
+    private val fromTo = Regex(
+        "(?:^|\\s)((?:from|between|من|بين)\\s+)?(?:الساعه\\s+|at\\s+)?(\\d{1,2}(?::\\d{2})?)\\s*(am|pm|ص|م)?\\s*(?:-|–|(?<=\\s)(?:to|until|till|and|الي|حتي|لين|لحد|و)\\s*|(?<=\\s)ل\\s*)\\s*(?:الساعه\\s+)?(\\d{1,2}(?::\\d{2})?)\\s*(am|pm|ص|م)?(?=\\s|$)",
+    )
+    private val lasting = Regex("(?:^|\\s)(?:for|lasting|لمده|مده)\\s+((?:(?:a|an|one|two|three|half|quarter|\\d+|of|and|ساعه|ساعتين|نص|ربع|ونص|\\p{L}+)\\s+){0,3}?(?:hours?|hrs?|minutes?|mins?|ساعه|ساعات|ساعتين|دقيقه|دقايق)(?:\\s+and\\s+a\\s+half|\\s+ونص)?)(?=\\s|$)")
+
     // ---- Dates and clock times ---------------------------------------------------------------- //
 
     private val iso = Regex("^(\\d{4})-(\\d{1,2})-(\\d{1,2})(?:[ t](\\d{1,2})(?::(\\d{2}))?(?::(\\d{2}))?\\s*(am|pm)?)?(?:z|[+-]\\d{2}:?\\d{2})?$")
@@ -57,7 +157,7 @@ object AgentTime {
         var h = g[4].toIntOrNull() ?: 9
         if (g[7] == "pm" && h in 1..11) h += 12
         if (g[7] == "am" && h == 12) h = 0
-        return runCatching { LocalDateTime.of(g[1].toInt(), g[2].toInt(), g[3].toInt(), h, g[5].toIntOrNull() ?: 0).atZone(now.zone) }.getOrNull()
+        return runCatching { LocalDateTime.of(g[1].toInt(), g[2].toInt(), g[3].toInt(), h, g[5].toIntOrNull() ?: 0, g[6].toIntOrNull() ?: 0).atZone(now.zone) }.getOrNull()
     }
 
     private fun resolve(t: String, now: ZonedDateTime): ZonedDateTime? {
