@@ -228,7 +228,7 @@ class Assistant(
         //    (only with consent) external.
         val brain = brain()
         val intents = planner.combine(u.intents)
-        if (!u.understood || (brain != null && (AgentRouting.wantsAgent(text, intents, appNames(), planner::handlesNatively) || intents.any { planner.cannotResolve(it, lang) }))) {
+        if (intents.any { it is Intent.Unknown } || (brain != null && (AgentRouting.wantsAgent(text, intents, appNames(), planner::handlesNatively) || intents.any { planner.cannotResolve(it, lang) }))) {
             if (brain != null) {
                 val turnLang = lang
                 startJob { converse(brain, text, turnLang) }
@@ -242,7 +242,14 @@ class Assistant(
     /** Beyond the built-in commands, and no brain to ask: Luma offers to look a question up instead. */
     private fun withoutBrain(text: String) {
         val chosen = prefs().provider.kind == ProviderKind.OnDevice
-        if (!looksLikeQuestion(text)) return say(Phrase(if (chosen) "brain_not_ready" else "not_understood"), if (chosen) Emotion.Sheepish else Emotion.Confused).let { }
+        planner.openOnly(text, lang)?.let { return proceed(it, emptyList(), emptyList(), lang) }
+        if (!looksLikeQuestion(text)) {
+            // Several words are a request she might manage with a brain; one or two more likely a slip.
+            val hint = !chosen && !brainHinted && agentHost != null && text.trim().split(Regex("\\s+")).size > 2
+            if (hint) brainHinted = true
+            say(Phrase(if (chosen) "brain_not_ready" else if (hint) "not_understood_brain" else "not_understood"), if (chosen) Emotion.Sheepish else Emotion.Confused)
+            return
+        }
         val hint = if (chosen) "brain_not_ready" else "external_ai_hint"
         if (agentHost == null) return say(Phrase(hint), Emotion.Confused).let { }
         val question = if (brainHinted && !chosen) Phrase("offer_web_search") else Phrase("offer_web_search_first", "hint" to render(Phrase(hint), lang))
@@ -281,7 +288,10 @@ class Assistant(
         val steps = acc.toMutableList()
         for ((i, intent) in intents.withIndex()) {
             when (val r = planner.plan(intent, lang)) {
-                is PlanResult.Steps -> steps += r.steps
+                is PlanResult.Steps -> {
+                    r.notes.forEach { say(it, Emotion.Concerned, lang) }
+                    steps += r.steps
+                }
                 is PlanResult.Answer -> say(r.phrase, r.emotion, lang)
                 is PlanResult.Clarify -> {
                     ask(r, intents.drop(i + 1), steps, lang)
@@ -294,7 +304,10 @@ class Assistant(
 
     private fun proceed(result: PlanResult, queue: List<Intent>, acc: List<PlannedStep>, lang: Lang) {
         when (result) {
-            is PlanResult.Steps -> planAll(queue, lang, acc + result.steps)
+            is PlanResult.Steps -> {
+                result.notes.forEach { say(it, Emotion.Concerned, lang) }
+                planAll(queue, lang, acc + result.steps)
+            }
             is PlanResult.Answer -> {
                 say(result.phrase, result.emotion, lang)
                 planAll(queue, lang, acc)
@@ -455,7 +468,7 @@ class Assistant(
                 val opened = plan.steps.any { it.action is Action.OpenApp || it.action is Action.SearchInApp || it.action is Action.OpenPanel }
                 val content = when {
                     // What happened as the device reports it, else as Luma would have told the user.
-                    o.completed == o.total -> "done: " + o.outputs.ifEmpty { o.texts }.joinToString(" ") + if (opened) screenNote(external) else ""
+                    o.completed == o.total -> "done: " + (plan.notes.map { render(it, lang) } + o.outputs.ifEmpty { o.texts }).joinToString(" ") + if (opened) screenNote(external) else ""
                     else -> why(o)
                 }
                 ToolResult(call.id, content, isError = o.completed != o.total) to false
@@ -548,8 +561,9 @@ class Assistant(
         private const val OFFER_TTL_MS = 120_000L
         private const val MAX_HISTORY = 12
         private val QUESTION_WORDS = setOf(
-            "what", "why", "how", "who", "when", "where", "which", "is", "are", "can", "could", "do", "does", "tell", "explain",
-            "ماذا", "لماذا", "كيف", "من", "متي", "اين", "هل", "ما", "شو", "ليش", "وين", "اشرح", "ايش", "مين",
+            "what", "what's", "why", "how", "how's", "who", "who's", "when", "when's", "where", "where's", "which", "is", "are", "can", "could", "do", "does", "did", "was", "were", "tell", "explain",
+            "translate", "define", "meaning", "definition", "synonym", "spell", "convert", "compare", "recommend", "suggest", "recipe",
+            "ماذا", "لماذا", "كيف", "من", "متي", "اين", "هل", "ما", "شو", "ليش", "وين", "اشرح", "ايش", "وش", "مين", "كم", "ليه", "ازاي", "فين", "امتي", "ترجم", "ترجمي", "معني", "عرف", "قارن", "اقترح", "وصفه",
         )
     }
 }

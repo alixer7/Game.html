@@ -222,6 +222,12 @@ object AgentTime {
         // "tonight" and "الليله" also say which part of the day, so they stay in the text.
         if (hit(Regex("(?:^|\\s)(?:tonight|الليله)(?=\\s|$)")) != null) return today to t
         monthDay(t, today)?.let { (d, m) -> return d to without(m) }
+        hit(dayOfMonth)?.let { m ->
+            val day = m.groupValues[1].ifEmpty { m.groupValues[2] }.toInt()
+            // The next such day: the 31st skips the shorter months.
+            if (day in 1..31) generateSequence(today.withDayOfMonth(1)) { it.plusMonths(1) }.filter { it.lengthOfMonth() >= day }.map { it.withDayOfMonth(day) }
+                .first { !it.isBefore(today) }.let { return it to without(m) }
+        }
         for (m in Regex("[\\p{L}]+").findAll(t)) weekdays[m.value]?.let { day ->
             // Said on a Friday, "friday at 3" is today while that is still ahead, else in a week.
             val rest = without(m)
@@ -233,6 +239,8 @@ object AgentTime {
         }
         return null to t
     }
+
+    private val dayOfMonth = Regex("(?:^|\\s)(?:on\\s+)?the\\s+(\\d{1,2})(?:st|nd|rd|th)(?=\\s|$)|(?:^|\\s)يوم\\s+(\\d{1,2})(?:\\s+(?:في|ب)?\\s*الشهر)?(?=\\s|$)")
 
     private fun monthDay(t: String, today: LocalDate): Pair<LocalDate, MatchResult>? {
         val names = months.keys.sortedByDescending { it.length }.joinToString("|")
@@ -277,6 +285,8 @@ object AgentTime {
             // "may" and "march" are months only next to a day.
             w in months && (isDay(before) || isDay(after) || (before == "of" && isDay(words.getOrNull(i - 2)))) -> Kind.Strong
             isDay(w) && (before in months || after in months || (after == "of" && words.getOrNull(i + 2) in months)) -> Kind.Strong
+            // "on the 5th", "يوم 5"
+            isDay(w) && ((before == "the" && w.last().isLetter()) || before == "يوم") -> Kind.Strong
             // "20 minutes", "an hour": a unit after an amount; "بعد ساعه" has the amount in the word.
             w in units && (before != null && (Numbers.token(before) != null || before in amounts) || before in setOf("بعد", "خلال") || short) -> Kind.Strong
             w in dualUnits -> Kind.Strong

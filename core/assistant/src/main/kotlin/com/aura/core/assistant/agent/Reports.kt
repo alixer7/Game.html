@@ -93,6 +93,9 @@ class Reports(private val lang: Lang, private val now: ZonedDateTime, private va
 
     private fun String.cap() = replaceFirstChar { it.titlecase(Locale.ENGLISH) }
 
+    /** "new york" as a name is written: "New York". Left alone when the user gave it capitals. */
+    private fun String.proper() = if (any { it.isUpperCase() }) cap() else split(' ').mapIndexed { i, w -> if (i > 0 && w in SMALL) w else w.cap() }.joinToString(" ")
+
     /** [items] one per line, the first [max] of them. */
     private fun lines(items: List<String>, max: Int = 5): String =
         items.take(max).joinToString("\n") + if (items.size > max) t("\nand ${items.size - max} more.", "\nو${items.size - max} غيرها.") else ""
@@ -139,26 +142,56 @@ class Reports(private val lang: Lang, private val now: ZonedDateTime, private va
     private fun eventModel(e: EventRef): String =
         (if (e.allDay) "${DAY.format(e.start)} (all day)" else "${stamp(e.start)}–${HM.format(e.end)}") + " · ${e.title}" + (e.place?.let { " · $it" } ?: "")
 
-    fun eventAdded(title: String, start: ZonedDateTime, place: String?): Report = Report(
-        t("Added to your calendar: $title, ${moment(start)}${place?.let { ", $it" } ?: ""}.", "أضفت إلى تقويمك: $title، ${moment(start)}${place?.let { "، $it" } ?: ""}."),
-        "Added \"$title\" on ${stamp(start)}.",
-    )
+    fun eventAdded(e: EventRef, repeat: Repeat? = null): Report {
+        val at = if (e.allDay) day(e.start.toLocalDate()) else moment(e.start)
+        val often = repeat?.let { t(", ", "، ") + Names.repeat(it, lang) }.orEmpty()
+        return Report(
+            t("Added to your calendar: ${e.title}, $at$often${e.place?.let { ", $it" } ?: ""}.", "أضفت إلى تقويمك: ${e.title}، $at$often${e.place?.let { "، $it" } ?: ""}."),
+            "Added \"${e.title}\" on ${if (e.allDay) DAY.format(e.start) + ", all day" else stamp(e.start)}${repeat?.let { ", " + Names.repeat(it, Lang.En) } ?: ""}.",
+        )
+    }
+
+    /** How long until [date]; [moon] when sighting the moon settles it. */
+    fun countdown(what: String, date: LocalDate, moon: Boolean = false): Report {
+        val days = ChronoUnit.DAYS.between(now.toLocalDate(), date).toInt()
+        val name = what.proper()
+        val on = date.format(DateTimeFormatter.ofPattern(if (date.year == now.year) "EEEE d MMMM" else "EEEE d MMMM yyyy", locale))
+        val said = when (days) {
+            0 -> t("$name is today.", "$name اليوم.")
+            1 -> t("$name is tomorrow, $on.", "$name غدًا، $on.")
+            else -> t("$days days until $name: $on.", "باقي ${counted(days, "", "", "يوم", "يومان", "أيام", "يومًا")} على $name: $on.")
+        } + if (moon) t(" The moon sighting may move it by a day.", " قد يتقدم أو يتأخر يومًا حسب رؤية الهلال.") else ""
+        return Report(said, "$what: ${DAY.format(date)}, in $days days${if (moon) " (may shift by a day with the moon sighting)" else ""}.")
+    }
+
+    fun timeIn(place: String, there: ZonedDateTime): Report {
+        val ahead = ChronoUnit.DAYS.between(now.toLocalDate(), there.toLocalDate())
+        val day = when { ahead > 0 -> t(" tomorrow", " غدًا"); ahead < 0 -> t(" yesterday", " أمس"); else -> "" }
+        return Report(t("It's ${time(there)}$day in ${place.proper()}.", "الساعة ${time(there)}$day في $place."), "${place.proper()}: ${stamp(there)}.")
+    }
 
     // ---- Reminders and notes ----------------------------------------------------------------------------- //
 
     fun reminders(items: List<ReminderRef>): Report {
         if (items.isEmpty()) return Report(t("You have no reminders.", "ليس لديك تذكيرات."), "No reminders.")
         val sorted = items.sortedBy { it.at }
-        val output = sorted.joinToString("\n") { "id ${it.id} · ${stamp(it.at)} · ${it.text}" }
+        val output = sorted.joinToString("\n") { "id ${it.id} · ${stamp(it.at)}${it.repeat?.let { r -> ", " + Names.repeat(r, Lang.En) } ?: ""} · ${it.text}" }
         val count = counted(items.size, "reminder", "reminders", "تذكير واحد", "تذكيران", "تذكيرات", "تذكيرًا")
-        return Report(t("You have $count:", "لديك $count:") + "\n" + lines(sorted.map { "${moment(it.at).cap()}: ${it.text}" }), output)
+        return Report(t("You have $count:", "لديك $count:") + "\n" + lines(sorted.map { "${due(it).cap()}: ${it.text}" }), output)
+    }
+
+    /** "tomorrow at 9:00 AM", "every day at 9:00 AM", "every month: next on Friday 1 January at 9:00 AM". */
+    fun due(r: ReminderRef): String {
+        val repeat = r.repeat ?: return moment(r.at)
+        val often = Names.repeat(repeat, lang)
+        return if (repeat.weekdays() != null) t("$often at ${time(r.at)}", "$often الساعة ${time(r.at)}") else t("$often, next ${moment(r.at)}", "$often، القادم ${moment(r.at)}")
     }
 
     /** [exact]: false when Android may deliver it late, because the user has not allowed exact alarms. */
     fun reminderSet(r: ReminderRef, exact: Boolean): Report = Report(
-        t("Okay, I'll remind you ${soon(r.at)}: ${r.text}.", "حسنًا، سأذكّرك ${soon(r.at)}: ${r.text}.") +
+        (if (r.repeat == null) t("Okay, I'll remind you ${soon(r.at)}: ${r.text}.", "حسنًا، سأذكّرك ${soon(r.at)}: ${r.text}.") else t("Okay, I'll remind you ${due(r)}: ${r.text}.", "حسنًا، سأذكّرك ${due(r)}: ${r.text}.")) +
             if (exact) "" else t(" It may come a few minutes late, because Aura isn't allowed exact alarms.", " قد يتأخر بضع دقائق لأن المنبهات الدقيقة غير مسموحة لأورا."),
-        "Reminder ${r.id} set for ${stamp(r.at)}: ${r.text}." + if (exact) "" else " (Android may deliver it a few minutes late: exact alarms are off for Aura.)",
+        "Reminder ${r.id} set for ${stamp(r.at)}${r.repeat?.let { ", " + Names.repeat(it, Lang.En) } ?: ""}: ${r.text}." + if (exact) "" else " (Android may deliver it a few minutes late: exact alarms are off for Aura.)",
     )
 
     fun remindersCancelled(gone: List<ReminderRef>): Report = when (gone.size) {
@@ -180,6 +213,41 @@ class Reports(private val lang: Lang, private val now: ZonedDateTime, private va
                 Report(t("You have $count${about?.let { " about ${quote(it)}" } ?: ""}:", "لديك $count${about?.let { " عن ${quote(it)}" } ?: ""}:") + "\n" + lines(items.map { it.text }), output)
             }
         }
+    }
+
+    // ---- Lists ------------------------------------------------------------------------------------------------ //
+
+    private fun title(list: NoteRef) = Lists.inline(list.text.lineSequence().first())
+
+    /** [added]: the entries that were not on [list] before; [made]: the list is new. */
+    fun listAdded(list: NoteRef, added: List<String>, made: Boolean): Report {
+        val name = title(list)
+        val things = Names.list(added, lang)
+        return when {
+            added.isEmpty() -> Report(t("That's already on your $name.", "هذا موجود في $name بالفعل."), "Already on \"$name\".")
+            made -> Report(t("I started a $name with $things.", "أنشأت $name وفيها: $things."), "Made \"$name\" with ${added.joinToString()}.")
+            else -> Report(t("Added $things to your $name.", "أضفت $things إلى $name."), "Added ${added.joinToString()} to \"$name\".")
+        }
+    }
+
+    /** [removed] went off the list called [name]; [cleared]: that was all there was, and what the user wanted. */
+    fun listRemoved(name: String, removed: List<String>, asked: String, cleared: Boolean): Report = when {
+        cleared && removed.isEmpty() -> Report(t("Your $name was empty already.", "$name فارغة بالفعل."), "\"$name\" was empty already.")
+        // Named, so that a list cleared by mistake can be made again.
+        cleared -> Report(t("Your $name is empty now. I took off ${Names.list(removed, lang)}.", "أفرغت $name، وكان فيها: ${Names.list(removed, lang)}."), "Cleared \"$name\"; it had ${removed.joinToString()}.")
+        removed.isEmpty() -> Report(t("${quote(asked)} isn't on your $name.", "${quote(asked)} ليست في $name."), "\"$asked\" is not on \"$name\".")
+        else -> Report(t("Took ${Names.list(removed, lang)} off your $name.", "حذفت ${Names.list(removed, lang)} من $name."), "Removed ${removed.joinToString()} from \"$name\".")
+    }
+
+    /** [list]: the one asked for, null when there is none; [others]: the lists there are. */
+    fun list(list: NoteRef?, name: String, others: List<NoteRef>): Report {
+        if (list == null) {
+            val there = if (others.isEmpty()) "" else t(" You have: ${Names.list(others.map(::title), lang)}.", " لديك: ${Names.list(others.map(::title), lang)}.")
+            return Report(t("You have no $name.", "ليس لديك $name.") + there, "No list called \"$name\".${if (others.isEmpty()) "" else " Lists: ${others.joinToString { title(it) }}."}")
+        }
+        val entries = Lists.entries(list.text)
+        if (entries.isEmpty()) return Report(t("Your ${title(list)} is empty.", "${title(list)} فارغة."), "\"${title(list)}\" is empty.")
+        return Report("${title(list).cap()}:\n" + entries.joinToString("\n") { "• $it" }, "${title(list).cap()}: ${entries.joinToString()}")
     }
 
     fun noteDeleted(n: NoteRef): Report = Report(t("Deleted the note ${quote(n.text.take(60))}.", "حذفت الملاحظة ${quote(n.text.take(60))}."), "Deleted.")
@@ -268,10 +336,10 @@ class Reports(private val lang: Lang, private val now: ZonedDateTime, private va
     }
 
     /**
-     * The weather now, or on [days] when those are later. [asked]: the user's own words, so that
-     * "do I need an umbrella?" gets a yes or no first.
+     * The weather now, or on [days] when those are later. [about] is what a question like "do I need
+     * an umbrella?" is after ("rain", "cold" or "sun"), which gets a yes or no first.
      */
-    fun weather(w: WeatherRef, days: ClosedRange<LocalDate>?, asked: String = ""): Report {
+    fun weather(w: WeatherRef, days: ClosedRange<LocalDate>?, about: String? = null): Report {
         fun deg(c: Double) = (if (w.metric) c else c * 9 / 5 + 32).roundToInt().toString() + "°"
         val today = now.toLocalDate()
         val place = w.place
@@ -282,14 +350,25 @@ class Reports(private val lang: Lang, private val now: ZonedDateTime, private va
             for (d in w.days) append("\n${DAY.format(d.date)}: ${d.minC.roundToInt()} to ${d.maxC.roundToInt()}°C, ${d.sky.name.replace(Regex("(?<=[a-z])(?=[A-Z])"), " ").lowercase()}")
         }
         val chosen = if (days == null) emptyList() else w.days.filter { it.date in days }
-        val q = TextNormalizer.normalize(asked)
         val wet = setOf(Sky.Drizzle, Sky.Rain, Sky.Thunder, Sky.Snow)
         val inPlace = place?.let { t(" in $it", " في $it") } ?: ""
         fun range(d: DayWeather) = t("${deg(d.minC)} to ${deg(d.maxC)}", "من ${deg(d.minC)} إلى ${deg(d.maxC)}")
         if (days != null && chosen.isEmpty() && days.start > today) return Report(t("The forecast doesn't reach that far; I can see ${w.days.size} days ahead.", "التوقعات لا تصل إلى ذلك اليوم؛ أرى ${w.days.size} أيام فقط."), output)
 
         val said = when {
-            RAIN.containsMatchIn(q) -> {
+            about == "cold" || about == "sun" -> {
+                val d = chosen.firstOrNull() ?: w.days.firstOrNull { it.date == today }
+                val sky = d?.sky ?: w.sky
+                val low = d?.minC ?: w.feelsLikeC ?: w.temperatureC
+                val yes = if (about == "cold") low < JACKET_C else sky == Sky.Clear || sky == Sky.PartlyCloudy
+                val facts = "${d?.let { day(it.date).cap() } ?: t("Now", "الآن")}$inPlace: ${sky(sky)}${t(",", "،")} ${d?.let(::range) ?: deg(w.temperatureC)}."
+                when {
+                    about == "cold" -> if (yes) t("Yes, take something warm. $facts", "نعم، خذ معك شيئًا دافئًا. $facts") else t("No need. $facts", "لا حاجة. $facts")
+                    yes -> t("Yes, the sun will be out. $facts", "نعم، الشمس ستكون ظاهرة. $facts")
+                    else -> t("Probably not. $facts", "على الأغلب لا. $facts")
+                }
+            }
+            about == "rain" -> {
                 val over = chosen.ifEmpty { w.days.filter { it.date == today } }
                 val hit = over.firstOrNull { it.sky in wet }
                 val now = w.sky in wet && over.any { it.date == today }
@@ -342,6 +421,32 @@ class Reports(private val lang: Lang, private val now: ZonedDateTime, private va
         val name = Names.switch(what, lang)
         return Report(t("${name.cap()} is ${if (on) "on" else "off"}.", if (on) "شغّلت $name." else "أوقفت $name."), "${Names.switch(what, Lang.En)} is now ${if (on) "on" else "off"}.")
     }
+
+    /** [on]: null when the phone doesn't say. */
+    fun switchState(what: DeviceSwitch, on: Boolean?): Report {
+        val name = Names.switch(what, lang)
+        val en = Names.switch(what, Lang.En)
+        return when (on) {
+            true -> Report(t("Yes, ${name} is on.", "نعم، $name يعمل."), "$en is on.")
+            false -> Report(t("No, ${name} is off.", "لا، $name متوقف."), "$en is off.")
+            null -> Report(t("Android doesn't tell me whether $name is on.", "لا يخبرني أندرويد إن كان $name يعمل."), "The state of $en is not available.")
+        }
+    }
+
+    fun powerMenu(): Report = Report(t("Here's the power menu. Restart or turn off your phone from there.", "تفضل قائمة الطاقة. أعد تشغيل الهاتف أو أطفئه منها."), "The power menu is open.")
+
+    fun places(query: String): Report = Report(t("Here's where to find ${quote(query)} near you.", "هذه نتائج ${quote(query)} بالقرب منك."), "The map shows places matching \"$query\".")
+
+    /** The text or file was handed to [app] (null: the user picks one) for [to]. */
+    fun handedOver(app: String?, to: String?): Report = Report(
+        when {
+            app != null && to != null -> t("Choose $to in $app and tap Send.", "اختر $to في $app ثم اضغط إرسال.")
+            app != null -> t("Choose who gets it in $app.", "اختر المستلم في $app.")
+            to != null -> t("Choose the app to send it to $to with.", "اختر التطبيق الذي ترسلها به إلى $to.")
+            else -> t("Choose where to send it.", "اختر أين ترسلها.")
+        },
+        "${app ?: "The share sheet"} is open. The user chooses the recipient and sends it.",
+    )
 
     fun screenTimeout(seconds: Int): Report = Phrases.duration(seconds, lang).let {
         Report(t("The screen now stays on for $it.", "ستبقى الشاشة مضاءة $it."), "The screen now turns off after ${Phrases.duration(seconds, Lang.En)}.")
@@ -424,8 +529,9 @@ class Reports(private val lang: Lang, private val now: ZonedDateTime, private va
     fun summary(c: AgentCall): String {
         fun s(k: String) = c.str(k).orEmpty()
         fun on(k: String) = c.str(k)?.let { quote(it.take(60)) }.orEmpty()
-        val at = c.str("at") ?: c.str("start")
-        val moment = at?.let { AgentTime.parse(it, now) }?.let { if (c.bool("all_day") == true) day(it.toLocalDate()) else moment(it) } ?: at.orEmpty()
+        val given = c.str("at") ?: c.str("start")
+        val at = given?.let { AgentTime.parse(it, now) }
+        val moment = at?.let { if (c.bool("all_day") == true) day(it.toLocalDate()) else moment(it) } ?: given.orEmpty()
         val level = c.int("percent")?.let { t("to $it%", "إلى $it%") } ?: c.change(1)?.let { if (it > 0) t("up", "للأعلى") else t("down", "للأسفل") }.orEmpty()
         return when (c.tool) {
             "read_screen" -> t("Read the screen", "قراءة الشاشة")
@@ -440,14 +546,21 @@ class Reports(private val lang: Lang, private val now: ZonedDateTime, private va
             "contact_details" -> t("Look up ${s("who")}", "البحث عن ${s("who")}")
             "compose_email" -> t("Write an email", "كتابة بريد إلكتروني") + c.str("to")?.let { t(" to $it", " إلى $it") }.orEmpty()
             "list_events" -> t("Check the calendar", "مراجعة التقويم")
-            "add_event" -> t("Add ${on("title")} $moment", "إضافة ${on("title")} $moment")
-            "add_reminder" -> t("Remind you $moment: ${s("text")}", "تذكيرك $moment: ${s("text")}")
+            "add_event" -> t("Add ${on("title")} $moment", "إضافة ${on("title")} $moment") + often(c)
+            "add_reminder" -> {
+                val repeat = c.str("repeat")?.let { Repeat.parse(it) }
+                val due = at?.takeIf { repeat != null }?.let { due(ReminderRef(0, s("text"), it, repeat)) } ?: moment
+                t("Remind you $due: ${s("text")}", "تذكيرك $due: ${s("text")}")
+            }
             "list_reminders" -> t("Check reminders", "مراجعة التذكيرات")
-            "cancel_reminder" -> t("Cancel a reminder", "إلغاء تذكير")
+            "cancel_reminder" -> if (s("id") == "all") t("Cancel all reminders", "إلغاء كل التذكيرات") else t("Cancel a reminder", "إلغاء تذكير")
             "clock" -> t("Check the clock app", "مراجعة تطبيق الساعة")
             "briefing" -> t("Sum up your day", "تلخيص يومك")
             "add_note" -> t("Save a note: ${on("text")}", "حفظ ملاحظة: ${on("text")}")
             "find_notes" -> t("Look through your notes", "البحث في ملاحظاتك")
+            "add_to_list" -> Lists.inline(Lists.title(c.str("list"), lang)).let { l -> t("Add ${s("items")} to your $l", "إضافة ${s("items")} إلى $l") }
+            "remove_from_list" -> Lists.inline(Lists.title(c.str("list"), lang)).let { l -> if (s("item") == "all") t("Clear your $l", "إفراغ $l") else t("Take ${s("item")} off your $l", "حذف ${s("item")} من $l") }
+            "show_list" -> Lists.inline(Lists.title(c.str("list"), lang)).let { l -> t("Read your $l", "قراءة $l") }
             "delete_note" -> t("Delete a note", "حذف ملاحظة")
             "media" -> when (s("action")) {
                 "pause" -> t("Pause", "إيقاف مؤقت")
@@ -469,6 +582,9 @@ class Reports(private val lang: Lang, private val now: ZonedDateTime, private va
                 val name = AgentTools.setting(c.str("setting"))?.let { Names.switch(it, lang) } ?: s("setting")
                 if (c.bool("on") == true) t("Turn on $name", "تشغيل $name") else t("Turn off $name", "إيقاف $name")
             }
+            "check_setting" -> (AgentTools.setting(c.str("setting"))?.let { Names.switch(it, lang) } ?: s("setting")).let { t("Check $it", "التحقق من $it") }
+            "power_menu" -> t("Open the power menu", "فتح قائمة الطاقة")
+            "find_places" -> t("Find ${s("query")} nearby", "البحث عن ${s("query")} بالقرب منك")
             "open_camera" -> t("Open the camera", "فتح الكاميرا")
             "weather" -> t("Check the weather", "معرفة الطقس") + c.str("place")?.let { t(" in $it", " في $it") }.orEmpty()
             "weather_setup" -> t("Turn on weather", "تفعيل الطقس")
@@ -476,7 +592,13 @@ class Reports(private val lang: Lang, private val now: ZonedDateTime, private va
             "open_url" -> t("Open ${s("url")}", "فتح ${s("url")}")
             "list_files" -> t("Look through your files", "البحث في ملفاتك")
             "open_file" -> t("Open ${s("path").substringAfterLast('/')}", "فتح ${s("path").substringAfterLast('/')}")
-            "share" -> t("Open the share sheet", "فتح قائمة المشاركة")
+            "share" -> t("Share", "مشاركة") + (c.str("path")?.substringAfterLast('/') ?: c.str("text")?.take(40)?.let(::quote))?.let { " $it" }.orEmpty() + c.str("app")?.let { t(" with $it", " عبر $it") }.orEmpty()
+            "reply_notification" -> t("Reply ${on("text")}", "الرد ${on("text")}")
+            "open_notification" -> t("Open the notification", "فتح الإشعار")
+            "dismiss_notification" -> t("Dismiss the notification", "إزالة الإشعار")
+            "tap" -> t("Tap ${on("label")}", "الضغط على ${on("label")}")
+            "long_press" -> t("Press and hold ${on("label")}", "الضغط مطولًا على ${on("label")}")
+            "type_text" -> t("Type ${on("text")}", "كتابة ${on("text")}")
             "list_apps" -> t("List apps", "عرض التطبيقات")
             "app_info" -> t("Open App info for ${s("name")}", "فتح معلومات ${s("name")}")
             "uninstall_app" -> t("Uninstall ${s("name")}", "إلغاء تثبيت ${s("name")}")
@@ -487,13 +609,17 @@ class Reports(private val lang: Lang, private val now: ZonedDateTime, private va
         }
     }
 
+    private fun often(c: AgentCall): String = c.str("repeat")?.let { Repeat.parse(it) }?.let { " " + Names.repeat(it, lang) }.orEmpty()
+
     // ---- For models -------------------------------------------------------------------------------------------------------------- //
 
     companion object {
         private val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM HH:mm", Locale.ENGLISH)
         private val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.ENGLISH)
         private val HM: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
-        private val RAIN = Regex("\\b(?:rain|raining|rainy|umbrella|snow|snowing)\\b|مطر|ممطر|مظله|شمسيه")
+        private val SMALL = setOf("of", "the", "and", "de", "da", "do", "del", "la", "al", "in", "on", "to")
+        /** Below this many degrees people reach for a jacket. */
+        private const val JACKET_C = 16.0
 
         /** "Sat 19 Dec 15:00", as models read times. */
         fun stamp(z: ZonedDateTime): String = STAMP.format(z)

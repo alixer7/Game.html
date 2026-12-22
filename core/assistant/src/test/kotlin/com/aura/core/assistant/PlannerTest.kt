@@ -135,7 +135,7 @@ class PlannerTest {
         )
         assertEquals(2_000_000L, action.totalBytes)
         assertEquals(Risk.Sensitive, del.risk)
-        assertEquals("Delete 2 screenshots (1.9 MB)? They'll be moved to the trash where possible.", Phrases.render(del.confirm!!, Lang.En, SpeakingStyle.Calm))
+        assertEquals("Delete 2 screenshots from yesterday (1.9 MB)? They'll be moved to the trash where possible.", Phrases.render(del.confirm!!, Lang.En, SpeakingStyle.Calm))
         // Yesterday = [midnight yesterday, midnight today) in the device zone.
         val q = dir.fileQueries.last()
         assertEquals(BASE_MS - 10 * HOUR - 30 * 60_000 - 24 * HOUR, q.modifiedAfterMs)

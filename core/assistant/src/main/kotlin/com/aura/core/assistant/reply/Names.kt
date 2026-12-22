@@ -2,14 +2,19 @@ package com.aura.core.assistant.reply
 
 import com.aura.core.assistant.device.NetworkKind
 import com.aura.core.assistant.device.PhoneType
+import com.aura.core.assistant.agent.Repeat
 import com.aura.core.assistant.device.ThermalLevel
 import com.aura.core.assistant.nlu.DeviceSwitch
 import com.aura.core.assistant.nlu.FileKind
 import com.aura.core.assistant.nlu.SystemPanel
+import com.aura.core.assistant.nlu.TimeRange
 import com.aura.core.assistant.text.Lang
 import com.aura.core.model.action.AuraDestination
 import com.aura.core.model.action.QuickToolId
 import com.aura.core.model.config.PerformanceProfile
+import java.time.DayOfWeek
+import java.time.format.TextStyle
+import java.util.Locale
 
 /** Localised display names for things Luma talks about. */
 object Names {
@@ -116,11 +121,64 @@ object Names {
         FileKind.Any -> pick(lang, "files", "الملفات")
     }
 
-    /** Describes a file selection: "screenshots", "documents matching "tax"", … */
-    fun files(query: String?, kind: FileKind, lang: Lang): String = when {
+    /** Describes a file selection: "screenshots from yesterday", "documents matching "tax"", … */
+    fun files(query: String?, kind: FileKind, range: TimeRange?, lang: Lang): String = when {
         query.equals("screenshot", ignoreCase = true) -> pick(lang, "screenshots", "لقطات الشاشة")
         !query.isNullOrBlank() -> pick(lang, "${fileKind(kind, lang)} matching \"$query\"", "${fileKind(kind, lang)} المطابقة لـ\"$query\"")
         else -> fileKind(kind, lang)
+    } + when (range) {
+        null -> ""
+        TimeRange.Today -> pick(lang, " from today", " من اليوم")
+        TimeRange.Yesterday -> pick(lang, " from yesterday", " من أمس")
+        TimeRange.ThisWeek -> pick(lang, " from this week", " من هذا الأسبوع")
+        TimeRange.LastWeek -> pick(lang, " from last week", " من الأسبوع الماضي")
+        TimeRange.ThisMonth -> pick(lang, " from this month", " من هذا الشهر")
+        TimeRange.Recent -> pick(lang, " from the last few days", " من الأيام الأخيرة")
+        TimeRange.Old -> pick(lang, " older than a month", " الأقدم من شهر")
+    }
+
+    /** One file of [kind], as in "your latest …". */
+    fun oneFile(kind: FileKind, query: String?, lang: Lang): String = when {
+        query.equals("screenshot", ignoreCase = true) -> pick(lang, "screenshot", "لقطة شاشة")
+        kind == FileKind.Image -> pick(lang, "photo", "صورة")
+        kind == FileKind.Video -> pick(lang, "video", "فيديو")
+        kind == FileKind.Audio -> pick(lang, "recording", "تسجيل")
+        kind == FileKind.Document -> pick(lang, "document", "مستند")
+        kind == FileKind.Download -> pick(lang, "download", "ملف منزّل")
+        else -> pick(lang, "file", "ملف")
+    }
+
+    private val everyday = DayOfWeek.entries.toSet()
+
+    fun day(d: DayOfWeek, lang: Lang): String = d.getDisplayName(TextStyle.FULL, if (lang == Lang.Ar) Locale.forLanguageTag("ar") else Locale.ENGLISH)
+
+    /** "every day", "every Monday and Wednesday", "every day from Sunday to Thursday", "every 2 hours". */
+    fun repeat(r: Repeat, lang: Lang): String {
+        if (r.days.isNotEmpty() && r.days != everyday) {
+            // Three days or more in a row read better as a stretch, also over the end of the week.
+            val first = r.days.singleOrNull { it.minus(1) !in r.days }
+            if (r.days.size >= 3 && first != null) {
+                val last = first.plus(r.days.size - 1L)
+                return pick(lang, "every day from ${day(first, lang)} to ${day(last, lang)}", "كل يوم من ${day(first, lang)} إلى ${day(last, lang)}")
+            }
+            val names = r.days.sorted().map { day(it, lang) }
+            return if (lang == Lang.Ar) "كل " + list(names.map { it.removePrefix("ال") }, lang) else "every " + list(names, lang)
+        }
+        val unit = if (r.days.isEmpty()) r.unit else Repeat.Every.Day
+        val n = r.every
+        val ar = when (unit) {
+            Repeat.Every.Minute -> listOf("دقيقة", "دقيقتين", "دقائق")
+            Repeat.Every.Hour -> listOf("ساعة", "ساعتين", "ساعات")
+            Repeat.Every.Day -> listOf("يوم", "يومين", "أيام")
+            Repeat.Every.Week -> listOf("أسبوع", "أسبوعين", "أسابيع")
+            Repeat.Every.Month -> listOf("شهر", "شهرين", "أشهر")
+            Repeat.Every.Year -> listOf("سنة", "سنتين", "سنوات")
+        }
+        return pick(
+            lang,
+            if (n == 1) "every ${unit.word}" else "every $n ${unit.word}s",
+            "كل " + when (n) { 1 -> ar[0]; 2 -> ar[1]; in 3..10 -> "$n ${ar[2]}"; else -> "$n ${ar[0]}" },
+        )
     }
 
     fun network(n: NetworkKind, lang: Lang): String = when (n) {

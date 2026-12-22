@@ -1,5 +1,6 @@
 package com.aura.core.assistant.plan
 
+import com.aura.core.assistant.agent.Repeat
 import com.aura.core.assistant.device.AppRef
 import com.aura.core.assistant.device.ContactRef
 import com.aura.core.assistant.device.DeviceDirectory
@@ -19,6 +20,7 @@ import com.aura.core.assistant.text.TextNormalizer
 import com.aura.core.model.action.AuraDestination
 import com.aura.core.model.config.SpeakingStyle
 import java.time.Clock
+import java.time.DayOfWeek
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -37,7 +39,8 @@ data class PlannedStep(
 }
 
 sealed interface PlanResult {
-    data class Steps(val steps: List<PlannedStep>) : PlanResult
+    /** [notes] are said before anything is done: what the request asked for that can't be. */
+    data class Steps(val steps: List<PlannedStep>, val notes: List<Phrase> = emptyList()) : PlanResult
     data class Clarify(val question: Phrase, val options: List<String>, val pending: Pending) : PlanResult
     data class Answer(val phrase: Phrase, val emotion: Emotion = Emotion.Neutral) : PlanResult
 }
@@ -46,22 +49,26 @@ sealed interface PlanResult {
 sealed interface Pending {
     data class PickContact(val purpose: ContactPurpose, val candidates: List<ContactRef>) : Pending
     data class PickNumber(val purpose: ContactPurpose, val contact: ContactRef, val phones: List<PhoneRef>) : Pending
-    /** [phone] is null for apps that pick the chat themselves; [via] is the messaging app, null for SMS. */
-    data class MessageBody(val contact: ContactRef, val phone: PhoneRef?, val via: AppRef? = null) : Pending
+    /** [phone] is null for apps that pick the chat themselves. */
+    data class MessageBody(val contact: ContactRef, val phone: PhoneRef?, val purpose: ContactPurpose.Message) : Pending
     data class MessageRecipient(val body: String?, val via: AppRef? = null) : Pending
     data class PickApp(val purpose: AppPurpose, val candidates: List<AppRef>) : Pending
 }
 
 sealed interface ContactPurpose {
-    data object Call : ContactPurpose
-    data class Message(val body: String?, val via: AppRef? = null) : ContactPurpose
+    data class Call(val speaker: Boolean = false) : ContactPurpose
+    /**
+     * [via] is the messaging app, null for SMS. A message to several people is planned one by one:
+     * [also] are those still to come, [ready] the steps for those before, [notes] who can't be reached.
+     */
+    data class Message(val body: String?, val via: AppRef? = null, val also: List<String> = emptyList(), val ready: List<PlannedStep> = emptyList(), val notes: List<Phrase> = emptyList()) : ContactPurpose
     data object Show : ContactPurpose
 }
 
 enum class AppPurpose { Open, EndTask, ForceStop }
 
-/** Settings the planner reads on every request. */
-data class PlannerSettings(val style: SpeakingStyle = SpeakingStyle.Cheerful, val use24h: Boolean = false, val temperatureWarnC: Float = 42f)
+/** Settings the planner reads on every request. [weekend]: the days off where the user lives. */
+data class PlannerSettings(val style: SpeakingStyle = SpeakingStyle.Cheerful, val use24h: Boolean = false, val temperatureWarnC: Float = 42f, val weekend: Set<DayOfWeek> = Repeat.WEEKEND)
 
 /**
  * Turns understood intents into concrete actions by resolving names against device data. Ambiguity
@@ -96,13 +103,13 @@ class Planner(
             // state or Android only let Aura open the system controls.
             steps(PlannedStep(Action.Tool(intent.tool, intent.on), done = Phrase(key, "name" to name)))
         }
-        is Intent.Call -> planContact(intent.who, ContactPurpose.Call, lang)
+        is Intent.Call -> planContact(intent.who, ContactPurpose.Call(intent.speaker), lang)
         is Intent.Message -> planMessage(intent, lang)
         is Intent.FindContact -> planContact(intent.who, ContactPurpose.Show, lang)
         is Intent.FindFiles -> planFindFiles(intent, lang)
         is Intent.DeleteFiles -> planDelete(intent, lang)
         is Intent.Timer -> steps(PlannedStep(Action.SetTimer(intent.seconds, intent.label), done = Phrase("timer_set", "duration" to Phrases.duration(intent.seconds, lang))))
-        is Intent.Alarm -> steps(PlannedStep(Action.SetAlarm(intent.hour, intent.minute, intent.label), done = Phrase("alarm_set", "time" to Phrases.timeOfDay(intent.hour, intent.minute, lang, settings().use24h))))
+        is Intent.Alarm -> everyday.alarm(intent, lang)
         is Intent.Status -> {
             val s = settings()
             val (phrase, emotion) = StatusFormatter.format(intent.topic, directory.snapshot(), lang, s.style, s.temperatureWarnC)
@@ -113,7 +120,7 @@ class Planner(
         is Intent.Performance -> steps(PlannedStep(Action.SetPerformance(intent.profile), done = Phrase("performance_set", "profile" to Names.profile(intent.profile, lang))))
         is Intent.CloseApp -> planApp(intent.query, if (intent.force) AppPurpose.ForceStop else AppPurpose.EndTask, lang)
         is Intent.Search -> planSearch(intent, lang)
-        is Intent.Directions -> steps(PlannedStep(Action.Directions(intent.place, intent.walking), announce = Phrase("directions", "place" to intent.place)))
+        is Intent.Directions -> planDirections(intent, lang)
         Intent.Cleanup -> steps(PlannedStep(Action.CleanupScan, announce = Phrase("cleanup_scanning")))
         Intent.Greeting -> PlanResult.Answer(Phrase("greeting"), Emotion.Happy)
         Intent.Thanks -> PlanResult.Answer(Phrase("thanks.reply"), Emotion.Happy)
@@ -142,9 +149,12 @@ class Planner(
             val labels = contactLabels(pending.candidates)
             OptionPicker.pick(answer, labels)?.let { withContact(pending.candidates[it], pending.purpose, lang) }
         }
-        is Pending.PickNumber -> Resolvers.phoneByAnswer(answer, pending.phones)?.let { withPhone(pending.contact, it, pending.purpose) }
-        is Pending.MessageBody -> answer.trim().takeIf { it.isNotEmpty() }?.let { messageStep(pending.contact.name, pending.phone, it, pending.via) }
-        is Pending.MessageRecipient -> answer.trim().takeIf { it.isNotEmpty() }?.let { planContact(it, ContactPurpose.Message(pending.body, pending.via), lang) }
+        is Pending.PickNumber -> Resolvers.phoneByAnswer(answer, pending.phones)?.let { withPhone(pending.contact, it, pending.purpose, lang) }
+        is Pending.MessageBody -> answer.trim().takeIf { it.isNotEmpty() }?.let { message(pending.contact, pending.phone, pending.purpose.copy(body = it), lang) }
+        is Pending.MessageRecipient -> answer.trim().takeIf { it.isNotEmpty() }?.let { said ->
+            val (people, rest) = recipients(said)
+            messageAll(ContactPurpose.Message(pending.body ?: rest, pending.via, also = people), lang)
+        }
         is Pending.PickApp -> OptionPicker.pick(answer, pending.candidates.map { it.label })?.let { appStep(pending.candidates[it], pending.purpose, lang) }
         is EverydayPending -> everyday.resume(pending, answer, lang)
     }
@@ -152,33 +162,33 @@ class Planner(
     /** Resolves a tap on option [index] of a clarification. */
     fun choose(pending: Pending, index: Int, lang: Lang): PlanResult? = when (pending) {
         is Pending.PickContact -> pending.candidates.getOrNull(index)?.let { withContact(it, pending.purpose, lang) }
-        is Pending.PickNumber -> pending.phones.getOrNull(index)?.let { withPhone(pending.contact, it, pending.purpose) }
+        is Pending.PickNumber -> pending.phones.getOrNull(index)?.let { withPhone(pending.contact, it, pending.purpose, lang) }
         is Pending.PickApp -> pending.candidates.getOrNull(index)?.let { appStep(it, pending.purpose, lang) }
         is Pending.MessageBody, is Pending.MessageRecipient -> null
         is EverydayPending -> everyday.choose(pending, index, lang)
     }
 
     /** Offers to look [query] up on the web, for a question Luma has no answer to herself. */
-    fun offerWebSearch(query: String, question: Phrase, lang: Lang): PlanResult.Clarify = PlanResult.Clarify(
-        question,
-        if (lang == Lang.Ar) listOf("ابحث في الويب", "لا") else listOf("Search the web", "No"),
-        EverydayPending.Offer(everyday.webSearch(query, lang).steps),
-    )
+    fun offerWebSearch(query: String, question: Phrase, lang: Lang): PlanResult.Clarify = everyday.offerWebSearch(query, question, lang)
 
     /**
      * Folds "open X and <do something in X>" into one in-app request: "open YouTube and search for
      * cats" searches YouTube, "open WhatsApp and text Sara saying hi" messages her there, "open
-     * Spotify and play Fairuz" plays her there.
+     * Spotify and play Fairuz" plays her there. The name of an app and nothing else opens it.
      */
     fun combine(intents: List<Intent>): List<Intent> {
         val out = ArrayList<Intent>()
-        for (i in intents) {
+        for (said in intents) {
+            val i = if (said is Intent.Unknown && Resolvers.appNamed(said.text, directory.apps()) != null) Intent.OpenApp(said.text) else said
             val prev = out.lastOrNull() as? Intent.OpenApp
             val merged = when {
                 prev == null || Resolvers.appNamed(prev.query, directory.apps()) == null -> null
                 i is Intent.Search && i.inApp == null -> i.copy(inApp = prev.query)
                 i is Intent.Message && i.via == null -> i.copy(via = prev.query)
                 i is Everyday.Play && i.query != null && splitTrailingApp(i.query, directory.apps()) == null -> Everyday.Play("${i.query} on ${prev.query}")
+                i is Intent.Directions && !i.orApp && i.via == null -> i.copy(via = prev.query)
+                i is Intent.Directions && i.via == null && Resolvers.appNamed(i.place, directory.apps()) == null -> i.copy(orApp = false, via = prev.query)
+                i is Everyday.TakePhoto && cameraWords.containsMatchIn(TextNormalizer.normalize(prev.query)) -> i
                 else -> null
             }
             if (merged != null) out[out.lastIndex] = merged else out += i
@@ -193,6 +203,7 @@ class Planner(
     fun handlesNatively(intent: Intent): Boolean = when (intent) {
         is Intent.Message -> intent.via != null && Resolvers.appNamed(intent.via, directory.apps())?.packageName in Action.SendViaApp.NUMBER_LINK_APPS
         is Intent.Search -> intent.inApp != null || splitTrailingApp(intent.query, directory.apps()) != null
+        is Intent.Directions -> true
         is Everyday -> true
         else -> false
     }
@@ -204,7 +215,7 @@ class Planner(
      */
     fun cannotResolve(intent: Intent, lang: Lang): Boolean = when (intent) {
         is Intent.OpenApp, is Intent.CloseApp, is Intent.Call, is Intent.Message, is Intent.FindContact, is Intent.Theme, is Intent.Search,
-        is Everyday.Remind, is Everyday.CancelReminder, is Everyday.DeleteNote, is Everyday.Reply -> when (val r = plan(intent, lang)) {
+        is Everyday.Remind, is Everyday.CancelReminder, is Everyday.DeleteNote, is Everyday.Reply, is Everyday.TimeIn, is Everyday.DaysUntil -> when (val r = plan(intent, lang)) {
             is PlanResult.Answer -> r.phrase.key in NOT_FOUND
             is PlanResult.Clarify -> r.question.key in NOT_FOUND
             is PlanResult.Steps -> false
@@ -229,7 +240,46 @@ class Planner(
             }
         }
         if (i.who == null) return PlanResult.Clarify(Phrase("message_recipient_question"), emptyList(), Pending.MessageRecipient(i.body, via))
-        return planContact(i.who, ContactPurpose.Message(i.body, via), lang)
+        val (people, body) = if (i.body == null) recipients(i.who) else (listOf(i.who) to i.body)
+        return messageAll(ContactPurpose.Message(body, via, also = people), lang)
+    }
+
+    /** Plans a message to everyone still in [p]. Someone who can't be reached keeps nobody else from getting theirs. */
+    private fun messageAll(p: ContactPurpose.Message, lang: Lang): PlanResult {
+        var notes = p.notes
+        var last: PlanResult.Answer? = null
+        for ((n, who) in p.also.withIndex()) {
+            val r = planContact(who, p.copy(also = p.also.drop(n + 1), notes = notes), lang)
+            if (r !is PlanResult.Answer) return r
+            last = r
+            notes = notes + r.phrase
+        }
+        return if (p.ready.isEmpty() && last != null) last else PlanResult.Steps(p.ready, notes)
+    }
+
+    /**
+     * Takes "Lina hello" or "mom and Omar the meeting moved to 4" apart: the names at the start that
+     * are in the contacts, and what to tell them. Whole when nothing in it is a contact.
+     */
+    private fun recipients(said: String): Pair<List<String>, String?> {
+        val contacts = (directory.contacts() as? Lookup.Ok)?.items ?: return listOf(said) to null
+        // Digits may be Arabic ones; the message after the number keeps its own.
+        phoneFirst.find(said.trim().map { if (it.isDigit()) Character.digit(it, 10).digitToChar() else it }.joinToString(""))?.let { m ->
+            return listOf(m.groupValues[1]) to m.groups[2]?.let { said.trim().substring(it.range.first) }
+        }
+        var rest = said.trim().split(Regex("\\s+"))
+        val names = ArrayList<String>()
+        while (rest.isNotEmpty()) {
+            val joined = names.isNotEmpty()
+            val from = if (joined && rest[0].lowercase() in setOf("and", "&", "و")) 1 else 0
+            // After the first name, only "and" or "و" brings another.
+            val words = if (from == 1) rest.drop(1) else if (joined && rest[0].startsWith("و")) listOf(rest[0].drop(1)) + rest.drop(1) else if (joined) break else rest
+            val n = (minOf(3, words.size) downTo 1).firstOrNull { n -> Resolvers.namesContact(words.take(n).joinToString(" ").trimEnd(',', '،', ':'), contacts) } ?: break
+            names += words.take(n).joinToString(" ").trimEnd(',', '،', ':')
+            rest = words.drop(n)
+        }
+        if (names.isEmpty()) return listOf(if (said.trim().split(' ').size > 3) said.trim().substringBefore(' ') else said) to null
+        return names to rest.joinToString(" ").replace(Regex("^(?:that|saying)\\s+", RegexOption.IGNORE_CASE), "").trim(',', '،', ':', ' ').ifEmpty { null }
     }
 
     private val searchPreposition = Regex("\\s+(?:on|in|at|using|with|via|inside|علي|في|عبر|داخل|من)\\s+(?:the\\s+|my\\s+)?")
@@ -255,6 +305,20 @@ class Planner(
         return steps(PlannedStep(Action.SearchInApp(app.packageName, app.label, query), announce = Phrase("searching_in", "query" to query, "app" to app.label)))
     }
 
+    private fun planDirections(i: Intent.Directions, lang: Lang): PlanResult {
+        val apps = directory.apps()
+        if (i.orApp) Resolvers.appNamed(i.place.replace(Regex("^the\\s+", RegexOption.IGNORE_CASE), ""), apps)?.let { return appStep(it, AppPurpose.Open, lang) }
+        // "to the airport with Waze"
+        val split = if (i.via == null) splitTrailingApp(i.place, apps) else null
+        val place = split?.first ?: i.place
+        val app = split?.second ?: i.via?.let { Resolvers.appNamed(it, apps) ?: return PlanResult.Answer(Phrase("app_not_found", "query" to it), Emotion.Confused) }
+        // Maps know the user's saved places by their English names.
+        val saved = TextNormalizer.normalize(place).let { if (homeWords.matches(it)) "home" else if (workWords.matches(it)) "work" else null }
+        return steps(
+            PlannedStep(Action.Directions(saved ?: place, i.walking, app?.packageName), announce = if (saved == "home") Phrase("directions_home") else Phrase("directions", "place" to place)),
+        )
+    }
+
     private fun planApp(query: String, purpose: AppPurpose, lang: Lang): PlanResult =
         when (val r = Resolvers.resolveApp(query, directory.apps(), preferRunning = purpose != AppPurpose.Open)) {
             is Resolution.Found -> appStep(r.item, purpose, lang)
@@ -262,8 +326,18 @@ class Planner(
                 Phrase(if (r.candidates.size == 1) "did_you_mean" else "which_app", "options" to Phrases.list(r.candidates.map { it.label }, lang)),
                 r.candidates.map { it.label }, Pending.PickApp(purpose, r.candidates),
             )
-            else -> PlanResult.Answer(Phrase("app_not_found", "query" to query), Emotion.Confused)
+            else -> openOnly(query, lang).takeIf { purpose == AppPurpose.Open } ?: PlanResult.Answer(Phrase("app_not_found", "query" to query), Emotion.Confused)
         }
+
+    /**
+     * "Telegram and mute the family group", with nothing that can work inside Telegram: opens the
+     * app and says that the rest is the user's. Null when it doesn't start with an app.
+     */
+    fun openOnly(request: String, lang: Lang): PlanResult.Steps? {
+        val m = openAnd.find(TextNormalizer.normalize(request)) ?: return null
+        val app = Resolvers.appNamed(m.groupValues[1], directory.apps()) ?: return null
+        return PlanResult.Steps((appStep(app, AppPurpose.Open, lang) as PlanResult.Steps).steps, listOf(Phrase("open_only", "app" to app.label)))
+    }
 
     private fun appStep(app: AppRef, purpose: AppPurpose, lang: Lang): PlanResult = when (purpose) {
         AppPurpose.Open -> steps(PlannedStep(Action.OpenApp(app.packageName, app.label, app.activity), announce = Phrase("opening", "name" to app.label)))
@@ -274,7 +348,7 @@ class Planner(
     private fun planContact(who: String, purpose: ContactPurpose, lang: Lang): PlanResult {
         if (purpose !is ContactPurpose.Show && Resolvers.isPhoneNumber(who)) {
             val number = who.filter { it.isDigit() || it == '+' }
-            return withPhone(ContactRef(-1, number, listOf(PhoneRef(number))), PhoneRef(number), purpose)
+            return withPhone(ContactRef(-1, number, listOf(PhoneRef(number))), PhoneRef(number), purpose, lang)
         }
         return when (val r = Resolvers.resolveContact(who, directory.contacts())) {
             is Resolution.Found -> withContact(r.item, purpose, lang)
@@ -291,10 +365,10 @@ class Planner(
         if (purpose is ContactPurpose.Show) return showContact(contact, lang)
         // Apps other than click-to-chat ones pick the chat themselves: no number needed.
         if (purpose is ContactPurpose.Message && purpose.via != null && purpose.via.packageName !in Action.SendViaApp.NUMBER_LINK_APPS) {
-            return messageOrAsk(contact, null, purpose)
+            return messageOrAsk(contact, null, purpose, lang)
         }
         return when (val choice = Resolvers.choosePhone(contact)) {
-            is PhoneChoice.Single -> withPhone(contact, choice.phone, purpose)
+            is PhoneChoice.Single -> withPhone(contact, choice.phone, purpose, lang)
             is PhoneChoice.Multiple -> {
                 val labels = choice.phones.map { "${Names.phoneType(it.type, lang)} ${Names.numberTail(it.number)}" }
                 PlanResult.Clarify(
@@ -306,15 +380,15 @@ class Planner(
         }
     }
 
-    private fun withPhone(contact: ContactRef, phone: PhoneRef, purpose: ContactPurpose): PlanResult = when (purpose) {
-        ContactPurpose.Call -> steps(
+    private fun withPhone(contact: ContactRef, phone: PhoneRef, purpose: ContactPurpose, lang: Lang): PlanResult = when (purpose) {
+        is ContactPurpose.Call -> steps(
             PlannedStep(
-                Action.PlaceCall(phone.number, contact.name),
-                confirm = Phrase("confirm_call", "name" to contact.name, "number" to phone.number),
+                Action.PlaceCall(phone.number, contact.name, purpose.speaker),
+                confirm = Phrase(if (purpose.speaker) "confirm_call_speaker" else "confirm_call", "name" to contact.name, "number" to phone.number),
                 done = Phrase("call_placed", "name" to contact.name),
             ),
         )
-        is ContactPurpose.Message -> messageOrAsk(contact, phone, purpose)
+        is ContactPurpose.Message -> messageOrAsk(contact, phone, purpose, lang)
         ContactPurpose.Show -> steps(PlannedStep(Action.ShowContact(contact.id, contact.name), announce = Phrase("contact_shown", "name" to contact.name)))
     }
 
@@ -325,24 +399,23 @@ class Planner(
         return steps(PlannedStep(Action.ShowContact(contact.id, contact.name), announce = phrase))
     }
 
-    private fun messageOrAsk(contact: ContactRef, phone: PhoneRef?, purpose: ContactPurpose.Message): PlanResult =
-        if (purpose.body.isNullOrBlank()) {
-            PlanResult.Clarify(Phrase("message_body_question", "name" to contact.name), emptyList(), Pending.MessageBody(contact, phone, purpose.via))
-        } else messageStep(contact.name, phone, purpose.body, purpose.via)
+    private fun messageOrAsk(contact: ContactRef, phone: PhoneRef?, purpose: ContactPurpose.Message, lang: Lang): PlanResult =
+        if (purpose.body.isNullOrBlank()) PlanResult.Clarify(Phrase("message_body_question", "name" to contact.name), emptyList(), Pending.MessageBody(contact, phone, purpose))
+        else message(contact, phone, purpose, lang)
+
+    /** The message to [contact], and on to whoever else it is for. */
+    private fun message(contact: ContactRef, phone: PhoneRef?, purpose: ContactPurpose.Message, lang: Lang): PlanResult =
+        messageAll(purpose.copy(ready = purpose.ready + messageStep(contact.name, phone, purpose.body.orEmpty(), purpose.via)), lang)
 
     /** [phone] may only be null with [via]: an SMS always has a number. */
-    private fun messageStep(name: String, phone: PhoneRef?, body: String, via: AppRef? = null): PlanResult = if (via != null) steps(
-        PlannedStep(
-            Action.SendViaApp(via.packageName, via.label, name, phone?.number, body),
-            confirm = Phrase("confirm_message_app", "name" to name, "body" to body, "app" to via.label),
-            done = Phrase("message_sent_app", "name" to name, "app" to via.label),
-        ),
-    ) else steps(
-        PlannedStep(
-            Action.SendMessage(requireNotNull(phone) { "an SMS needs a number" }.number, name, body),
-            confirm = Phrase("confirm_message", "name" to name, "body" to body),
-            done = Phrase("message_sent", "name" to name),
-        ),
+    private fun messageStep(name: String, phone: PhoneRef?, body: String, via: AppRef?): PlannedStep = if (via != null) PlannedStep(
+        Action.SendViaApp(via.packageName, via.label, name, phone?.number, body),
+        confirm = Phrase("confirm_message_app", "name" to name, "body" to body, "app" to via.label),
+        done = Phrase("message_sent_app", "name" to name, "app" to via.label),
+    ) else PlannedStep(
+        Action.SendMessage(requireNotNull(phone) { "an SMS needs a number" }.number, name, body),
+        confirm = Phrase("confirm_message", "name" to name, "body" to body),
+        done = Phrase("message_sent", "name" to name),
     )
 
     private fun contactLabels(cs: List<ContactRef>): List<String> {
@@ -356,7 +429,7 @@ class Planner(
     }
 
     private fun planFindFiles(i: Intent.FindFiles, lang: Lang): PlanResult {
-        val what = Names.files(i.query, i.kind, lang)
+        val what = Names.files(i.query, i.kind, i.range, lang)
         return when (val r = directory.files(fileQuery(i.query, i.kind, i.range, 1000))) {
             is Lookup.PermissionMissing -> PlanResult.Answer(Phrase("permission_needed", "feature" to Names.destination(AuraDestination.Files, lang)), Emotion.Concerned)
             is Lookup.Ok -> if (r.items.isEmpty()) PlanResult.Answer(Phrase("files_none", "what" to what), Emotion.Sad)
@@ -367,7 +440,7 @@ class Planner(
     private fun planDelete(i: Intent.DeleteFiles, lang: Lang): PlanResult {
         // A delete must be narrowed by name, type or date; "delete everything" is never planned.
         if (i.query.isNullOrBlank() && i.kind == FileKind.Any && i.range == null) return PlanResult.Answer(Phrase("delete_too_broad"), Emotion.Concerned)
-        val what = Names.files(i.query, i.kind, lang)
+        val what = Names.files(i.query, i.kind, i.range, lang)
         return when (val r = directory.files(fileQuery(i.query, i.kind, i.range, maxDeleteFiles + 1))) {
             is Lookup.PermissionMissing -> PlanResult.Answer(Phrase("permission_needed", "feature" to Names.destination(AuraDestination.Files, lang)), Emotion.Concerned)
             is Lookup.Ok -> when {
@@ -400,8 +473,15 @@ class Planner(
         }
     }
 
+    private val openAnd = Regex("^(?:(?:open(?: up)?|launch|start|go to|افتح|افتحي|شغل|شغلي)\\s+)?(\\S+(?:\\s+\\S+){0,2}?)\\s+(?:and\\s+|then\\s+|و\\s*|ثم\\s+)\\S")
+    private val cameraWords = Regex("\\bcamera\\b|كاميرا")
+    private val homeWords = Regex("^(?:home|my home|my house|(?:ال)?بيت(?:ي|نا)?|(?:ال)?منزلي?|(?:ال)?دار)$")
+    private val workWords = Regex("^(?:work|my work|(?:the |my )?office|(?:ال)?شغلي?|(?:ال)?دوامي?|(?:ال)?عملي?|(?:ال)?مكتبي?)$")
+    /** A number to write to: one long word of digits, or groups of them after a "+". */
+    private val phoneFirst = Regex("^(\\+?\\d[\\d-]{6,}|\\+\\d+(?:[ -]\\d+)+)(?:\\s+(.+))?$")
+
     private companion object {
         /** Answers and questions that mean something the user named isn't there. */
-        val NOT_FOUND = setOf("app_not_found", "contact_not_found", "theme_not_found", "event_not_found_when", "reminder_not_found", "note_not_found")
+        val NOT_FOUND = setOf("app_not_found", "contact_not_found", "theme_not_found", "event_not_found_when", "reminder_not_found", "note_not_found", "time_in_unknown", "days_until_unknown")
     }
 }

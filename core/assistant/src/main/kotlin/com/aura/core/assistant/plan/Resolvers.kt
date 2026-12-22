@@ -8,6 +8,7 @@ import com.aura.core.assistant.device.PhoneType
 import com.aura.core.assistant.device.ThemeRef
 import com.aura.core.assistant.nlu.TimeRange
 import com.aura.core.assistant.text.Fuzzy
+import com.aura.core.assistant.text.NameMatch
 import com.aura.core.assistant.text.Phonetic
 import com.aura.core.assistant.text.TextNormalizer
 import com.aura.core.model.theme.BuiltInThemes
@@ -72,7 +73,7 @@ object Resolvers {
             val names = listOf(c.name) + c.nicknames
             var best = 0f
             for (v in variants) {
-                best = maxOf(best, names.maxOf { Phonetic.best(v, it) })
+                best = maxOf(best, names.maxOf { maxOf(Phonetic.best(v, it), NameMatch.score(v, it)) })
                 relationGroup(v)?.let { group ->
                     // Relation words must match a whole word of the saved name ("Mom ❤", "Mama Huda").
                     if (names.any { n -> TextNormalizer.normalize(n).split(' ').any { it in group } }) best = maxOf(best, 0.96f)
@@ -84,6 +85,34 @@ object Resolvers {
         val top = scored.first().score
         val close = scored.filter { it.score >= top - 0.04f }
         return if (close.size == 1) Resolution.Found(close[0].item) else Resolution.Ambiguous(close.take(4).map { it.item })
+    }
+
+    /**
+     * Whether [words] are the name of someone in [contacts]: every one of them a word of the saved
+     * name, give or take a letter. Stricter than [resolveContact], because the words may just as well
+     * be the start of a message ("Sara a photo").
+     */
+    fun namesContact(words: String, contacts: List<ContactRef>): Boolean {
+        if (isPhoneNumber(words)) return true
+        return namesAny(words, contacts.flatMap { c -> listOf(c.name) + c.nicknames })
+    }
+
+    /** Whether every one of [words] is a word of one of the [names], give or take a letter. */
+    fun namesAny(words: String, names: List<String>): Boolean {
+        val saved = names.map { TextNormalizer.normalize(it).split(' ') }
+        return contactQueryVariants(words).any { v ->
+            val group = relationGroup(v)
+            val said = v.split(' ').filter { it.isNotEmpty() }
+            (group != null && saved.any { name -> name.any { it in group } }) || (said.isNotEmpty() && saved.any { name -> said.all { w -> name.any { sameName(w, it) } } })
+        }
+    }
+
+    private val notNames = setOf("the", "and", "for", "you", "that", "this", "him", "her", "all", "any", "our", "his", "not", "but", "are", "was", "can")
+
+    private fun sameName(said: String, saved: String): Boolean {
+        if (said == saved) return true
+        val shorter = minOf(said.length, saved.length)
+        return NameMatch.score(said, saved) >= 0.8f || (shorter >= 3 && said !in notNames && (Fuzzy.levenshtein(said, saved) <= 1 || (shorter >= 4 && Phonetic.key(said).length >= 3 && Phonetic.key(said) == Phonetic.key(saved))))
     }
 
     fun choosePhone(contact: ContactRef): PhoneChoice {
@@ -241,6 +270,7 @@ object Resolvers {
             TimeRange.LastWeek -> ms(today.minusDays(13)) to ms(today.minusDays(6))
             TimeRange.ThisMonth -> ms(today.withDayOfMonth(1)) to null
             TimeRange.Recent -> ms(today.minusDays(2)) to null
+            TimeRange.Old -> 0L to ms(today.minusMonths(1))
         }
     }
 }

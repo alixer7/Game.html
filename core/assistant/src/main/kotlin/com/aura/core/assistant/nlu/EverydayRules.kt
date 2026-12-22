@@ -1,9 +1,13 @@
 package com.aura.core.assistant.nlu
 
+import com.aura.core.assistant.agent.AgentTime
 import com.aura.core.assistant.agent.Calculator
+import com.aura.core.assistant.agent.Countdown
+import com.aura.core.assistant.agent.WorldTime
 import com.aura.core.assistant.text.Numbers
 import com.aura.core.assistant.text.TextNormalizer
 import com.aura.core.assistant.text.TimeWords
+import java.time.ZonedDateTime
 
 /**
  * Understands the [Everyday] requests, in English and in Arabic as people speak it (standard, Gulf,
@@ -24,8 +28,8 @@ internal object EverydayRules {
     fun calculation(text: String): Everyday.Calculate? = Calculator.fromWords(text)?.let { Everyday.Calculate(it) }
 
     private val rules: List<(String) -> Intent?> = listOf(
-        ::reminders, ::clock, ::notes, ::media, ::ringer, ::volume, ::brightness, ::screenTimeout, ::switches,
-        ::briefing, ::notifications, ::reply, ::tell, ::messages, ::calls, ::weather, ::photo, ::events, ::agenda, ::webSearch, ::play,
+        ::reminders, ::clock, ::lists, ::notes, ::media, ::power, ::ringer, ::volume, ::brightness, ::screenTimeout, ::switches,
+        ::briefing, ::notifications, ::reply, ::email, ::sendFile, ::tell, ::messages, ::calls, ::weather, ::countdown, ::photo, ::events, ::agenda, ::nearby, ::webSearch, ::play,
     )
 
     private fun re(p: String) = Regex(p)
@@ -44,14 +48,15 @@ internal object EverydayRules {
     private val alertAr = re("^(?:نبهني|نبهيني)\\s+(.+)$")
 
     private fun reminders(s: String): Intent? {
-        (cancelReminderEn on s)?.let { m -> return Everyday.CancelReminder(m.groupValues[2].orNull() ?: m.groupValues[3].orNull(), all = m.groupValues[1].isNotBlank()) }
-        (cancelReminderAr on s)?.let { m -> return Everyday.CancelReminder(m.groupValues[2].orNull(), all = m.groupValues[1].isNotBlank()) }
+        // "delete my reminders": all of them, as said.
+        (cancelReminderEn on s)?.let { m -> val about = m.groupValues[2].orNull() ?: m.groupValues[3].orNull(); return Everyday.CancelReminder(about, all = m.groupValues[1].isNotBlank() || (about == null && s.endsWith("reminders"))) }
+        (cancelReminderAr on s)?.let { m -> val about = m.groupValues[2].orNull(); return Everyday.CancelReminder(about, all = m.groupValues[1].isNotBlank() || (about == null && re("تذكيرات(?:ي)?$") fits s)) }
         (remindEn on s)?.let { return Everyday.Remind(it.groupValues[1].orNull()) }
         (remindAr on s)?.let { return Everyday.Remind(it.groupValues[1].orNull()) }
         (alertAr on s)?.let { m ->
             // "نبهني الساعه ٧" is an alarm; "نبهني الساعه ٧ اطلع الزباله" is a reminder.
             val body = m.groupValues[1]
-            val rest = com.aura.core.assistant.agent.AgentTime.split(body)?.rest
+            val rest = AgentTime.split(body)?.rest
             if (rest == null || rest.isNotBlank()) return Everyday.Remind(body)
         }
         if (listRemindersEn fits s || listRemindersAr fits s) return Everyday.Reminders
@@ -76,6 +81,52 @@ internal object EverydayRules {
             nextAlarm fits s -> Everyday.Clock(timers, if (timers) ClockAction.Show else ClockAction.Next)
             else -> null
         }
+    }
+
+    // ---- Lists ----------------------------------------------------------------------------------- //
+
+    /** Lists that are not Luma's: "my contact list", "the app list". */
+    private val otherLists = re("^(?:contacts?|apps?|applications?|calls?|friends?|block(?:ed)?|play|watch|waiting|wish|channel|task|process|file|phone|guest|price|notification|chat)s?$|^(?:الاتصال|جهات الاتصال|التطبيقات|التشغيل|المحظورين|الطعام|الاسعار|المكالمات)$")
+    private const val THE_EN = "(?:(?:my|the|our|a|an)\\s+)?"
+    private const val LIST_AR = "(?:ال|ل)?(?:قايمه|لسته|ليسته|قايمتي)"
+    private val addToListEn = re("^(?:add|put|write|include|append|stick)\\s+(.+?)\\s+(?:to|on|onto|in|into)\\s+$THE_EN(?:(.+?)\\s+)?list$")
+    private val addToListAr = re("^(?:اضف|ضيف|حط|سجل|اكتب|زيد|ضم)\\s+(?:لي\\s+)?(.+?)\\s+(?:(?:الي|علي|في|ب|ع)\\s*|ل)$LIST_AR(?:\\s+(.+))?$")
+    /** Nothing named yet: "add to my shopping list". */
+    private val startAddEn = re("^(?:add|put|write)\\s+(?:(?:something|items?|stuff|things?|some things)\\s+)?(?:to|on|onto|in|into)\\s+$THE_EN(?:(.+?)\\s+)?list$")
+    private val startAddAr = re("^(?:اضف|ضيف|حط|سجل|اكتب|زيد|ضم)\\s+(?:(?:شي|شيء|حاجه|اشياء|اغراض)\\s+)?(?:(?:الي|علي|في|ب|ع)\\s*|ل)$LIST_AR(?:\\s+(.+))?$")
+    private val newListEn = listOf(
+        re("^(?:make|create|start|write|begin|new)\\s+(?:me\\s+)?$THE_EN(?:new\\s+)?list\\s+(?:called|named)\\s+(\\S+(?:\\s+(?!with\\b|:)\\S+)?)(?:\\s*(?:with|:)\\s*(.+))?$"),
+        re("^(?:make|create|start|write|begin|new)\\s+(?:me\\s+)?$THE_EN(?:new\\s+)?(?:(\\S+(?:\\s+\\S+)?)\\s+)?list(?:\\s*:\\s*(.+)|\\s+(?:with|containing)\\s+(.+))?$"),
+    )
+    private val newListAr = re("^(?:سوي|سو|اعمل|انشي|اكتب|جهز|ابدا|حط)\\s+(?:لي\\s+)?(?:قايمه|لسته|ليسته)(?:\\s+(?!فيها)([^\\s:]+))?\\s*(?::|فيها)?\\s*(.*)$")
+    private val showListEn = listOf(
+        re("^(?:show|read|open|see|check|view|tell me|get|list|what's|what is|what do i have|what's left)\\s+(?:me\\s+)?(?:(?:on|in|of)\\s+)?(?:my|the|our)\\s+(?:(.+?)\\s+)?list$"),
+        re("^(?:my\\s+)?(shopping|grocery|to-?do|packing)\\s+list$"),
+        re("^what\\s+(?:do i need|do we need|should i|should we|am i supposed)\\s+to\\s+(buy|do)$|^what\\s+should\\s+(?:i|we)\\s+(buy)$"),
+    )
+    private val showListAr = listOf(
+        re("^(?:وش|ايش|شو|ايه|شنو|ماذا|اعرض|اقرا|وريني|افتح|هات|اعطني)\\s+(?:لي\\s+)?(?:(?:اللي\\s+)?(?:في|ب)\\s*)?$LIST_AR(?:\\s+(.+))?$"),
+        re("^قايمه\\s+(التسوق|المشتريات|المقاضي|المهام|الاغراض)$|^(?:وش|ايش|شو|ايه)\\s+(?:لازم\\s+|المفروض\\s+)?(?:اشتري|نشتري|ناقصنا)$"),
+    )
+    private val removeFromListEn = re("^(?:remove|delete|take|cross|strike|check|tick|drop)\\s+(?:off\\s+)?(.+?)\\s+(?:off\\s+of|off|from|on)\\s+$THE_EN(?:(.+?)\\s+)?list$")
+    private val removeFromListAr = re("^(?:احذف|شيل|امسح|اشطب|ازل|الغي)\\s+(?:لي\\s+)?(.+?)\\s+من\\s+$LIST_AR(?:\\s+(.+))?$")
+    private val clearListEn = re("^(?:clear|delete|empty|erase|remove|reset|throw away)\\s+$THE_EN(?:(.+?)\\s+)?list$")
+    private val clearListAr = re("^(?:احذف|امسح|فضي|نظف|الغي|شيل)\\s+$LIST_AR(?:\\s+(.+))?$")
+
+    private fun lists(s: String): Intent? {
+        if (!(re("\\blist$|\\blist\\b.*(?::|\\bwith\\b|\\bcalled\\b|\\bnamed\\b)|(?:قايمه|قايمتي|لسته|ليسته)|\\b(?:buy|do)$|(?:اشتري|نشتري|ناقصنا)$") fits s)) return null
+        fun ok(name: String?) = name == null || !(otherLists fits name)
+        (startAddEn on s ?: (startAddAr on s))?.let { m -> val name = m.groupValues[1].orNull(); if (ok(name)) return Everyday.AddToList(null, name) }
+        (addToListEn on s ?: (addToListAr on s))?.let { m -> val name = m.groupValues[2].orNull(); if (ok(name)) return Everyday.AddToList(m.groupValues[1].orNull(), name) }
+        (removeFromListEn on s ?: (removeFromListAr on s))?.let { m -> val name = m.groupValues[2].orNull(); if (ok(name)) m.groupValues[1].orNull()?.let { return Everyday.RemoveFromList(it, name) } }
+        (clearListEn on s ?: (clearListAr on s))?.let { m -> val name = m.groupValues[1].orNull(); if (ok(name)) return Everyday.ClearList(name) }
+        for (r in newListEn) (r on s)?.let { m -> val name = m.groupValues[1].orNull(); if (ok(name)) return Everyday.AddToList(m.groupValues.drop(2).firstNotNullOfOrNull { it.orNull() }, name ?: "shopping") }
+        (newListAr on s)?.let { m -> val name = m.groupValues[1].orNull(); if (ok(name)) return Everyday.AddToList(m.groupValues[2].orNull(), name ?: "التسوق") }
+        for (r in showListEn + showListAr) (r on s)?.let { m ->
+            val name = m.groupValues.drop(1).firstNotNullOfOrNull { it.orNull() }
+            if (ok(name)) return Everyday.ShowList(name ?: if (re("(?:اشتري|ناقصنا)$") fits s) "التسوق" else null)
+        }
+        return null
     }
 
     // ---- Notes ----------------------------------------------------------------------------------- //
@@ -116,6 +167,15 @@ internal object EverydayRules {
         }
         return null
     }
+
+    // ---- The phone itself ------------------------------------------------------------------------------ //
+
+    private val powerMenu = re(
+        "^(?:restart|reboot|power off|power down|shut ?down|shut off|turn off|switch off)\\s+(?:my\\s+|the\\s+|this\\s+)?(?:phone|device|mobile|cell ?phone)$|^(?:restart|reboot|shut ?down|power off)$|^(?:open|show)\\s+(?:the\\s+)?power\\s+menu$" +
+            "|^(?:اعد تشغيل|اعاده تشغيل|ريستارت|رستارت|اطفي|طفي|اغلق|ايقاف تشغيل)\\s+(?:لي\\s+)?(?:ال)?(?:جوال|هاتف|موبايل|تلفون|تليفون|جهاز)(?:ي)?$|^(?:رستر|ريستر)\\s+(?:ال)?(?:جوال|موبايل)$",
+    )
+
+    private fun power(s: String): Intent? = if (powerMenu fits s) Everyday.PowerMenu else null
 
     // ---- What is playing ----------------------------------------------------------------------------- //
 
@@ -264,7 +324,15 @@ internal object EverydayRules {
     private val switchEn = re("^(?:turn|switch)\\s+(on|off)\\s+(?:the\\s+|my\\s+)?(.+?)$|^(?:turn|switch)\\s+(?:the\\s+|my\\s+)?(.+?)\\s+(on|off)$|^(enable|disable|activate|deactivate|disconnect|connect)\\s+(?:the\\s+|my\\s+)?(.+?)$|^(.+?)\\s+(on|off)$")
     private val switchAr = re("^(شغل|شغلي|فعل|فعلي|تشغيل|تفعيل|ولع|طفي|اطفي|اطفيلي|اقفل|اغلق|سكر|سكري|عطل|وقف|اوقف|افصل|ايقاف|الغي)\\s+(?:لي\\s+)?(.+)$")
 
+    private val switchState = re(
+        "^(?:is|are)\\s+(?:the\\s+|my\\s+)?(.+?)\\s+(?:turned\\s+|switched\\s+|still\\s+)?(?:on|off|enabled|disabled|active|activated|connected|running|working)$|^(?:check\\s+(?:if|whether)|do i have|did i (?:turn|leave|switch))\\s+(?:the\\s+|my\\s+)?(.+?)\\s+(?:is\\s+)?(?:on|off)$" +
+            "|^(?:هل\\s+)?(.+?)\\s+(?:شغال|شغاله|مفعل|مفعله|مفتوح|مفتوحه|مشغل|مشغله|طافي|مطفي|مقفل|متصل|مغلق)$",
+    )
+
     private fun switches(s: String): Intent? {
+        (switchState on s)?.let { m ->
+            m.groupValues.drop(1).firstNotNullOfOrNull { it.orNull() }?.let { n -> switchNames.firstOrNull { it.first fits n }?.let { return Everyday.SwitchState(it.second) } }
+        }
         var name: String? = null
         var on = false
         (switchEn on s)?.groupValues?.let { g ->
@@ -309,23 +377,68 @@ internal object EverydayRules {
         re("^(?:reply|respond|write back)\\s+to\\s+(\\S+?):?\\s+(.+)$"),
         re("^(?:reply|respond|write back)\\s+to\\s+(\\S+)$"),
     )
-    private val replyLast = re("^(?:reply|respond)\\s+(?:that|saying|with|:)\\s+(.+)$|^(?:رد|ردي)\\s+(?:(?:بانه|باني|بان|انه|اني|ان|وقل|وقول)\\s+|ب(?=\\S))(.+)$")
+    private val replyLast = re("^(?:reply|respond)\\s+(?:that|saying|with|:)\\s+(.+)$|^(?:رد|ردي)\\s+(?:عليه|عليها|عليهم)\\s+(?:(?:بانه|باني|بان|انه|اني|ان|وقل|وقول)\\s+)?(.+)$|^(?:رد|ردي)\\s+(?:(?:بانه|باني|بان|انه|اني|ان|وقل|وقول)\\s+|ب(?=\\S))(.+)$")
     private const val SAY_AR = "(?:(?:وقل(?:ي)?\\s+(?:له|لها|لهم)|قل(?:ي)?\\s+(?:له|لها|لهم)|وقول(?:ي)?\\s+(?:له|لها|لهم)|وقوله|وقولها|وقوليله|وقوليلها|بانها|بانه|باني|بان|انها|انه|انو|اني|ان)(?=\\s)|:)"
-    private val replyAr = re("^(?:رد|ردي)\\s+(?:علي\\s+)?(?:رساله\\s+|الرساله من\\s+)?(\\S+)(?:\\s+$SAY_AR)?(?:\\s+(.+))?$")
+    /** "reply sounds good", "رد ساره تمام": the planner knows whether a name comes first. */
+    private val replyWords = re("^(?:reply|respond|رد|ردي)(?:\\s+(?!(?:to|علي|ع)\\s)(.+))?$")
+    private val replyAr = re("^(?:رد|ردي)\\s+(?:علي|ع)\\s+(?:رساله\\s+|الرساله من\\s+)?(\\S+)(?:\\s+$SAY_AR)?(?:\\s+(.+))?$")
 
     private fun reply(s: String): Intent? {
         (replyLast on s)?.let { m -> return Everyday.Reply(null, m.groupValues.drop(1).firstNotNullOfOrNull { it.orNull() }) }
         for (r in replyEn) (r on s)?.let { return Everyday.Reply(it.groupValues[1].orNull(), it.groupValues.getOrNull(2)?.orNull()) }
         (replyAr on s)?.let { m -> return Everyday.Reply(m.groupValues[1].orNull(), m.groupValues[2].orNull()) }
+        (replyWords on s)?.let { return Everyday.Reply(null, it.groupValues[1].orNull()) }
         return null
     }
 
+    // ---- Email and sending files ----------------------------------------------------------------------- //
+
+    private val emailEn = listOf(
+        re("^(?:send|write|compose|draft|start)\\s+(?:me\\s+)?(?:an?\\s+)?(?:new\\s+)?e-?mail(?:\\s+to\\s+(.+?))?(?:\\s+(?:about|regarding|re|on|with the subject)\\s+(.+?))?(?:\\s+(?:saying|that says|to say|and say|:)\\s+(.+))?$"),
+        re("^e-?mail\\s+(?:to\\s+)?(.+?)(?:\\s+(?:about|regarding|re|with the subject)\\s+(.+?))?(?:\\s+(?:saying|that says|to say|and say|and tell (?:him|her|them)|that|:)\\s+(.+))?$"),
+    )
+    private val emailAr = re("^(?:ارسل|ارسلي|ابعث|ابعت|اكتب|اكتبي|حضر|جهز|طرش)\\s+(?:لي\\s+)?(?:ال)?(?:ايميل|بريد(?:\\s+الكتروني)?)(?:\\s+(?:الي\\s+|ل)(\\S+(?:\\s+(?!عن|بخصوص|حول|بشان|يقول|تقول|اقول|ان|انه|اني)\\S+)?))?(?:\\s+(?:عن|بخصوص|حول|بشان)\\s+(.+?))?(?:\\s+(?:(?:و)?(?:اقول|يقول|تقول|قل|قول)(?:\\s+(?:له|لها|لهم|فيه))?|$SAY_AR)\\s*(.+))?$")
+
+    private fun email(s: String): Intent? {
+        val m = emailEn.firstNotNullOfOrNull { it on s } ?: (emailAr on s) ?: return null
+        return Everyday.Email(m.groupValues[1].orNull(), m.groupValues[2].orNull(), m.groupValues[3].orNull())
+    }
+
+    private const val FILE_EN = "(photo|picture|pic|image|screenshot|screen shot|selfie|video|clip|file|document|doc|pdf|download|recording|voice note)"
+    private val sendFileEn = re("^(?:send|share|forward|text|whatsapp)\\s+(?:me\\s+)?(?:my\\s+|the\\s+)?(?:(?:very\\s+)?(?:last|latest|newest|most recent)\\s+$FILE_EN(?:\\s+(?:that\\s+)?i\\s+(?:just\\s+)?(?:took|made|downloaded|recorded|got))?|$FILE_EN\\s+(?:that\\s+)?i\\s+just\\s+(?:took|made|downloaded|recorded|got))(?:\\s+(?:to|with)\\s+(.+?))?(?:\\s+(?:on|via|through|using|in|over|by)\\s+(.+?))?$")
+    private val sendFileAr = re("^(?:ارسل|ارسلي|ابعث|ابعت|شارك|شاركي|طرش)\\s+(?:لي\\s+)?(?:اخر|احدث)\\s+(صوره|سكرين ?شوت|لقطه شاشه|لقطه|سيلفي|فيديو|مقطع|ملف|مستند|تسجيل|تنزيل)(?:\\s+(?:صورتها|صورته|التقطتها|اخذتها|نزلته|نزلتها|سجلته))?(?:\\s+(?:(?:الي|مع)\\s+|ل)(\\S+(?:\\s+(?!علي|في|عبر|ب)\\S+)?))?(?:\\s+(?:علي|في|عبر|ب)\\s*(.+?))?$")
+
+    /** A document by name: "send the tax pdf to John", "ارسل ملف العقد لخالد". */
+    private val sendNamedEn = re("^(?:send|share|forward)\\s+(?:my\\s+|the\\s+)(.+?)\\s+(pdf|file|document|doc|spreadsheet|presentation|word file)\\s+(?:to|with)\\s+(.+?)(?:\\s+(?:on|via|through|using|in|over|by)\\s+(.+?))?$")
+    private val sendNamedAr = re("^(?:ارسل|ارسلي|ابعث|ابعت|شارك|شاركي|طرش)\\s+(?:لي\\s+)?(ملف|مستند)\\s+(.+?)\\s+(?:(?:الي|مع)\\s+|ل)(\\S+(?:\\s+(?!علي|في|عبر|ب)\\S+)?)(?:\\s+(?:علي|في|عبر|ب)\\s*(.+?))?$")
+
+    private fun sendFile(s: String): Intent? {
+        (sendNamedEn on s)?.groupValues?.let { return Everyday.SendFile(if (it[2] == "file") FileKind.Any else FileKind.Document, it[1], it[3], it[4].orNull()) }
+        (sendNamedAr on s)?.groupValues?.let { return Everyday.SendFile(if (it[1] == "ملف") FileKind.Any else FileKind.Document, it[2], it[3], it[4].orNull()) }
+        val g = (sendFileEn on s)?.groupValues?.let { listOf(it[1].ifEmpty { it[2] }, it[3], it[4]) } ?: (sendFileAr on s)?.groupValues?.let { listOf(it[1], it[2], it[3]) } ?: return null
+        val what = g[0]
+        val shot = re("screen ?shot|سكرين|لقطه") fits what
+        val kind = when {
+            shot || re("photo|picture|pic|image|selfie|صوره|سيلفي") fits what -> FileKind.Image
+            re("video|clip|فيديو|مقطع") fits what -> FileKind.Video
+            re("recording|voice|تسجيل") fits what -> FileKind.Audio
+            re("doc|pdf|مستند") fits what -> FileKind.Document
+            re("download|تنزيل") fits what -> FileKind.Download
+            else -> FileKind.Any
+        }
+        return Everyday.SendFile(kind, Everyday.SendFile.SCREENSHOT.takeIf { shot }, g[1].orNull(), g[2].orNull())
+    }
+
+    /** Words a message starts with, more often than not. */
+    private const val SAID_EN = "(?:i|i'm|i'll|i've|i'd|im|we|we're|we'll|it's|its|my|he|she|he's|she's|they|they're|you|you're|your|there|there's|this|that's|the|to|don't|do|please|call|come|bring|what|what's|where|when|how|how's|why|who|if|can|could|will|would|are|is|did|have|happy|good|great|thanks|thank|yes|yeah|no|not|ok|okay|sure|hi|hey|hello|sorry|congrats|congratulations|see|let's|lets|wait|just|meet|pick|dinner|lunch|breakfast|on|at|tomorrow|today|tonight|everything|all)"
     private const val CHAT_EN = "(?:whatsapp|telegram|signal|messenger|viber|instagram|snapchat|discord|slack|teams|sms|text)"
     private const val CHAT_AR = "(?:ال)?(?:واتساب|واتس اب|واتس|تلجرام|تليجرام|تيليجرام|ماسنجر|سيجنال|فايبر|انستا|انستغرام|انستقرام|سناب شات|سناب|ديسكورد|رسايل|رساله نصيه)"
-    private const val NOT_ME = "(?!me\\b|us\\b|it\\b|a\\b|the time\\b)"
+    private const val NOT_ME = "(?!me\\b|us\\b|it\\b|an?\\b|the time\\b|some\\b|another\\b|jokes?\\b|stor(?:y|ies)\\b)"
     private val tellVia = re("^(?:tell|let|ask)\\s+$NOT_ME(.+?)\\s+(?:on|via|in|through|by|over)\\s+(?:the\\s+|my\\s+)?($CHAT_EN)\\s+(?:know\\s+)?(?:that\\s+|to\\s+)?(.+)$")
-    private val tellThat = re("^(?:tell|let)\\s+$NOT_ME(.+?)\\s+(?:that|know that|know|to)\\s+(.+)$")
-    private val tellSaid = re("^tell\\s+$NOT_ME(.+?)\\s+((?:i|i'm|i'll|i've|i'd|im|we|we're|we'll|it's|my|he|she|they|you|your|there|this|that's|happy|good|thanks|thank|yes|no|ok|dinner|lunch)\\b.*)$")
+    private val tellThat = re("^(?:tell|let)\\s+$NOT_ME(\\S+(?:\\s+\\S+)?)\\s+(?:that|know that|know|to)\\s+(.+)$")
+    private val tellSaid = re("^tell\\s+$NOT_ME((?!the\\s)\\S+(?:\\s+(?!$SAID_EN\\b)\\S+)?)\\s+($SAID_EN\\b.*)$")
+    /** Neither: the planner looks for a contact at the start. */
+    private val tellPlain = re("^tell\\s+$NOT_ME(?!the\\s|about\\s|if\\s|whether\\s)(\\S+\\s+\\S.*)$")
     private val tellAr = re("^(?:قل|قول|قولي|خبر|خبري|بلغ|بلغي|ابلغ|علم|علمي|اخبر|كلم)\\s+(?:ل\\s*|الي\\s+)?(\\S+)(?:\\s+(?:علي|في|عبر|ب)\\s*($CHAT_AR))?\\s+$SAY_AR\\s*(.+)$")
     /** "قول لساره تجيب خبز": no "that", so the name must carry the "ل". */
     private val tellToAr = re("^(?:قل|قول|قولي|بلغ|اخبر|خبر)\\s+ل(?!ي\\s|نا\\s|ك\\s)(\\S{2,})\\s+(.+)$")
@@ -334,15 +447,18 @@ internal object EverydayRules {
     /** "tell Sara I'm late" is a message; "tell me a joke" is not. */
     private fun tell(s: String): Intent? {
         (tellVia on s)?.let { m -> return Intent.Message(m.groupValues[1], m.groupValues[3], m.groupValues[2]) }
-        (tellThat on s)?.let { m -> return Intent.Message(m.groupValues[1], m.groupValues[2]) }
-        (tellSaid on s)?.let { m -> return Intent.Message(m.groupValues[1], m.groupValues[2]) }
+        val that = tellThat on s
+        val said = tellSaid on s
+        // "tell Omar I have to go": what comes first decides.
+        listOfNotNull(that, said).minByOrNull { it.groups[2]!!.range.first }?.let { m -> return Intent.Message(m.groupValues[1], m.groupValues[2]) }
+        (tellPlain on s)?.let { m -> return Intent.Message(m.groupValues[1], null) }
         (writeInGroupAr on s)?.let { m -> return Intent.Message(m.groupValues[1], m.groupValues[3], m.groupValues[2].orNull()) }
         (tellAr on s)?.let { m ->
             // "قل لساره": the ل is part of the word; "قل لي" is a question to Luma.
             val who = m.groupValues[1].let { if (it.length > 3 && it.startsWith("ل")) it.removePrefix("ل") else it }
             if (who !in setOf("لي", "لنا", "ي")) return Intent.Message(who, m.groupValues[3], m.groupValues[2].orNull())
         }
-        (tellToAr on s)?.let { m -> return Intent.Message(m.groupValues[1], m.groupValues[2]) }
+        (tellToAr on s)?.let { m -> return Intent.Message("${m.groupValues[1]} ${m.groupValues[2]}", null) }
         return null
     }
 
@@ -377,10 +493,10 @@ internal object EverydayRules {
     // ---- Weather, camera, calendar, web ------------------------------------------------------------------------ //
 
     private val weatherWord = re(
-        "\\b(?:weather|forecast|umbrella|raining|rainy|sunny|snowing)\\b|\\b(?:will|is|does|going to|gonna)\\b.*\\b(?:rain|snow)\\b|\\bhow (?:hot|cold|warm) is it\\b(?!.*\\b(?:phone|battery|device)\\b)|\\b(?:temperature|hot|cold|warm)\\b.*\\boutside\\b|\\bwhat(?:'s| is) it like outside\\b" +
+        "\\b(?:weather|forecast|umbrella|raining|rainy|sunny|snowing)\\b|\\b(?:need|take|wear|bring|want)\\s+(?:a\\s+|an\\s+|my\\s+|the\\s+)?(?:jacket|coat|sweater|hoodie|sunscreen|sunglasses|scarf)\\b|(?:احتاج|البس|اخذ|محتاج)\\s+(?:معي\\s+)?(?:ال)?(?:جاكيت|معطف|كوت|سويتر|جاكت)|\\b(?:will|is|does|going to|gonna)\\b.*\\b(?:rain|snow)\\b|\\bhow (?:hot|cold|warm) is it\\b(?!.*\\b(?:phone|battery|device)\\b)|\\b(?:temperature|hot|cold|warm)\\b.*\\boutside\\b|\\bwhat(?:'s| is) it like outside\\b" +
             "|(?:^|\\s)(?:ال)?(?:طقس|جو|مناخ)(?=\\s|$)|(?:^|\\s)(?:بتمطر|تمطر|راح تمطر|هتمطر|حتمطر|في مطر|فيه مطر|مظله|شمسيه)(?=\\s|$)|(?:حراره|الحراره)\\s+(?:بره|برا|بالخارج|في الخارج|الخارجيه|الجو)",
     )
-    private val weatherAsk = re("^(?:what|how|is|will|do|does|should|tell|check|weather|forecast|the weather|give|today's|tomorrow's|show)\\b|^(?:كيف|وش|ايش|شو|ايه|ما|كم|هل|حاله|درجه|الطقس|الجو|طقس|عطني|اخبار|بتمطر|تمطر|راح|هتمطر|حتمطر|في|فيه|احتاج|محتاج|توقعات|ازاي|اخبرني)(?=\\s|$)")
+    private val weatherAsk = re("^(?:what|how|is|will|do|does|should|tell|check|weather|forecast|the weather|give|today's|tomorrow's|show)\\b|^(?:كيف|وش|ايش|شو|ايه|ما|كم|هل|حاله|درجه|الطقس|الجو|طقس|عطني|اخبار|بتمطر|تمطر|راح|هتمطر|حتمطر|في|فيه|احتاج|محتاج|لازم|البس|توقعات|ازاي|اخبرني)(?=\\s|$)")
     private const val DAY_WORDS = "today|tomorrow|tonight|now|right now|this|the|week|weekend|morning|afternoon|evening|night|day|outside|here|celsius|fahrenheit|monday|tuesday|wednesday|thursday|friday|saturday|sunday"
     private val placeEn = re("\\b(?:in|at|for)\\s+(?!(?:$DAY_WORDS)\\b)([a-z][\\p{L}' .-]*?)(?=\\s+(?:$DAY_WORDS|on)\\b|$)")
     private val placeAr = re("(?:^|\\s)(?:في|ب)\\s*(?!الخارج|بره|برا|المساء|الصباح|الليل|كره|كرا|عد|تمطر)(\\S+(?:\\s+(?!اليوم|بكره|بكرا|غدا|بعد|الان|الحين|الليله|هذا|الاسبوع|يوم)\\S+)?)")
@@ -390,7 +506,13 @@ internal object EverydayRules {
         // Aura's page by that name: "weather", "open the weather".
         if (re("^(?:show |show me )?(?:the )?(?:weather|forecast)$|^(?:حاله )?الطقس$") fits s) return null
         val place = ((placeEn on s) ?: (if (re("[\\u0600-\\u06FF]") fits s) placeAr on s else null))?.groupValues?.get(1)?.orNull()
-        return Everyday.Weather(place, s)
+        val about = when {
+            re("\\b(?:umbrella|rain|raining|rainy|snow|snowing)\\b|(?:^|\\s)(?:بتمطر|تمطر|هتمطر|حتمطر|مطر|مظله|شمسيه)(?=\\s|$)") fits s -> "rain"
+            re("\\b(?:jacket|coat|sweater|hoodie|scarf)\\b|جاكيت|جاكت|معطف|كوت|سويتر") fits s -> "cold"
+            re("\\b(?:sunscreen|sunglasses)\\b|واقي (?:ال)?شمس|نظاره شمسيه") fits s -> "sun"
+            else -> null
+        }
+        return Everyday.Weather(place, s, about)
     }
 
     private val photoEn = re("^(?:take|snap|shoot|capture|get)\\s+(?:me\\s+)?(?:a\\s+|an\\s+|some\\s+)?(?:quick\\s+|new\\s+)?(photo|picture|pic|selfie|video)s?(?:\\s+(?:of|with)\\s+.+)?$|^record\\s+(?:a\\s+|me a\\s+)?(video)$|^(selfie)(?:\\s+time)?$")
@@ -405,16 +527,16 @@ internal object EverydayRules {
     private const val CALENDAR_AR = "(?:ال)?(?:تقويم|تقويمي|روزنامه|اجنده|كالندر)"
     private val addToCalendarEn = re("^(?:add|put|schedule|create|save|enter|book)\\s+(.+?)\\s+(?:to|on|in|into)\\s+(?:my\\s+|the\\s+)?calendar(?:\\s+(.+))?$")
     private val newEventEn = re("^(?:add|create|new|make|set up|set|put)\\s+(?:an?\\s+)?(?:new\\s+)?(?:calendar\\s+)?(?:event|entry)(?:\\s+(?:called|named|titled|for|about))?\\s*:?\\s*(.*)$")
-    private val scheduleEn = re("^(?:schedule|book|arrange|plan|set up|add|create)\\s+(?:an?\\s+|my\\s+)?((?:.+?\\s+)?(?:meeting|appointment|call|lunch|dinner|breakfast|interview|visit|event|party|class|lesson|session)\\b.*)$")
+    private val scheduleEn = re("^(?:schedule|book|arrange|plan|set up|add|create)\\s+(?:an?\\s+|my\\s+)?((?:.+?\\s+)?(?:meeting|appointment|call|lunch|dinner|breakfast|interview|visit|event|party|class|lesson|session|birthday|anniversary|flight|exam|test|game|match|trip|deadline|gym|workout|training|doctor|dentist|haircut|wedding|concert|holiday|vacation)\\b.*)$")
     private val addToCalendarAr = re("^(?:اضف|ضيف|حط|حطي|سجل|سجلي|احفظ)\\s+(?:لي\\s+)?(.+?)\\s+(?:الي|في|علي|ب)\\s*$CALENDAR_AR(?:\\s+(.+))?$")
-    private val newEventAr = re("^(?:اضف|ضيف|حط|حطي|سجل|سجلي|انشي|احجز|احجزي|رتب|سوي|حدد|جدول)\\s+(?:لي\\s+)?((?:موعد|اجتماع|حدث|مناسبه|لقاء|مقابله|زياره)(?=\\s|$).*)$")
+    private val newEventAr = re("^(?:اضف|ضيف|حط|حطي|سجل|سجلي|انشي|احجز|احجزي|رتب|سوي|حدد|جدول)\\s+(?:لي\\s+)?((?:موعد|اجتماع|حدث|مناسبه|لقاء|مقابله|زياره|عيد ميلاد|حفله|رحله|امتحان|اختبار|عرس|زواج)(?=\\s|$).*)$")
 
     private fun events(s: String): Intent? {
         (addToCalendarEn on s)?.let { return Everyday.AddEvent(it.groupValues[1].orNull(), it.groupValues[2].orNull()) }
         (newEventEn on s)?.let { return Everyday.AddEvent(it.groupValues[1].orNull()) }
         (scheduleEn on s)?.let { m ->
             // Needs a time to be about the calendar: "add a call button" is not.
-            if (com.aura.core.assistant.agent.AgentTime.split(m.groupValues[1]) != null) return Everyday.AddEvent(m.groupValues[1].orNull())
+            if (AgentTime.split(m.groupValues[1]) != null) return Everyday.AddEvent(m.groupValues[1].orNull())
         }
         (addToCalendarAr on s)?.let { return Everyday.AddEvent(it.groupValues[1].orNull(), it.groupValues[2].orNull()) }
         (newEventAr on s)?.let { return Everyday.AddEvent(it.groupValues[1].removePrefix("حدث ").orNull()) }
@@ -459,11 +581,67 @@ internal object EverydayRules {
         return null
     }
 
+    // ---- Clocks elsewhere, days ahead, places nearby -------------------------------------------------------- //
+
+    private val timeInEn = re("^(?:what time is it|what's the time|what is the time|what's the current time|what is the current time|current time|local time|time|the time|time now)\\s+(?:right now\\s+|now\\s+|currently\\s+)?(?:in|over in|at)\\s+(?:the\\s+)?(.+?)(?:\\s+(?:right now|now|at the moment))?$")
+    private val timeInAr = re("^(?:كم الساعه|الساعه كم|كم الوقت|كم التوقيت|(?:ما|ايش|وش|شو|ايه)\\s+(?:هو\\s+)?(?:الوقت|التوقيت|الساعه)|الوقت|التوقيت|توقيت|الساعه)\\s+(?:الان\\s+|الحين\\s+|هلا\\s+|هلق\\s+|دلوقتي\\s+)?(?:في\\s+|ب)(.+?)(?:\\s+(?:الان|الحين|هلا|هلق|دلوقتي))?$")
+    private val cityTime = re("^(?:what's\\s+|what is\\s+)?(.+?)\\s+time(?:\\s+(?:now|right now))?$|^(?:ال)?توقيت\\s+(.+)$")
+
+    /** Tried before "what time is it", which would answer with the time here. */
+    fun timeIn(s: String): Intent? {
+        (timeInEn on s ?: (timeInAr on s))?.let { m -> if (!(re("^(?:the )?(?:morning|evening|afternoon|night|moment)$") fits m.groupValues[1])) return Everyday.TimeIn(m.groupValues[1]) }
+        (cityTime on s)?.let { m -> m.groupValues.drop(1).firstNotNullOfOrNull { it.orNull() }?.takeIf { WorldTime.zone(it) != null }?.let { return Everyday.TimeIn(it) } }
+        return null
+    }
+
+    private val daysUntilEn = re("^(?:how many\\s+(?:more\\s+)?(?:days|weeks|sleeps|months)|days|countdown)\\s+(?:(?:are|is|do we have)\\s+)?(?:(?:there|it)\\s+)?(?:left\\s+)?(?:until|till|til|to|before|for)\\s+(?:the\\s+|my\\s+)?(.+)$|^how\\s+(?:long|much longer|much time)\\s+(?:(?:is|do i have|do we have)\\s+)?(?:(?:there|it)\\s+)?(?:left\\s+)?(?:until|till|til|before)\\s+(?:the\\s+|my\\s+)?(.+)$|^how\\s+(?:far away|soon)\\s+is\\s+(?:the\\s+|my\\s+)?(.+)$")
+    private val daysUntilAr = re("^(?:كم\\s+(?:يوم\\s+|اسبوع\\s+|شهر\\s+)?(?:باقي|بقي|تبقي|فاضل|ضل|متبقي|يوم)|باقي\\s+كم(?:\\s+يوم)?|كم\\s+يوم)\\s+(?:و\\s*(?:يجي|يبدا)\\s+)?(?:(?:علي|الي|حتي|عن|ع)\\s+|ل(?=ل)|ل)(.+)$")
+    private val whenIs = re("^when(?:'s| is| does)\\s+(.+?)(?:\\s+(?:this year|next year|start|begin))?$|^(?:متي|امتي|ايمتي)\\s+(?:يجي\\s+|يبدا\\s+|موعد\\s+)?(.+?)(?:\\s+(?:هذي السنه|هالسنه|هذا العام|السنه هذي))?$")
+
+    private fun countdown(s: String): Intent? {
+        (daysUntilEn on s)?.let { m -> return Everyday.DaysUntil(m.groupValues.drop(1).firstNotNullOf { it.orNull() }) }
+        (daysUntilAr on s)?.let { m -> return Everyday.DaysUntil(m.groupValues[1].let { if (it.startsWith("ل") && s.contains(" لل")) "ا$it" else it }) }
+        // "when is Eid" asks for a date only for days Luma knows; "when is my flight" is about the calendar.
+        (whenIs on s)?.let { m -> m.groupValues.drop(1).firstNotNullOfOrNull { it.orNull() }?.takeIf { Countdown.holiday(it, ZonedDateTime.now()) != null }?.let { return Everyday.DaysUntil(it) } }
+        return null
+    }
+
+    private val nearbyEn = listOf(
+        re("^(?:(?:find|show|search for|look for|locate|where(?:'s| is| are)|what(?:'s| is)|is there|are there|take|get|drive|navigate|directions|go|i need|give)\\s+)?(?:me\\s+)?(?:to\\s+)?(?:directions\\s+to\\s+)?(?:(?:a|an|the|some|any)\\s+)?(?:nearest|closest|nearby)\\s+(.+)$"),
+        re("^(?:(?:find|show|search for|look for|locate|where(?:'s| is| are| can i find)|what(?:'s| is| are)|is there|are there|any|i need|i want)\\s+)?(?:me\\s+)?(?:(?:a|an|the|some|any|good)\\s+)*(.+?)\\s+(?:near me|nearby|near here|close to me|close by|around me|around here|in the area)$"),
+    )
+    private val nearbyAr = listOf(
+        re("^(?:(?:وين|اين|فين|ابي|ابغي|دور|ابحث|شوف|وريني|دلني|خذني|خدني|ودني|وصلني|اعطني|هات)\\s+)?(?:لي\\s+)?(?:(?:علي|عن|الي|ع)\\s+|ل)?اقرب\\s+(.+)$"),
+        re("^(?:(?:وين|اين|فين|في|فيه|ابي|دور|ابحث|شوف|وريني|هل)\\s+)?(?:(?:في|علي|عن)\\s+)?(?:اي\\s+)?(.+?)\\s+(?:قريب(?:ه|ين)?(?:\\s+(?:مني|من هنا|من عندي|من موقعي))?|حولي|حواليني|بالقرب مني)$"),
+    )
+
+    private fun nearby(s: String): Intent? {
+        for (r in nearbyEn + nearbyAr) (r on s)?.let { m ->
+            val what = m.groupValues[1].replace(re("\\s+(?:to me|from here|from me|مني|من هنا|لي)$"), "").orNull() ?: return@let
+            if (!(re("\\b(?:devices?|bluetooth|files?|photos?|wi-?fi|networks?|date|day|friday)\\b|(?:^|\\s)(?:اجهزه|شبكه|شبكات|موعد|وقت)(?=\\s|$)") fits what)) return Everyday.Nearby(what)
+        }
+        return null
+    }
+
     private val webEn = re("^(?:google|search\\s+(?:the\\s+)?(?:web|internet|google|online)\\s+(?:for|about)?|search\\s+google\\s+for|look\\s+up\\s+online|look\\s+online\\s+for|web search(?:\\s+for)?|search\\s+on(?:\\s+the)?\\s+(?:web|internet|google)\\s+for)\\s+(.+)$|^(?:search(?:\\s+for)?|look\\s+up|find)\\s+(.+?)\\s+(?:online|on\\s+(?:the\\s+)?(?:web|internet|google|net))$")
     private val webAr = re("^(?:ابحث|ابحثي|دور|دوري|بحث|سيرش)\\s+(?:لي\\s+)?(?:في|ب|علي)\\s*(?:جوجل|قوقل|غوغل|الجوجل|النت|الانترنت|الويب|الشبكه)\\s+(?:عن|علي)?\\s*(.+)$|^(?:ابحث|ابحثي|دور|دوري)\\s+(?:لي\\s+)?(?:عن|علي)\\s+(.+?)\\s+(?:في|ب|علي)\\s*(?:جوجل|قوقل|غوغل|النت|الانترنت|الويب)$|^(?:جوجل|قوقل|غوغل)\\s+(?:لي\\s+)?(.+)$")
 
+    private const val MONEY_EN = "(?:usd|(?:us\\s+)?dollars?|\\$|eur|euros?|gbp|(?:british\\s+|egyptian\\s+)?pounds?(?:\\s+sterling)?|jpy|yen|sar|(?:saudi\\s+|qatari\\s+)?riyals?|aed|dirhams?|egp|kwd|jod|bhd|omr|qar|(?:kuwaiti\\s+|jordanian\\s+)?dinars?|inr|rupees?|cad|aud|chf|francs?|cny|yuan|(?:turkish\\s+)?liras?|btc|bitcoins?|eth)"
+    private const val MONEY_AR = "(?:ال)?(?:دولار(?:ات)?|يورو|جنيه(?:ات)?|ريال(?:ات)?|درهم|دراهم|دينار|دنانير|ليره|روبيه|ين|يوان|فرنك|بيتكوين)(?:\\s+(?:امريكي|سعودي|مصري|استرليني|قطري|عماني|يمني|اماراتي|مغربي|كويتي|اردني|بحريني|عراقي|تونسي|جزايري|تركيه|سوريه|لبنانيه|هنديه|ياباني|صيني))?"
+    /** Rates, prices and news: only the web knows today's. */
+    private val live = listOf(
+        re("^(?:(?:convert|change|exchange|how much is|what's|what is)\\s+)?(?:(?:the|an?|\\$?[\\d.]+|one|(?:\\p{L}+\\s+)?(?:hundred|thousand|million))\\s+)?$MONEY_EN\\s+(?:to|in|into|worth in)\\s+$MONEY_EN$"),
+        re("^\\$[\\d.]+\\s+(?:to|in|into)\\s+$MONEY_EN$"),
+        re("^(?:(?:حول|حولي|كم|كم يساوي|كم يسوي|كم تساوي|صرف)\\s+)?(?:[\\d.]+\\s*)?$MONEY_AR\\s+(?:(?:الي|في|كم|يساوي كم|كم يساوي|مقابل)\\s+|ل|ب)$MONEY_AR$"),
+        re("^(?:(?:what's|what is|what are|show me|check|get|find|how's)\\s+)?(?:the\\s+)?(?:(?:current|latest|today's)\\s+)?(?:(?:exchange|conversion|currency)\\s+rates?|(?:price|prices|exchange rate)\\s+(?:of|for)\\s+\\S.*|(?:gold|silver|oil|bitcoin|btc|ethereum|dollar|euro|stock|stocks|share|gas|fuel)\\s+(?:prices?|rates?)|stock\\s+market)(?:\\s+(?:today|now|right now|for|of|in)\\b.*)?$"),
+        re("^(?:(?:كم|وش|ايش|شو|ايه|ما|ما هو|بكم)\\s+)?(?:سعر|اسعار)\\s+\\S.*$|^بكم\\s+\\S.*$"),
+        re("^(?:(?:what's|what is|what are|show|get|read|tell|give|check|any|find)\\s+(?:me\\s+)?)?(?:in\\s+)?(?:the\\s+)?(?:(?:latest|today's|breaking|top|world|sports?|local|tech|business|morning)\\s+)+(?:news|headlines)(?:\\s+.+)?$"),
+        re("^(?:(?:what's|what is|show|get|read|tell|give|check|any|find)\\s+(?:me\\s+)?)(?:in\\s+)?(?:the\\s+)?(?:news|headlines)(?:\\s+.+)?$|^(?:the\\s+)?(?:news|headlines)\\s+(?:today|about|on|in|from)\\b.*$"),
+        re("^(?:(?:وش|ايش|شو|ايه|ما|ما هي|اعطني|عطني|هات|اقرا|وريني|في)\\s+(?:لي\\s+)?)?(?:اخر|احدث|اهم)\\s+(?:ال)?اخبار(?:\\s+.+)?$|^اخبار\\s+\\S.*$"),
+    )
+
     private fun webSearch(s: String): Intent? {
-        val m = (webEn on s) ?: (webAr on s) ?: return null
-        return m.groupValues.drop(1).firstNotNullOfOrNull { it.orNull() }?.let { Everyday.WebSearch(it) }
+        ((webEn on s) ?: (webAr on s))?.let { m -> return m.groupValues.drop(1).firstNotNullOfOrNull { it.orNull() }?.let { Everyday.WebSearch(it) } }
+        return if (live.any { it fits s }) Everyday.WebSearch(s) else null
     }
 }

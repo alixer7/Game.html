@@ -44,8 +44,9 @@ sealed interface Action {
         }
     }
 
+    /** [packageName] is the maps app to use, null for the usual one. */
     @Serializable @SerialName("directions")
-    data class Directions(val place: String, val walking: Boolean = false) : Action
+    data class Directions(val place: String, val walking: Boolean = false, val packageName: String? = null) : Action
 
     @Serializable @SerialName("navigate")
     data class Navigate(val destination: AuraDestination, val argument: String? = null) : Action
@@ -57,7 +58,7 @@ sealed interface Action {
     data class Tool(val tool: QuickToolId, val on: Boolean? = null) : Action
 
     @Serializable @SerialName("call")
-    data class PlaceCall(val number: String, val displayName: String) : Action
+    data class PlaceCall(val number: String, val displayName: String, val speaker: Boolean = false) : Action
 
     @Serializable @SerialName("sms")
     data class SendMessage(val number: String, val displayName: String, val body: String) : Action
@@ -74,8 +75,9 @@ sealed interface Action {
     @Serializable @SerialName("timer")
     data class SetTimer(val seconds: Int, val label: String? = null) : Action
 
+    /** [days]: the weekdays it rings on, as [com.aura.core.assistant.agent.Repeat] writes them ("mon,wed"); null for once. */
     @Serializable @SerialName("alarm")
-    data class SetAlarm(val hour: Int, val minute: Int, val label: String? = null) : Action
+    data class SetAlarm(val hour: Int, val minute: Int, val label: String? = null, val days: String? = null) : Action
 
     @Serializable @SerialName("theme")
     data class ApplyTheme(val themeId: String, val name: String) : Action

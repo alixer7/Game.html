@@ -230,6 +230,86 @@ class BrainTest {
         assertEquals("I can't see your screen.", h.said().last())
     }
 
+    @Test fun whatIsReadLeavesThePhoneOnlyWithTheUsersWord() {
+        val consented = AiProviderPrefs(kind = ProviderKind.Claude, consentGiven = true)
+        fun names(p: AiProviderPrefs) = AgentTools.forExternal(p).map { it.spec.name }.toSet()
+        val unshared = names(consented)
+        for (reads in listOf("read_screen", "tap", "read_messages", "list_events", "list_reminders", "find_notes", "show_list", "list_notifications", "briefing")) assertFalse(reads in unshared, reads)
+        for (t in listOf("add_note", "set_volume", "web_search")) assertTrue(t in unshared, t)
+        // Each choice opens its own tools and no others.
+        assertEquals(setOf("read_messages"), (names(consented.copy(shareMessages = true)) - unshared).filter { it.startsWith("read_") }.toSet())
+        assertTrue("find_notes" in names(consented.copy(shareNotes = true)) && "list_events" !in names(consented.copy(shareNotes = true)))
+        assertTrue("list_events" in names(consented.copy(shareCalendar = true)) && "find_notes" !in names(consented.copy(shareCalendar = true)))
+        // On the phone nothing is held back but what the user switched off.
+        val h = Harness(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined), null, onDevice)
+        assertTrue(h.assistant.toolsFor(onDevice = true).any { it.name == "read_screen" })
+        h.prefs = onDevice.copy(agent = onDevice.agent.copy(screenControl = false))
+        assertTrue(h.assistant.toolsFor(onDevice = true).none { it.name in setOf("read_screen", "tap", "type_text", "scroll") })
+    }
+
+    // ---- Without a brain ---------------------------------------------------------------------- //
+
+    @Test fun aQuestionLumaCannotAnswerIsOfferedToTheWeb() = runTest {
+        val h = Harness(backgroundScope, null, LumaPrefs())
+        say(h, "why is the sky blue")
+        assertTrue("on-device model" in h.said().last() && h.said().last().endsWith("search the web for now?"), h.said().toString())
+        assertEquals(listOf("Search the web", "No"), h.out.filterIsInstance<AssistantOutput.Options>().last().options)
+        assertTrue(h.host.ran.isEmpty())
+        say(h, "yes")
+        assertEquals("why is the sky blue", h.host.ran.single { it.tool == "web_search" }.str("query"))
+        // The hint about a model is given once.
+        say(h, "who wrote the odyssey")
+        assertFalse("model" in h.said().last(), h.said().toString())
+        say(h, "no")
+        assertEquals(1, h.host.ran.size)
+        // An offer nobody took does not get in the way of the next request.
+        say(h, "who wrote the iliad")
+        say(h, "open camera")
+        assertEquals(Action.OpenApp("com.sec.android.app.camera", "Camera"), h.handler.executed.last())
+        say(h, "ما عاصمة بيرو")
+        assertTrue(h.said().last().endsWith("هل أبحث في الويب؟"), h.said().last())
+    }
+
+    @Test fun aTaskBeyondTheBuiltInCommandsPointsToAModelOnce() = runTest {
+        val h = Harness(backgroundScope, null, LumaPrefs())
+        say(h, "plan a picnic for my family")
+        assertTrue("on-device model" in h.said().last(), h.said().last())
+        say(h, "arrange my photos by mood please")
+        assertFalse("on-device model" in h.said().last(), h.said().last())
+        assertTrue(h.handler.executed.isEmpty())
+    }
+
+    @Test fun anAppLumaCannotWorkInIsAtLeastOpened() = runTest {
+        val h = Harness(backgroundScope, null, LumaPrefs())
+        for (said in listOf("open whatsapp and pin the family group", "open whatsapp and mute the family group", "افتح واتساب وثبت قروب العائلة")) {
+            h.handler.executed.clear()
+            say(h, said)
+            assertEquals(listOf<Action>(Action.OpenApp("com.whatsapp", "WhatsApp")), h.handler.executed, said)
+        }
+        assertTrue(h.said().any { it.startsWith("I can open WhatsApp, but the rest is up to you there") }, h.said().toString())
+    }
+
+    @Test fun oneUnreachablePersonIsMentionedAndTheOthersGetTheirMessage() = runTest {
+        val h = Harness(backgroundScope, null, LumaPrefs())
+        say(h, "text mom and lina dinner is ready")
+        assertTrue(h.said().any { "Lina doesn't have a phone number" in it }, h.said().toString())
+        assertEquals("Send \"dinner is ready\" to Mom ❤?", h.approvals().single().text)
+        say(h, "yes")
+        assertEquals(listOf<Action>(Action.SendMessage("+15550001", "Mom ❤", "dinner is ready")), h.handler.executed)
+    }
+
+    @Test fun everydayRequestsRunWithoutAnyModel() = runTest {
+        val h = Harness(backgroundScope, null, LumaPrefs())
+        say(h, "remind me to buy milk")
+        assertTrue(h.host.ran.isEmpty())
+        say(h, "tomorrow at 9")
+        val call = h.host.ran.single()
+        assertEquals("add_reminder", call.tool)
+        assertEquals("2026-12-19 09:00:00", call.str("at"))
+        say(h, "turn off wifi and turn the volume down")
+        assertEquals(listOf("add_reminder", "switch_setting", "set_volume"), h.host.ran.map { it.tool })
+    }
+
     @Test fun oldScreenReadingsAreShortenedWhenMemoryRunsOut() = runTest {
         val big = (1..60).joinToString("\n") { "[$it] Text \"item number $it with a long description\"" }
         val host = FakeAgentHost().apply { screen = big }
@@ -301,7 +381,9 @@ class BrainTest {
         assertFalse(wants("text Sara saying hi"))
         assertFalse(wants("call mom on speaker"))
         assertFalse(wants("open youtube"))
-        assertTrue(wants("open maps and take me to the airport"))
+        assertTrue(wants("open telegram and pin the family group"))
+        // Directions are built in, whichever maps app they are asked of.
+        assertFalse(wants("open maps and take me to the airport"))
         // What the built-in commands finish inside the app never needs the brain.
         assertFalse(AgentRouting.wantsAgent("text Sara on WhatsApp saying hi", parser.parse("text Sara on WhatsApp saying hi").intents, apps) { it is Intent.Message })
     }

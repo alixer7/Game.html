@@ -1,6 +1,7 @@
 package com.aura.core.assistant.device
 
 import com.aura.core.assistant.nlu.FileKind
+import com.aura.core.assistant.agent.Repeat
 import java.time.LocalDate
 import java.time.ZonedDateTime
 
@@ -72,8 +73,8 @@ data class ThemeRef(val id: String, val names: List<String>)
 /** A calendar event. An all-day one runs from midnight to midnight. */
 data class EventRef(val title: String, val start: ZonedDateTime, val end: ZonedDateTime, val allDay: Boolean = false, val place: String? = null)
 
-/** One of Luma's own reminders. */
-data class ReminderRef(val id: Int, val text: String, val at: ZonedDateTime)
+/** One of Luma's own reminders. [at] is when it is due next, also for one that comes back every [repeat]. */
+data class ReminderRef(val id: Int, val text: String, val at: ZonedDateTime, val repeat: Repeat? = null)
 
 /** One of Luma's own notes. */
 data class NoteRef(val id: Int, val text: String, val created: ZonedDateTime)

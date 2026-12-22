@@ -22,7 +22,7 @@ import kotlinx.serialization.json.putJsonObject
  * offered to an external provider. Every tool is offered to the on-device model: nothing it
  * reads leaves the phone.
  */
-enum class Exposure { None, AppNames, Screen, Notifications, Messages, Contacts, Calendar, Files, Status, Briefing }
+enum class Exposure { None, AppNames, Screen, Notifications, Messages, Contacts, Calendar, Notes, Files, Status, Briefing }
 
 /** One of Luma's agent tools: its definition for models and how much care it needs. */
 data class AgentTool(
@@ -116,6 +116,7 @@ object AgentTools {
     )
 
     private const val SCREEN = "accessibility.screen"
+    private const val REPEAT = "How often it comes back: daily, weekdays, weekly, monthly, yearly, mon,wed, every 2 hours; empty for once"
 
     val all: List<AgentTool> = listOf(
         // ---- Working in other apps ----
@@ -154,19 +155,23 @@ object AgentTools {
             props = mapOf("when" to str("Which days: today, tomorrow, friday, this week…"), "about" to str("Only events with these words"), "next" to bool("Only the next event"))),
         tool("add_event", "Add an event to the calendar.", Exposure.None, "calendar.write", Risk.Undoable,
             required = listOf("title", "start"),
-            props = mapOf("title" to str("Title"), "start" to str("Start, YYYY-MM-DD HH:MM"), "end" to str("End, YYYY-MM-DD HH:MM"), "location" to str("Place"))),
+            props = mapOf("title" to str("Title"), "start" to str("Start, YYYY-MM-DD HH:MM"), "end" to str("End, YYYY-MM-DD HH:MM"), "all_day" to bool("For whole days"), "repeat" to str(REPEAT), "location" to str("Place"))),
         tool("add_reminder", "Remind the user of something at a time (Luma shows a notification).", Exposure.None, risk = Risk.Undoable,
-            required = listOf("text", "at"), props = mapOf("text" to str("What to remind"), "at" to str("When, YYYY-MM-DD HH:MM"))),
-        tool("list_reminders", "List Luma's upcoming reminders with their ids."),
-        tool("cancel_reminder", "Cancel a reminder by id.", risk = Risk.Undoable, required = listOf("id"), props = mapOf("id" to str("Reminder id, or all"))),
+            required = listOf("text", "at"), props = mapOf("text" to str("What to remind"), "at" to str("When, YYYY-MM-DD HH:MM"), "repeat" to str(REPEAT))),
+        tool("list_reminders", "List Luma's upcoming reminders with their ids.", Exposure.Calendar),
+        tool("cancel_reminder", "Cancel a reminder by id.", Exposure.Calendar, risk = Risk.Undoable, required = listOf("id"), props = mapOf("id" to str("Reminder id, or all"))),
         tool("clock", "The clock app: say the next alarm, show the alarms or timers, or cancel one.", Exposure.Status, required = listOf("what", "action"),
             props = mapOf("what" to enum("Which", listOf("alarms", "timers")), "action" to enum("What to do", listOf("next", "show", "cancel")))),
         tool("briefing", "Sum up the user's day: weather, calendar, reminders, calls and notifications. missed=true: only what came in.", Exposure.Briefing, props = mapOf("missed" to bool("Only missed calls and notifications"))),
 
         // ---- Notes ----
         tool("add_note", "Save a note in Luma's notes.", risk = Risk.Undoable, required = listOf("text"), props = mapOf("text" to str("Note text"))),
-        tool("find_notes", "List Luma's notes, optionally only those containing `query`.", props = mapOf("query" to str("Words to look for"))),
-        tool("delete_note", "Delete one of Luma's notes by id.", risk = Risk.Undoable, required = listOf("id"), props = mapOf("id" to str("Note id"))),
+        tool("find_notes", "List Luma's notes, optionally only those containing `query`.", Exposure.Notes, props = mapOf("query" to str("Words to look for"))),
+        tool("delete_note", "Delete one of Luma's notes by id.", Exposure.Notes, risk = Risk.Undoable, required = listOf("id"), props = mapOf("id" to str("Note id"))),
+        tool("add_to_list", "Add things to the user's shopping list or another list, which is made if there is none.", risk = Risk.Undoable, required = listOf("items"),
+            props = mapOf("items" to str("What to add, separated by commas"), "list" to str("Which list; empty for the shopping list"))),
+        tool("remove_from_list", "Take something off a list.", Exposure.Notes, risk = Risk.Undoable, required = listOf("item"), props = mapOf("item" to str("What to remove, or all"), "list" to str("Which list; empty for the shopping list"))),
+        tool("show_list", "Read the shopping list or another list.", Exposure.Notes, props = mapOf("list" to str("Which list; empty for the shopping list"))),
 
         // ---- Media and device ----
         tool("media", "Control what is playing.", required = listOf("action"), props = mapOf("action" to enum("Command", listOf("play", "pause", "toggle", "next", "previous")))),
@@ -179,17 +184,20 @@ object AgentTools {
         tool("set_screen_timeout", "Set how long the screen stays on when idle.", capability = "settings.write", risk = Risk.Undoable, required = listOf("seconds"), props = mapOf("seconds" to int("Seconds", 15, 3600))),
         tool("switch_setting", "Turn a phone setting on or off.", risk = Risk.Undoable, required = listOf("setting", "on"),
             props = mapOf("setting" to enum("Setting", DeviceSwitch.entries.map(::settingName)), "on" to bool("true for on, false for off"))),
+        tool("check_setting", "Tell whether a phone setting is on or off.", Exposure.Status, required = listOf("setting"), props = mapOf("setting" to enum("Setting", DeviceSwitch.entries.map(::settingName)))),
         tool("open_camera", "Open the camera, ready to take a photo, selfie or video.", required = listOf("mode"), props = mapOf("mode" to enum("Mode", listOf("photo", "selfie", "video"))), showsScreen = true),
         tool("set_ringer", "Set the ringer to normal, vibrate or silent.", risk = Risk.Undoable, required = listOf("mode"), props = mapOf("mode" to enum("Mode", listOf("normal", "vibrate", "silent")))),
 
         // ---- Web, places and files ----
-        tool("weather", "The weather now and the forecast, here or in a city.", Exposure.Status, props = mapOf("place" to str("City; empty for here"), "when" to str("today, tomorrow, friday, this week…"))),
+        tool("weather", "The weather now and the forecast, here or in a city.", Exposure.Status, props = mapOf("place" to str("City; empty for here"), "when" to str("today, tomorrow, friday, this week…"), "about" to enum("A yes-or-no question to answer: rain, cold enough for a jacket, or sun", listOf("rain", "cold", "sun")))),
+        tool("find_places", "Show places of a kind near the user on the map (pharmacy, petrol station…).", required = listOf("query"), props = mapOf("query" to str("What to look for")), showsScreen = true),
         tool("web_search", "Search the web in the browser.", required = listOf("query"), props = mapOf("query" to str("Search words")), showsScreen = true),
         tool("open_url", "Open a web address.", required = listOf("url"), props = mapOf("url" to str("https address")), showsScreen = true),
         tool("list_files", "List files on the phone by name, kind or date.", Exposure.Files, "storage.read",
             props = mapOf("query" to str("Part of the name"), "kind" to enum("Kind", listOf("any", "image", "video", "audio", "document", "screenshot", "download", "apk", "archive")), "days" to int("Changed within this many days", 0, 3650))),
         tool("open_file", "Open a file with its app.", Exposure.Files, "storage.read", required = listOf("path"), props = mapOf("path" to str("File path from list_files")), showsScreen = true),
-        tool("share", "Share text or a file through Android's share sheet.", props = mapOf("text" to str("Text to share"), "path" to str("File path to share"))),
+        tool("share", "Hand text or a file to another app to send. The user picks who gets it and sends it.",
+            props = mapOf("text" to str("Text to share"), "path" to str("File path from list_files"), "app" to str("App to send it with; empty to let the user choose"), "to" to str("Who it is for"))),
 
         // ---- Apps, clipboard, maths ----
         tool("list_apps", "List installed apps, optionally matching a name.", Exposure.AppNames, props = mapOf("query" to str("Part of the name"))),
@@ -200,8 +208,9 @@ object AgentTools {
         tool("calculate", "Work out arithmetic exactly (+ - * / % ^, parentheses, sqrt).", required = listOf("expression"), props = mapOf("expression" to str("Expression, e.g. (120*3)/4"))),
     )
 
-    /** Tools only Luma's own commands use, after the user agreed to what they do; no model is offered them. */
+    /** Tools only Luma's own commands use; no model is offered them. */
     private val own: List<AgentTool> = listOf(
+        tool("power_menu", "Open Android's power menu.", capability = "accessibility.global_action"),
         tool("weather_setup", "Allow weather lookups and set the home city.", props = mapOf("consent" to bool("The user agreed to ask the weather service"), "city" to str("Home city"))),
     )
 
@@ -225,6 +234,7 @@ object AgentTools {
         Exposure.Messages -> p.shareMessages
         Exposure.Contacts -> p.shareContactNames
         Exposure.Calendar -> p.shareCalendar
+        Exposure.Notes -> p.shareNotes
         Exposure.Files -> p.shareFileNames
         Exposure.Status -> p.shareDeviceStatus
         Exposure.Briefing -> p.shareCalendar && p.shareNotifications && p.shareMessages

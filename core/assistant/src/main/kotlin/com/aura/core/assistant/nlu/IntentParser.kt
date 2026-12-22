@@ -1,5 +1,8 @@
 package com.aura.core.assistant.nlu
 
+import com.aura.core.assistant.agent.AgentTime
+import com.aura.core.assistant.agent.Repeat
+import com.aura.core.assistant.agent.Units
 import com.aura.core.assistant.text.Lang
 import com.aura.core.assistant.text.Numbers
 import com.aura.core.assistant.text.TextNormalizer
@@ -7,6 +10,7 @@ import com.aura.core.assistant.text.TimeWords
 import com.aura.core.model.action.AuraDestination
 import com.aura.core.model.action.QuickToolId
 import com.aura.core.model.config.PerformanceProfile
+import java.time.ZonedDateTime
 
 /** Result of understanding one utterance; compound commands yield several intents in order. */
 data class Understanding(val text: String, val lang: Lang, val intents: List<Intent>) {
@@ -23,7 +27,8 @@ class IntentParser {
     fun parse(text: String): Understanding {
         val lang = Lang.detect(text)
         EverydayRules.calculation(text)?.let { return Understanding(text, lang, listOf(it)) }
-        val norm = stripPreface(TextNormalizer.normalize(text))
+        val norm = stripPreface(TextNormalizer.normalize(text)).replace(putOnSpeaker, " on speaker")
+        if (Units.convert(norm, lang) != null) return Understanding(text, lang, listOf(Everyday.Convert(norm)))
         val parts = splitCompound(norm)
         // "search YouTube for lofi and play the first one" depends on what the search finds: no rule can plan that.
         if (parts.drop(1).any { refersBack.containsMatchIn(it) }) return Understanding(text, lang, listOf(Intent.Unknown(text)))
@@ -38,11 +43,25 @@ class IntentParser {
     }
 
     /** Messages, notes and the like are matched on normalised text but must be kept exactly as the user said them. */
-    private fun restoreOriginal(intent: Intent, original: String): Intent = when {
-        intent is Intent.Message && intent.body != null -> intent.copy(body = TextNormalizer.recoverOriginal(intent.body, original))
-        intent is Everyday -> intent.mapText { TextNormalizer.recoverOriginal(it, original) }
-        else -> intent
+    private fun restoreOriginal(intent: Intent, original: String): Intent {
+        fun words(s: String) = TextNormalizer.recoverOriginal(s, original)
+        fun name(s: String) = words(s).trimEnd('.', '!', '?', '؟', '…', ' ')
+        return when (intent) {
+            // Without a body, the name may still hold one ("text Lina hello"): the planner takes them apart.
+            is Intent.Message -> intent.copy(who = intent.who?.let { if (intent.body == null) words(it) else it }, body = intent.body?.let(::words))
+            is Intent.Directions -> intent.copy(place = name(intent.place))
+            is Everyday.TimeIn -> intent.mapText(::name)
+            is Everyday.DaysUntil -> intent.mapText(::name)
+            is Everyday.Nearby -> intent.mapText(::name)
+            is Everyday.ReadMessages -> intent.mapText(::name)
+            is Everyday.SendFile -> intent.mapText(::name)
+            is Everyday -> intent.mapText(::words)
+            else -> intent
+        }
     }
+
+    /** "call mom and put it on speaker" is one request. */
+    private val putOnSpeaker = Regex("\\s+and\\s+put\\s+(?:it|him|her|them|me|the call)\\s+on\\s+(?:the\\s+)?(?:loud)?speaker(?:phone)?$|\\s+و\\s*(?:حطها|حطه|حطيها|حطيه|خليها|خليه)\\s+(?:علي|في|ع)\\s*(?:ال)?(?:سبيكر|سماعه الخارجيه|مكبر(?: الصوت)?)$")
 
     // ---------------------------------------------------------------------------------------- //
 
@@ -113,6 +132,7 @@ class IntentParser {
         { s -> if (m("^(?:bye|goodbye|see you|good night|later|مع السلامه|باي|وداعا|تصبح علي خير|تصبحين علي خير)", s) != null) Intent.Goodbye else null },
         { s -> if (m("(?:what can you do|what do you do|^help$|how do you work|what are your skills|ماذا تستطيع|ماذا يمكنك|شو بتقدر|ايش تقدر|^مساعده$|كيف استخدمك)", s) != null) Intent.Help else null },
         { s -> if (m("(?:who are you|what are you|what's your name|what is your name|^your name|من انت|مين انت|ما اسمك|شو اسمك)", s) != null) Intent.WhoAreYou else null },
+        EverydayRules::timeIn,
         { s -> if (m("(?:what time is it|what's the time|what is the time|current time|^time$|time now|كم الساعه|ما الوقت|الوقت الان|الساعه كم)", s) != null) Intent.TimeNow else null },
         { s -> if (m("(?:what's the date|what is the date|what day is it|today's date|date today|^date$|ما التاريخ|تاريخ اليوم|اي يوم اليوم|ما هو اليوم|شو التاريخ)", s) != null) Intent.DateToday else null },
         EverydayRules::match,
@@ -143,7 +163,7 @@ class IntentParser {
         Regex("\\b(videos?|clips?|movies?|recordings?)\\b|فيديو|فيديوهات|مقاطع|المقاطع").containsMatchIn(s) -> FileKind.Video
         Regex("\\b(songs?|music|audio|voice notes?|mp3s?|podcasts?)\\b|اغاني|اغنيه|موسيقي|صوتيات|تسجيلات صوتيه").containsMatchIn(s) -> FileKind.Audio
         Regex("\\b(documents?|docs?|pdfs?|spreadsheets?|presentations?|word files?|text files?)\\b|مستند|مستندات|ملفات pdf|pdf").containsMatchIn(s) -> FileKind.Document
-        Regex("\\b(zips?|archives?|rar|compressed)\\b|مضغوط|ارشيف").containsMatchIn(s) -> FileKind.Archive
+        Regex("\\b(zips?|archives|rar|compressed)\\b|(?<!^|and |then )\\barchive\\b|مضغوط|ارشيف").containsMatchIn(s) -> FileKind.Archive
         Regex("\\bapks?\\b|حزم التثبيت").containsMatchIn(s) -> FileKind.Apk
         Regex("\\bdownloads?\\b|التنزيلات|التحميلات|المحملات").containsMatchIn(s) -> FileKind.Download
         Regex("\\bfiles?\\b|ملف|ملفات|الملفات").containsMatchIn(s) -> FileKind.Any
@@ -157,6 +177,7 @@ class IntentParser {
         Regex("\\bthis week\\b|هذا الاسبوع").containsMatchIn(s) -> TimeRange.ThisWeek
         Regex("\\bthis month\\b|هذا الشهر").containsMatchIn(s) -> TimeRange.ThisMonth
         Regex("\\brecent(ly)?\\b|\\blatest\\b|الاخيره|الحديثه|موخرا").containsMatchIn(s) -> TimeRange.Recent
+        Regex("\\bold\\b|(?:^|\\s)(?:ال)?قديمه(?=\\s|$)").containsMatchIn(s) -> TimeRange.Old
         else -> null
     }
 
@@ -177,8 +198,14 @@ class IntentParser {
 
     private fun alarm(s: String): Intent? {
         if (!Regex("\\balarm\\b|wake me|منبه|صحيني|ايقظني|نبهني الساعه|فيقني").containsMatchIn(s)) return null
-        val (h, mi) = TimeWords.timeOfDay(s.replace(Regex("^.*?(?:alarm|wake me(?: up)?|منبه|صحيني|ايقظني|نبهني|فيقني)\\s*(?:for|at|on)?\\s*"), "")) ?: TimeWords.timeOfDay(s) ?: return null
-        return Intent.Alarm(h, mi)
+        // "in half an hour", "بعد ساعتين" count from now.
+        Regex("(?:^|\\s)(?:in|after|بعد|خلال)\\s+(.+)$").find(s)?.let { r -> TimeWords.duration(r.groupValues[1])?.let { return Everyday.WakeIn(it) } }
+        Regex("(?:^|\\s)(\\S+\\s+\\S+)\\s+from now$").find(s)?.let { r -> TimeWords.duration(r.groupValues[1])?.let { return Everyday.WakeIn(it) } }
+        val repeat = Repeat.find(s)
+        val timed = repeat?.rest ?: s
+        val (h, mi) = TimeWords.timeOfDay(timed.replace(Regex("^.*?(?:alarm|wake me(?: up)?|منبه|صحيني|ايقظني|نبهني|فيقني)\\s*(?:for|at|on)?\\s*"), "")) ?: TimeWords.timeOfDay(timed) ?: return null
+        val day = AgentTime.split(s)?.time?.takeIf { AgentTime.days(it, ZonedDateTime.now()) != null }
+        return Intent.Alarm(h, mi, on = repeat?.said ?: day)
     }
 
     private val sayEn = "(?:saying|that says|that|telling (?:him|her|them)|and say|to say)"
@@ -199,20 +226,24 @@ class IntentParser {
         m("^(?:ارسل|ابعث|ابعت|اكتب)\\s+(?:رساله|مسج)?\\s*(?:الي\\s*|ل)(\\S+)\\s+$viaWordAr\\s+($messengerAr|[a-z][a-z0-9.]*)(?:\\s+$sayAr)?(?:\\s+(.+))?$", s)?.let { return Intent.Message(it.groupValues[1], it.groupValues[3].ifBlank { null }, it.groupValues[2]) }
         m("^(?:ارسل|ابعث|ابعت)\\s+(?:رساله|مسج)?\\s*($messengerAr)\\s+(?:الي\\s*|ل)(\\S+)(?:\\s+$sayAr)?(?:\\s+(.+))?$", s)?.let { return Intent.Message(it.groupValues[2], it.groupValues[3].ifBlank { null }, it.groupValues[1]) }
         m("^(?:send )?(?:a )?(?:text|message|sms|msg)(?: to)?\\s+(\\S+(?:\\s+\\S+)?)\\s+$sayEn\\s+(.+)$", s)?.let { return Intent.Message(it.groupValues[1], it.groupValues[2]) }
+        m("^($messengers)\\s+(?!(?:web|status|call|calls|business|settings|groups?|video|update|updates|messages?|channels?|stories|chats?|app|and|is|isn't|not|won't|doesn't|was|for|on|in)(?:\\s|$))(?:to\\s+)?(.+)$", s)?.let { return Intent.Message(it.groupValues[2], null, it.groupValues[1]) }
         m("^(?:text|message|sms)\\s+(.+?)(?:\\s*:\\s*(.+))?$", s)?.let { return Intent.Message(it.groupValues[1].trim(), it.groupValues[2].ifBlank { null }) }
         m("^send (?:a )?(?:text|message|sms)(?: to)?\\s+(.+)$", s)?.let { return Intent.Message(it.groupValues[1].trim(), null) }
-        m("^(?:ارسل|ابعث|ابعت|اكتب)\\s+(?:رساله|مسج)?\\s*(?:الي|ل)\\s*(\\S+)(?:\\s+(?:تقول|يقول|قل|قل له|قل لها|مفادها|ان|انه|انها|:)\\s*(.+))?$", s)?.let { return Intent.Message(it.groupValues[1], it.groupValues[2].ifBlank { null }) }
-        m("^(?:ارسل|ابعث|ابعت)\\s+(?:رساله|مسج)?\\s*(ل\\S+)(?:\\s+(.+))?$", s)?.let { return Intent.Message(it.groupValues[1].removePrefix("ل"), it.groupValues[2].ifBlank { null }) }
-        m("^(?:رساله|مسج)\\s+(?:الي|ل)\\s*(\\S+)(?:\\s+(.+))?$", s)?.let { return Intent.Message(it.groupValues[1], it.groupValues[2].ifBlank { null }) }
+        m("^(?:ارسل|ابعث|ابعت|اكتب)\\s+(?:رساله|مسج)?\\s*(?:الي|ل)\\s*(\\S+(?:\\s+\\S+)?)\\s+(?:تقول|يقول|قل له|قل لها|قل|مفادها|ان|انه|انها|:)\\s+(.+)$", s)?.let { return Intent.Message(it.groupValues[1], it.groupValues[2]) }
+        // Nothing between the name and the message: the planner knows where the name ends.
+        m("^(?:(?:ارسل|ابعث|ابعت)\\s+(?:(?:رساله|مسج)\\s+)?|(?:رساله|مسج)\\s+)(?:الي\\s+|ل)(.+)$", s)?.let { return Intent.Message(it.groupValues[1].trim(), null) }
         return null
     }
 
+    private val onSpeaker = Regex("\\s+(?:on\\s+(?:the\\s+)?(?:loud)?speaker(?:phone)?|(?:علي|ع)\\s*(?:ال)?(?:سبيكر|سماعه الخارجيه|مكبر(?: الصوت)?))$")
+
     private fun call(s: String): Intent? {
-        m("^(?:call|phone|dial|ring(?: up)?|video call|give)\\s+(?:a call to\\s+)?(.+?)(?:\\s+(?:a call|up))?$", s)?.let {
+        val quiet = s.replace(onSpeaker, "").trim()
+        m("^(?:call|phone|dial|ring(?: up)?|video call|give)\\s+(?:a call to\\s+)?(.+?)(?:\\s+(?:a call|up))?$", quiet)?.let {
             val who = it.groupValues[1].removePrefix("to ").trim()
-            if (who.isNotEmpty()) return Intent.Call(who)
+            if (who.isNotEmpty()) return Intent.Call(who, speaker = quiet != s)
         }
-        m("^(?:اتصل|كلم|رن|دق|اتصال)\\s+(?:(?:علي|مع|ب)\\s+)?(.+)$", s)?.let { return Intent.Call(it.groupValues[1].trim()) }
+        m("^(?:اتصل|كلم|رن|دق|اتصال)\\s+(?:(?:علي|مع|ب)\\s+)?(.+)$", quiet)?.let { return Intent.Call(it.groupValues[1].trim(), speaker = quiet != s) }
         return null
     }
 
@@ -241,6 +272,10 @@ class IntentParser {
         val mm = m("^(?:delete|remove|erase|trash|clear)\\s+(.+)$", s) ?: m("^(?:احذف|امسح|ازل|شيل)\\s+(.+)$", s) ?: return null
         val rest = mm.groupValues[1]
         val kind = fileKind(rest) ?: return null
+        // What takes looking at the files first is the storage scan's work, which shows them for review.
+        if (Regex("\\b(?:duplicates?|duplicated|big|large|huge|empty|unused|unneeded|similar|junk)\\b|مكرر|كبير|فارغ|متشابه|غير مستخدم").containsMatchIn(rest)) return Intent.Cleanup
+        // A condition that can't be kept must not be dropped: "all photos except yesterday's" is not "all photos".
+        if (Regex("\\b(?:except|but|besides|other than|apart from|not|larger|bigger|smaller|over|under|more than|less than|older|newer|before|after|since|until|between|blurry)\\b|(?:^|\\s)(?:الا|ما عدا|عدا|غير|بدون|اكبر|اصغر|اقدم|احدث|قبل|بعد|منذ|بين)(?=\\s|$)").containsMatchIn(rest)) return Intent.Unknown(s)
         return Intent.DeleteFiles(nameQuery(rest) ?: screenshotQuery(rest), kind, timeRange(rest))
     }
 
@@ -294,7 +329,7 @@ class IntentParser {
     private fun tool(s: String): Intent? {
         val t: QuickToolId = when {
             Regex("\\b(flashlight|torch|flash light)\\b|الكشاف|كشاف|المصباح|مصباح|الفلاش|فلاش|الضوء").containsMatchIn(s) -> QuickToolId.Flashlight
-            Regex("\\block (?:the )?(?:screen|phone|device)\\b|^lock$|قفل الشاشه|اقفل الشاشه|اقفل الجوال|قفل الهاتف").containsMatchIn(s) -> QuickToolId.LockScreen
+            Regex("\\block (?:the |my |this )?(?:screen|phone|device|mobile)\\b|^lock(?: it| up)?$|قفل الشاشه|(?:اقفل|قفل) (?:لي )?(?:ال)?(?:جوال|هاتف|موبايل|تلفون|تليفون)(?:ي)?(?=\\s|$)").containsMatchIn(s) -> QuickToolId.LockScreen
             Regex("\\b(screenshot|screen shot|screen capture)\\b|لقطه شاشه|سكرين شوت|صوره للشاشه").containsMatchIn(s) -> QuickToolId.Screenshot
             Regex("\\b(recent apps|recents|overview|app switcher)\\b|التطبيقات الاخيره|التطبيقات الحديثه").containsMatchIn(s) -> QuickToolId.Recents
             Regex("\\bsplit ?screen\\b|تقسيم الشاشه").containsMatchIn(s) -> QuickToolId.SplitScreen
@@ -365,10 +400,18 @@ class IntentParser {
         return Intent.FindFiles(q?.takeIf { it.length > 1 }, kind, timeRange(rest))
     }
 
+    private val homeEn = Regex("^(?:navigate|navigation|directions|get directions|drive|drive me|take me|get me|route|walk me)\\s+(?:to\\s+)?(?:my\\s+)?(home|house|work|office)$")
+
     private fun directions(s: String): Intent? {
-        m("^(?:navigate|navigation|directions|get directions|drive|route|how do i get|how to get)\\s+(?:me\\s+)?to\\s+(.+)$", s)?.let { return Intent.Directions(it.groupValues[1].removePrefix("the ").trim()) }
-        m("^(?:walk|walking directions|walk me)\\s+(?:me\\s+)?to\\s+(.+)$", s)?.let { return Intent.Directions(it.groupValues[1].removePrefix("the ").trim(), walking = true) }
-        m("^(?:دلني|وصلني|اتجاهات|الاتجاهات|الطريق|طريق|كيف اروح|كيف اوصل|ودني)\\s+(?:علي|الي|ل|لل)?\\s*(.+)$", s)?.let { return Intent.Directions(it.groupValues[1].trim()) }
+        homeEn.find(s)?.let { return Intent.Directions(if (it.groupValues[1] in setOf("home", "house")) "home" else "work", walking = s.startsWith("walk")) }
+        m("^(?:take|get|bring|drive)\\s+me\\s+to\\s+(.+)$", s)?.let { return Intent.Directions(it.groupValues[1].trim(), orApp = true) }
+        m("^(?:navigate|navigation|directions|get directions|drive|route|how do i get|how to get)\\s+(?:me\\s+)?to\\s+(.+)$", s)?.let { return Intent.Directions(it.groupValues[1].trim()) }
+        m("^(?:walk|walking directions|walk me)\\s+(?:me\\s+)?to\\s+(.+)$", s)?.let { return Intent.Directions(it.groupValues[1].trim(), walking = true) }
+        m("^(?:دلني|وصلني|اتجاهات|الاتجاهات|الطريق|طريق|كيف اروح|كيف اوصل|ودني|وديني|خذني|خدني|روحني)\\s+(?:(?:علي|الي|ع)\\s+|ل(?=ل))?(.+)$", s)?.let { r ->
+            // "للبيت" keeps one ل of the article, "لمكه" none.
+            val place = r.groupValues[1].trim().let { if (it.startsWith("ل") && !it.startsWith("لل") && s.contains(" لل")) "ا$it" else if (it.length > 3 && it.startsWith("ل")) it.removePrefix("ل") else it }
+            return Intent.Directions(place, orApp = Regex("^(?:ودني|وديني|خذني|خدني)").containsMatchIn(s))
+        }
         return null
     }
 
@@ -408,10 +451,10 @@ class IntentParser {
     }
 
     // Longer verbs first: "افتح لي اليوتيوب" must not leave "لي اليوتيوب" as the app's name.
-    private val openEn = Regex("^(?:open up|open|launch|start up|start|run|go to|go into|show me|show|bring up|pull up|fire up|take me to|switch to|jump to)\\s+(?:the\\s+|my\\s+)?(.+?)$")
+    private val openEn = Regex("^(?:open up|open|launch|start up|start|run|go to|go into|show me|show|bring up|pull up|fire up|switch to|jump to)\\s+(?:the\\s+|my\\s+)?(.+?)$")
     private val openAr = Regex(
         "^(?:افتحيلي|افتحي لي|افتحلي|افتح لي|افتحي|افتح|فتحلي|فتح لي|تفتحلي|تفتح لي|تفتحي|تفتح|شغليلي|شغلي لي|شغللي|شغل لي|شغلي|شغل|تشغل|" +
-            "ادخل علي|ادخلي علي|ادخل|ادخلي|روح علي|روح الي|اذهب الي|اعرض|خذني الي|خذني علي|ودني علي|ودني)\\s+(.+)$",
+            "ادخل علي|ادخلي علي|ادخل|ادخلي|روح علي|روح الي|اذهب الي|اعرض)\\s+(.+)$",
     )
     private val playVerbAr = Regex("^(?:شغليلي|شغلي لي|شغللي|شغل لي|شغلي|شغل)\\s")
     private val appWordEn = Regex("\\s+(?:app|application)$")

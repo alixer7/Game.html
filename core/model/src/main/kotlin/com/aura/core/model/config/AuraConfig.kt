@@ -213,7 +213,10 @@ data class AiProviderPrefs(
     val shareScreen: Boolean = false,
     /** Text messages, call history and notification contents. */
     val shareMessages: Boolean = false,
+    /** Calendar events and Luma's reminders. */
     val shareCalendar: Boolean = false,
+    /** Luma's notes and lists. */
+    val shareNotes: Boolean = false,
 )
 
 /** The language model Luma runs on the phone. */

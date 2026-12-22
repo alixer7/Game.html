@@ -1,5 +1,6 @@
 package com.aura.core.assistant.provider
 
+import com.aura.core.assistant.agent.Repeat
 import com.aura.core.assistant.device.AppRef
 import com.aura.core.assistant.device.DeviceSnapshot
 import com.aura.core.assistant.nlu.FileKind
@@ -134,7 +135,7 @@ object ToolBridge {
         tool("open_system_settings", "Open an Android settings screen or panel.", listOf("panel"), mapOf("panel" to enumSchema(SystemPanel.entries.map { it.name }))),
         tool("quick_tool", "Run a quick tool such as the flashlight, screenshot or Do Not Disturb.", listOf("tool"),
             mapOf("tool" to enumSchema(QuickToolId.entries.map { it.name }), "on" to bool("For toggles: true to turn on, false to turn off"))),
-        tool("call_contact", "Place a phone call. The user must approve it on the device.", listOf("who"), mapOf("who" to str("Contact name or phone number"))),
+        tool("call_contact", "Place a phone call. The user must approve it on the device.", listOf("who"), mapOf("who" to str("Contact name or phone number"), "speaker" to bool("true to put it on speaker"))),
         tool("send_message", "Send a message: by SMS, or through a messaging app when 'app' is given (WhatsApp, Telegram...). The user approves the exact text on the device.", listOf("who", "body"),
             mapOf("who" to str("Contact name or phone number"), "body" to str("Message text"), "app" to str("Messaging app, empty for SMS"))),
         tool("show_contact", "Show a contact card.", listOf("who"), mapOf("who" to str("Contact name"))),
@@ -142,7 +143,7 @@ object ToolBridge {
             mapOf("query" to str("Part of the file name"), "kind" to enumSchema(FileKind.entries.map { it.name }), "range" to enumSchema(TimeRange.entries.map { it.name }))),
         tool("set_timer", "Start a countdown timer.", listOf("seconds"), mapOf("seconds" to int("Duration in seconds", 1, 86_400), "label" to str("Optional label"))),
         tool("set_alarm", "Set an alarm in the clock app.", listOf("hour", "minute"),
-            mapOf("hour" to int("Hour, 24-hour clock", 0, 23), "minute" to int("Minute", 0, 59), "label" to str("Optional label"))),
+            mapOf("hour" to int("Hour, 24-hour clock", 0, 23), "minute" to int("Minute", 0, 59), "days" to str("Days it repeats on: daily, weekdays, mon,wed; empty for once"), "label" to str("Optional label"))),
         tool("device_status", "Read the phone's battery, memory, storage, temperature, network or CPU status.", listOf("topic"),
             mapOf("topic" to enumSchema(StatusTopic.entries.map { it.name }))),
         tool("apply_theme", "Apply an Aura visual theme by name.", listOf("name"), mapOf("name" to str("Theme name"))),
@@ -167,14 +168,15 @@ object ToolBridge {
                 "open_aura_screen" -> e("screen", AuraDestination.entries)?.let { Intent.Navigate(it) }
                 "open_system_settings" -> e("panel", SystemPanel.entries)?.let { Intent.OpenPanel(it) }
                 "quick_tool" -> e("tool", QuickToolId.entries)?.let { Intent.Tool(it, b("on")) }
-                "call_contact" -> s("who")?.let { Intent.Call(it) }
+                "call_contact" -> s("who")?.let { Intent.Call(it, b("speaker") == true) }
                 "send_message" -> s("who")?.let { who -> s("body")?.let { Intent.Message(who, it, s("app")) } }
                 "show_contact" -> s("who")?.let { Intent.FindContact(it) }
                 "find_files" -> Intent.FindFiles(s("query"), e("kind", FileKind.entries) ?: FileKind.Any, e("range", TimeRange.entries))
                 "set_timer" -> i("seconds")?.takeIf { it in 1..86_400 }?.let { Intent.Timer(it, s("label")) }
                 "set_alarm" -> {
                     val h = i("hour"); val m = i("minute")
-                    if (h != null && m != null && h in 0..23 && m in 0..59) Intent.Alarm(h, m, s("label")) else null
+                    val days = s("days")?.let { Repeat.parse(it) }?.let { "every " + if (it.days.isEmpty()) it.unit.word else it.days.sorted().joinToString(" and ") { d -> d.name.lowercase() } }
+                    if (h != null && m != null && h in 0..23 && m in 0..59) Intent.Alarm(h, m, s("label"), days) else null
                 }
                 "device_status" -> e("topic", StatusTopic.entries)?.let { Intent.Status(it) }
                 "apply_theme" -> s("name")?.let { Intent.Theme(it) }

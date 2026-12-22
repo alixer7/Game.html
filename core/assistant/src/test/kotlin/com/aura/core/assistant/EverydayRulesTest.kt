@@ -3,10 +3,12 @@ package com.aura.core.assistant
 import com.aura.core.assistant.nlu.ClockAction
 import com.aura.core.assistant.nlu.DeviceSwitch
 import com.aura.core.assistant.nlu.Everyday
+import com.aura.core.assistant.nlu.FileKind
 import com.aura.core.assistant.nlu.Intent
 import com.aura.core.assistant.nlu.IntentParser
 import com.aura.core.assistant.nlu.MediaCommand
 import com.aura.core.assistant.nlu.RingerMode
+import com.aura.core.assistant.nlu.TimeRange
 import com.aura.core.assistant.nlu.VolumeStream
 import com.aura.core.model.action.AuraDestination
 import com.aura.core.model.action.QuickToolId
@@ -60,8 +62,74 @@ class EverydayRulesTest {
         "الغي المنبه" to Everyday.Clock(false, ClockAction.Cancel),
         "متى المنبه" to Everyday.Clock(false, ClockAction.Next),
         "set an alarm for 7 am" to Intent.Alarm(7, 0),
+        "set an alarm for 7 am every weekday" to Intent.Alarm(7, 0, on = "every weekday"),
+        "wake me up at 6:30 on monday" to Intent.Alarm(6, 30, on = "at 6:30 on monday"),
+        "اضبط منبه الساعة 7 كل يوم" to Intent.Alarm(7, 0, on = "كل يوم"),
+        "wake me up in 30 minutes" to Everyday.WakeIn(1800),
+        "صحيني بعد ساعتين" to Everyday.WakeIn(7200),
         "set a timer for 10 minutes" to Intent.Timer(600),
     )
+
+    @Test
+    fun lists() = check(
+        "add milk and eggs to my shopping list" to Everyday.AddToList("milk and eggs", "shopping"),
+        "add bread to the list" to Everyday.AddToList("bread", null),
+        "put Tylenol on the shopping list" to Everyday.AddToList("Tylenol", "shopping"),
+        "add to my shopping list" to Everyday.AddToList(null, "shopping"),
+        "make a packing list with socks and a charger" to Everyday.AddToList("socks and a charger", "packing"),
+        "what's on my shopping list" to Everyday.ShowList("shopping"),
+        "what do I need to buy" to Everyday.ShowList("buy"),
+        "remove milk from my shopping list" to Everyday.RemoveFromList("milk", "shopping"),
+        "clear my shopping list" to Everyday.ClearList("shopping"),
+        "ضيف حليب وبيض لقائمة التسوق" to Everyday.AddToList("حليب وبيض", "التسوق"),
+        "اضف لقائمة المهام" to Everyday.AddToList(null, "المهام"),
+        "وش في قائمة التسوق" to Everyday.ShowList("التسوق"),
+        "احذف الحليب من قائمة التسوق" to Everyday.RemoveFromList("الحليب", "التسوق"),
+        "امسح قائمة التسوق" to Everyday.ClearList("التسوق"),
+    )
+
+    @Test
+    fun placesTimesAndDays() = check(
+        "what time is it in Tokyo" to Everyday.TimeIn("Tokyo"),
+        "time in Dubai" to Everyday.TimeIn("Dubai"),
+        "كم الساعة في لندن" to Everyday.TimeIn("لندن"),
+        "what time is it" to Intent.TimeNow,
+        "how many days until Ramadan" to Everyday.DaysUntil("Ramadan"),
+        "how long until my dentist appointment" to Everyday.DaysUntil("dentist appointment"),
+        "كم باقي على رمضان" to Everyday.DaysUntil("رمضان"),
+        "take me home" to Intent.Directions("home"),
+        "take me to the airport" to Intent.Directions("the airport", orApp = true),
+        "take me to settings" to Intent.Navigate(AuraDestination.Settings),
+        "navigate to Dubai Mall" to Intent.Directions("Dubai Mall"),
+        "خذني للبيت" to Intent.Directions("البيت", orApp = true),
+        "nearest pharmacy" to Everyday.Nearby("pharmacy"),
+        "find a restaurant near me" to Everyday.Nearby("restaurant"),
+        "وين أقرب محطة بنزين" to Everyday.Nearby("محطة بنزين"),
+    )
+
+    @Test
+    fun emailsAndFiles() = check(
+        "email Omar about the invoice" to Everyday.Email("Omar", "the invoice", null),
+        "send an email to Sara saying I will be late" to Everyday.Email("Sara", null, "I will be late"),
+        "ارسل ايميل لعمر عن الفاتورة" to Everyday.Email("عمر", "الفاتورة", null),
+        "send the last photo to Sara" to Everyday.SendFile(FileKind.Image, null, "Sara"),
+        "send my latest screenshot to Omar on WhatsApp" to Everyday.SendFile(FileKind.Image, "screenshot", "Omar", "WhatsApp"),
+        "send the tax pdf to John" to Everyday.SendFile(FileKind.Document, "tax", "John"),
+        "ارسل اخر صورة لسارة" to Everyday.SendFile(FileKind.Image, null, "سارة"),
+        "أرسل ملف الضرائب لخالد" to Everyday.SendFile(FileKind.Any, "الضرائب", "خالد"),
+    )
+
+    /** Conditions a delete can't keep must not be quietly dropped. */
+    @Test
+    fun deletingKeepsToWhatWasSaid() {
+        check(
+            "delete old screenshots" to Intent.DeleteFiles("screenshot", FileKind.Image, TimeRange.Old),
+            "احذف لقطات الشاشة القديمة" to Intent.DeleteFiles("screenshot", FileKind.Image, TimeRange.Old),
+            "delete duplicate photos" to Intent.Cleanup,
+        )
+        for (said in listOf("delete photos except the last one", "delete all screenshots but the newest", "delete videos older than a year", "احذف الصور ما عدا الاخيرة"))
+            assertTrue(parser.parse(said).intents.none { it is Intent.DeleteFiles }, "\"$said\" would delete too much: ${parser.parse(said).intents}")
+    }
 
     @Test
     fun notes() = check(
@@ -127,6 +195,13 @@ class EverydayRulesTest {
         "طفي الواي فاي" to Everyday.Switch(DeviceSwitch.Wifi, false),
         "فعّل وضع الطيران" to Everyday.Switch(DeviceSwitch.AirplaneMode, true),
         "turn on the flashlight" to Intent.Tool(QuickToolId.Flashlight, true),
+        "is wifi on" to Everyday.SwitchState(DeviceSwitch.Wifi),
+        "is the bluetooth on" to Everyday.SwitchState(DeviceSwitch.Bluetooth),
+        "هل الواي فاي شغال" to Everyday.SwitchState(DeviceSwitch.Wifi),
+        "lock my phone" to Intent.Tool(QuickToolId.LockScreen),
+        "restart my phone" to Everyday.PowerMenu,
+        "turn off my phone" to Everyday.PowerMenu,
+        "اعد تشغيل الجوال" to Everyday.PowerMenu,
     )
 
     @Test
@@ -160,10 +235,25 @@ class EverydayRulesTest {
         "google best pizza in town" to Everyday.WebSearch("best pizza in town"),
         "search the web for solar panels" to Everyday.WebSearch("solar panels"),
         "ابحث في جوجل عن سعر الذهب" to Everyday.WebSearch("سعر الذهب"),
+        // What changes by the hour is looked up, never made up.
+        "20 usd to eur" to Everyday.WebSearch("20 usd to eur"),
+        "how much is 100 dollars in riyals" to Everyday.WebSearch("how much is 100 dollars in riyals"),
+        "كم 100 دولار بالريال" to Everyday.WebSearch("كم 100 دولار بالريال"),
+        "what's the price of the iPhone 17" to Everyday.WebSearch("what's the price of the iPhone 17"),
+        "سعر الدولار اليوم" to Everyday.WebSearch("سعر الدولار اليوم"),
+        "what's the latest news" to Everyday.WebSearch("what's the latest news"),
+        "آخر الأخبار" to Everyday.WebSearch("آخر الأخبار"),
+        "convert 5 miles to km" to Everyday.Convert("convert 5 miles to km"),
+        "5 pounds in kg" to Everyday.Convert("5 pounds in kg"),
+        "كم كيلو في ١٠ أميال" to Everyday.Convert("كم كيلو في 10 اميال"),
         "what's the weather" to Everyday.Weather(null, "what's the weather"),
         "what's the weather in Paris tomorrow" to Everyday.Weather("Paris", "what's the weather in paris tomorrow"),
-        "do i need an umbrella today" to Everyday.Weather(null, "do i need an umbrella today"),
-        "will it rain tomorrow" to Everyday.Weather(null, "will it rain tomorrow"),
+        "do i need an umbrella today" to Everyday.Weather(null, "do i need an umbrella today", about = "rain"),
+        "will it rain tomorrow" to Everyday.Weather(null, "will it rain tomorrow", about = "rain"),
+        "do I need a jacket tonight" to Everyday.Weather(null, "do i need a jacket tonight", about = "cold"),
+        "should i wear sunscreen" to Everyday.Weather(null, "should i wear sunscreen", about = "sun"),
+        "هل احتاج جاكيت اليوم" to Everyday.Weather(null, "هل احتاج جاكيت اليوم", about = "cold"),
+        "بتمطر بكرة" to Everyday.Weather(null, "بتمطر بكره", about = "rain"),
         "كيف الطقس بكرة" to Everyday.Weather(null, "كيف الطقس بكره"),
         "كيف الجو في جدة اليوم" to Everyday.Weather("جدة", "كيف الجو في جده اليوم"),
         "weather" to Intent.Navigate(AuraDestination.Weather),
@@ -178,20 +268,31 @@ class EverydayRulesTest {
         "clear instagram notifications" to Everyday.ClearNotifications("instagram"),
         "امسح الاشعارات" to Everyday.ClearNotifications(null),
         "notifications" to Intent.Navigate(AuraDestination.Notifications),
-        "reply to Khaled yes I'm coming" to Everyday.Reply("khaled", "yes I'm coming"),
-        "reply to Khaled that I'll be late" to Everyday.Reply("khaled", "I'll be late"),
-        "reply to Khaled" to Everyday.Reply("khaled", null),
+        "reply to Khaled yes I'm coming" to Everyday.Reply("Khaled", "yes I'm coming"),
+        "reply to Khaled that I'll be late" to Everyday.Reply("Khaled", "I'll be late"),
+        "reply to Khaled" to Everyday.Reply("Khaled", null),
         "رد على خالد ايوه جاي" to Everyday.Reply("خالد", "ايوه جاي"),
         "tell Sara I'm running late" to Intent.Message("sara", "I'm running late"),
         "tell mom that dinner is ready" to Intent.Message("mom", "dinner is ready"),
         "tell sara on whatsapp that I'm here" to Intent.Message("sara", "I'm here", "whatsapp"),
         "قولي لسارة اني جاي" to Intent.Message("ساره", "جاي"),
-        "ممكن تقولي لسارة تجيب خبز معها" to Intent.Message("ساره", "تجيب خبز معها"),
+        // No word between the name and the message: the planner finds where the name ends.
+        "ممكن تقولي لسارة تجيب خبز معها" to Intent.Message("سارة تجيب خبز معها", null),
+        "tell Omar the meeting moved to 4" to Intent.Message("omar", "the meeting moved to 4"),
+        "text Lina hello" to Intent.Message("Lina hello", null),
+        "whatsapp Khaled where are you" to Intent.Message("Khaled where are you", null, "whatsapp"),
+        "ارسل لسارة احمد انا في الطريق" to Intent.Message("سارة احمد انا في الطريق", null),
+        "reply I'm on my way" to Everyday.Reply(null, "I'm on my way"),
+        "ok reply sounds good" to Everyday.Reply(null, "sounds good"),
+        "reply Sara on my way" to Everyday.Reply(null, "Sara on my way"),
+        "reply" to Everyday.Reply(null, null),
+        "رد تمام" to Everyday.Reply(null, "تمام"),
+        "رد على سارة انا جاي" to Everyday.Reply("سارة", "انا جاي"),
         "رد اني جاي" to Everyday.Reply(null, "جاي"),
         "read my messages" to Everyday.ReadMessages(null),
-        "any new messages from Sara" to Everyday.ReadMessages("sara"),
-        "what did Sara say" to Everyday.ReadMessages("sara"),
-        "وش قالت سارة" to Everyday.ReadMessages("ساره"),
+        "any new messages from Sara" to Everyday.ReadMessages("Sara"),
+        "what did Sara say" to Everyday.ReadMessages("Sara"),
+        "وش قالت سارة" to Everyday.ReadMessages("سارة"),
         "show my messages" to Intent.Navigate(AuraDestination.Messages),
         "افتح الرسائل" to Intent.Navigate(AuraDestination.Messages),
         "did I miss any calls" to Everyday.MissedCalls,
@@ -239,6 +340,14 @@ class EverydayRulesTest {
     )
 
     @Test
+    fun calls() = check(
+        "call mom" to Intent.Call("mom"),
+        "call mom on speaker" to Intent.Call("mom", speaker = true),
+        "call Omar and put it on speaker" to Intent.Call("omar", speaker = true),
+        "اتصل على خالد على السبيكر" to Intent.Call("خالد", speaker = true),
+    )
+
+    @Test
     fun severalAtOnce() {
         assertEquals(listOf(Everyday.Media(MediaCommand.Pause), Everyday.Ringer(RingerMode.Vibrate)), parser.parse("pause the music and put the phone on vibrate").intents)
         assertEquals(listOf(Everyday.Switch(DeviceSwitch.Wifi, false), Everyday.Switch(DeviceSwitch.Bluetooth, false)), parser.parse("turn off wifi and turn off bluetooth").intents)
@@ -259,7 +368,7 @@ class EverydayRulesTest {
 
     @Test
     fun otherThingsStayOut() {
-        for (said in listOf("tell me a joke", "write me a poem about the sea", "what is the capital of Peru", "50%", "why is the sky blue", "احكي لي نكتة", "what is the capital of France and what's the weather there")) {
+        for (said in listOf("tell me a joke", "write me a poem about the sea", "what is the capital of Peru", "50%", "why is the sky blue", "احكي لي نكتة", "tell a joke", "tell me a story", "what is the capital of France and what's the weather there")) {
             assertTrue(parser.parse(said).single is Intent.Unknown, "\"$said\" was taken for ${parser.parse(said).single}")
         }
     }
