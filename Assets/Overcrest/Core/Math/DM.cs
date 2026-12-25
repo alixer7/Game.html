@@ -131,6 +131,7 @@ namespace Overcrest.Core
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static double Remap(double v, double a, double b, double c, double d) { return c + (d - c) * InvLerp(a, b, v); }
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static double Frac(double v) { return v - Math.Floor(v); }
         public static double Smooth(double t) { t = Clamp01(t); return t * t * (3 - 2 * t); }
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static double Smoother(double t) { t = Clamp01(t); return t * t * t * (t * (t * 6 - 15) + 10); }

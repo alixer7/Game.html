@@ -1,0 +1,19 @@
+using System;
+
+namespace Overcrest.Core
+{
+    /// <summary>Medals of a track. All of them follow from the crest time, the best run of the development driver.</summary>
+    public static class Medal
+    {
+        public const int None = 0, BronzeTier = 1, SilverTier = 2, GoldTier = 3, CrestTier = 4;
+        public const double Gold = 1.06, Silver = 1.19, Bronze = 1.45;
+        public static readonly string[] Names = { "No medal", "Bronze", "Silver", "Gold", "Crest" };
+        public static readonly uint[] Colours = { 0x5B6675, 0xD08A54, 0xC9D3DD, 0xFFC93C, 0x35E0D0 };
+
+        /// <summary>Medal times are full tenths so that they are easy to remember.</summary>
+        public static double Time(double crest, double factor) { return Math.Ceiling(crest * factor * 10 - 1e-9) / 10; }
+        public static double Time(double crest, int tier) { return tier == CrestTier ? Math.Ceiling(crest * 1000 - 1e-6) / 1000 : Time(crest, tier == GoldTier ? Gold : tier == SilverTier ? Silver : Bronze); }
+
+        public static int For(double time, double crest) { if (time <= 0 || crest <= 0) return None; for (int t = CrestTier; t > None; t--) if (time <= Time(crest, t) + 1e-9) return t; return None; }
+    }
+}

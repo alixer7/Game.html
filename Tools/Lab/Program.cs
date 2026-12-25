@@ -19,6 +19,9 @@ namespace Overcrest.Lab
                 case "check": return Checks.Run(rest);
                 case "shot": return Shots.Run(rest);
                 case "car": return CarShots.Run(rest);
+                case "game": return Player.Run(rest);
+                case "best": return Best.Run(rest);
+                case "medals": return Best.Medals(rest);
                 case "carfile": return CarShots.Export(rest);
                 case "report": return Report.Run(rest);
                 case "impostor": return Impostor.Run(rest);

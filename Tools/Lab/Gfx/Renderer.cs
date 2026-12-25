@@ -213,7 +213,7 @@ namespace Overcrest.Lab
             glGenRenderbuffers(1, out _msDep); glBindRenderbuffer(RB, _msDep); glRenderbufferStorageMultisample(RB, 4, 0x8CAC, w, h);
             glGenFramebuffers(1, out _msFb); glBindFramebuffer(FB, _msFb); glFramebufferRenderbuffer(FB, COLOR0, RB, _msCol); glFramebufferRenderbuffer(FB, DEPTH_ATT, RB, _msDep);
             int st = glCheckFramebufferStatus(FB); if (st != 0x8CD5) throw new Exception("fb " + st.ToString("x"));
-            _fb = Target(w, h, 0x881A, 0x1908, HALF, out _col); _outFb = Target(w, h, 0x8058, 0x1908, UBYTE, out _outTex); _bloom.Clear();
+            _fb = Target(w, h, 0x881A, 0x1908, HALF, out _col); _outFb = Target(w, h, 0x8C43, 0x1908, UBYTE, out _outTex); _bloom.Clear();
             int bw = w / 2, bh = h / 2; for (int i = 0; i < 6 && bh > 8; i++) { int f = Target(bw, bh, 0x881A, 0x1908, HALF, out int t); _bloom.Add((f, t, bw, bh)); bw /= 2; bh /= 2; }
             if (_pFinal == 0)
             {
@@ -228,7 +228,7 @@ vec3 nc(vec3 x){ const float a=0.2,b=0.29,c=0.24,d=0.272,e=0.02,f_=0.3; return (
 vec3 neutral(vec3 x){ const float w=5.3; vec3 ws = 1.0/nc(vec3(w)); return nc(max(x*ws,0.0))*0.0 + nc(x)*ws; }
 void main(){ vec3 c = texture(a, uv).rgb + texture(b, uv).rgb*k.x; vec2 d = abs(uv-0.5)*k.y*2.0; d.x *= 1.0; float vf = pow(clamp(1.0-dot(d,d),0.0,1.0), 1.6); c *= mix(vec3(0.0), vec3(1.0), vf); c *= k.z; c *= f.rgb;
  vec3 lg = log2(max(c,1e-5)+0.0); lg = (lg - log2(0.18))*g.x + log2(0.18); c = exp2(lg); float l = dot(c, vec3(0.2126,0.7152,0.0722)); c = max(vec3(0), l + (c-l)*g.y); c = neutral(c); c = clamp(c,0.0,1.0);
- c = mix(c*12.92, 1.055*pow(c, vec3(1.0/2.4))-0.055, step(0.0031308, c)); float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898,78.233)))*43758.5453); o = vec4(c + (n-0.5)/255.0, 1); }", "final"), "final");
+ c = mix(c*12.92, 1.055*pow(c, vec3(1.0/2.4))-0.055, step(0.0031308, c)); float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898,78.233)))*43758.5453); c = clamp(c + (n-0.5)/255.0, 0.0, 1.0); o = vec4(mix(c/12.92, pow((c+0.055)/1.055, vec3(2.4)), step(0.04045, c)), 1); }", "final"), "final");
                 glGenVertexArrays(1, out _quadVao);
             }
             Check("size");
@@ -260,7 +260,7 @@ void main(){ vec3 c = texture(a, uv).rgb + texture(b, uv).rgb*k.x; vec2 d = abs(
             }
             var skyMat = new MaterialDef("Sky", "Overcrest/Sky").Tex("_MainTex", e.Sky).Set("_Exposure", e.SkyScale, 0, 0.47f, 1).Set("_SunDisc", new F4(e.Sun.x * e.SunDisc.x, e.Sun.y * e.SunDisc.y, e.Sun.z * e.SunDisc.z, e.SunDisc.w)).Set("_Ground", e.GroundTint);
             list.Add((Bank.Get("Overcrest/Sky", "UniversalForward"), new Draw { Mesh = _dome, Mat = skyMat }, 0));
-            foreach (var x in list.OrderBy(x => x.p.Queue).ThenBy(x => x.d.Mat.Transparent ? -x.dist : x.dist)) DrawOne(x.p, x.d);
+            foreach (var x in list.OrderBy(x => x.d.Mat.Queue >= 0 ? x.d.Mat.Queue : x.p.Queue).ThenBy(x => x.d.Mat.Transparent ? -x.dist : x.dist)) DrawOne(x.p, x.d);
             Check("draw");
             glBindFramebuffer(READ_FB, _msFb); glBindFramebuffer(DRAW_FB, _fb); glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, COLOR_BIT, 0x2600);
             glDepthMask(1);
@@ -271,11 +271,14 @@ void main(){ vec3 c = texture(a, uv).rgb + texture(b, uv).rgb*k.x; vec2 d = abs(
             for (int i = _bloom.Count - 2; i >= 0; i--) { int f = Target(_bloom[i].w, _bloom[i].h, 0x881A, 0x1908, HALF, out int t); Quad(_pUp, f, _bloom[i].w, _bloom[i].h, _bloom[i].tex, tmp, 1f / _bloom[i + 1].w, 1f / _bloom[i + 1].h, e.BloomScatter, 0); kill.Add((f, t)); tmp = t; }
             Quad(_pFinal, _outFb, w, h, _col, tmp, e.BloomIntensity, e.Vignette, e.Exposure, 0, e.Contrast, e.Saturation, 0, 0, e.Filter.x, e.Filter.y, e.Filter.z, 1);
             foreach (var (f, t) in kill) { int ff = f, tt = t; glDeleteFramebuffers(1, ref ff); glDeleteTextures(1, ref tt); }
-            if (overlay != null) { glBindFramebuffer(FB, _outFb); glViewport(0, 0, w, h); glDisable(DEPTH_TEST); foreach (var d in overlay) DrawOne(Bank.Get(d.Mat.Shader, "UniversalForward", d.Mat.Keywords), d); Check("overlay"); }
+            if (overlay != null) { Glob["unity_MatrixVP"] = OverlayMatrix.Columns(); glBindFramebuffer(FB, _outFb); glViewport(0, 0, w, h); glDisable(DEPTH_TEST); foreach (var d in overlay) DrawOne(Bank.Get(d.Mat.Shader, "UniversalForward", d.Mat.Keywords), d); Check("overlay"); }
             glBindFramebuffer(FB, _outFb); var px = new byte[w * h * 4]; fixed (byte* p = px) glReadPixels(0, 0, w, h, 0x1908, UBYTE, p); Check("read"); return px;
         }
 
         public void Save(string path, Cam cam, List<Draw> draws, int w, int h, List<Draw> overlay = null) => Images.SavePng(path, w, h, Frame(cam, draws, w, h, overlay), true);
+
+        /// <summary>Clip space matrix used for the overlay.</summary>
+        public M4 OverlayMatrix = new M4 { E = new double[] { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 } };
 
         readonly Dictionary<MeshPart, GpuMesh> _parts = new Dictionary<MeshPart, GpuMesh>();
         public Mat PartOf(GpuMesh g) => _parts.First(x => x.Value == g).Key.Material;

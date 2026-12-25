@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace Overcrest.Core
 {
-    /// <summary>Colours of a car and the materials made from them.</summary>
+    /// <summary>Colours of a car, the materials made from them, and those of the effects.</summary>
     public sealed class CarLook
     {
         public string Name; public uint Main, Second, Accent; public float Flake = 0.35f; public int Number;
@@ -28,5 +28,12 @@ namespace Overcrest.Core
             }
             return d;
         }
+
+        /// <summary>One material for all parts of a rival: a glowing outline in the colour of its paint.</summary>
+        public MaterialDef GhostMaterial() { return new MaterialDef("Ghost", "Overcrest/CarGhost").Hex("_Paint", Main).Hex("_Paint3", Accent).Set("_Ghost", 1, 1, 1, 1).Alpha().Order(3010); }
+
+        /// <summary>Tyre marks lie under everything transparent, particles float above.</summary>
+        public static MaterialDef FxMaterial() { return new MaterialDef("Fx", "Overcrest/Fx").Tex("_MainTex", "Fx").Set("_Params", 1, 0, 0, 0).Alpha().Order(3020); }
+        public static MaterialDef MarkMaterial() { return new MaterialDef("Marks", "Overcrest/Fx").Tex("_MainTex", "Skid").Set("_Params", 0, 0, 0, 0).Alpha().Order(2460); }
     }
 }

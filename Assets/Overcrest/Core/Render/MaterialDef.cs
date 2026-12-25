@@ -15,6 +15,8 @@ namespace Overcrest.Core
         public readonly Dictionary<string, float> Floats = new Dictionary<string, float>();
         public readonly Dictionary<string, string> Textures = new Dictionary<string, string>();
         public bool CastShadows = true, Transparent;
+        /// <summary>Drawing order when the shader's own is not right, -1 otherwise.</summary>
+        public int Queue = -1;
         /// <summary>Multiplies the distance at which the renderer drops this material.</summary>
         public float Range = 1;
 
@@ -26,6 +28,7 @@ namespace Overcrest.Core
         public MaterialDef Hex(string n, uint rgb, float scale = 1, float alpha = 1) { Vectors[n] = Colour(rgb, scale, alpha); return this; }
         public MaterialDef Tex(string n, string path) { Textures[n] = path; return this; }
         public MaterialDef NoShadow() { CastShadows = false; return this; }
+        public MaterialDef Order(int queue) { Queue = queue; return this; }
         public MaterialDef Alpha() { Transparent = true; CastShadows = false; return this; }
 
         public static float ToLinear(double c) { return (float)(c <= 0.04045 ? c / 12.92 : DM.Pow((c + 0.055) / 1.055, 2.4)); }

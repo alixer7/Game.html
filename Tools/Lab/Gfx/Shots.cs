@@ -14,7 +14,7 @@ namespace Overcrest.Lab
     {
         public static string Root()
         {
-            var d = new DirectoryInfo(AppContext.BaseDirectory); while (d != null && !Directory.Exists(Path.Combine(d.FullName, "Assets", "Overcrest"))) d = d.Parent; return d.FullName;
+            string env = Environment.GetEnvironmentVariable("OC_ROOT"); if (!string.IsNullOrEmpty(env)) return env; var d = new DirectoryInfo(AppContext.BaseDirectory); while (d != null && !Directory.Exists(Path.Combine(d.FullName, "Assets", "Overcrest"))) d = d.Parent; return d.FullName;
         }
 
         /// <summary>Camera on the road at distance s, back metres behind and up metres above, looking ahead.</summary>
