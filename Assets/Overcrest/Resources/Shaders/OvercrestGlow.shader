@@ -3,8 +3,8 @@ Shader "Overcrest/Glow"
     // Light strips, pads and screens: surfaces that emit more than they reflect.
     Properties
     {
-        _Color ("Colour", Color) = (1, 1, 1, 1)
-        _Color2 ("Second colour", Color) = (0, 0, 0, 1)
+        _Color ("Colour", Vector) = (1, 1, 1, 1)
+        _Color2 ("Second colour", Vector) = (0, 0, 0, 1)
         _MainTex ("Picture", 2D) = "white" {}
         _Power ("Intensity, pulse, speed, night boost", Vector) = (2, 0, 0, 0)
     }

@@ -3,13 +3,13 @@ Shader "Overcrest/Car"
 {
     Properties
     {
-        _Paint ("Main colour", Color) = (0.8, 0.8, 0.8, 1)
-        _Paint2 ("Second colour", Color) = (0.03, 0.03, 0.04, 1)
-        _Paint3 ("Accent", Color) = (1, 0.3, 0.05, 1)
+        _Paint ("Main colour", Vector) = (0.8, 0.8, 0.8, 1)
+        _Paint2 ("Second colour", Vector) = (0.03, 0.03, 0.04, 1)
+        _Paint3 ("Accent", Vector) = (1, 0.3, 0.05, 1)
         _Look ("Flake, base roughness, livery, brake heat", Vector) = (0.5, 0.45, 0, 0)
         _Lights ("Head, tail, brake, jet", Vector) = (1, 1, 0, 0)
-        _AmbSky ("Sky light", Color) = (0.35, 0.42, 0.62, 1)
-        _AmbGround ("Ground light", Color) = (0.15, 0.15, 0.14, 1)
+        _AmbSky ("Sky light", Vector) = (0.35, 0.42, 0.62, 1)
+        _AmbGround ("Ground light", Vector) = (0.15, 0.15, 0.14, 1)
         _Ghost ("Ghost tint, opacity", Vector) = (0.3, 0.8, 1, 0.5)
         _MainTex ("Decals", 2D) = "white" {}
     }
@@ -42,6 +42,7 @@ Shader "Overcrest/Car"
             #pragma target 3.5
             #pragma vertex OcShadowVert
             #pragma fragment OcShadowFrag
+            #include "OvercrestCarParams.hlsl"
             #include "OvercrestShadow.hlsl"
             ENDHLSL
         }
@@ -55,6 +56,7 @@ Shader "Overcrest/Car"
             #pragma target 3.5
             #pragma vertex OcDepthVert
             #pragma fragment OcDepthFrag
+            #include "OvercrestCarParams.hlsl"
             #include "OvercrestShadow.hlsl"
             ENDHLSL
         }

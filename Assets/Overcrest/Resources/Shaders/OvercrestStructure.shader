@@ -4,8 +4,8 @@ Shader "Overcrest/Structure"
     // they stay crisp at any distance and need no texture memory.
     Properties
     {
-        _Color ("Base colour", Color) = (0.6, 0.6, 0.6, 1)
-        _Color2 ("Second colour", Color) = (0.1, 0.1, 0.1, 1)
+        _Color ("Base colour", Vector) = (0.6, 0.6, 0.6, 1)
+        _Color2 ("Second colour", Vector) = (0.1, 0.1, 0.1, 1)
         _DetailMap ("Normal, roughness, occlusion", 2D) = "bump" {}
         _MainTex ("Print", 2D) = "white" {}
         _Scale ("Tiling (1/m), normal, roughness min, max", Vector) = (0.5, 0.5, 0.4, 0.8)

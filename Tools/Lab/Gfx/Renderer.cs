@@ -271,7 +271,7 @@ void main(){ vec3 c = texture(a, uv).rgb + texture(b, uv).rgb*k.x; vec2 d = abs(
             for (int i = _bloom.Count - 2; i >= 0; i--) { int f = Target(_bloom[i].w, _bloom[i].h, 0x881A, 0x1908, HALF, out int t); Quad(_pUp, f, _bloom[i].w, _bloom[i].h, _bloom[i].tex, tmp, 1f / _bloom[i + 1].w, 1f / _bloom[i + 1].h, e.BloomScatter, 0); kill.Add((f, t)); tmp = t; }
             Quad(_pFinal, _outFb, w, h, _col, tmp, e.BloomIntensity, e.Vignette, e.Exposure, 0, e.Contrast, e.Saturation, 0, 0, e.Filter.x, e.Filter.y, e.Filter.z, 1);
             foreach (var (f, t) in kill) { int ff = f, tt = t; glDeleteFramebuffers(1, ref ff); glDeleteTextures(1, ref tt); }
-            if (overlay != null) { Glob["unity_MatrixVP"] = OverlayMatrix.Columns(); glBindFramebuffer(FB, _outFb); glViewport(0, 0, w, h); glDisable(DEPTH_TEST); foreach (var d in overlay) DrawOne(Bank.Get(d.Mat.Shader, "UniversalForward", d.Mat.Keywords), d); Check("overlay"); }
+            if (overlay != null) { Glob["unity_MatrixVP"] = OverlayMatrix.Columns(); glBindFramebuffer(FB, _outFb); glViewport(0, 0, w, h); glDisable(DEPTH_TEST); foreach (var d in overlay) DrawOne(Bank.Get(d.Mat.Shader, "Default", d.Mat.Keywords) ?? Bank.Get(d.Mat.Shader, "UniversalForward", d.Mat.Keywords), d); Check("overlay"); }
             glBindFramebuffer(FB, _outFb); var px = new byte[w * h * 4]; fixed (byte* p = px) glReadPixels(0, 0, w, h, 0x1908, UBYTE, p); Check("read"); return px;
         }
 

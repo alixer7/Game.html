@@ -11,8 +11,7 @@ Shader "Overcrest/Ui"
         Tags { "RenderType" = "Transparent" "RenderPipeline" = "UniversalPipeline" "Queue" = "Transparent" "IgnoreProjector" = "True" "PreviewType" = "Plane" }
         Pass
         {
-            Name "Forward"
-            Tags { "LightMode" = "UniversalForward" }
+            Name "Default" // no light mode: an overlay canvas draws the pass directly
             Cull Off ZWrite Off ZTest Always
             Blend One OneMinusSrcAlpha
             HLSLPROGRAM

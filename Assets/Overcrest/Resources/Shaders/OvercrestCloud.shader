@@ -3,8 +3,8 @@ Shader "Overcrest/Cloud"
     // The top of a sea of clouds. Light wraps around the billows and shines through their edges.
     Properties
     {
-        _Color ("Lit colour", Color) = (0.9, 0.9, 0.9, 1)
-        _Shade ("Shaded tint", Color) = (0.7, 0.78, 0.9, 1)
+        _Color ("Lit colour", Vector) = (0.9, 0.9, 0.9, 1)
+        _Shade ("Shaded tint", Vector) = (0.7, 0.78, 0.9, 1)
         _Look ("Wrap, translucency, drift (m/s), detail", Vector) = (0.55, 1.2, 2, 0.6)
     }
     SubShader

@@ -21,7 +21,7 @@ namespace Overcrest.Lab
         public static void Save(string track, int route, Line l, double time)
         {
             Directory.CreateDirectory(Dir);
-            File.WriteAllLines(PathOf(track, route), new[] { "time " + F(time), "stations " + l.N, "pick " + string.Join(" ", l.Pick), "bias " + string.Join(" ", l.Bias.Select(b => F(Math.Round(b, 6)))) }.Concat(l.Corners.Select(c => $"corner {c.Apex} {c.Sign} {(c.Drift ? 1 : 0)} {F(Math.Round(c.Scale, 6))} {F(Math.Round(c.Lead, 6))}")));
+            File.WriteAllLines(PathOf(track, route), new[] { "time " + F(time), "stations " + l.N, "pick " + string.Join(" ", l.Pick), "bias " + string.Join(" ", l.Bias.Select(b => F(b))) }.Concat(l.Corners.Select(c => $"corner {c.Apex} {c.Sign} {(c.Drift ? 1 : 0)} {F(c.Scale)} {F(c.Lead)}")));
         }
 
         /// <summary>The stored line laid onto the track as it is now. Corners are matched by place, so small edits of the track do not lose everything.</summary>
@@ -45,7 +45,7 @@ namespace Overcrest.Lab
                 {
                     var l = Load(t, info.Id, r, out double old); double was = 1e9; if (l != null) { var c = Driver.Run(new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()), l, new Driver(l)); was = c.Finished ? c.Time : 1e9; }
                     var log = new List<string>(); var b = Optimiser.Improve(t, l ?? Line.Create(t, t.Routes[r]), secs, Environment.TickCount & 0xffff, log.Add, true, threads); var res = Driver.Run(new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()), b, new Driver(b));
-                    if (res.Finished && res.Time < was) Save(info.Id, r, b, res.Time);
+                    if (res.Finished && res.Time < was) { string file = PathOf(info.Id, r), old0 = File.Exists(file) ? File.ReadAllText(file) : null; Save(info.Id, r, b, res.Time); var again = Load(t, info.Id, r, out _); var check = Driver.Run(new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()), again, new Driver(again)); if (!check.Finished || Math.Abs(check.Time - res.Time) > 1e-6) { Console.WriteLine($"{info.Id} {t.Routes[r].Name}: stored line does not repeat ({(check.Finished ? check.Time.ToString("0.000") : check.Why)}), keeping the old one"); if (old0 != null) File.WriteAllText(file, old0); } }
                     Console.WriteLine($"{info.Id} {t.Routes[r].Name}: stored {(old > 0 ? old.ToString("0.000") : "-")}, drives {(was < 1e8 ? was.ToString("0.000") : "-")}, now {(res.Finished ? res.Time.ToString("0.000") : "FAILED " + res.Why)}; {string.Join("; ", log)}");
                 }
             }
@@ -70,15 +70,17 @@ namespace Overcrest.Lab
             {
                 var info = Report.Find(id); var t = Report.Dress(info); var lines = Enumerable.Range(0, t.Routes.Count).Select(r => Load(t, info.Id, r, out _)).Where(l => l != null).Select(l => (l, r: Record(t, info, l, "Crest", 4))).Where(q => q.r.res.Finished).OrderBy(q => q.r.res.Time).ToList();
                 if (lines.Count == 0) { Console.WriteLine($"{info.Id}: no line finishes"); fail++; return; }
-                var top = lines[0]; double best = top.r.res.Time; var all = new List<Ghost> { top.r.g }; string note = "";
+                var apex = lines[0]; apex.r.g.Name = Medal.Apex; double top = apex.r.res.Time; string note = "";
+                // Look for a pace that lands just under a time; not every pace survives every jump, so scan instead of bisecting.
+                (Ghost g, double t) Pace(double want, string name, int look, double from, double step, double close) { double got = 0; Ghost pick = null; foreach (var q in lines) for (double m = from; m > 0.42; m -= step) { var l = q.l.Clone(); l.Speeds(m); var r = Record(t, info, l, name, look); if (!r.res.Finished || r.res.Time > want) continue; if (r.res.Time > got) { got = r.res.Time; pick = r.g; } if (want - got < close) break; if (from - m > 0.12 && name == "Crest") break; } return (pick, got); }
+                var crest = Pace(top * Medal.Crest, "Crest", 4, 0.999, 0.002, 0.06); if (crest.g == null || crest.t < top * 1.006) { crest = (apex.r.g, top); note += " crest falls back to the apex"; } double best = crest.t; var all = new List<Ghost> { crest.g };
                 foreach (var (name, f, look) in new[] { ("Gold", Medal.Gold, 3), ("Silver", Medal.Silver, 6), ("Bronze", Medal.Bronze, 7) })
                 {
-                    // Look for a pace that lands just under the medal time; not every pace survives every jump, so scan instead of bisecting.
-                    double want = Medal.Time(best, f), got = 0; Ghost pick = null; foreach (var q in lines) for (double m = 0.98; m > 0.42; m -= 0.01) { var l = q.l.Clone(); l.Speeds(m); var r = Record(t, info, l, name, look); if (!r.res.Finished || r.res.Time > want) continue; if (r.res.Time > got) { got = r.res.Time; pick = r.g; } if (want - got < 0.12) break; }
-                    if (pick != null && want - got < 2.5) all.Add(pick); note += $" {name} {want:0.00} (ghost {(pick != null ? got.ToString("0.00") : "-")})";
+                    double want = Medal.Time(best, f); var p = Pace(want, name, look, 0.98, 0.01, 0.12); if (p.g != null && want - p.t < 2.5) all.Add(p.g); note += $" {name} {want:0.00} (ghost {(p.g != null ? p.t.ToString("0.00") : "-")})";
                 }
-                var data = Ghost.WriteAll(all); File.WriteAllBytes(Path.Combine(dir, info.Id + ".bytes"), data); var back = Ghost.ReadAll(data); double worst = 0; for (int i = 0; i < back[0].Frames.Count; i++) worst = Math.Max(worst, (back[0].Frames[i].P - top.r.g.Frames[i].P).Length);
-                Console.WriteLine($"{info.Id}: crest {best:0.000}{note}, {data.Length / 1024} kB, storage error {worst * 1000:0.0} mm");
+                if (crest.g != apex.r.g) all.Add(apex.r.g);
+                var data = Ghost.WriteAll(all); File.WriteAllBytes(Path.Combine(dir, info.Id + ".bytes"), data); var back = Ghost.ReadAll(data); double worst = 0; for (int i = 0; i < back[0].Frames.Count; i++) worst = Math.Max(worst, (back[0].Frames[i].P - all[0].Frames[i].P).Length);
+                Console.WriteLine($"{info.Id}: apex {top:0.000} crest {best:0.000}{note}, {data.Length / 1024} kB, storage error {worst * 1000:0.0} mm");
             });
             return fail;
         }

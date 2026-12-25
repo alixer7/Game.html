@@ -7,9 +7,10 @@ namespace Overcrest.Core
     public sealed class LoadedTrack
     {
         public TrackInfo Info; public Theme Theme; public TrackData Data; public RaceSim Sim; public CollisionWorld World;
-        /// <summary>Crest, gold, silver and bronze run, as far as they exist.</summary>
+        /// <summary>Crest, gold, silver, bronze and apex run, as far as they exist.</summary>
         public List<Ghost> Medals = new List<Ghost>();
         public double Crest { get { return Medals.Count > 0 ? Medals[0].Time : 0; } }
+        public Ghost Apex { get { foreach (var g in Medals) if (g.Name == Medal.Apex) return g; return Medals.Count > 0 ? Medals[0] : null; } }
 
         /// <summary>The slow part of loading. Safe to run on any thread.</summary>
         public static LoadedTrack Build(TrackInfo info, byte[] medals)
@@ -47,7 +48,7 @@ namespace Overcrest.Core
         /// <summary>Chooses who to race against and whose splits to compare with.</summary>
         public void Rivals(Ghost best, int medal)
         {
-            Best = best; Ghost next = null; int want = Math.Min(Medal.CrestTier, medal + 1); foreach (var g in Track.Medals) if (g.Name == Medal.Names[want]) next = g; if (next == null && Track.Medals.Count > 0) next = Track.Medals[0]; if (medal >= Medal.CrestTier && best != null) next = best;
+            Best = best; Ghost next = null; int want = Math.Min(Medal.CrestTier, medal + 1); foreach (var g in Track.Medals) if (g.Name == Medal.Names[want]) next = g; if (next == null && Track.Medals.Count > 0) next = Track.Medals[0]; if (medal >= Medal.CrestTier && best != null) next = Track.Apex != null && best.Time > Track.Apex.Time ? Track.Apex : best;
             Ghost pick = _set.Ghost == GhostChoice.None ? null : _set.Ghost == GhostChoice.Best ? best ?? next : _set.Ghost == GhostChoice.Medal ? next : Track.Medals.Count > 0 ? Track.Medals[0] : best; Ghosts[0].Run = pick; Reference = pick ?? best ?? next;
         }
 
@@ -71,7 +72,7 @@ namespace Overcrest.Core
             Input = input; _acc += Math.Min(dt, 0.1); int before = Sim.Tick;
             while (_acc >= VehicleSim.Dt)
             {
-                _acc -= VehicleSim.Dt; if (Pilot != null && Sim.Phase != RacePhase.Finished) Input = input = Pilot(Sim); _prev = Sim.Car.S; var phase = Sim.Phase; int was = Sim.Respawns; Sim.Step(input); _rec.Step(Sim, input); if (Sim.Respawns != was) AfterRespawn();
+                _acc -= VehicleSim.Dt; if (Sim.Phase == RacePhase.Finished) Input = input = Sim.PullUp(); else if (Pilot != null) Input = input = Pilot(Sim); _prev = Sim.Car.S; var phase = Sim.Phase; int was = Sim.Respawns; Sim.Step(input); _rec.Step(Sim, input); if (Sim.Respawns != was) AfterRespawn();
                 if (Sim.Phase == RacePhase.Countdown) { if (Sim.Tick == -150 + 1 || Sim.Tick == -100 || Sim.Tick == -50) Now.Beep = true; } var e = Sim.Events; if (e.Go) Now.Go = true; if (e.OutOfBounds) Now.OutOfBounds = true; if (e.Released) Now.Go = false;
                 if (e.Checkpoint) { Now.Checkpoint = true; Now.Index = e.CheckpointIndex; Now.Split = e.SplitTime; Now.HasDelta = Reference != null && e.CheckpointIndex < Reference.Splits.Length; if (Now.HasDelta) { Now.SplitDelta = e.SplitTime - Reference.Splits[e.CheckpointIndex]; Now.Behind = Now.SplitDelta > 0; } }
                 if (e.Finished) { Now.Finished = true; Now.Split = e.SplitTime; Cam.Jolt(0); foreach (var g in Track.Data.Gates) if (g.Kind == GateKind.Finish) Fx.Confetti(g.Pose, g.HalfWidth); }

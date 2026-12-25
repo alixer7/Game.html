@@ -5,7 +5,7 @@ Shader "Overcrest/Foliage"
     Properties
     {
         _MainTex ("Atlas", 2D) = "white" {}
-        _Color ("Tint", Color) = (1, 1, 1, 1)
+        _Color ("Tint", Vector) = (1, 1, 1, 1)
         _Look ("Cutoff, translucency, sway (m), snow", Vector) = (0.42, 0.8, 0.12, 0)
     }
     SubShader

@@ -48,6 +48,7 @@ namespace Overcrest.Lab
         /// <summary>Stitches images into a grid with ffmpeg.</summary>
         public static void Sheet(string outp, int cols, string[] files, int w)
         {
+            if (files.Length == 1) { System.IO.File.Copy(files[0], outp, true); return; }
             string inp = string.Join(" ", files.Select(f => $"-i \"{f}\"")); var sb = new System.Text.StringBuilder(); for (int i = 0; i < files.Length; i++) sb.Append($"[{i}]scale={w}:-1[v{i}];");
             string lay = string.Join("|", Enumerable.Range(0, files.Length).Select(i => (i % cols == 0 ? "0" : string.Join("+", Enumerable.Range(0, i % cols).Select(j => "w" + j))) + "_" + (i / cols == 0 ? "0" : string.Join("+", Enumerable.Range(0, i / cols).Select(j => "h" + j * cols)))));
             Images.Shell("ffmpeg", $"-v error -y {inp} -filter_complex \"{sb}{string.Concat(Enumerable.Range(0, files.Length).Select(i => $"[v{i}]"))}xstack=inputs={files.Length}:layout={lay}:fill=black\" -frames:v 1 \"{outp}\"");

@@ -1,11 +1,7 @@
 // Shared by the car, its decals and ghosts.
 #ifndef OVERCREST_CAR_INCLUDED
 #define OVERCREST_CAR_INCLUDED
-#include "OvercrestCore.hlsl"
-
-CBUFFER_START(UnityPerMaterial)
-    float4 _Paint; float4 _Paint2; float4 _Paint3; float4 _Look; float4 _Lights; float4 _AmbSky; float4 _AmbGround; float4 _Ghost; float4 _MainTex_ST;
-CBUFFER_END
+#include "OvercrestCarParams.hlsl"
 TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
 
 struct Attributes { float3 positionOS : POSITION; float3 normalOS : NORMAL; float4 tangentOS : TANGENT; float2 uv : TEXCOORD0; float4 aux : TEXCOORD1; half4 color : COLOR; };
@@ -76,7 +72,7 @@ half4 frag(Varyings i, bool front : SV_IsFrontFace) : SV_Target
     }
     else if (kind > 2.5) { float2 w = i.uv * float2(75.0, 75.0); half blur = saturate(max(fwidth(w.x), fwidth(w.y)) * 1.2 - 0.3); w.x += floor(w.y) * 0.5; half2 b = abs(frac(w) - 0.5); half hole = saturate((0.36 - max(b.x, b.y)) * 12); s.albedo *= lerp(1 - hole * 0.95, 0.4, blur); s.occlusion = lerp(1 - hole * 0.9, 0.5, blur); }
     if (i.aux.w > 0.5 && i.aux.w < 1.5) s.albedo = _Paint3.rgb;
-    if (i.aux.w > 1.5) s.emission = half3(3.0, 0.55, 0.08) * _Look.w * _Look.w * 3 * saturate(1.15 - abs(length(i.local.yz) - 0.145) * 16);
+    if (i.aux.w > 1.5) s.emission = half3(3.0, 0.55, 0.08) * _Look.w * _Look.w * 1.1 * saturate(1.15 - abs(length(i.local.yz) - 0.145) * 16);
     return half4(OcApplyFog(OcShade(s, v, light), fog), 1);
 #elif defined(_CAR_GLASS)
     half3 r = reflect(-v, n); half nv = saturate(dot(n, v)), f = 0.045 + 0.955 * pow(1 - nv, 5); half horizon = saturate(r.y * 5 + 0.55); half3 env = lerp(_AmbGround.rgb * 0.6, OcSkyLod(r, 0.2) * _OcSkyParams.y, horizon);

@@ -1,7 +1,7 @@
 // A rival from an earlier run: a hologram that is clear at its outline and never hides the road.
 Shader "Overcrest/CarGhost"
 {
-    Properties { _Paint ("Paint", Color) = (1, 1, 1, 1) _Paint3 ("Accent", Color) = (1, 0.4, 0.1, 1) _Ghost ("Strength", Vector) = (1, 1, 1, 1) }
+    Properties { _Paint ("Paint", Vector) = (1, 1, 1, 1) _Paint3 ("Accent", Vector) = (1, 0.4, 0.1, 1) _Ghost ("Strength", Vector) = (1, 1, 1, 1) }
     SubShader
     {
         Tags { "RenderType" = "Transparent" "RenderPipeline" = "UniversalPipeline" "Queue" = "Transparent+10" "IgnoreProjector" = "True" }

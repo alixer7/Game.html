@@ -6,7 +6,7 @@ Shader "Overcrest/Sky"
         _MainTex ("Panorama", 2D) = "black" {}
         _Exposure ("Scale, rotation, lowest v, highest v", Vector) = (1, 0, 0, 1)
         _SunDisc ("Sun colour, size", Vector) = (1, 1, 1, 0.01)
-        _Ground ("Below the horizon", Color) = (0.3, 0.35, 0.4, 1)
+        _Ground ("Below the horizon", Vector) = (0.3, 0.35, 0.4, 1)
     }
     SubShader
     {

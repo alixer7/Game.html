@@ -41,8 +41,8 @@ namespace Overcrest.Core
             F3 rt = new F3(cam.q.Right), up = new F3(cam.q.Up), fw = new F3(cam.q.Forward), eye = new F3(cam.p);
             for (int i = 0; i < _n; i++)
             {
-                ref P p = ref _p[i]; float t = p.Age / p.Life, s = p.S0 + (p.S1 - p.S0) * (1 - (1 - t) * (1 - t)), dx = p.X.x - eye.x, dy = p.X.y - eye.y, dz = p.X.z - eye.z, z = dx * fw.x + dy * fw.y + dz * fw.z; if (z < 0.3f || z > 260) continue;
-                float a = Math.Min(1, p.Age / Math.Max(1e-3f, p.In)) * (1 - t) * (p.Stretch > 0 ? 1 : 1 - t * 0.3f) * Math.Min(1, (z - 0.3f) * 0.8f); F4 c = new F4(p.C.x * a, p.C.y * a, p.C.z * a, p.C.w * a); F3 e, f;
+                ref P p = ref _p[i]; float t = p.Age / p.Life, s = p.S0 + (p.S1 - p.S0) * (1 - (1 - t) * (1 - t)), dx = p.X.x - eye.x, dy = p.X.y - eye.y, dz = p.X.z - eye.z, z = dx * fw.x + dy * fw.y + dz * fw.z; if (z < 1.1f || z > 260) continue;
+                float a = Math.Min(1, p.Age / Math.Max(1e-3f, p.In)) * (1 - t) * (p.Stretch > 0 ? 1 : 1 - t * 0.3f) * Math.Min(1, (z - 1.1f) * (p.Stretch > 0 ? 1.2f : 0.42f)); F4 c = new F4(p.C.x * a, p.C.y * a, p.C.z * a, p.C.w * a); F3 e, f;
                 if (p.Stretch > 0)
                 {
                     // along the way it moves on screen

@@ -166,6 +166,14 @@ namespace Overcrest.Core
             Events.Clear(); Car.Events.Clear();
         }
 
+        /// <summary>After the line the car looks after itself: it follows the road and stops within some 60 m.</summary>
+        public VehicleInput PullUp()
+        {
+            var at = Tracker.Position; ref VehicleState c = ref Car.S; var legs = Track.Routes[Math.Min(at.Route, Track.Routes.Count - 1)].Legs; var road = legs[Math.Min(at.Leg, legs.Count - 1)].Road;
+            var n = road.Sample(Math.Min(road.Length, at.S + 9 + c.Speed * 0.4)); V3 to = c.Q.InverseRotate(n.P - c.P); double want = to.z > 0.5 ? DM.Clamp(DM.Atan2(to.x, to.z) * 2.4, -1, 1) : 0;
+            bool bend = Math.Abs(want) > 0.5 && c.Speed > 30; return new VehicleInput(bend ? want : DM.Clamp(want, -0.2, 0.2), false, !bend);
+        }
+
         /// <summary>
         /// Back to the last checkpoint. By default the car is handed back with the speed it crossed with; standing puts it
         /// at rest on the road for a clean retry. Without a checkpoint this is a restart.
@@ -209,7 +217,7 @@ namespace Overcrest.Core
 
             V3 before = Car.S.P;
             ApplyVolumes();
-            Car.Step(Phase == RacePhase.Finished ? new VehicleInput(input.SteerF * 0.4, false, Car.S.Speed > 8) : input, Tick * VehicleSim.Dt);
+            if (Phase == RacePhase.Finished) { Car.Step(PullUp(), Tick * VehicleSim.Dt); if (Car.S.Ground > 0) Car.S.V *= 1 - 0.9 * VehicleSim.Dt; } else Car.Step(input, Tick * VehicleSim.Dt);
             Tracker.Update(Car.S.P);
             if (Phase == RacePhase.Finished) return;
             CheckGates(before, Car.S.P);

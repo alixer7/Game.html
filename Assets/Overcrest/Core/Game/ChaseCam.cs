@@ -60,7 +60,7 @@ namespace Overcrest.Core
             }
             else
             {
-                double d = (Mode == 1 ? 7.3 : 5.5) + fast * 0.35 + _dist, h = Mode == 1 ? 2.45 : 1.78; V3 a = c.P + _u * 0.35; eye = a - _f * d + _u * (h - 0.35 + _dip * 0.6); tgt = c.P + dir * 9 + _u * (0.62 + _dip * 0.35);
+                double d = (Mode == 1 ? 8.6 : 6.3) + fast * 0.5 + _dist, h = Mode == 1 ? 3.15 : 2.2; V3 a = c.P + _u * 0.35; eye = a - _f * d + _u * (h - 0.35 + _dip * 0.6); tgt = c.P + dir * 9 + _u * ((Mode == 1 ? 0.15 : -0.42) + 0.36 * fast + _dip * 0.35);
                 if (world != null)
                 {
                     // Never look through walls, ceilings or the ground.

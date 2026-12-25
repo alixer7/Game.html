@@ -3,8 +3,8 @@ Shader "Overcrest/Water"
     // Sea and harbour basin. aux.x is the depth below each vertex: it sets colour, clearness and where the surf runs.
     Properties
     {
-        _Shallow ("Shallow colour", Color) = (0.05, 0.42, 0.42, 1)
-        _Deep ("Deep colour", Color) = (0.01, 0.07, 0.14, 1)
+        _Shallow ("Shallow colour", Vector) = (0.05, 0.42, 0.42, 1)
+        _Deep ("Deep colour", Vector) = (0.01, 0.07, 0.14, 1)
         _Waves ("Tiling (1/m), speed, strength, clearness (1/m)", Vector) = (0.02, 0.02, 0.5, 0.55)
         _Foam ("Foam colour, amount", Vector) = (0.85, 0.9, 0.92, 1)
         _WaveMap ("Wave normal, height", 2D) = "bump" {}

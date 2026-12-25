@@ -11,8 +11,8 @@ namespace Overcrest.Core
 
         // ---------------------------------------------------------------- kinds
 
-        private static readonly FxKind Smoke = new FxKind { Tile = 0, Tiles = 4, Size0 = 0.45f, Size1 = 3.0f, Life = 0.95f, Drag = 2.2f, Gravity = -0.7f, Alpha = 0.20f, In = 0.07f, Colour = new F3(0.62f, 0.63f, 0.66f) };
-        private static readonly FxKind Dust = new FxKind { Tile = 0, Tiles = 4, Size0 = 0.6f, Size1 = 3.8f, Life = 1.15f, Drag = 1.8f, Gravity = -0.35f, Alpha = 0.26f, In = 0.06f, Colour = new F3(1, 1, 1) };
+        private static readonly FxKind Smoke = new FxKind { Tile = 0, Tiles = 4, Size0 = 0.6f, Size1 = 3.2f, Life = 0.95f, Drag = 2.6f, Gravity = -0.7f, Alpha = 0.30f, In = 0.035f, Colour = new F3(0.62f, 0.63f, 0.66f) };
+        private static readonly FxKind Dust = new FxKind { Tile = 0, Tiles = 4, Size0 = 0.75f, Size1 = 3.9f, Life = 1.1f, Drag = 2.4f, Gravity = -0.35f, Alpha = 0.38f, In = 0.03f, Colour = new F3(1, 1, 1) };
         private static readonly FxKind Clods = new FxKind { Tile = 4, Tiles = 2, Size0 = 0.45f, Size1 = 1.0f, Life = 0.55f, Drag = 0.4f, Gravity = 16, Alpha = 0.9f, In = 0.01f, Spin = 5, Colour = new F3(0.8f, 0.8f, 0.8f) };
         private static readonly FxKind Flakes = new FxKind { Tile = 6, Size0 = 0.5f, Size1 = 1.7f, Life = 0.7f, Drag = 1.2f, Gravity = 6, Alpha = 0.8f, In = 0.01f, Spin = 3, Colour = new F3(1, 1, 1) };
         private static readonly FxKind Spray = new FxKind { Tile = 7, Size0 = 0.45f, Size1 = 2.5f, Life = 0.55f, Drag = 1.6f, Gravity = 5, Alpha = 0.34f, In = 0.02f, Spin = 1, Colour = new F3(0.75f, 0.8f, 0.86f) };
@@ -54,10 +54,10 @@ namespace Overcrest.Core
                 double mark = loose ? DM.Clamp01(0.35 + slip * 0.5) * DM.Clamp01(v / 6) : f == Surf.Ice ? slip * 0.35 : f == Surf.Wet ? slip * 0.25 : f == Surf.Mag || f == Surf.Polymer ? slip * 0.35 : Math.Max(slip * (rear ? 0.85 : 0.6), Math.Max(rear ? spin * 0.8 : 0, lockUp * (rear ? 0.35 : 0.5))) * DM.Clamp01(load + 0.2);
                 F3 g = Ground(f), mc = !loose ? (f == Surf.Ice ? Lit(new F3(0.75f, 0.85f, 0.95f)) : new F3(0.012f, 0.012f, 0.013f)) : Lit(new F3(g.x * 0.42f, g.y * 0.42f, g.z * 0.45f)); if (f == Surf.Water) mark = 0; Marks.Wheel(i, p, n, travel, rear ? 0.34 : 0.28, mark * 0.8, loose, mc, 0.35 + v * 0.016);
                 // what comes off the tyres
-                V3 back = s.V * 0.30 + n * _r.Range(0.6, 2.2) + Jitter(0.9), at = p + n * 0.22 - travel * _r.Range(0, v * 0.01);
+                V3 back = s.V * _r.Range(0.45, 0.72) + n * _r.Range(0.6, 2.2) + Jitter(0.9), at = p + n * 0.22 - travel * _r.Range(0, v * 0.01);
                 if (loose)
                 {
-                    double amount = (0.10 + slip * 0.55 + spin * 0.6) * DM.Clamp01(v / 14 + spin) * (rear ? 1 : 0.45); bool snow = f == Surf.Snow || f == Surf.Wild && _theme.Id == 2; if (_r.Chance(amount)) { Dust.Colour = g; Air.Emit(Dust, at, back, _light, 0.75 + slip * 0.5, (f == Surf.Grass || f == Surf.Wild && _theme.Id != 1 ? 0.5 : 1) * (0.6 + slip * 0.6)); }
+                    double amount = (0.20 + slip * 0.55 + spin * 0.6) * DM.Clamp01(v / 14 + spin) * (rear ? 1 : 0.45); bool snow = f == Surf.Snow || f == Surf.Wild && _theme.Id == 2; if (_r.Chance(amount)) { Dust.Colour = g; Air.Emit(Dust, at, back, _light, 0.75 + slip * 0.5, (f == Surf.Grass || f == Surf.Wild && _theme.Id != 1 ? 0.5 : 1) * (0.6 + slip * 0.6)); }
                     if (_r.Chance((0.05 + slip * 0.30 + spin * 0.3) * DM.Clamp01(v / 12 + spin))) { var k = snow ? Flakes : Clods; k.Colour = new F3(g.x * 0.75f, g.y * 0.75f, g.z * 0.75f); Air.Emit(k, at, s.V * 0.45 + n * _r.Range(2, 6) + right * _r.Range(-2, 2) - travel * _r.Range(0, 5), _light, 0.9, 1); }
                 }
                 else if (f == Surf.Wet || f == Surf.Water)
@@ -112,7 +112,7 @@ namespace Overcrest.Core
                 double load = DM.Clamp01(Math.Abs(V3.Dot(c.V, rt)) / 30 + _slip) * DM.Clamp01((c.Speed - 45) / 30) * c.Ground, tail = DM.Clamp01(_env.Night * 1.2 - 0.3) * DM.Clamp01((c.Speed - 20) / 40);
                 for (int i = 0; i < 2; i++) { double s = i == 0 ? -1 : 1; _tips[i].Update(c.P + fw * -2.06 + up * 0.55 + rt * (0.90 * s), load * 0.5, dt, 1.2); _tails[i].Update(c.P + fw * -2.17 + up * 0.09 + rt * (0.86 * s), tail, dt, 1.0); }
             }
-            foreach (var t in _tips) t.Draw(Mesh, cam.p, 0.05, 0.30, new F4(_light.x * 0.8f, _light.y * 0.8f, _light.z * 0.8f, 0.6f)); foreach (var t in _tails) t.Draw(Mesh, cam.p, 0.10, 0.03, new F4(2.6f, 0.12f, 0.08f, 0));
+            float air = 0.8f * (float)DM.Clamp01((c.Speed - 22) / 20); foreach (var t in _tips) t.Draw(Mesh, cam.p, 0.05, 0.30, new F4(_light.x * air, _light.y * air, _light.z * air, 0.75f * air), 11); foreach (var t in _tails) t.Draw(Mesh, cam.p, 0.09, 0.02, new F4(1.7f, 0.08f, 0.05f, 0), 4.6);
             Weather(c, cam, dt); Air.Draw(Mesh, cam);
         }
 

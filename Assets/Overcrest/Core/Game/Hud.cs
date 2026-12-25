@@ -31,17 +31,17 @@ namespace Overcrest.Core
             }
             Speed(ui, race, s, dt, b); Start(ui, race, show, cx);
             if (_offAge < 0.7) { double k = DM.Smooth(_offAge / 0.12); ui.Halo("OFF TRACK", cx, 420, 96, Behind.Fade(k), Face.Bold, 0.5, 0.12, 0.06); }
-            if (!s.TipsDone && race.Track.Info.Difficulty == 1) Tips(ui, race, s, dt, show, cx); ui.Alpha = 1;
+            if (!s.TipsDone && race.Track.Info.Difficulty == 1) Tips(ui, race, s, dt, show); ui.Alpha = 1;
         }
 
         private void Speed(Ui ui, Race race, Settings s, double dt, Span<char> b)
         {
-            double kmh = race.Car.Speed * 3.6 * (s.Mph ? 0.621371 : 1), cx = ui.W * 0.5, y = ui.H - 112; _shown += (kmh - _shown) * (1 - Math.Exp(-dt * 30)); ref VehicleState c = ref race.Sim.Car.S; double hot = DM.Clamp01(race.Car.Boost > 0 ? 1 : race.Car.Slipdrive); Ink col = Ink.Lerp(Ink.White, race.Car.Boost > 0 ? Ink.Hex(0xFFB52E) : Ink.Hex(0x59C8FF), ui.Anim("hot", hot, 14));
-            int n = Fmt.Int(b, (long)Math.Round(_shown)); double w = ui.Halo(b.Slice(0, n), cx + 74, y, 126, col, Face.Digits, 1, 0.08, 0, 0.5); ui.Halo(s.Mph ? "mph" : "km/h", cx + 92, y + 26, 34, Ink.White.Fade(0.85), Face.Bold, 0, 0.08); char gear = (char)('1' + Math.Min(8, c.Gear)); b[0] = gear; ui.Halo(b.Slice(0, 1), cx + 94, y - 28, 46, Ink.Hex(ui.Accent), Face.Digits, 0, 0.08);
+            double kmh = race.Car.Speed * 3.6 * (s.Mph ? 0.621371 : 1), cx = ui.W * 0.5, y = ui.H - 100; _shown += (kmh - _shown) * (1 - Math.Exp(-dt * 30)); ref VehicleState c = ref race.Sim.Car.S; double hot = DM.Clamp01(race.Car.Boost > 0 ? 1 : race.Car.Slipdrive); Ink col = Ink.Lerp(Ink.White, race.Car.Boost > 0 ? Ink.Hex(0xFFB52E) : Ink.Hex(0x59C8FF), ui.Anim("hot", hot, 14));
+            ui.Rect(new Box(cx - 184, ui.H - 164, 368, 176), Plate.Fade(0.78), 18, 0, 0, Widgets.Lean); int n = Fmt.Int(b, (long)Math.Round(_shown)); ui.Halo(b.Slice(0, n), cx + 64, y, 108, col, Face.Digits, 1, 0.08, 0, 0.5); ui.Halo(s.Mph ? "mph" : "km/h", cx + 80, y + 22, 30, Ink.White.Fade(0.85), Face.Bold, 0, 0.08); char gear = (char)('1' + Math.Min(8, c.Gear)); b[0] = gear; ui.Halo(b.Slice(0, 1), cx + 82, y - 24, 42, Ink.Hex(ui.Accent), Face.Digits, 0, 0.08);
             // revs in segments, the last ones red
-            const int N = 26; double rpm = DM.Clamp01((c.Rpm - 0.15) / 0.85), sw = 13, x0 = cx - N * sw * 0.5; for (int i = 0; i < N; i++) { double f = (i + 0.5) / N; bool on = f < rpm; Ink k = on ? (f > 0.86 ? Behind : f > 0.7 ? Ink.Hex(0xFFC93C) : Ink.White) : new Ink(0, 0, 0, 0.42f); double h = 9 + 9 * f; ui.Rect(new Box(x0 + i * sw, ui.H - 34 - h, sw - 4, h), k, 1.5, 0, 0, Widgets.Lean); }
+            const int N = 26; double rpm = DM.Clamp01((c.Rpm - 0.15) / 0.85), sw = 13, x0 = cx - N * sw * 0.5; for (int i = 0; i < N; i++) { double f = (i + 0.5) / N; bool on = f < rpm; Ink k = on ? (f > 0.86 ? Behind : f > 0.7 ? Ink.Hex(0xFFC93C) : Ink.White) : new Ink(0, 0, 0, 0.42f); double h = 9 + 9 * f; ui.Rect(new Box(x0 + i * sw, ui.H - 26 - h, sw - 4, h), k, 1.5, 0, 0, Widgets.Lean); }
             // drift and slipdrive are the two techniques worth a word
-            double dr = ui.Anim("drift", race.Car.Slide > 0.55 && race.Car.Ground > 0 && race.Car.Speed > 18 ? 1 : 0, 10), sl = ui.Anim("slipd", race.Car.Slipdrive > 0.25 ? 1 : 0, 10); if (sl > 0.02) ui.Halo("SLIPDRIVE", cx, y - 98, 34, Ink.Hex(0x59C8FF, sl), Face.Bold, 0.5, 0.12, 0.10); else if (dr > 0.02) ui.Halo("DRIFT", cx, y - 98, 30, Ink.White.Fade(dr * 0.85), Face.Bold, 0.5, 0.12, 0.14);
+            double dr = ui.Anim("drift", race.Car.Slide > 0.55 && race.Car.Ground > 0 && race.Car.Speed > 18 ? 1 : 0, 10), sl = ui.Anim("slipd", race.Car.Slipdrive > 0.25 ? 1 : 0, 10); if (sl > 0.02) ui.Halo("SLIPDRIVE", cx, y - 84, 32, Ink.Hex(0x59C8FF, sl), Face.Bold, 0.5, 0.12, 0.10); else if (dr > 0.02) ui.Halo("DRIFT", cx, y - 84, 28, Ink.White.Fade(dr * 0.85), Face.Bold, 0.5, 0.12, 0.14);
         }
 
         private void Start(Ui ui, Race race, double show, double cx)
@@ -50,11 +50,12 @@ namespace Overcrest.Core
             else if (_goAge < 0.9) { double k = 1 - DM.Smooth((_goAge - 0.35) / 0.55), pop = 1 + 0.35 * Math.Exp(-_goAge * 9) + _goAge * 0.12; for (int i = 0; i < 3; i++) ui.Rect(Box.At(cx + (i - 1) * 118 * pop, 330, 96 * pop, 56 * pop), Ink.Hex(0x38E08C, k * 0.95), 10, 0, 0, Widgets.Lean); ui.Halo("GO", cx, 440, 120 * pop, Ink.White.Fade(k), Face.Bold, 0.5, 0.12, 0.05); }
         }
 
-        /// <summary>Short hints on the first track, each shown where it can be tried at once.</summary>
-        private void Tips(Ui ui, Race race, Settings s, double dt, double show, double cx)
+        /// <summary>Short hints on the first track, each beside the control it is about and shown where it can be tried at once.</summary>
+        private void Tips(Ui ui, Race race, Settings s, double dt, double show)
         {
-            double d = race.Sim.Tracker.Position.Distance; int want = race.Sim.Phase != RacePhase.Running ? 0 : d < 130 ? 0 : d < 520 ? 1 : d < 900 ? 2 : -1; if (race.Sim.Phase == RacePhase.Finished) want = -1; if (want != _tipAt) { _tip -= dt * 4; if (_tip <= 0) { _tipAt = want; _tip = 0; } } else _tip = Math.Min(1, _tip + dt * 3); if (_tipAt < 0 || _tip <= 0) return;
-            string a = _tipAt == 0 ? (s.Steer == SteerMode.Slide ? "Slide your left thumb to steer" : s.Steer == SteerMode.Tilt ? "Turn the phone like a wheel" : "Steer with the arrows") : _tipAt == 1 ? "Steer and tap the brake to start a drift" : "Restart any time: every run counts", icon = _tipAt == 0 ? "slide" : _tipAt == 1 ? "brake" : "restart"; double w = ui.Measure(a, 38) + 130; Box r = Box.At(cx, 720, w, 82); ui.Alpha = show * DM.Smooth(_tip); ui.Rect(r, Ink.Hex(0x070B12, 0.72), 41); ui.Icon(icon, r.X + 50, r.CY, 40, Ink.Hex(ui.Accent)); ui.Text(a, r.X + 92, r.CY, 38, Ink.White); ui.Alpha = show;
+            double d = race.Sim.Tracker.Position.Distance; int want = race.Sim.Phase == RacePhase.Finished ? -1 : race.Sim.Phase != RacePhase.Running || d < 170 ? 0 : d > 230 && d < 560 ? 1 : d > 760 && d < 1100 ? 2 : -1; if (want != _tipAt) { _tip -= dt * 4; if (_tip <= 0) { _tipAt = want; _tip = 0; } } else _tip = Math.Min(1, _tip + dt * 3); if (_tipAt < 0 || _tip <= 0) return;
+            string a = _tipAt == 0 ? (s.Steer == SteerMode.Slide ? "Slide this thumb to steer" : s.Steer == SteerMode.Tilt ? "Turn the phone like a wheel" : "Steer with the arrows") : _tipAt == 1 ? "Steer and tap the brake to drift" : "Start over at any time", icon = _tipAt == 0 ? "slide" : _tipAt == 1 ? "brake" : "restart"; double size = 36, w = ui.Measure(a, size) + 122, pop = 1 - DM.Smooth(_tip); bool right = _tipAt == 2 || (_tipAt == 1) != s.Mirror;
+            double x = right ? ui.Safe.R - 40 - w : ui.Safe.X + 40, y = _tipAt == 2 ? 190 : 640; Box r = new Box(x, y + 26 * pop * (_tipAt == 2 ? -1 : 1), w, 78); ui.Alpha = show * DM.Smooth(_tip); ui.Rect(r, Ink.Hex(ui.Accent), 39); ui.Icon(icon, r.X + 48, r.CY, 40, Ink.Hex(0x06121A)); ui.Text(a, r.X + 86, r.CY, size, Ink.Hex(0x06121A), Face.Bold); ui.Alpha = show;
         }
     }
 }

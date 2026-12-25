@@ -26,15 +26,15 @@ namespace Overcrest.Core
         public double SceneTime; public FxMesh Fx; public Skids Marks; public double Black = 1; public string Wanted; public bool SettingsChanged;
         /// <summary>Outcome of the last finished run.</summary>
         public double FinalTime, PreviousBest; public int FinalPlace, FinalMedal, PreviousMedal; public bool NewRecord; public double ResultAge;
-        public bool Threads = true; public double FrameRate = 60; public int CrestCount;
+        public bool Threads = true; public double FrameRate = 60; 
 
         private readonly SceneCam _scene = new SceneCam(); private Task<LoadedTrack> _task; private string _loading; private bool _startWhenReady; private double _orbit, _orbitV, _sky = 1, _finishBlend; private int _probe; private readonly double[] _probes = new double[8]; private Pose _finishFrom; private bool _dirty; private double _dirtyAge;
-        public readonly Dictionary<string, double> CrestTimes = new Dictionary<string, double>();
+        public readonly Dictionary<string, double> CrestTimes = new Dictionary<string, double>(), ApexTimes = new Dictionary<string, double>();
 
         public App(IHost host)
         {
             Host = host; Profile = new Profile(host); Profile.Load(); Ui = new Ui(new FontAtlas(host.AssetText("UI/Font"))); Menus = new Menus(this); for (int i = 0; i < 8; i++) _probes[i] = 1;
-            foreach (var t in Campaign.Tracks) { var b = host.Asset("Ghosts/" + t.Id); if (b != null) try { CrestTimes[t.Id] = Ghost.ReadAll(b)[0].Time; } catch (Exception) { } }
+            foreach (var t in Campaign.Tracks) { var b = host.Asset("Ghosts/" + t.Id); if (b != null) try { var all = Ghost.ReadAll(b); CrestTimes[t.Id] = all[0].Time; foreach (var g in all) if (g.Name == Medal.Apex) ApexTimes[t.Id] = g.Time; } catch (Exception) { } }
             Select(FindTrack(Profile.Set.LastTrack).Id);
         }
 
@@ -109,7 +109,7 @@ namespace Overcrest.Core
             double show = Ui.Anim("hud", Paused || Results ? 0 : 1, 9); Ui.Alpha = show; Ui.Active = !Paused && !Results; double e = 62; if (show > 0.01) { if (Widgets.Round(Ui, "pause", Ui.Safe.X + 28 + e, 28 + e, 96, "pause", 0.85)) Paused = true; if (Widgets.Round(Ui, "again", Ui.Safe.R - 28 - e, 28 + e, 104, "restart", 0.95)) RestartRace(); if (Race.Sim.CheckpointsHit > 0 && !finished && Widgets.Round(Ui, "respawn", Ui.Safe.R - 160 - e, 28 + e, 96, "flag", 0.85) || f.Respawn && !Paused && !finished) { Race.Respawn(s.Standing); Black = 0.5; } } Ui.Alpha = 1; Ui.Active = true;
             var input = Paused || Results ? new VehicleInput(0, false, false) : Controls.Read(Ui, s, f); if (!Paused) { Race.Advance(dt, input); if (Race.Now.Finished) Finish(); if (Race.Now.Respawned) Black = Math.Max(Black, 0.5); if (Race.Finished != null) Take(); Feel(); } if (finished && ResultAge > 1.5 && !Results) { Results = true; Menus.OpenResults(); }
             if (!Paused || true) Race.Look(Paused ? 0 : dt); Camera = Race.Cam.Pose; Fov = Race.Cam.Fov;
-            if (finished) { _finishBlend = Math.Min(1, _finishBlend + dt / 1.6); Orbit(dt, 0.35 + ResultAge * 0.12, 6.4, 1.5, out Pose p, out double fv); double k = DM.Smooth(_finishBlend); Camera = new Pose(V3.Lerp(Camera.p, p.p, k), Qd.Slerp(Camera.q, p.q, k)); Fov = DM.Lerp(Fov, fv, k); }
+            if (finished) { _finishBlend = Math.Min(1, _finishBlend + dt / 2.2); double k = DM.Smooth(_finishBlend); Orbit(dt, DM.Lerp(-Math.PI, -0.62, k) + Math.Max(0, ResultAge - 1.6) * 0.10, DM.Lerp(6.6, 6.9, k), DM.Lerp(2.0, 1.35, k), out Pose p, out double fv, 0.36 * DM.Smooth((ResultAge - 1.0) / 1.0)); double j = DM.Smooth(ResultAge / 0.45); Camera = new Pose(V3.Lerp(Camera.p, p.p, j), Qd.Slerp(Camera.q, p.q, j)); Fov = DM.Lerp(Fov, fv, j); }
             SceneTime = Race.SceneTime; Views(dt, true); if (!finished) Controls.Draw(Ui, s, Paused ? 0 : 1); else Controls.Draw(Ui, s, 0); if (show > 0.01) Hud.Draw(Ui, Race, s, Profile, dt, show); if (Results) Menus.Results(Ui, dt); if (Paused) Menus.Pause(Ui, dt);
         }
 

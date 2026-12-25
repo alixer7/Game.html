@@ -10,10 +10,10 @@ Shader "Overcrest/Terrain"
         _Rock ("Rock", 2D) = "white" {}
         _NormalA ("Ground normal, roughness", 2D) = "bump" {}
         _NormalR ("Rock normal, roughness", 2D) = "bump" {}
-        _TintA ("Ground tint", Color) = (1, 1, 1, 1)
-        _TintB ("Second tint", Color) = (1, 1, 1, 1)
-        _TintC ("Third tint", Color) = (1, 1, 1, 1)
-        _TintR ("Rock tint", Color) = (1, 1, 1, 1)
+        _TintA ("Ground tint", Vector) = (1, 1, 1, 1)
+        _TintB ("Second tint", Vector) = (1, 1, 1, 1)
+        _TintC ("Third tint", Vector) = (1, 1, 1, 1)
+        _TintR ("Rock tint", Vector) = (1, 1, 1, 1)
         _Tile ("Tiling (1/m): A, B, C, rock", Vector) = (0.12, 0.12, 0.12, 0.06)
         _Slope ("Rock from slope, to slope, normal strength, strata", Vector) = (0.25, 0.42, 1, 0)
         _Strata ("Strata colour, height scale", Vector) = (0.6, 0.4, 0.3, 0.06)

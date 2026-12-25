@@ -2,10 +2,14 @@ using System;
 
 namespace Overcrest.Core
 {
-    /// <summary>Medals of a track. All of them follow from the crest time, the best run of the development driver.</summary>
+    /// <summary>
+    /// Medals of a track. The apex is the best run the development driver has ever managed; it is no medal but the last thing
+    /// left to beat. The crest run stays a little below it, and the other medals follow from the crest time.
+    /// </summary>
     public static class Medal
     {
         public const int None = 0, BronzeTier = 1, SilverTier = 2, GoldTier = 3, CrestTier = 4;
+        public const string Apex = "Apex"; public const double Crest = 1.022;
         public const double Gold = 1.06, Silver = 1.19, Bronze = 1.45;
         public static readonly string[] Names = { "No medal", "Bronze", "Silver", "Gold", "Crest" };
         public static readonly uint[] Colours = { 0x5B6675, 0xD08A54, 0xC9D3DD, 0xFFC93C, 0x35E0D0 };

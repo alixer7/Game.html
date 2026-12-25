@@ -76,9 +76,9 @@ namespace Overcrest.Core
             if (s.Steer == SteerMode.Slide)
             {
                 double range = Range(s), on = ui.Anim("steerOn", _steering ? 1 : 0, _steering ? 30 : 7), hx = s.Mirror ? ui.Safe.R - 330 : ui.Safe.X + 330, cx = _steering ? _x0 : ui.Anim("steerX", hx, 6, hx), cy = _steering ? _y0 : ui.Anim("steerY", by - 130, 6, by - 130); if (_steering) { ui.SetAnim("steerX", cx); ui.SetAnim("steerY", cy); }
-                double a = rest * DM.Lerp(0.55, 1, on), len = range + 62, h = 92; ui.Rect(Box.At(cx, cy, len * 2, h), dark.Fade(0.42 * a), h * 0.5); ui.Rect(Box.At(cx, cy, len * 2, h), w.Fade(0.30 * a), h * 0.5, 2.5);
+                double a = rest * DM.Lerp(0.55, 1, on), len = range + 62, h = 92; ui.Rect(Box.At(cx, cy, len * 2, h), dark.Fade(0.14 * k + 0.55 * a), h * 0.5); ui.Rect(Box.At(cx, cy, len * 2, h), w.Fade(0.42 * a), h * 0.5, 2.5);
                 ui.Icon("back", cx - len + 44, cy, 40, w.Fade(a * (0.45 + 0.55 * Math.Max(0, -_knob * on)))); ui.Icon("next", cx + len - 44, cy, 40, w.Fade(a * (0.45 + 0.55 * Math.Max(0, _knob * on)))); ui.Rect(Box.At(cx, cy, 3, 26), w.Fade(0.5 * a), 1.5);
-                double kx = cx + (_steering ? _knob * range : 0); ui.Rect(Box.At(kx, cy, 80, 80), Ink.Hex(ui.Accent, 0.95 * a * on), 40); ui.Rect(Box.At(kx, cy, 80, 80), w.Fade(a * 0.75), 40, 4); ui.Icon("slide", kx, cy, 46, w.Fade(a * (1 - on)));
+                double kx = cx + (_steering ? _knob * range : 0); ui.Rect(Box.At(kx, cy, 80, 80), Ink.Hex(ui.Accent, 0.95 * a * on), 40); ui.Rect(Box.At(kx, cy, 80, 80), dark.Fade(0.4 * a), 40); ui.Rect(Box.At(kx, cy, 80, 80), w.Fade(a * 0.85), 40, 4); ui.Icon("slide", kx, cy, 46, w.Fade(a * (1 - on)));
             }
             else if (s.Steer == SteerMode.Buttons)
             {
@@ -98,7 +98,7 @@ namespace Overcrest.Core
 
         private static void Pedal(Ui ui, Box r, string icon, double on, double a, uint colour)
         {
-            r = r.Grow(-6 * on); ui.Rect(r, new Ink(0.02f, 0.03f, 0.05f, (float)(0.40 * a)), 34); if (on > 0.01) ui.Rect(r, Ink.Hex(colour, 0.62 * on * Math.Min(1, a + 0.35)), 34); ui.Rect(r, Ink.White.Fade((0.30 + 0.5 * on) * a), 34, 3); ui.Icon(icon, r.CX, r.CY, Math.Min(r.W, r.H) * 0.44, Ink.White.Fade((0.75 + 0.25 * on) * Math.Min(1, a + 0.1)));
+            r = r.Grow(-6 * on); ui.Rect(r, new Ink(0.02f, 0.03f, 0.05f, (float)Math.Min(0.7, 0.12 + 0.55 * a)), 34); if (on > 0.01) ui.Rect(r, Ink.Hex(colour, 0.62 * on * Math.Min(1, a + 0.35)), 34); ui.Rect(r, Ink.White.Fade((0.42 + 0.5 * on) * a), 34, 3); ui.Icon(icon, r.CX, r.CY, Math.Min(r.W, r.H) * 0.44, Ink.White.Fade((0.75 + 0.25 * on) * Math.Min(1, a + 0.1)));
         }
     }
 }

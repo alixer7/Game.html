@@ -2,7 +2,7 @@ Shader "Overcrest/Glass"
 {
     Properties
     {
-        _Color ("Tint", Color) = (0.2, 0.4, 0.45, 0.2)
+        _Color ("Tint", Vector) = (0.2, 0.4, 0.45, 0.2)
         _Look ("Reflection, edge, unused, unused", Vector) = (1, 0.3, 0, 0)
     }
     SubShader

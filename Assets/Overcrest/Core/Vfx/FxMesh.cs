@@ -68,12 +68,12 @@ namespace Overcrest.Core
             _p[0] = p; _a[0] = (float)strength; _t[0] = 0;
         }
 
-        public void Draw(FxMesh m, in V3 eye, double w0, double w1, in F4 colour)
+        public void Draw(FxMesh m, in V3 eye, double w0, double w1, in F4 colour, double reach)
         {
             F3 la = default(F3), lb = default(F3); F4 lc = default(F4); bool have = false;
             for (int i = 0; i < _n; i++)
             {
-                V3 d = i + 1 < _n ? _p[i] - _p[i + 1] : _p[Math.Max(0, i - 1)] - _p[i]; V3 side = V3.Cross(d, _p[i] - eye); if (side.LengthSq < 1e-9) continue; double k = 1 - _t[i] / _life; side = side.Normalized * DM.Lerp(w1, w0, k) * 0.5; float a = (float)(_a[i] * k * k); F3 x = new F3(_p[i] - side), y = new F3(_p[i] + side); F4 c = new F4(colour.x * a, colour.y * a, colour.z * a, colour.w * a);
+                V3 d = i + 1 < _n ? _p[i] - _p[i + 1] : _p[Math.Max(0, i - 1)] - _p[i]; V3 side = V3.Cross(d, _p[i] - eye); if (side.LengthSq < 1e-9) continue; double k = Math.Min(1 - _t[i] / _life, 1 - (_p[i] - _p[0]).Length / reach); if (k <= 0) { have = false; if (i > 0) break; continue; } side = side.Normalized * DM.Lerp(w1, w0, k) * 0.5; float a = (float)(_a[i] * k * k); F3 x = new F3(_p[i] - side), y = new F3(_p[i] + side); F4 c = new F4(colour.x * a, colour.y * a, colour.z * a, colour.w * a);
                 if (have && a + lc.w + lc.x > 0.002) m.Add(la, x, y, lb, 0.505f, 0.375f, 0.745f, 0.376f, lc, c); la = x; lb = y; lc = c; have = true;
             }
         }

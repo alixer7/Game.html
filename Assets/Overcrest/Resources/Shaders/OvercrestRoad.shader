@@ -4,9 +4,9 @@ Shader "Overcrest/Road"
     // left and right lane edge, the lane width and how much rubber the racing line has left here.
     Properties
     {
-        _Color ("Base colour", Color) = (0.1, 0.1, 0.1, 1)
-        _Color2 ("Second colour", Color) = (0.2, 0.2, 0.2, 1)
-        _Paint ("Paint colour", Color) = (0.8, 0.8, 0.8, 1)
+        _Color ("Base colour", Vector) = (0.1, 0.1, 0.1, 1)
+        _Color2 ("Second colour", Vector) = (0.2, 0.2, 0.2, 1)
+        _Paint ("Paint colour", Vector) = (0.8, 0.8, 0.8, 1)
         _ColorMap ("Colour and height", 2D) = "white" {}
         _DetailMap ("Normal, roughness, occlusion", 2D) = "bump" {}
         _Scale ("Tiling (1/m), normal, roughness min, max", Vector) = (0.25, 1, 0.5, 0.9)
