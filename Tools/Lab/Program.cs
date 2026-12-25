@@ -18,6 +18,8 @@ namespace Overcrest.Lab
                 case "proving": return Proving.Run(rest);
                 case "check": return Checks.Run(rest);
                 case "shot": return Shots.Run(rest);
+                case "car": return CarShots.Run(rest);
+                case "carfile": return CarShots.Export(rest);
                 case "report": return Report.Run(rest);
                 case "impostor": return Impostor.Run(rest);
                 case "trace": return Report.Trace(rest);

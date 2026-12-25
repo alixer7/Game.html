@@ -278,6 +278,7 @@ void main(){ vec3 c = texture(a, uv).rgb + texture(b, uv).rgb*k.x; vec2 d = abs(
         public void Save(string path, Cam cam, List<Draw> draws, int w, int h, List<Draw> overlay = null) => Images.SavePng(path, w, h, Frame(cam, draws, w, h, overlay), true);
 
         readonly Dictionary<MeshPart, GpuMesh> _parts = new Dictionary<MeshPart, GpuMesh>();
+        public Mat PartOf(GpuMesh g) => _parts.First(x => x.Value == g).Key.Material;
         public IEnumerable<Draw> Object(MeshSet m, Pose pose, Theme th) { foreach (var p in m.Parts) { if (!_parts.TryGetValue(p, out var g)) _parts[p] = g = GpuMesh.From(p); yield return new Draw { Mesh = g, Mat = th.Material(p.Material), Pose = pose, World = false }; } }
         /// <summary>Everything that moves, at a moment in time.</summary>
         public List<Draw> Moving(TrackData t, Theme th, double time)
