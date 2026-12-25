@@ -257,6 +257,11 @@ namespace Overcrest.Core
             Mat groundMat = SurfaceMat(ground);
             switch (e.Kind)
             {
+                case EdgeKind.None:
+                    if (sp.Body == BodyKind.Ground) { ox = w; oy = 0; return; }
+                    Line(w, 0, w, -Bottom, Mat.PanelDark, Surf.Wall, false);
+                    ox = w; oy = -Bottom;
+                    return;
                 case EdgeKind.Open:
                     Line(w, 0, w + 0.32, 0, Mat.PanelLight, Surf.Curb, true);
                     Line(w + 0.32, 0, w + 0.40, -0.07, Mat.PanelLight, Surf.Curb, true, 0.32);

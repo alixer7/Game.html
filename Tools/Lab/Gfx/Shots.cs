@@ -1,0 +1,55 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using Overcrest.Core;
+
+namespace Overcrest.Lab
+{
+    public static class Ext { public static V3 ToV3(this F3 f) => new V3(f.x, f.y, f.z); }
+
+    /// <summary>Command line front end of the renderer.</summary>
+    public static class Shots
+    {
+        public static string Root()
+        {
+            var d = new DirectoryInfo(AppContext.BaseDirectory); while (d != null && !Directory.Exists(Path.Combine(d.FullName, "Assets", "Overcrest"))) d = d.Parent; return d.FullName;
+        }
+
+        /// <summary>Camera on the road at distance s, back metres behind and up metres above, looking ahead.</summary>
+        public static Cam Chase(Road r, double s, double back = 6.5, double up = 2.3, double look = 12, double x = 0, double fov = 66)
+        {
+            var at = r.At(Math.Max(0, s - back), x); var ah = r.At(Math.Min(r.Length, s + look), x);
+            V3 eye = at.p + at.q.Up * up, tgt = ah.p + ah.q.Up * 1.0;
+            return new Cam { Pose = new Pose(eye, Qd.Look((tgt - eye).Normalized, at.q.Up)), Fov = fov };
+        }
+
+        public static Cam Look(V3 eye, V3 tgt, double fov = 55) => new Cam { Pose = new Pose(eye, Qd.Look((tgt - eye).Normalized, V3.Up)), Fov = fov };
+
+        /// <summary>shot track theme out.png WxH view... where view is s:DIST[:back:up:look:x:fov] or e:x,y,z:x,y,z[:fov]</summary>
+        public static int Run(string[] a)
+        {
+            var info = Report.Find(a[0]); int theme = int.Parse(a[1]); string outp = a[2]; var wh = a[3].Split('x').Select(int.Parse).ToArray();
+            var sw = Stopwatch.StartNew(); var t = new TrackBuilder(info).Build(); var rend = new Rend(Root()); var th = Theme.Get(theme); rend.Environment(th, t.Mesh.Parts.Count > 0 && t.Mesh.Parts[0].Light != null); var draws = rend.Track(t, th);
+            Console.WriteLine($"setup {sw.ElapsedMilliseconds} ms, {t.Mesh.TriangleCount} triangles in {draws.Count} parts");
+            int k = 0;
+            foreach (var v in a.Skip(4))
+            {
+                var f = v.Split(':'); Cam c;
+                if (f[0] == "s") { double N(int i, double d) => f.Length > i && f[i] != "" ? double.Parse(f[i]) : d; c = Chase(t.Roads[0], N(1, 0), N(2, 6.5), N(3, 2.3), N(4, 12), N(5, 0), N(6, 66)); }
+                else { V3 P(string s) { var q = s.Split(',').Select(double.Parse).ToArray(); return new V3(q[0], q[1], q[2]); } c = Look(P(f[1]), P(f[2]), f.Length > 3 ? double.Parse(f[3]) : 55); }
+                sw.Restart(); string path = a.Length > 5 ? outp.Replace(".png", $"_{k}.png") : outp; rend.Save(path, c, draws, wh[0], wh[1]); Console.WriteLine($"{path} {sw.ElapsedMilliseconds} ms, {rend.Triangles} triangles, {rend.Calls} calls"); k++;
+            }
+            return 0;
+        }
+
+        /// <summary>Stitches images into a grid with ffmpeg.</summary>
+        public static void Sheet(string outp, int cols, string[] files, int w)
+        {
+            string inp = string.Join(" ", files.Select(f => $"-i \"{f}\"")); var sb = new System.Text.StringBuilder(); for (int i = 0; i < files.Length; i++) sb.Append($"[{i}]scale={w}:-1[v{i}];");
+            string lay = string.Join("|", Enumerable.Range(0, files.Length).Select(i => (i % cols == 0 ? "0" : string.Join("+", Enumerable.Range(0, i % cols).Select(j => "w" + j))) + "_" + (i / cols == 0 ? "0" : string.Join("+", Enumerable.Range(0, i / cols).Select(j => "h" + j * cols)))));
+            Images.Shell("ffmpeg", $"-v error -y {inp} -filter_complex \"{sb}{string.Concat(Enumerable.Range(0, files.Length).Select(i => $"[v{i}]"))}xstack=inputs={files.Length}:layout={lay}:fill=black\" -frames:v 1 \"{outp}\"");
+        }
+    }
+}

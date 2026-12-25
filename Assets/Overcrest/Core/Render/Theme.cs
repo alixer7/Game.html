@@ -1,0 +1,141 @@
+using System;
+using System.Collections.Generic;
+
+namespace Overcrest.Core
+{
+    /// <summary>Light, air and grading of a location.</summary>
+    public sealed class EnvDef
+    {
+        public string Sky;
+        /// <summary>Scale that undoes the square root encoding of the panorama.</summary>
+        public float SkyScale = 2;
+        public V3 SunDir = new V3(0.4, 0.7, 0.5).Normalized;
+        public F4 Sun = new F4(3, 2.8f, 2.5f, 1);
+        public F4 SunDisc = new F4(1, 0.95f, 0.85f, 0.00006f);
+        /// <summary>Irradiance / pi from above and below for objects without baked light.</summary>
+        public F4 AmbSky = new F4(0.35f, 0.42f, 0.62f, 1), AmbGround = new F4(0.14f, 0.14f, 0.13f, 1);
+        public float Reflection = 1;
+        /// <summary>Average colour of light bouncing off the ground, used by the bake.</summary>
+        public F4 Bounce = new F4(0.2f, 0.2f, 0.16f, 1);
+        /// <summary>Density per metre, height falloff, base height, maximum.</summary>
+        public F4 Fog = new F4(0.00022f, 0.006f, 0, 0.92f);
+        public F4 FogTint = new F4(0.6f, 0.7f, 0.8f, 0.3f), FogSun = new F4(0.2f, 0.18f, 0.14f, 8);
+        public F4 GroundTint = new F4(0.3f, 0.36f, 0.42f, 1);
+        public float Night, Wet, Snow;
+        // grading
+        public float Exposure = 1, Contrast = 1.06f, Saturation = 1.08f, BloomThreshold = 1.1f, BloomIntensity = 0.35f, BloomScatter = 0.68f, Vignette = 0.22f;
+        public F4 Filter = new F4(1, 1, 1, 1);
+    }
+
+    /// <summary>A location's look: environment plus a material for every kind of surface.</summary>
+    public sealed partial class Theme
+    {
+        public readonly int Id;
+        public readonly string Name;
+        public readonly EnvDef Env = new EnvDef();
+        public uint Accent, Accent2;
+        public Surf Ground = Surf.Grass;
+        private readonly Dictionary<Mat, MaterialDef> _mats = new Dictionary<Mat, MaterialDef>();
+
+        private Theme(int id, string name, uint accent, uint accent2) { Id = id; Name = name; Accent = accent; Accent2 = accent2; Common(); }
+
+        public MaterialDef Material(Mat m) { return _mats.TryGetValue(m, out MaterialDef d) ? d : _mats[Mat.Concrete]; }
+        public IEnumerable<KeyValuePair<Mat, MaterialDef>> Materials { get { return _mats; } }
+        private MaterialDef Add(Mat m, string shader, string keyword) { var d = keyword == null ? new MaterialDef(m.ToString(), shader) : new MaterialDef(m.ToString(), shader, keyword); _mats[m] = d; return d; }
+
+        private void Common()
+        {
+            const string R = "Overcrest/Road", S = "Overcrest/Structure", G = "Overcrest/Glow";
+            // _Scale: tiling per metre, normal strength, roughness range. _Mix: texture colour share, macro, wear, sparkle.
+            Add(Mat.Asphalt, R, "_SURF_ASPHALT").Set("_Color", 0.050f, 0.053f, 0.060f).Set("_Color2", 0.085f, 0.088f, 0.094f).Set("_Paint", 0.72f, 0.74f, 0.76f).Tex("_ColorMap", "Asphalt_c").Tex("_DetailMap", "Asphalt_n").Set("_Scale", 0.36f, 0.85f, 0.58f, 0.95f).Set("_Mix", 1, 0.45f, 0.9f, 0);
+            Add(Mat.Wet, R, "_SURF_WET").Set("_Color", 0.050f, 0.053f, 0.060f).Set("_Color2", 0.07f, 0.074f, 0.082f).Set("_Paint", 0.66f, 0.68f, 0.70f).Tex("_ColorMap", "Asphalt_c").Tex("_DetailMap", "Asphalt_n").Set("_Scale", 0.36f, 0.85f, 0.58f, 0.95f).Set("_Mix", 1, 0.45f, 0.6f, 0);
+            Add(Mat.Dirt, R, "_SURF_LOOSE").Set("_Color", 0.50f, 0.42f, 0.34f).Set("_Color2", 0.30f, 0.22f, 0.15f).Tex("_ColorMap", "Dirt_c").Tex("_DetailMap", "Dirt_n").Set("_Scale", 0.22f, 1.2f, 0.75f, 1).Set("_Mix", 0.9f, 0.5f, 0.9f, 0);
+            Add(Mat.Grass, R, "_SURF_LOOSE").Set("_Color", 0.60f, 0.62f, 0.45f).Set("_Color2", 0.16f, 0.19f, 0.06f).Tex("_ColorMap", "Meadow_c").Tex("_DetailMap", "Meadow_n").Set("_Scale", 0.16f, 1.2f, 0.8f, 1).Set("_Mix", 0.9f, 0.5f, 0.55f, 0);
+            Add(Mat.Sand, R, "_SURF_LOOSE").Set("_Color", 0.62f, 0.56f, 0.46f).Set("_Color2", 0.50f, 0.42f, 0.30f).Tex("_ColorMap", "Beach_c").Tex("_DetailMap", "Beach_n").Set("_Scale", 0.2f, 1.3f, 0.8f, 1).Set("_Mix", 0.9f, 0.35f, 0.6f, 0.3f);
+            Add(Mat.Snow, R, "_SURF_LOOSE").Set("_Color", 0.50f, 0.51f, 0.53f).Set("_Color2", 0.62f, 0.70f, 0.80f).Tex("_ColorMap", "Snow_c").Tex("_DetailMap", "Snow_n").Set("_Scale", 0.14f, 1.1f, 0.55f, 0.95f).Set("_Mix", 0.55f, 0.3f, 0.75f, 1);
+            Add(Mat.Ice, R, "_SURF_ICE").Set("_Color", 0.045f, 0.16f, 0.23f).Set("_Color2", 0.20f, 0.40f, 0.48f).Tex("_ColorMap", "Ice3_c").Tex("_DetailMap", "Ice3_n").Set("_Scale", 0.12f, 0.6f, 0.05f, 0.4f).Set("_Mix", 1, 0.3f, 0.8f, 0);
+            Add(Mat.Polymer, R, "_SURF_POLYMER").Hex("_Color", Accent, 0.8f).Hex("_Color2", Accent, 0.55f).Set("_Paint", 0.85f, 0.86f, 0.88f).Tex("_ColorMap", "Concrete_c").Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.4f, 0.4f, 0.3f, 0.5f).Set("_Mix", 1, 0.25f, 0.6f, 0);
+            Add(Mat.Mag, R, "_SURF_MAG").Set("_Color", 0.16f, 0.165f, 0.18f).Hex("_Color2", Accent2, 5).Set("_Paint", 0.7f, 0.72f, 0.75f).Tex("_ColorMap", "Concrete_c").Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.5f, 0.3f, 0.3f, 0.5f).Set("_Mix", 1, 0.3f, 0.5f, 0);
+
+            Add(Mat.Curb, S, "_PAT_CURB").Hex("_Color", Accent, 0.85f).Set("_Color2", 0.78f, 0.79f, 0.80f).Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.6f, 0.5f, 0.5f, 0.8f).Set("_Look", 0, 3, 0.35f, 0);
+            Add(Mat.Concrete, S, "_PAT_PANEL").Set("_Color", 0.36f, 0.355f, 0.345f).Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.35f, 0.9f, 0.7f, 0.95f).Set("_Look", 0, 6, 0.6f, 0);
+            Add(Mat.PanelLight, S, "_PAT_PANEL").Set("_Color", 0.66f, 0.67f, 0.685f).Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.5f, 0.25f, 0.38f, 0.6f).Set("_Look", 0, 3, 0.42f, 0);
+            Add(Mat.PanelDark, S, "_PAT_PANEL").Set("_Color", 0.042f, 0.045f, 0.052f).Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.5f, 0.25f, 0.40f, 0.65f).Set("_Look", 0.1f, 3, 0.3f, 0);
+            Add(Mat.PanelAccent, S, "_PAT_PANEL").Hex("_Color", Accent, 0.9f).Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.5f, 0.2f, 0.32f, 0.5f).Set("_Look", 0, 3, 0.25f, 0);
+            Add(Mat.Steel, S, "_PAT_PLAIN").Set("_Color", 0.46f, 0.47f, 0.49f).Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.8f, 0.25f, 0.28f, 0.5f).Set("_Look", 0.85f, 3, 0.3f, 0);
+            Add(Mat.Rubber, S, "_PAT_PLAIN").Set("_Color", 0.022f, 0.022f, 0.024f).Tex("_DetailMap", "Asphalt_n").Set("_Scale", 1.2f, 0.8f, 0.75f, 1).Set("_Look", 0, 3, 0.2f, 0);
+            Add(Mat.Hazard, S, "_PAT_HAZARD").Set("_Color", 0.85f, 0.50f, 0.03f).Set("_Color2", 0.03f, 0.03f, 0.035f).Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.6f, 0.3f, 0.4f, 0.7f).Set("_Look", 0, 3, 0.4f, 0);
+            Add(Mat.Facade, S, "_PAT_FACADE").Set("_Color", 0.30f, 0.31f, 0.33f).Set("_Color2", 0.02f, 0.03f, 0.04f).Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.3f, 0.3f, 0.5f, 0.8f).Set("_Look", 0, 3, 0.4f, 0);
+            Add(Mat.Fabric, S, "_PAT_PLAIN").Set("_Color", 0.8f, 0.8f, 0.8f).Tex("_DetailMap", "Asphalt_n").Set("_Scale", 1.0f, 0.2f, 0.75f, 0.95f).Set("_Look", 0, 3, 0.15f, 0);
+            Add(Mat.Bark, S, "_PAT_PLAIN").Set("_Color", 0.13f, 0.095f, 0.065f).Tex("_DetailMap", "Basalt_n").Set("_Scale", 0.7f, 1.2f, 0.85f, 1).Set("_Look", 0, 3, 0.4f, 0);
+
+            Add(Mat.LightAccent, G, "_GLOW_STRIP").Hex("_Color", Accent).Set("_Power", 2.2f, 0.35f, 5, 1.2f).NoShadow();
+            Add(Mat.LightWhite, G, "_GLOW_STRIP").Set("_Color", 1, 0.96f, 0.9f).Set("_Power", 2.4f, 0, 0, 1.2f).NoShadow();
+            Add(Mat.Pad, G, "_GLOW_PAD").Set("_Power", 2.6f, 0, 1.7f, 0.5f).NoShadow();
+            Add(Mat.Screen, G, "_GLOW_SCREEN").Tex("_MainTex", "Signs").Set("_Power", 1.7f, 0, 0, 0.3f);
+            Add(Mat.Holo, G, "_GLOW_STRIP").Hex("_Color", Accent2).Set("_Power", 2.5f, 0.6f, 6, 0.8f).NoShadow();
+            Add(Mat.Glass, "Overcrest/Glass", null).Set("_Color", 0.35f, 0.55f, 0.60f, 0.16f).Set("_Look", 1.2f, 0.25f, 0, 0).Alpha();
+        }
+
+        private static F4 Rgb(float r, float g, float b, float a = 1) { return new F4(r, g, b, a); }
+
+        public static readonly string[] Names = { "Azure Coast", "Red Mesa", "Glacier Pass", "Night Harbor" };
+
+        public static Theme Get(int id)
+        {
+            switch (id)
+            {
+                case 1: return Mesa();
+                case 2: return Glacier();
+                case 3: return Harbor();
+                default: return Coast();
+            }
+        }
+
+        private static V3 Dir(double azimuth, double elevation)
+        {
+            DM.SinCos(azimuth * DM.DEG, out double s, out double c); DM.SinCos(elevation * DM.DEG, out double se, out double ce);
+            return new V3(s * ce, se, c * ce);
+        }
+
+        private static Theme Coast()
+        {
+            var t = new Theme(0, Names[0], 0x0FB5C8, 0xFF6A3D) { Ground = Surf.Grass };
+            var e = t.Env;
+            e.Sky = "Coast"; e.SkyScale = 2.018f; e.SunDir = Dir(35, 44); e.Sun = Rgb(3.05f, 2.80f, 2.40f); e.AmbSky = Rgb(0.354f, 0.419f, 0.627f); e.AmbGround = Rgb(0.17f, 0.17f, 0.15f); e.Bounce = Rgb(0.20f, 0.19f, 0.14f);
+            e.Fog = new F4(0.00016f, 0.0045f, 0, 0.9f); e.FogTint = Rgb(0.55f, 0.70f, 0.90f, 0.35f); e.FogSun = new F4(0.22f, 0.20f, 0.15f, 6); e.GroundTint = Rgb(0.20f, 0.33f, 0.44f);
+            return t;
+        }
+
+        private static Theme Mesa()
+        {
+            var t = new Theme(1, Names[1], 0xFF7A1A, 0x18C7B4) { Ground = Surf.Sand };
+            var e = t.Env;
+            e.Sky = "Mesa"; e.SkyScale = 1.9f; e.SunDir = Dir(60, 15); e.Sun = Rgb(4.6f, 2.75f, 1.45f); e.SunDisc = new F4(1, 0.72f, 0.42f, 0.00008f); e.AmbSky = Rgb(0.243f, 0.306f, 0.410f); e.AmbGround = Rgb(0.20f, 0.13f, 0.09f); e.Bounce = Rgb(0.34f, 0.17f, 0.09f);
+            e.Fog = new F4(0.00030f, 0.0045f, 0, 0.92f); e.FogTint = Rgb(0.62f, 0.42f, 0.33f, 0.35f); e.FogSun = new F4(0.75f, 0.42f, 0.18f, 7); e.GroundTint = Rgb(0.40f, 0.25f, 0.17f);
+            e.Exposure = 1.12f; e.Filter = Rgb(1.03f, 1.0f, 0.96f);
+            t.Material(Mat.Dirt).Set("_Color", 0.55f, 0.44f, 0.38f).Tex("_ColorMap", "Laterite_c").Tex("_DetailMap", "Laterite_n").Set("_Color2", 0.34f, 0.17f, 0.09f);
+            t.Material(Mat.Sand).Set("_Color", 0.56f, 0.50f, 0.45f).Tex("_ColorMap", "Sand_c").Tex("_DetailMap", "Sand_n").Set("_Color2", 0.45f, 0.26f, 0.16f);
+            t.Material(Mat.Rubber);
+            return t;
+        }
+
+        private static Theme Glacier()
+        {
+            var t = new Theme(2, Names[2], 0x2C8DFF, 0xFF5A1F) { Ground = Surf.Snow };
+            var e = t.Env;
+            e.Sky = "Glacier"; e.SkyScale = 1.774f; e.SunDir = Dir(-40, 24); e.Sun = Rgb(3.3f, 2.85f, 2.35f); e.AmbSky = Rgb(0.367f, 0.420f, 0.573f); e.AmbGround = Rgb(0.30f, 0.34f, 0.40f); e.Bounce = Rgb(0.55f, 0.58f, 0.64f);
+            e.Fog = new F4(0.00026f, 0.004f, 0, 0.92f); e.FogTint = Rgb(0.66f, 0.76f, 0.90f, 0.4f); e.FogSun = new F4(0.35f, 0.30f, 0.22f, 6); e.GroundTint = Rgb(0.62f, 0.70f, 0.80f); e.Snow = 1; e.Exposure = 0.88f;
+            return t;
+        }
+
+        private static Theme Harbor()
+        {
+            var t = new Theme(3, Names[3], 0xFF2F86, 0x18D6FF) { Ground = Surf.Asphalt };
+            var e = t.Env;
+            e.Sky = "Harbor"; e.SkyScale = 0.209f; e.SunDir = Dir(-60, 38); e.Sun = Rgb(0.16f, 0.21f, 0.34f); e.SunDisc = new F4(0.5f, 0.6f, 0.8f, 0.00003f); e.AmbSky = Rgb(0.030f, 0.052f, 0.086f); e.AmbGround = Rgb(0.03f, 0.028f, 0.04f); e.Bounce = Rgb(0.03f, 0.03f, 0.04f);
+            e.Fog = new F4(0.00045f, 0.006f, 0, 0.9f); e.FogTint = Rgb(0.10f, 0.075f, 0.15f, 0.65f); e.FogSun = new F4(0.02f, 0.03f, 0.05f, 6); e.GroundTint = Rgb(0.02f, 0.03f, 0.05f); e.Night = 1; e.Wet = 1; e.Exposure = 1.7f; e.BloomIntensity = 0.55f; e.BloomThreshold = 0.95f; e.Contrast = 1.1f;
+            return t;
+        }
+    }
+}

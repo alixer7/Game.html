@@ -83,6 +83,9 @@ namespace Overcrest.Core
         private readonly int[] _stack = new int[128];
         private readonly int[] _cand = new int[512];
         private int _candStatic;
+        // Plane, corners and bounds of every gathered triangle, in the space of its mesh.
+        private struct Face { public V3 A, B, C, N, Min, Max; public double D; public int Mover; public byte Surface; }
+        private readonly Face[] _face = new Face[512];
         private readonly int[] _candMoverStart;
         private int _candTotal;
 
@@ -167,6 +170,17 @@ namespace Overcrest.Core
             }
             _candMoverStart[Movers.Length] = n;
             _candTotal = n;
+            int mi = -1;
+            for (int i = 0; i < n; i++)
+            {
+                if (i >= _candStatic) { if (mi < 0) mi = 0; while (mi + 1 < Movers.Length && _candMoverStart[mi + 1] <= i) mi++; }
+                var mesh = mi < 0 ? Static : Movers[mi].Shape;
+                ref Face f = ref _face[i];
+                mesh.Triangle(_cand[i], out f.A, out f.B, out f.C);
+                f.N = V3.Cross(f.B - f.A, f.C - f.A).Normalized; f.D = V3.Dot(f.N, f.A);
+                f.Min = V3.Min(f.A, V3.Min(f.B, f.C)); f.Max = V3.Max(f.A, V3.Max(f.B, f.C));
+                f.Mover = mi; f.Surface = mesh.Surface[_cand[i]];
+            }
         }
 
         public int CandidateCount { get { return _candTotal; } }
@@ -179,24 +193,17 @@ namespace Overcrest.Core
         {
             n = V3.Zero; depth = 0; point = V3.Zero; surf = Surf.Wall; vel = V3.Zero; moverIndex = -1;
             bool any = false;
+            int poseOf = -1; V3 lc = c;
             for (int i = 0; i < _candTotal; i++)
             {
-                int mi = -1;
-                CollisionMesh mesh = Static;
-                V3 lc = c;
-                if (i >= _candStatic)
-                {
-                    mi = 0;
-                    while (mi + 1 < Movers.Length && _candMoverStart[mi + 1] <= i) mi++;
-                    mesh = Movers[mi].Shape;
-                    lc = _pose[mi].InverseTransformPoint(c);
-                }
-                int tri = _cand[i];
-                mesh.Triangle(tri, out V3 a, out V3 b, out V3 cc);
-                V3 fn = V3.Cross(b - a, cc - a).Normalized;
-                double side = V3.Dot(lc - a, fn);
+                ref Face t = ref _face[i];
+                int mi = t.Mover;
+                if (mi != poseOf) { poseOf = mi; lc = mi < 0 ? c : _pose[mi].InverseTransformPoint(c); }
+                V3 fn = t.N;
+                double side = V3.Dot(lc, fn) - t.D;
                 if (side > r || side < -r) continue;
-                V3 q = CollisionMesh.ClosestPoint(lc, a, b, cc);
+                if (lc.x < t.Min.x - r || lc.x > t.Max.x + r || lc.y < t.Min.y - r || lc.y > t.Max.y + r || lc.z < t.Min.z - r || lc.z > t.Max.z + r) continue;
+                V3 q = CollisionMesh.ClosestPoint(lc, t.A, t.B, t.C);
                 V3 d = lc - q; double dist = d.Length;
                 V3 cn; double pen;
                 if (side >= 0)
@@ -217,7 +224,7 @@ namespace Overcrest.Core
                 bool skipIt = false;
                 for (int k = 0; k < skipCount; k++) if (V3.Dot(skip[k], cn) > 0.96) { skipIt = true; break; }
                 if (skipIt || pen <= depth) continue;
-                any = true; depth = pen; n = cn; surf = (Surf)mesh.Surface[tri];
+                any = true; depth = pen; n = cn; surf = (Surf)t.Surface;
                 point = mi >= 0 ? _pose[mi].TransformPoint(q) : q;
                 moverIndex = mi;
             }

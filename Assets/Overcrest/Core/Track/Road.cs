@@ -133,6 +133,40 @@ namespace Overcrest.Core
             return this;
         }
 
+        /// <summary>
+        /// One corner made of several radii without straightening in between, e.g. a bend that tightens. pairs are degrees
+        /// and radius; the sign of the first angle sets the direction for all.
+        /// </summary>
+        public Road Compound(double bank, double pitch, double easeLen, params double[] pairs)
+        {
+            int n = pairs.Length / 2; double sg = pairs[0] < 0 ? -1 : 1;
+            // curvature knots: ramp in, hold each radius, ramp between, ramp out
+            var ks = new List<double> { 0 }; var ss = new List<double> { 0 }; double s = 0, prev = 0, carry = 0;
+            for (int i = 0; i < n; i++)
+            {
+                double ang = Math.Abs(pairs[i * 2]) * DM.DEG, k = 1 / pairs[i * 2 + 1];
+                double inA = 0.5 * (prev + k) * easeLen; s += easeLen; ss.Add(s); ks.Add(k);
+                double outA = i == n - 1 ? 0.5 * k * easeLen : 0;
+                double hold = Math.Max(0.5, (ang - inA - outA - carry) / k); s += hold; ss.Add(s); ks.Add(k); prev = k; carry = 0;
+            }
+            s += easeLen; ss.Add(s); ks.Add(0);
+            double len = s, y0 = _yaw, p0 = _pitch, r0 = _roll, p1 = double.IsNaN(pitch) ? _pitch : pitch * DM.DEG, kMax = 0; foreach (double k in ks) kMax = Math.Max(kMax, k);
+            // integral of the piecewise linear curvature, smoothed at the knots by the emission step
+            Func<double, double> yaw = u =>
+            {
+                double d = u * len, a = 0;
+                for (int i = 0; i + 1 < ss.Count; i++)
+                {
+                    double l = ss[i + 1] - ss[i]; if (l <= 0) continue; double t = DM.Clamp(d - ss[i], 0, l); if (t <= 0) break;
+                    a += ks[i] * t + (ks[i + 1] - ks[i]) * t * t / (2 * l);
+                }
+                return a * sg;
+            };
+            Func<double, double> curv = u => { double d = u * len; for (int i = 0; i + 1 < ss.Count; i++) if (d <= ss[i + 1]) { double l = ss[i + 1] - ss[i]; return l <= 0 ? ks[i] : ks[i] + (ks[i + 1] - ks[i]) * DM.Smooth((d - ss[i]) / l); } return 0; };
+            Emit(len, u => y0 + yaw(u), u => p0 + (p1 - p0) * Ease(u, 0.45), u => r0 * (1 - DM.Smooth(DM.Clamp01(u * 4))) + bank * DM.DEG * sg * curv(u) / kMax);
+            return this;
+        }
+
         /// <summary>Vertical curve to an absolute slope (positive = climbing) at a minimum vertical radius.</summary>
         public Road Slope(double toDeg, double radius, double ease = 0.25)
         {
@@ -530,6 +564,21 @@ namespace Overcrest.Core
             V3 p = n.P + n.R * x + n.U * DishAt(n, x) + up * lift;
             return new Pose(p, Qd.Look(n.T, up));
         }
+
+        /// <summary>
+        /// Starts a new road at the end of this one, shifted sideways. Two of these side by side make a fork; give the
+        /// touching edges EdgeDef.None until the roads have parted.
+        /// </summary>
+        public Road Branch(string name, double x, double width)
+        {
+            Pose c = Cursor;
+            var r = B.Road(name, new Pose(c.p + c.q.Right * x, c.q));
+            r.Width(width).Now(); r.Pivot(_pivot).Style(_style).Body(_body);
+            return r;
+        }
+
+        /// <summary>Pose beside the start of another road, for merging into it.</summary>
+        public static Pose Beside(in Pose p, double x) { return new Pose(p.p + p.q.Right * x, p.q); }
 
         /// <summary>Frame for attaching another road: offset sideways and optionally rotated.</summary>
         public Pose Attach(double s, double x, double turnDeg = 0)

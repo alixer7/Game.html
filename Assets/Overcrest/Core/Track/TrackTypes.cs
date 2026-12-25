@@ -17,6 +17,8 @@ namespace Overcrest.Core
     {
         /// <summary>Painted edge and slab side: nothing stops the car.</summary>
         Open,
+        /// <summary>Another road continues here at the same height, so no edge is built at all.</summary>
+        None,
         /// <summary>Low raised curb.</summary>
         Curb,
         /// <summary>Solid barrier.</summary>
@@ -46,6 +48,7 @@ namespace Overcrest.Core
         public Surf Surface;
 
         public static readonly EdgeDef Open = new EdgeDef { Kind = EdgeKind.Open };
+        public static readonly EdgeDef None = new EdgeDef { Kind = EdgeKind.None };
         public static readonly EdgeDef Curb = new EdgeDef { Kind = EdgeKind.Curb };
         public static readonly EdgeDef Rail = new EdgeDef { Kind = EdgeKind.Rail, Size = 1.0 };
         public static readonly EdgeDef Glass = new EdgeDef { Kind = EdgeKind.Glass, Size = 2.4 };

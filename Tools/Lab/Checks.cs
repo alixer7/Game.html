@@ -14,10 +14,17 @@ namespace Overcrest.Lab
         public static int Run(string[] a)
         {
             var t = new TrackBuilder(Proving.Ground()).Build();
-            var line = Line.Create(t, t.Routes[0]); line.Speeds(1.0);
-            Determinism(t, line); Restart(t, line); Respawn(t, line); Noise(t); DM_(); Walls(); Rest(); LoopHold();
+            var line = Optimiser.Improve(t, Line.Create(t, t.Routes[0]), 3, 1, null);
+            Speed(t, line); Determinism(t, line); Restart(t, line); Respawn(t, line); Noise(t); DM_(); Walls(); Rest(); LoopHold();
             Console.WriteLine(_bad == 0 ? "all checks passed" : _bad + " checks FAILED");
             return _bad == 0 ? 0 : 1;
+        }
+
+        static void Speed(TrackData t, Line line)
+        {
+            var r = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); var res = Driver.Run(r, line, new Driver(line)); for (int i = 0; i < 2; i++) Replay(r, res.Inputs, out _);
+            var sw = Stopwatch.StartNew(); Replay(r, res.Inputs, out _); double us = sw.Elapsed.TotalMilliseconds * 1000 / res.Inputs.Count;
+            Console.WriteLine("speed"); Ok(us < 120, $"{us:0.0} us per tick on real track geometry");
         }
 
         static ulong Replay(RaceSim r, List<VehicleInput> inputs, out double time)
@@ -147,7 +154,7 @@ namespace Overcrest.Lab
             for (double kmh = 120; kmh < 300; kmh += 10)
             {
                 var r = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); r.Restart(true);
-                var line = Line.Create(t, t.Routes[0]); line.Speeds(1.0); var d = new Driver(line); d.Reset();
+                var line = Line.Create(t, t.Routes[0]);  var d = new Driver(line); d.Reset();
                 r.Car.S.V = r.Car.S.Q.Forward * (kmh / 3.6); bool ok = false;
                 for (int i = 0; i < 1500 && r.Respawns == 0; i++) { r.Step(d.Drive(r.Car.S)); if (r.Phase == RacePhase.Finished) { ok = true; break; } }
                 if (ok) { min = kmh; break; }

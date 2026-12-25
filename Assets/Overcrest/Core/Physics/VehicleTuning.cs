@@ -65,7 +65,7 @@ namespace Overcrest.Core
         public double DriftSteerMin = 0.22, DriftSteerFull = 0.50;
         public double DriftEngage = 13.0;
         /// <summary>How strongly the car is held at the requested slip angle (1/s).</summary>
-        public double DriftHold = 3.4;
+        public double DriftHold = 4.2;
         /// <summary>How quickly the nose comes back in line once the driver stops asking for angle (1/s).</summary>
         public double DriftExit = 6.5;
         /// <summary>Slip angle scale at full lock against speed (m/s).</summary>

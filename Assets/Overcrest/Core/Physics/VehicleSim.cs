@@ -63,8 +63,8 @@ namespace Overcrest.Core
             S.Steer = DM.MoveTowards(S.Steer, target, rate * Dt);
 
             V3 travel = S.V * Dt;
-            V3 ext = new V3(2.9 + Math.Abs(travel.x), 2.9 + Math.Abs(travel.y), 2.9 + Math.Abs(travel.z));
-            World.Gather(S.P - ext, S.P + ext);
+            V3 ext = new V3(2.45, 2.45, 2.45);
+            World.Gather(V3.Min(S.P, S.P + travel) - ext, V3.Max(S.P, S.P + travel) + ext);
 
             bool wasAir = S.Ground <= 0;
             int airTicks = S.AirTicks;
