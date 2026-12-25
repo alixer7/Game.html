@@ -1,0 +1,9 @@
+<Project>
+  <!-- Every combination of project and defines gets folders of its own, so that they never mix. -->
+  <PropertyGroup>
+    <Player Condition="'$(Player)' == ''">Editor</Player>
+    <BaseIntermediateOutputPath>obj/$(MSBuildProjectName)-$(Player)/</BaseIntermediateOutputPath>
+    <OutputPath>bin/$(Player)/</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+</Project>

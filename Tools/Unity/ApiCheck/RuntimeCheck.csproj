@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compiles the runtime exactly as Unity would, against the published engine assemblies. Unity itself is not needed.
+       -p:Player=Editor, Android or iOS chooses the defines. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>Overcrest.Runtime</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Nullable>disable</Nullable>
+    <!-- 0649: serialized fields are filled by Unity. -->
+    <NoWarn>1591;0649;1701;1702</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Player)' == 'Editor'"><DefineConstants>UNITY_EDITOR;UNITY_STANDALONE;UNITY_6000_0_OR_NEWER;UNITY_2021_3_OR_NEWER</DefineConstants></PropertyGroup>
+  <PropertyGroup Condition="'$(Player)' == 'Android'"><DefineConstants>UNITY_ANDROID;ENABLE_IL2CPP;UNITY_6000_0_OR_NEWER;UNITY_2021_3_OR_NEWER</DefineConstants></PropertyGroup>
+  <PropertyGroup Condition="'$(Player)' == 'iOS'"><DefineConstants>UNITY_IOS;ENABLE_IL2CPP;UNITY_6000_0_OR_NEWER;UNITY_2021_3_OR_NEWER</DefineConstants></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../Assets/Overcrest/Runtime/**/*.cs" />
+    <Compile Include="PipelineApi.cs" />
+    <Compile Include="PhoneApi.cs" />
+    <ProjectReference Include="../../Core/Core.csproj" />
+    <PackageReference Include="UnityEngine.Modules" Version="2021.3.33" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The game's real Unity layer, compiled against the stand-in engine next door so that the lab can run it. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>Overcrest.Runtime</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Nullable>disable</Nullable>
+    <DefineConstants>UNITY_EDITOR;UNITY_6000_0_OR_NEWER</DefineConstants>
+    <NoWarn>1591;0649</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../Assets/Overcrest/Runtime/**/*.cs" />
+    <Compile Include="Backstage.cs" />
+    <ProjectReference Include="../Engine/Engine.csproj" />
+    <ProjectReference Include="../../Core/Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -31,6 +31,19 @@ namespace Overcrest.Lab
             var g = new GpuMesh { Min = p.Min.ToV3(), Max = p.Max.ToV3(), Stride = PackedVertex.Size }; int b = Buf(ARRAY_BUFFER, p.Vertices); void A(string n, int size, int type, bool norm, int at) { g.Streams[n] = (b, size, type, (byte)(norm ? 1 : 0)); g.Offsets[n] = at; }
             A("positionOS", 3, FLOAT, false, 0); A("normalOS", 4, 0x1402, true, 12); A("tangentOS", 4, 0x1400, true, 20); A("color", 4, UBYTE, true, 24); A("uv", 2, FLOAT, false, 28); A("aux", 4, HALF, false, 36); A("light", 4, UBYTE, true, 44); g.Indices(p.Indices.Select(i => (int)i).ToArray()); return g;
         }
+        /// <summary>Reads the raw buffers of an engine mesh by its own description of them.</summary>
+        public static GpuMesh From(UnityEngine.Mesh m)
+        {
+            var g = new GpuMesh { Stride = m.Stride }; int b = Buf(ARRAY_BUFFER, m.Vertices), at = 0; bool fx = m.Layout.Length == 3;
+            foreach (var a in m.Layout)
+            {
+                int size = UnityEngine.Mesh.SizeOf(a.format), type; bool norm = false;
+                switch (a.format) { case UnityEngine.Rendering.VertexAttributeFormat.Float32: type = FLOAT; break; case UnityEngine.Rendering.VertexAttributeFormat.Float16: type = HALF; break; case UnityEngine.Rendering.VertexAttributeFormat.SNorm16: type = 0x1402; norm = true; break; case UnityEngine.Rendering.VertexAttributeFormat.SNorm8: type = 0x1400; norm = true; break; case UnityEngine.Rendering.VertexAttributeFormat.UNorm8: type = UBYTE; norm = true; break; default: throw new NotSupportedException(a.format.ToString()); }
+                string n; switch (a.attribute) { case UnityEngine.Rendering.VertexAttribute.Position: n = "positionOS"; break; case UnityEngine.Rendering.VertexAttribute.Normal: n = "normalOS"; break; case UnityEngine.Rendering.VertexAttribute.Tangent: n = "tangentOS"; break; case UnityEngine.Rendering.VertexAttribute.Color: n = "color"; break; case UnityEngine.Rendering.VertexAttribute.TexCoord0: n = "uv"; break; case UnityEngine.Rendering.VertexAttribute.TexCoord1: n = fx ? "tint" : "aux"; break; default: n = "light"; break; }
+                g.Streams[n] = (b, a.dimension, type, (byte)(norm ? 1 : 0)); g.Offsets[n] = at; at += size * a.dimension;
+            }
+            var ix = new int[m.SubMesh.indexCount]; for (int i = 0; i < ix.Length; i++) ix[i] = m.IndexFormat == UnityEngine.Rendering.IndexFormat.UInt16 ? BitConverter.ToUInt16(m.Indices, (i + m.SubMesh.indexStart) * 2) : BitConverter.ToInt32(m.Indices, (i + m.SubMesh.indexStart) * 4); g.Indices(ix); return g;
+        }
         public int Stride; public readonly Dictionary<string, int> Offsets = new Dictionary<string, int>();
 
         public void Bind(Prog p)
@@ -63,7 +76,8 @@ namespace Overcrest.Lab
     {
         public readonly ShaderBank Bank; public readonly string Res; public readonly Dictionary<string, float[]> Glob = new Dictionary<string, float[]>();
         readonly Dictionary<string, (int id, bool cube)> _tex = new Dictionary<string, (int, bool)>();
-        public Theme Theme; public int Triangles, Calls; public bool Shadows = true; public double Time = 3;
+        public EnvDef Env; /// <summary>False when the list of objects already contains a sky.</summary>
+        public bool OwnSky = true; public int Triangles, Calls; public bool Shadows = true; public double Time = 3;
         int _shadowTex, _shadowFb; const int SM = 2048; int _white, _bump, _black;
         public static readonly double[] CascadeRadius = { 16, 48, 140 };
         GpuMesh _dome;
@@ -115,9 +129,14 @@ namespace Overcrest.Lab
 
         public void Environment(Theme t, bool baked)
         {
-            Theme = t; var e = t.Env;
+            Environment(t.Env, baked); G("_OcAccent", MaterialDef.Colour(t.Accent)); G("_OcAccent2", MaterialDef.Colour(t.Accent2));
+        }
+
+        public void Environment(EnvDef e, bool baked)
+        {
+            Env = e;
             G("_MainLightPosition", e.SunDir.x, e.SunDir.y, e.SunDir.z, 0); G("_MainLightColor", e.Sun); G("_OcSkyParams", 6, e.Reflection, 1, baked ? 1 : 0); G("_OcFog", e.Fog); G("_OcFogTint", e.FogTint); G("_OcFogSun", e.FogSun); G("_OcAmbSky", e.AmbSky); G("_OcAmbGround", e.AmbGround);
-            G("_OcAccent", MaterialDef.Colour(t.Accent)); G("_OcAccent2", MaterialDef.Colour(t.Accent2)); G("_OcWorld", Time, e.Night, e.Wet, e.Snow);
+            G("_OcWorld", Time, e.Night, e.Wet, e.Snow);
             Texture("Cube:" + e.Sky);
         }
 
@@ -175,7 +194,7 @@ namespace Overcrest.Lab
             foreach (var s in p.Samplers)
             {
                 glActiveTexture(TEX0 + s.unit); int id;
-                if (s.name == "_OcSky") id = Texture("Cube:" + Theme.Env.Sky).id; else if (s.name == "_OcNoise") id = Texture("Noise").id; else if (s.name == "_MainLightShadowmapTexture") id = _shadowTex;
+                if (s.name == "_OcSky") id = Texture("Cube:" + Env.Sky).id; else if (s.name == "_OcNoise") id = Texture("Noise").id; else if (s.name == "_MainLightShadowmapTexture") id = _shadowTex;
                 else id = d.Mat.Textures.TryGetValue(s.name, out var tn) ? Texture(tn).id : _white;
                 glBindTexture(s.cube ? CUBE : TEX2D, id);
             }
@@ -185,7 +204,7 @@ namespace Overcrest.Lab
         void ShadowPass(Cam cam, List<Draw> draws)
         {
             glBindFramebuffer(FB, _shadowFb); glViewport(0, 0, SM * 2, SM * 2); glDepthMask(1); glClear(DEPTH_BIT); glEnable(DEPTH_TEST); glFrontFace(0x900);
-            V3 l = Theme.Env.SunDir; var lq = Qd.Look(-l, Math.Abs(l.y) > 0.98 ? V3.Forward : V3.Up);
+            V3 l = Env.SunDir; var lq = Qd.Look(-l, Math.Abs(l.y) > 0.98 ? V3.Forward : V3.Up);
             for (int c = 0; c < 3; c++)
             {
                 double r = CascadeRadius[c]; V3 ctr = cam.Pose.p + cam.Pose.q.Forward * (r * 0.85);
@@ -257,21 +276,24 @@ void main(){ vec3 c = texture(a, uv).rgb + texture(b, uv).rgb*k.x; vec2 d = abs(
         /// <summary>Draws a frame and returns RGBA rows bottom first. overlay is drawn after grading, in display space.</summary>
         public byte[] Frame(Cam cam, List<Draw> draws, int w, int h, List<Draw> overlay = null)
         {
-            Triangles = Calls = 0; Size(w, h); bool sh = Shadows && Theme.Env.Night < 0.5f;
+            Triangles = Calls = 0; Size(w, h); bool sh = Shadows && Env.Night < 0.5f;
             if (sh) ShadowPass(cam, draws);
             string[] kw = sh ? new[] { "_MAIN_LIGHT_SHADOWS_CASCADE" } : new string[0];
             glBindFramebuffer(FB, _msFb); glViewport(0, 0, w, h); glDepthMask(1); glClearColor(0, 0, 0, 1); glClear(COLOR_BIT | DEPTH_BIT); glEnable(DEPTH_TEST); glFrontFace(0x900);
             var vp = M4.Perspective(cam.Fov * DM.DEG, w / (double)h, cam.Near, cam.Far) * M4.View(cam.Pose);
             Glob["unity_MatrixVP"] = vp.Columns(); Glob["unity_MatrixV"] = M4.View(cam.Pose).Columns(); G("_WorldSpaceCameraPos", cam.Pose.p.x, cam.Pose.p.y, cam.Pose.p.z); G("_ScreenParams", w, h, 1 + 1.0 / w, 1 + 1.0 / h); G("_ProjectionParams", 1, cam.Near, cam.Far, 1 / cam.Far); G("_Time", Time / 20, Time, Time * 2, Time * 3);
-            var e = Theme.Env; G("_OcWorld", Time, e.Night, e.Wet, e.Snow);
+            var e = Env; G("_OcWorld", Time, e.Night, e.Wet, e.Snow);
             var list = new List<(Prog p, Draw d, double dist)>();
             foreach (var d in draws)
             {
                 Box(d, out V3 mn, out V3 mx); if (!Visible(vp, mn, mx)) continue; V3 c = V3.Min(V3.Max(cam.Pose.p, mn), mx); double dist = (c - cam.Pose.p).Length; if (dist > d.Range) continue;
                 var p = Bank.Get(d.Mat.Shader, "UniversalForward", d.Mat.Keywords.Concat(d.Mat.Transparent ? new string[0] : kw).ToArray()); list.Add((p, d, d.Mat.Transparent ? (((mn + mx) * 0.5) - cam.Pose.p).Length : dist));
             }
+            if (OwnSky)
+            {
             var skyMat = new MaterialDef("Sky", "Overcrest/Sky").Tex("_MainTex", e.Sky).Set("_Exposure", e.SkyScale, 0, 0.47f, 1).Set("_SunDisc", new F4(e.Sun.x * e.SunDisc.x, e.Sun.y * e.SunDisc.y, e.Sun.z * e.SunDisc.z, e.SunDisc.w)).Set("_Ground", e.GroundTint);
             list.Add((Bank.Get("Overcrest/Sky", "UniversalForward"), new Draw { Mesh = _dome, Mat = skyMat }, 0));
+            }
             foreach (var x in list.OrderBy(x => x.d.Mat.Queue >= 0 ? x.d.Mat.Queue : x.p.Queue).ThenBy(x => x.d.Mat.Transparent ? -x.dist : x.dist)) DrawOne(x.p, x.d);
             Check("draw");
             glBindFramebuffer(READ_FB, _msFb); glBindFramebuffer(DRAW_FB, _fb); glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, COLOR_BIT, 0x2600);
