@@ -1,0 +1,138 @@
+Shader "Overcrest/Terrain"
+{
+    // Land and loose rock. Vertex colour chooses the ground: r and g fade in the second and third layer, b forces rock, a is
+    // free for the theme. Steep faces turn to rock by themselves. uv = world xz in metres, aux.x = height above the water.
+    Properties
+    {
+        _LayerA ("Ground", 2D) = "white" {}
+        _LayerB ("Second ground", 2D) = "white" {}
+        _LayerC ("Third ground", 2D) = "white" {}
+        _Rock ("Rock", 2D) = "white" {}
+        _NormalA ("Ground normal, roughness", 2D) = "bump" {}
+        _NormalR ("Rock normal, roughness", 2D) = "bump" {}
+        _TintA ("Ground tint", Color) = (1, 1, 1, 1)
+        _TintB ("Second tint", Color) = (1, 1, 1, 1)
+        _TintC ("Third tint", Color) = (1, 1, 1, 1)
+        _TintR ("Rock tint", Color) = (1, 1, 1, 1)
+        _Tile ("Tiling (1/m): A, B, C, rock", Vector) = (0.12, 0.12, 0.12, 0.06)
+        _Slope ("Rock from slope, to slope, normal strength, strata", Vector) = (0.25, 0.42, 1, 0)
+        _Strata ("Strata colour, height scale", Vector) = (0.6, 0.4, 0.3, 0.06)
+    }
+    SubShader
+    {
+        Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry+10" }
+        HLSLINCLUDE
+        #include "OvercrestCore.hlsl"
+        CBUFFER_START(UnityPerMaterial)
+        float4 _TintA, _TintB, _TintC, _TintR, _Tile, _Slope, _Strata;
+        float4 _LayerA_ST, _LayerB_ST, _LayerC_ST, _Rock_ST, _NormalA_ST, _NormalR_ST;
+        CBUFFER_END
+        ENDHLSL
+        Pass
+        {
+            Name "Forward"
+            Tags { "LightMode" = "UniversalForward" }
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_local _LAND_PLAIN _LAND_SNOW
+
+            TEXTURE2D(_LayerA); SAMPLER(sampler_LayerA);
+            TEXTURE2D(_LayerB); SAMPLER(sampler_LayerB);
+            TEXTURE2D(_LayerC); SAMPLER(sampler_LayerC);
+            TEXTURE2D(_Rock); SAMPLER(sampler_Rock);
+            TEXTURE2D(_NormalA); SAMPLER(sampler_NormalA);
+            TEXTURE2D(_NormalR); SAMPLER(sampler_NormalR);
+
+            struct Attributes { float3 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; float4 aux : TEXCOORD1; float4 light : TEXCOORD2; float4 color : COLOR; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half3 normalWS : TEXCOORD1; float wet : TEXCOORD2; half4 light : TEXCOORD3; half4 fog : TEXCOORD4; half4 color : COLOR; };
+
+            Varyings Vert(Attributes i)
+            {
+                Varyings o;
+                o.positionWS = TransformObjectToWorld(i.positionOS); o.positionCS = TransformWorldToHClip(o.positionWS);
+                o.normalWS = TransformObjectToWorldNormal(i.normalOS); o.wet = i.aux.x; o.color = i.color;
+                OcVertexLight(i.light, o.normalWS, o.light); o.fog = OcFog(o.positionWS);
+                return o;
+            }
+
+            half4 Frag(Varyings i) : SV_Target
+            {
+                half3 n = normalize(i.normalWS); float3 p = i.positionWS; float3 toEye = _WorldSpaceCameraPos - p; float dist = length(toEye); half3 v = toEye / dist;
+                half4 macro = SAMPLE_TEXTURE2D(_OcNoise, sampler_OcNoise, p.xz * 0.0043), mid = SAMPLE_TEXTURE2D(_OcNoise, sampler_OcNoise, p.xz * 0.031);
+                half far = saturate(dist * 0.006 - 0.25);
+
+                half3 a = SAMPLE_TEXTURE2D(_LayerA, sampler_LayerA, p.xz * _Tile.x).rgb;
+                half3 aw = SAMPLE_TEXTURE2D(_LayerA, sampler_LayerA, (p.zx * 0.83 + p.xz * float2(0.55, -0.55)) * _Tile.x * 0.19).rgb;
+                a = lerp(a, aw, 0.3 + 0.35 * far) * _TintA.rgb; a = lerp(a, OcLuma(a) * _TintA.rgb * half3(1.04, 1.03, 0.9), 0.3 * far);
+                half3 b = SAMPLE_TEXTURE2D(_LayerB, sampler_LayerB, (p.xz * 0.9 + p.zx * float2(0.44, -0.44)) * _Tile.y).rgb; b = lerp(b, aw * 0.5 + b * 0.5, far * 0.7) * _TintB.rgb;
+                half3 c = SAMPLE_TEXTURE2D(_LayerC, sampler_LayerC, p.xz * _Tile.z).rgb * _TintC.rgb;
+                // Height of each texture pushes the border around, so grounds interlock instead of cross fading.
+                half wb = saturate((i.color.r * 1.5 + (mid.g - 0.5) * 0.9 + (OcLuma(b) - OcLuma(a)) * 1.2 - 0.38) * 2.6 + 0.1) * step(0.02, i.color.r);
+                half wc = saturate((i.color.g * 1.5 + (mid.r - 0.5) * 0.7 + (OcLuma(c) - OcLuma(a)) * 0.8 - 0.38) * 2.6 + 0.1) * step(0.02, i.color.g);
+                half3 ground = lerp(lerp(a, b, wb), c, wc);
+                half4 na = SAMPLE_TEXTURE2D(_NormalA, sampler_NormalA, p.xz * _Tile.x);
+                half2 gn = (na.xy * 2 - 1) * _Slope.z;
+
+                // Rock is projected from the two sides that matter for a steep face.
+                half2 side = abs(n.xz) + 1e-3; side = side * side; side /= side.x + side.y;
+                float2 ux = p.zy * _Tile.w, uz = p.xy * _Tile.w;
+                half3 r = SAMPLE_TEXTURE2D(_Rock, sampler_Rock, ux).rgb * side.x + SAMPLE_TEXTURE2D(_Rock, sampler_Rock, uz).rgb * side.y;
+                half3 r2 = SAMPLE_TEXTURE2D(_Rock, sampler_Rock, (side.x > side.y ? ux : uz) * 0.23 + 0.37).rgb;
+                r = lerp(r, r * (r2 * 1.5 + 0.3), 0.6) * _TintR.rgb;
+                half band = SAMPLE_TEXTURE2D(_OcNoise, sampler_OcNoise, float2(p.y * _Strata.w + macro.r * 0.12, 0.37 + macro.g * 0.04)).r;
+                r = lerp(r, r * lerp(_Strata.rgb, half3(1.12, 1.1, 1.06), smoothstep(0.32, 0.66, band)), _Slope.w);
+                half4 nx = SAMPLE_TEXTURE2D(_NormalR, sampler_NormalR, ux), nz = SAMPLE_TEXTURE2D(_NormalR, sampler_NormalR, uz);
+
+                half slope = 1 - n.y;
+                half wr = saturate((max(slope, i.color.b * 0.9) + (mid.b - 0.5) * 0.16 + (OcLuma(r) - 0.3) * 0.12 - _Slope.x) / (_Slope.y - _Slope.x));
+                half top = saturate((n.y - 0.62) * 4.0 + (mid.r - 0.5)); wr *= 1 - top * (1 - i.color.b * 0.35) * step(0.5, i.color.b); // boulders wear the ground on top
+
+                OcSurface s; s.metallic = 0; s.emission = 0; s.specular = 1;
+                s.albedo = lerp(ground, r, wr) * (0.82 + 0.36 * macro.b);
+                half fade = saturate(1.15 - dist * 0.004);
+                half3 nn = n + half3(gn.x, 0, gn.y) * (1 - wr) * fade;
+                half2 a1 = (nx.xy * 2 - 1) * wr * side.x * fade * 1.15, a2 = (nz.xy * 2 - 1) * wr * side.y * fade * 1.15;
+                nn += half3(a2.x, a1.y + a2.y, a1.x);
+                s.normal = normalize(nn);
+                s.rough = lerp(lerp(0.78, 1.0, na.b), 0.72 + 0.25 * nx.b, wr);
+                s.occlusion = lerp(1, saturate(OcLuma(r) / max(OcLuma(_TintR.rgb), 0.05) * 1.2 + 0.35), wr * 0.6);
+            #if defined(_LAND_SNOW)
+                // Snow fills every ledge that is flat enough and scatters light through its skin.
+                half cover = saturate((s.normal.y - 0.70 + (mid.g - 0.5) * 0.35 + (macro.r - 0.5) * 0.2) * 5.0) * wr; s.albedo = lerp(s.albedo, half3(0.72, 0.76, 0.82), cover); s.rough = lerp(s.rough, 0.65, cover * 0.6);
+                half white = saturate(1 - wr + cover); s.emission = white * half3(0.02, 0.035, 0.055) * _MainLightColor.rgb * i.light.a * 0.5;
+                float2 cell = floor(p.xz * 22.0); half h0 = OcHash(cell); s.emission += step(0.985, h0) * white * _MainLightColor.rgb * i.light.a * saturate(1 - dist * 0.03) * pow(saturate(dot(reflect(-v, normalize(n + (OcHash(cell + 3.1) - 0.5) * 0.9)), _MainLightPosition.xyz)), 12) * 2.5;
+            #endif
+                half damp = saturate(1.1 - i.wet * 0.8 + (mid.r - 0.5) * 0.8) * step(i.wet, 40); s.albedo *= 1 - 0.45 * damp; s.rough = lerp(s.rough, 0.35, damp * 0.7);
+                half4 light = half4(i.light.rgb, OcSun(p, i.light.a));
+                return half4(OcApplyFog(OcShade(s, v, light), i.fog), 1);
+            }
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+            ColorMask 0
+            HLSLPROGRAM
+            #pragma vertex OcShadowVert
+            #pragma fragment OcShadowFrag
+            #include "OvercrestShadow.hlsl"
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ColorMask R
+            HLSLPROGRAM
+            #pragma vertex OcDepthVert
+            #pragma fragment OcDepthFrag
+            #include "OvercrestShadow.hlsl"
+            ENDHLSL
+        }
+    }
+}

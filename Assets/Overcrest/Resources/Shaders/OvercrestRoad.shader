@@ -74,14 +74,15 @@ Shader "Overcrest/Road"
 
             #if defined(_SURF_ASPHALT) || defined(_SURF_WET)
                 half grain = OcLuma(col.rgb);
-                half3 base = _Color.rgb * (0.55 + grain * 0.9) * (1 + var * 1.6);
-                base = lerp(base, _Color2.rgb * (0.6 + 0.8 * grain), saturate(macro.g * 1.6 - 0.75) * 0.5);
+                half3 base = _Color.rgb * (0.35 + grain * 1.25) * (1 + var * 0.8);
+                // the aggregate shows through where the binder has worn off, in long strips along the road
+                base = lerp(base, _Color2.rgb * (0.35 + 1.25 * grain), saturate(streak.b * 1.7 - 0.55) * 0.55);
                 // rubber laid down on the racing line
                 base *= 1 - 0.55 * wear; s.rough -= 0.16 * wear;
                 // expansion joints across the slab and a fine seam along the paving lanes
                 float js = abs(frac(i.uv.y / 18.0 + 0.5) - 0.5) * 18.0;
-                half joint = OcLine(js, 0.035), seam = OcLine(abs(i.uv.x) - i.aux.z * 0.25, 0.018) * 0.6;
-                base *= 1 - 0.7 * max(joint, seam);
+                half joint = OcLine(js, 0.022), seam = OcLine(abs(i.uv.x) - i.aux.z * 0.25, 0.012) * 0.6;
+                base *= 1 - 0.45 * max(joint, seam);
                 // paint: edge line, ticks that read as speed
                 half worn = saturate(1.25 - macro.b * 0.9 - wear);
                 half line0 = OcLine(edge - 0.42, 0.085);

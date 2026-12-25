@@ -9,7 +9,7 @@ namespace Overcrest.Core
         Asphalt, Wet, Dirt, Grass, Sand, Snow, Ice, Polymer, Mag, Curb,
         Concrete, PanelLight, PanelDark, PanelAccent, Steel, Glass,
         LightAccent, LightWhite, Decal, Sign, Screen, Rubber, Pad, Hazard,
-        Rock, Terrain, Foliage, Bark, Facade, Fabric, FoliageCard, Holo,
+        Rock, Terrain, Foliage, Bark, Facade, Fabric, FoliageCard, Holo, Water, Cloud, Street,
         Count
     }
 
@@ -121,6 +121,8 @@ namespace Overcrest.Core
         public PadKind Kind;
         public Pose Pose;
         public double HalfWidth, HalfLength;
+        /// <summary>Where it lies, for drawing it along the road surface.</summary>
+        public Road Road; public double S, X;
     }
 
     /// <summary>Volume of moving air. Accelerates the car while it is inside.</summary>

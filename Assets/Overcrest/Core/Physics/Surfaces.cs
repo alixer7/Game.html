@@ -20,7 +20,9 @@ namespace Overcrest.Core
         Bumper = 12,
         Rock = 13,
         Water = 14,
-        Count = 15
+        /// <summary>Open land beside the track. Safe to roll over, hopeless as a short cut.</summary>
+        Wild = 15,
+        Count = 16
     }
 
     /// <summary>
@@ -176,6 +178,11 @@ namespace Overcrest.Core
                 GripLat = new Curve(0, 40, 40, 42, 140, 36), SlideLat = new Curve(0, 30, 40, 38, 140, 30), Stiffness = 12
             };
             t[(int)Surf.Water] = new SurfaceParams { Name = "Water", Drive = 0.2, Brake = 20, Roll = 14, Drag = 0.4, Bounce = 0, BodyFriction = 0.4 };
+            t[(int)Surf.Wild] = new SurfaceParams
+            {
+                Name = "Open ground", Drive = 0.6, Brake = 22, Roll = 2.5, Drag = 0.16, Rough = 0.03, Loose = true, Bounce = 0.05, BodyFriction = 0.2,
+                GripLat = new Curve(0, 36, 40, 34, 140, 30), SlideLat = new Curve(0, 28, 40, 32, 140, 26), Stiffness = 12
+            };
             return t;
         }
     }

@@ -31,11 +31,12 @@ namespace Overcrest.Lab
         public static int Run(string[] a)
         {
             var info = Report.Find(a[0]); int theme = int.Parse(a[1]); string outp = a[2]; var wh = a[3].Split('x').Select(int.Parse).ToArray();
-            var sw = Stopwatch.StartNew(); var t = new TrackBuilder(info).Build(); var rend = new Rend(Root()); var th = Theme.Get(theme); rend.Environment(th, t.Mesh.Parts.Count > 0 && t.Mesh.Parts[0].Light != null); var draws = rend.Track(t, th);
-            Console.WriteLine($"setup {sw.ElapsedMilliseconds} ms, {t.Mesh.TriangleCount} triangles in {draws.Count} parts");
+            var sw = Stopwatch.StartNew(); if (theme < 0) theme = info.Theme; var th = Theme.Get(theme); var t = new TrackBuilder(info).Build(new Scenery(th)); long built = sw.ElapsedMilliseconds; var rend = new Rend(Root()); rend.Environment(th, t.Mesh.Parts.Count > 0 && t.Mesh.Parts[0].Light != null); var draws = rend.Track(t, th);
+            Console.WriteLine($"build {built} ms, setup {sw.ElapsedMilliseconds} ms, {t.Mesh.TriangleCount} triangles in {draws.Count} parts");
             int k = 0;
             foreach (var v in a.Skip(4))
             {
+                if (v == "x") continue;
                 var f = v.Split(':'); Cam c;
                 if (f[0] == "s") { double N(int i, double d) => f.Length > i && f[i] != "" ? double.Parse(f[i]) : d; c = Chase(t.Roads[0], N(1, 0), N(2, 6.5), N(3, 2.3), N(4, 12), N(5, 0), N(6, 66)); }
                 else { V3 P(string s) { var q = s.Split(',').Select(double.Parse).ToArray(); return new V3(q[0], q[1], q[2]); } c = Look(P(f[1]), P(f[2]), f.Length > 3 ? double.Parse(f[3]) : 55); }

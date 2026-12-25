@@ -55,6 +55,12 @@ namespace Overcrest.Core
             return p;
         }
 
+        /// <summary>A part of its own in the selected cell, for emitters that keep their own index bookkeeping.</summary>
+        public MeshPart Fresh(Mat m)
+        {
+            var p = new MeshPart { Material = m, CellX = _cx, CellZ = _cz, Detail = _detail }; Parts.Add(p); return p;
+        }
+
         public static int V(MeshPart m, in V3 p, in V3 n, in V3 t, float tw, double u, double v, in F4 aux, C32 c)
         {
             var f = new F3(p);

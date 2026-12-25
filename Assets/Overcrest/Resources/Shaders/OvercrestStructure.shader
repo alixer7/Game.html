@@ -7,6 +7,7 @@ Shader "Overcrest/Structure"
         _Color ("Base colour", Color) = (0.6, 0.6, 0.6, 1)
         _Color2 ("Second colour", Color) = (0.1, 0.1, 0.1, 1)
         _DetailMap ("Normal, roughness, occlusion", 2D) = "bump" {}
+        _MainTex ("Print", 2D) = "white" {}
         _Scale ("Tiling (1/m), normal, roughness min, max", Vector) = (0.5, 0.5, 0.4, 0.8)
         _Look ("Metallic, seam spacing, dirt, clear coat", Vector) = (0, 3, 0.4, 0)
     }
@@ -17,7 +18,7 @@ Shader "Overcrest/Structure"
         #include "OvercrestCore.hlsl"
         CBUFFER_START(UnityPerMaterial)
         float4 _Color, _Color2, _Scale, _Look;
-        float4 _DetailMap_ST;
+        float4 _DetailMap_ST, _MainTex_ST;
         CBUFFER_END
         ENDHLSL
 
@@ -31,9 +32,10 @@ Shader "Overcrest/Structure"
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
-            #pragma multi_compile_local _PAT_PLAIN _PAT_PANEL _PAT_CURB _PAT_HAZARD _PAT_FACADE
+            #pragma multi_compile_local _PAT_PLAIN _PAT_PANEL _PAT_CURB _PAT_HAZARD _PAT_FACADE _PAT_PRINT
 
             TEXTURE2D(_DetailMap); SAMPLER(sampler_DetailMap);
+            TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
 
             struct Attributes { float3 positionOS : POSITION; float3 normalOS : NORMAL; float4 tangentOS : TANGENT; float2 uv : TEXCOORD0; float4 aux : TEXCOORD1; float4 light : TEXCOORD2; float4 color : COLOR; };
             struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half3 normalWS : TEXCOORD1; half4 tangentWS : TEXCOORD2; float2 uv : TEXCOORD3; float4 aux : TEXCOORD4; half4 light : TEXCOORD5; half4 fog : TEXCOORD6; half4 color : COLOR; };
@@ -89,6 +91,9 @@ Shader "Overcrest/Structure"
                 base = lerp(glass, _Color.rgb * i.color.rgb, mull); s.metallic = 0; s.specular = lerp(2.2, 1, mull);
                 s.rough = lerp(0.06 + 0.05 * h0, 0.6, mull); nts = lerp(half3((h0 - 0.5) * 0.03, (OcHash(id + 3.3) - 0.5) * 0.03, 1), nts, mull);
                 s.emission = lit * (1 - mull) * lerp(half3(1.0, 0.62, 0.32), half3(0.65, 0.82, 1.0), step(0.86, h0)) * (0.5 + h0) * 0.9; dirt *= mull;
+            #elif defined(_PAT_PRINT)
+                // printed sheets and crowds: uv addresses the sign atlas, aux.xy carries metres for the detail
+                base *= SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv).rgb; nts = half3(0, 0, 1); s.rough = 0.62; dirt = 0;
             #endif
                 base = lerp(base, base * half3(0.5, 0.46, 0.42), dirt); s.rough = saturate(s.rough + dirt * 0.25);
                 s.albedo = base;

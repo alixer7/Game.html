@@ -19,6 +19,7 @@ namespace Overcrest.Lab
                 case "check": return Checks.Run(rest);
                 case "shot": return Shots.Run(rest);
                 case "report": return Report.Run(rest);
+                case "impostor": return Impostor.Run(rest);
                 case "trace": return Report.Trace(rest);
                 case "nodes": return Report.Nodes(rest);
                 case "line": return Report.LineDump(rest);

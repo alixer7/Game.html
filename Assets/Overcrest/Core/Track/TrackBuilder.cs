@@ -34,11 +34,25 @@ namespace Overcrest.Core
         public List<Road> Roads;
         public List<KeyValuePair<V3, double>> Posts;
         public Pose Start;
+        /// <summary>Below this height the car is out, no matter where.</summary>
         public double KillY;
+        /// <summary>Water surface, NaN when there is none.</summary>
+        public double Water = double.NaN;
+        /// <summary>Lights that only the bake sees.</summary>
+        public readonly List<Lamp> Lamps = new List<Lamp>();
         public Terrain Terrain;
         public V3 Min, Max;
 
         public CollisionWorld NewWorld() { return new CollisionWorld(Collision, Movers); }
+    }
+
+    /// <summary>A light source for the bake: a spot when Cone is below 180 degrees, otherwise a point.</summary>
+    public struct Lamp
+    {
+        public V3 P, Dir;
+        public F4 Colour;
+        /// <summary>Half angle in degrees and the distance at which nothing is left.</summary>
+        public double Cone, Range;
     }
 
     /// <summary>Entry point for track design code: owns roads, obstacles and markers and turns them into a TrackData.</summary>
@@ -297,7 +311,7 @@ namespace Overcrest.Core
 
             foreach (var q in _pads)
             {
-                Pads.Add(new Pad { Kind = q.K, Pose = q.R.At(q.S, q.X), HalfWidth = q.W * 0.5, HalfLength = q.L * 0.5 });
+                Pads.Add(new Pad { Kind = q.K, Pose = q.R.At(q.S, q.X), HalfWidth = q.W * 0.5, HalfLength = q.L * 0.5, Road = q.R, S = q.S, X = q.X });
             }
             foreach (var g in Gates)
             {
@@ -381,7 +395,4 @@ namespace Overcrest.Core
         Surf GroundSurface { get; }
         void Dress(TrackBuilder b, TrackData d);
     }
-
-    /// <summary>Placeholder until the environment code fills it in.</summary>
-    public sealed partial class Terrain { }
 }

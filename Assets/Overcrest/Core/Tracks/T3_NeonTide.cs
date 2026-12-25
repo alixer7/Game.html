@@ -16,7 +16,7 @@ namespace Overcrest.Core
                 {
                     var r = b.Road("a", new V3(0, 6, 0), 0);
                     // Dock lane and a street corner each way: brake in a straight line, wet asphalt punishes both at once.
-                    r.Speed(150).Width(15).Now().Surface(Surf.Wet).Edges(EdgeDef.Curb).Body(BodyKind.Ground).Straight(24).Start().Straight(78).Boost(-30, 0);
+                    r.Speed(150).Width(15).Now().Surface(Surf.Wet).Edges(EdgeDef.Curb).Body(BodyKind.Ground).Straight(24).Start().Width(18).Straight(78).Boost(-30, 0);
                     r.Mark("grid").Edges(EdgeDef.Wall(1.1)).Turn(90, 25, 5, 0, 0, 0.2).Straight(30).Turn(-90, 30, 5, 0, 0, 0.2).Edges(EdgeDef.Curb).Straight(14).CP();
                     // Crane wall: the road stands up on magnetic steel. Low is short, high keeps the speed.
                     r.Mark("crane wall").Speed(330).Body(BodyKind.Slab).Width(16).Boost(6, 0).Slope(4, 200).Straight(20).Surface(Surf.Mag).Edges(EdgeDef.Rail);
@@ -31,9 +31,9 @@ namespace Overcrest.Core
                     // Loop and roll.
                     r.Mark("loop").Speed(300).Surface(Surf.Asphalt).CP().Super(6, 0).Width(13).Straight(54).Loop(13.5, 25, 16).Mark("roll").Dish(1.4).Straight(20).Surface(Surf.Mag).Straight(14).Barrel(120, 9, 1).Width(17).Dish(0).Straight(30).Surface(Surf.Asphalt);
                     // Glass gallery: dry under the roof, flat out if the first bend is entered high.
-                    r.Mark("gallery").Speed(330).Width(17).Turn(98, 118, 24, 1, 0, 0.25).CP().Surface(Surf.Wet).Tunnel(8).Straight(10).Turn(42, 135, 9, 1).Turn(-30, 160, 8, 1).Tunnel(0);
+                    r.Mark("gallery").Speed(330).Width(17).Turn(98, 118, 24, 4.5, 0, 0.25).CP().Surface(Surf.Wet).Tunnel(8).Straight(10).Turn(42, 135, 9, 5).Turn(-30, 160, 8, 5).Tunnel(0);
                     // Onto the ship.
-                    r.Mark("boarding").Speed(300).Surface(Surf.Asphalt).Boost(4, -3).Slope(6, 260).Straight(8).Jump(310, 245, 0.95, 2.5, 0.45, -2).Slope(-15, 420).Slope(0, 300).Mark("finish").Finish().Straight(110);
+                    r.Mark("boarding").Speed(300).Surface(Surf.Asphalt).Boost(4, -3).Slope(6, 260).Straight(8).Jump(310, 245, 0.95, 2.5, 0.45, -2).Slope(-13, 420).Slope(0, 300).Mark("finish").Finish().Straight(110);
 
                     // High road: brake for the kink, then three gaps from box to box.
                     var top = b.Road("top", r.Attach(r.MarkS("fork"), 11.5));
