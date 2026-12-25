@@ -21,6 +21,7 @@ namespace Overcrest.Lab
                 case "car": return CarShots.Run(rest);
                 case "game": return Player.Run(rest);
                 case "stage": return StageRun.Run(rest);
+                case "audio": return Audio.SoundFiles.Run(rest);
                 case "phonepack": return PhonePack.Run(rest);
                 case "phone": return PhoneRun.Run(rest);
                 case "shaders": return ShaderCheck.Run(rest);

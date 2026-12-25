@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Preview player for Android phones: the game's core with a small renderer of its own, no Unity needed. See Docs/Phone.md. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Overcrest.Phone</RootNamespace>
+    <AssemblyName>Overcrest.Phone</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ApplicationId>com.overcrest.preview</ApplicationId>
+    <ApplicationTitle>Overcrest Preview</ApplicationTitle>
+    <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <RuntimeIdentifiers Condition="'$(RuntimeIdentifiers)' == ''">android-arm64</RuntimeIdentifiers>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <!-- Several calls have newer replacements that Android 8 does not know yet. -->
+    <NoWarn>$(NoWarn);CA1422</NoWarn>
+    <!-- Textures and models are read straight from the package, so they must not be compressed. -->
+    <AndroidStoreUncompressedFileExtensions>.tex;.bytes;.snd;.bin</AndroidStoreUncompressedFileExtensions>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <Optimize>true</Optimize>
+    <DebugType>none</DebugType>
+    <!-- Everything is compiled ahead of time: a race must not stutter because a method runs for the first time. -->
+    <RunAOTCompilation>true</RunAOTCompilation>
+    <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>full</TrimMode>
+    <AndroidLinkTool>r8</AndroidLinkTool>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../Assets/Overcrest/Core/**/*.cs" LinkBase="Core" />
+    <Compile Include="../Shared/**/*.cs" LinkBase="Shared" />
+    <AndroidAsset Include="../Assets/**/*" Link="Assets/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
