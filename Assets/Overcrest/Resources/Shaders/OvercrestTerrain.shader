@@ -108,7 +108,7 @@ Shader "Overcrest/Terrain"
             #endif
                 half damp = saturate(1.1 - i.wet * 0.8 + (mid.r - 0.5) * 0.8) * step(i.wet, 40); s.albedo *= 1 - 0.45 * damp; s.rough = lerp(s.rough, 0.35, damp * 0.7);
                 half4 light = half4(i.light.rgb, OcSun(p, i.light.a));
-                return half4(OcApplyFog(OcShade(s, v, light), i.fog), 1);
+                return half4(OcApplyFog(OcShade(s, v, light) + OcLamps(s, p), i.fog), 1);
             }
             ENDHLSL
         }

@@ -149,7 +149,7 @@ namespace Overcrest.Phone
     }
 
     /// <summary>The surface the game is drawn on, with its own drawing thread.</summary>
-    internal sealed class GameSurface : GLSurfaceView, GLSurfaceView.IRenderer
+    internal sealed partial class GameSurface : GLSurfaceView, GLSurfaceView.IRenderer
     {
         private readonly GameActivity _activity;
         private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
@@ -157,9 +157,11 @@ namespace Overcrest.Phone
         private Session _session;
         private Mixer _mixer;
         private int _w, _h, _interval, _fps, _frames, _nextReport;
-        private double _last, _refresh = 1 / 60.0;
+        private double _last, _nextLook, _refresh = 1 / 60.0;
         private bool _srgb, _broken, _new;
-        private Box _safe;
+
+        /// <summary>What a camera hole takes away: left, top, right, bottom. Replaced as a whole by the main thread.</summary>
+        private volatile int[] _cutout = new int[4];
 
         // written by the main thread, read by the drawing thread
         private bool _left, _right, _gas, _brake, _padGas, _padBrake, _back, _enter, _restart, _respawn, _camera, _pressLeft, _pressRight, _pressUp, _pressDown, _crossLeft, _crossRight;
@@ -198,6 +200,7 @@ namespace Overcrest.Phone
             _session = null;
             _new = true;
             _interval = 0;
+            Process.SetThreadPriority(Android.OS.ThreadPriority.Display);
         }
 
         public void OnSurfaceChanged(IGL10 gl, int width, int height)
@@ -205,18 +208,23 @@ namespace Overcrest.Phone
             _w = width;
             _h = height;
             _interval = 0;
-            _refresh = 1 / Math.Max(30, Math.Min(240, _activity.WindowManager.DefaultDisplay.RefreshRate));
-            _safe = SafeArea(width, height);
+            _nextLook = 0;
         }
 
-        /// <summary>The part of the display without camera holes.</summary>
-        private Box SafeArea(int w, int h)
+        /// <summary>The part of the display without camera holes, with the origin at the bottom.</summary>
+        private Box SafeArea()
         {
-            WindowInsets insets = RootWindowInsets;
-            if (insets == null || !OperatingSystem.IsAndroidVersionAtLeast(28)) return new Box(0, 0, w, h);
-            DisplayCutout cutout = insets.DisplayCutout;
-            if (cutout == null) return new Box(0, 0, w, h);
-            return new Box(cutout.SafeInsetLeft, cutout.SafeInsetBottom, w - cutout.SafeInsetLeft - cutout.SafeInsetRight, h - cutout.SafeInsetTop - cutout.SafeInsetBottom);
+            int[] c = _cutout;
+            return new Box(c[0], c[3], _w - c[0] - c[2], _h - c[1] - c[3]);
+        }
+
+        /// <summary>Main thread. Comes again whenever the phone is turned over.</summary>
+        public override WindowInsets OnApplyWindowInsets(WindowInsets insets)
+        {
+            var sides = new int[4];
+            if (OperatingSystem.IsAndroidVersionAtLeast(28) && insets.DisplayCutout is DisplayCutout cutout) sides = new[] { cutout.SafeInsetLeft, cutout.SafeInsetTop, cutout.SafeInsetRight, cutout.SafeInsetBottom };
+            _cutout = sides;
+            return base.OnApplyWindowInsets(insets);
         }
 
         public void OnDrawFrame(IGL10 gl)
@@ -236,13 +244,20 @@ namespace Overcrest.Phone
                 if (_last == 0) { _activity.Sound.Start(_mixer); _last = now - _refresh; }
                 double seconds = now - _last;
                 _last = now;
+                if (now >= _nextLook)
+                {
+                    // The system changes the rate of the display on its own, and also because Pace asks for it.
+                    _nextLook = now + 0.5;
+                    _refresh = 1 / Math.Max(30, Math.Min(240, _activity.WindowManager.DefaultDisplay.RefreshRate));
+                }
                 Pace(_session.App.Profile.Set.Fps);
                 Keys(_session.Input);
                 if (_session.Input.Back && _session.AtHome) { _activity.Leave(); _session.Input.Back = false; }
-                _session.Frame(seconds, _refresh, _w, _h, _safe);
+                _session.Frame(seconds, _refresh, _w, _h, SafeArea());
                 _session.View.Draw(0, _w, _h, _srgb);
                 _activity.Driving(_session.Driving, _session.Driving && _session.App.Profile.Set.Steer == SteerMode.Tilt);
                 if (++_frames >= _nextReport) Report(now);
+                Snapshot(now);
             }
             catch (Exception problem)
             {
@@ -250,6 +265,8 @@ namespace Overcrest.Phone
                 _activity.Fail(problem);
             }
         }
+
+        partial void Snapshot(double now);
 
         /// <summary>A line in the system log after the 1st, 10th, 100th... frame, for finding out why a device stays dark or is slow.</summary>
         private void Report(double now)

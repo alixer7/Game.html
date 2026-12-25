@@ -61,6 +61,7 @@ namespace Overcrest
             Theme theme = app.Track.Theme;
             _rig.Aim(app.Camera, app.Fov);
             _atmosphere.Animate(app.Time);
+            _atmosphere.Light(app.Lamps);
             _track.Animate(app.SceneTime);
             _player.Show(app.Player, theme);
             _rival.Show(_warm ? app.Rival : WarmUp(app.Player), theme);

@@ -102,12 +102,12 @@ namespace Overcrest.Core
             _jet += ((c.Boost > 0 ? 1 : 0) - _jet) * (1 - Math.Exp(-dt * (c.Boost > 0 ? 40 : 7))); _slip += (c.Slipdrive - _slip) * (1 - Math.Exp(-dt * 9)); double flick = 0.82 + 0.18 * DM.Sin(_time * 91) * DM.Sin(_time * 57);
             if (visible)
             {
-                Shadow(c, world); if (_env.Night > 0.4f) Beams(c, at);
+                Shadow(c, world);
                 // flames from both pipes
                 double j = Math.Max(_jet, _slip * 0.75); if (j > 0.03) for (int i = -1; i <= 1; i += 2)
                 {
                     V3 p = c.P - fw * 2.18 + up * 0.0 + rt * (0.13 * i); double len = (0.5 + 1.5 * j) * flick * (1 + 0.3 * _super), w = 0.20 + 0.16 * j; F4 col = _jet >= _slip * 0.75 ? (_super > 0.5 ? new F4((float)(7 * j), (float)(1.0 * j), (float)(2.0 * j), 0) : new F4((float)(8 * j), (float)(3.0 * j), (float)(0.7 * j), 0)) : new F4((float)(0.7 * j), (float)(2.2 * j), (float)(6.5 * j), 0);
-                    for (int k = 0; k < 2; k++) { V3 s = (k == 0 ? up : rt) * w; Mesh.Tile(new F3(p - fw * len - s), new F3(p - fw * len + s), new F3(p + s), new F3(p - s), 9, col, col); } V3 b = cam.q.Right * (0.9 * j), h = cam.q.Up * (0.9 * j), o = p - fw * 0.25; var gl = new F4(col.x * 0.10f, col.y * 0.10f, col.z * 0.10f, 0); Mesh.Tile(new F3(o - b - h), new F3(o - b + h), new F3(o + b + h), new F3(o + b - h), 10, gl, gl);
+                    for (int k = 0; k < 2; k++) { V3 s = (k == 0 ? up : rt) * w; Mesh.Tile(new F3(p - fw * len - s), new F3(p - fw * len + s), new F3(p + s), new F3(p - s), 9, col, col); } V3 o = p - fw * 0.25, near = cam.p - o; double far = Math.Max(near.Length, 0.1), pull = Math.Min(1.7, far * 0.5), size = 0.85 * j * (1 - pull / far); o += near * (pull / far); V3 b = cam.q.Right * size, h = cam.q.Up * size; var gl = new F4(col.x * 0.10f, col.y * 0.10f, col.z * 0.10f, 0); Mesh.Tile(new F3(o - b - h), new F3(o - b + h), new F3(o + b + h), new F3(o + b - h), 10, gl, gl);
                 }
                 double load = DM.Clamp01(Math.Abs(V3.Dot(c.V, rt)) / 30 + _slip) * DM.Clamp01((c.Speed - 45) / 30) * c.Ground, tail = DM.Clamp01(_env.Night * 1.2 - 0.3) * DM.Clamp01((c.Speed - 20) / 40);
                 for (int i = 0; i < 2; i++) { double s = i == 0 ? -1 : 1; _tips[i].Update(c.P + fw * -2.06 + up * 0.55 + rt * (0.90 * s), load * 0.5, dt, 1.2); _tails[i].Update(c.P + fw * -2.17 + up * 0.09 + rt * (0.86 * s), tail, dt, 1.0); }
@@ -120,17 +120,6 @@ namespace Overcrest.Core
         public void Shadow(in CarPoint c, CollisionWorld world)
         {
             V3 up = c.Q.Up; if (world == null || !world.Raycast(c.P + up * 0.2, -up, 3.2, out RayHit h)) return; double k = 1 - DM.Clamp01((h.T - 0.70) / 2.2); V3 n = h.N.LengthSq > 0.5 ? h.N : up, f = V3.Reject(c.Q.Forward, n).Normalized, r = V3.Cross(n, f), o = h.P + n * 0.022 - f * 0.05; double grow = 1 + (1 - k) * 0.35; V3 a = r * (1.62 * grow), b = f * (3.35 * grow); var col = new F4(0, 0, 0, (float)(0.80 * k * k)); Mesh.Tile(new F3(o - a - b), new F3(o - a + b), new F3(o + a + b), new F3(o + a - b), 12, col, col);
-        }
-
-        /// <summary>Headlights: a strip of light laid onto the road ahead, following its bends and crests.</summary>
-        private void Beams(in CarPoint c, in TrackPosition at)
-        {
-            if (at.Off > 4 || c.Ground < 0.05 || at.Route >= _track.Routes.Count) return; var legs = _track.Routes[at.Route].Legs; if (at.Leg >= legs.Count) return; var road = legs[at.Leg].Road; double k = c.Ground * _env.Night, dir = V3.Dot(c.Q.Forward, road.Sample(at.S).T) >= 0 ? 1 : -1; const int N = 12; F3 la = default(F3), lb = default(F3); F4 lc = default(F4); bool have = false; V3 flat = c.Q.Forward;
-            for (int i = 0; i <= N; i++)
-            {
-                double q = i / (double)N, d = 2.2 + q * q * 44, s = at.S + dir * d; if (s < 0 || s > road.Length) break; var n = road.Sample(s); road.SpanAt(s, out bool gap); if (gap) break; V3 ray = c.P + flat * d; double x = DM.Clamp(V3.Dot(ray - n.P, n.R), -n.WL, n.WR), w = 1.5 + d * 0.16, x0 = Math.Max(-n.WL, x - w), x1 = Math.Min(n.WR, x + w); V3 o = n.P + n.U * 0.03; F3 a = new F3(o + n.R * x0 + n.U * Road.DishAt(n, x0)), b = new F3(o + n.R * x1 + n.U * Road.DishAt(n, x1)); float g = (float)(k * 0.55); F4 col = new F4(0.55f * g, 0.62f * g, 0.70f * g, 0); if (dir < 0) { var t = a; a = b; b = t; }
-                if (have) { float v0 = 0.002f + (float)Math.Sqrt((i - 1) / (double)N) * 0.246f, v1 = 0.002f + (float)Math.Sqrt(q) * 0.246f; Mesh.Add(la, a, b, lb, 0.252f, v0, 0.498f, v1, lc, col); } la = a; lb = b; lc = col; have = true;
-            }
         }
 
         /// <summary>Snow, rain, dust or just motes in the air, wrapped around the camera. At speed they become streaks.</summary>

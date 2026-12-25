@@ -32,6 +32,9 @@
     <TrimMode>full</TrimMode>
     <AndroidLinkTool>r8</AndroidLinkTool>
   </PropertyGroup>
+  <ItemGroup Condition="'$(Snapshots)' != 'true'">
+    <Compile Remove="Snapshots.cs" />
+  </ItemGroup>
   <ItemGroup>
     <Compile Include="../../../Assets/Overcrest/Core/**/*.cs" LinkBase="Core" />
     <Compile Include="../Shared/**/*.cs" LinkBase="Shared" />

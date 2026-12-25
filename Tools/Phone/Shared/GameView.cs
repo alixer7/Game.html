@@ -312,6 +312,7 @@ namespace Overcrest.Phone
             {
                 double scale = Math.Min(1, Lines[_level] / (double)h) * _app.Profile.Set.Scale * (_app.Profile.Set.Quality >= 0 ? 1 : _share);
                 scale = Math.Max(0.3, Math.Min(1, scale));
+                for (int i = 0; i < Headlights.Names.Length; i++) _renderer.Set(Headlights.Names[i], _app.Lamps[i]);
                 _renderer.Draw(_app.Camera, _app.Fov, _app.Time, Math.Max(16, (int)(w * scale) & ~1), Math.Max(16, (int)(h * scale) & ~1), surface, w, h);
             }
             else

@@ -21,6 +21,9 @@ float4 _OcAmbGround;
 float4 _OcAccent;      // the track's signature colour, linear
 float4 _OcAccent2;
 float4 _OcWorld;       // x seconds, y lights on (night), z wetness, w snow
+float4 _OcLampAt;      // headlights of the player: xyz position between them, w brightness, 0 by day
+float4 _OcLampAhead;   // xyz direction, w reach in metres
+float4 _OcLampSide;    // xyz to the right, w half the distance between the lamps
 
 struct OcSurface
 {
@@ -106,6 +109,23 @@ half3 OcShade(OcSurface s, half3 v, half4 light)
     half3 env = OcSkyLod(r, s.rough * (1.7 - 0.7 * s.rough) * _OcSkyParams.x) * _OcSkyParams.y;
     env = lerp(amb * 0.8, env, open * open * horizon) * s.occlusion;
     return direct + diff * amb + env * OcEnvBrdf(f0, s.rough, nv) + s.emission;
+}
+
+// Headlights: a wide, flat beam that fades with distance. Surfaces seen at a shallow angle get more than their physical
+// share, or the road would stay black beyond a few metres.
+half3 OcLamps(OcSurface s, float3 p)
+{
+    half3 c = 0;
+    UNITY_BRANCH if (_OcLampAt.w > 0.001)
+    {
+        float3 d = p - _OcLampAt.xyz; float z = max(dot(d, _OcLampAhead.xyz), 0.05);
+        half x = max(abs(dot(d, _OcLampSide.xyz)) - _OcLampSide.w, 0) / z, y = dot(d, cross(_OcLampAhead.xyz, _OcLampSide.xyz)) / z;
+        half beam = 1 / (1 + x * x * 9); beam *= beam / (1 + (y > 0 ? 130 : 5) * y * y);
+        half fall = saturate(1 - z / _OcLampAhead.w); fall *= fall * saturate(z * 0.22);
+        half nl = dot(s.normal, normalize(-d));
+        c = (s.albedo * (1 - s.metallic) * 0.8 + 0.055) * half3(1.0, 0.96, 0.88) * (beam * fall * _OcLampAt.w * 2.4 * saturate(nl * 16 + 0.15) * (0.62 + 0.38 * saturate(nl)));
+    }
+    return c;
 }
 
 // ---------------------------------------------------------------- air

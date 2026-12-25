@@ -22,6 +22,7 @@
 #define real4 float4
 #define CBUFFER_START(n) cbuffer n {
 #define CBUFFER_END };
+#define UNITY_BRANCH [branch]
 #define TEXTURE2D(t) Texture2D t
 #define TEXTURECUBE(t) TextureCube t
 #define TEXTURE2D_SHADOW(t) Texture2D t

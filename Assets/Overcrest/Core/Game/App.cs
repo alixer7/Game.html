@@ -21,7 +21,7 @@ namespace Overcrest.Core
         public readonly IHost Host; public readonly Profile Profile; public readonly Ui Ui; public readonly Sound Sound = new Sound(); public readonly Controls Controls = new Controls(); public readonly Hud Hud = new Hud(); public readonly Menus Menus;
         /// <summary>The track on display, and one that has been built but not uploaded yet. The engine layer calls Adopt when it is.</summary>
         public LoadedTrack Track, Pending; public Race Race; public Page Page = Page.Home; public bool Paused, Results; public double Time, PausedAt;
-        public Pose Camera = Pose.Identity; public double Fov = 55; public readonly CarView Player = new CarView(), Rival = new CarView { IsGhost = true };
+        public Pose Camera = Pose.Identity; public double Fov = 55; public Headlights Lamps; public readonly CarView Player = new CarView(), Rival = new CarView { IsGhost = true };
         /// <summary>Moment in time at which moving parts of the scenery stand.</summary>
         public double SceneTime; public FxMesh Fx; public Skids Marks; public double Black = 1; public string Wanted; public bool SettingsChanged;
         /// <summary>Outcome of the last finished run.</summary>
@@ -138,7 +138,7 @@ namespace Overcrest.Core
         private void Views(double dt, bool racing)
         {
             var t = Race.Sim.Car.T; ref VehicleState s = ref Race.Sim.Car.S; double stat = t.SpringMax - t.Gravity / t.Spring; Player.Visible = !(racing && Race.Cam.Mode == 2 && Race.Sim.Phase != RacePhase.Finished); Player.Look = Profile.Set.Look;
-            Place(Player, Race.Car, t, s.W0.Length, s.W1.Length, s.W2.Length, s.W3.Length, stat, Race.Spin, Race.Dive, Race.Roll); Player.Brake = Race.Input.Brake || !racing ? 1 : 0; Player.Jet = (float)Math.Max(Race.Fx.Jet, Race.Car.Slipdrive * 0.8); Player.JetColour = (float)Race.Fx.JetColour; Player.Heat = (float)Race.Heat; Player.AmbSky = Shade(Race.Car.P, dt); Player.AmbGround = Track.Theme.Env.AmbGround; Player.Fade = 1;
+            Place(Player, Race.Car, t, s.W0.Length, s.W1.Length, s.W2.Length, s.W3.Length, stat, Race.Spin, Race.Dive, Race.Roll); Player.Brake = Race.Input.Brake || !racing ? 1 : 0; Player.Jet = (float)Math.Max(Race.Fx.Jet, Race.Car.Slipdrive * 0.8); Player.JetColour = (float)Race.Fx.JetColour; Player.Heat = (float)Race.Heat; Player.AmbSky = Shade(Race.Car.P, dt); Player.AmbGround = Track.Theme.Env.AmbGround; Player.Fade = 1; Lamps = Headlights.Of(Race.Car, Track.Theme.Env.Night);
             var g = Race.Ghosts[0]; Rival.Visible = racing && g.Visible && g.Fade > 0.02 && Page == Page.Race; if (Rival.Visible) { var f = g.Frame; for (int i = 0; i < 4; i++) _ghostSpin[i] = g.Spin; Place(Rival, g.Point, t, Ghost.UnpackLength(f.L0), Ghost.UnpackLength(f.L1), Ghost.UnpackLength(f.L2), Ghost.UnpackLength(f.L3), stat, _ghostSpin, 0, 0); Rival.Look = g.Look; Rival.Brake = g.Point.Brake ? 1 : 0; Rival.Jet = g.Point.Boost > 0 ? 1 : 0; Rival.Fade = (float)g.Fade; Rival.AmbSky = Player.AmbSky; Rival.AmbGround = Player.AmbGround; }
         }
         private readonly double[] _ghostSpin = new double[4];

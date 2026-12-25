@@ -115,7 +115,7 @@ Shader "Overcrest/Structure"
                 s.albedo = base;
                 s.normal = OcToWorld(normalize(nts), n, i.tangentWS);
                 half4 light = half4(i.light.rgb, OcSun(i.positionWS, i.light.a));
-                return half4(OcApplyFog(OcShade(s, v, light), i.fog), 1);
+                return half4(OcApplyFog(OcShade(s, v, light) + OcLamps(s, i.positionWS), i.fog), 1);
             }
             ENDHLSL
         }

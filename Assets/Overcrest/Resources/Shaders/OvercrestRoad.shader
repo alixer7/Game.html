@@ -153,7 +153,7 @@ Shader "Overcrest/Road"
                 s.normal = OcToWorld(nts, n, i.tangentWS);
                 s.rough = clamp(s.rough, 0.04, 1);
                 half4 light = half4(i.light.rgb, OcSun(i.positionWS, i.light.a));
-                return half4(OcApplyFog(OcShade(s, v, light), i.fog), 1);
+                return half4(OcApplyFog(OcShade(s, v, light) + OcLamps(s, i.positionWS), i.fog), 1);
             }
             ENDHLSL
         }

@@ -21,6 +21,7 @@ namespace Overcrest
         private static readonly int AccentId = Shader.PropertyToID("_OcAccent");
         private static readonly int Accent2Id = Shader.PropertyToID("_OcAccent2");
         private static readonly int WorldId = Shader.PropertyToID("_OcWorld");
+        private static readonly int[] LampIds = System.Array.ConvertAll(Headlights.Names, Shader.PropertyToID);
 
         private const int DomeColumns = 48, DomeRows = 24;
 
@@ -84,6 +85,12 @@ namespace Overcrest
         {
             if (_environment == null) return;
             Shader.SetGlobalVector(WorldId, new Vector4((float)seconds, _environment.Night, _environment.Wet, _environment.Snow));
+        }
+
+        /// <summary>Points the headlights. A default value switches them off.</summary>
+        public void Light(in Headlights lamps)
+        {
+            for (int i = 0; i < LampIds.Length; i++) Shader.SetGlobalVector(LampIds[i], lamps[i].ToUnity());
         }
 
         private void ApplySun()

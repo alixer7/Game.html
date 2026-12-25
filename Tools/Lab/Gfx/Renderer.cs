@@ -125,7 +125,7 @@ namespace Overcrest.Lab
         public void SetTexture(string name, int w, int h, byte[] rgba, bool srgb) { if (_tex.TryGetValue(name, out var o) && o.id != _white) { int d = o.id; glDeleteTextures(1, ref d); } glGenTextures(1, out int t); glBindTexture(TEX2D, t); fixed (byte* p = rgba) glTexImage2D(TEX2D, 0, srgb ? 0x8C43 : 0x8058, w, h, 0, 0x1908, UBYTE, p); glGenerateMipmap(TEX2D); glTexParameteri(TEX2D, 0x2801, 0x2703); _tex[name] = (t, false); }
 
         void G(string n, params double[] v) => Glob[n] = v.Select(x => (float)x).ToArray();
-        void G(string n, F4 v) => Glob[n] = new[] { v.x, v.y, v.z, v.w };
+        public void G(string n, F4 v) => Glob[n] = new[] { v.x, v.y, v.z, v.w };
 
         public void Environment(Theme t, bool baked)
         {
