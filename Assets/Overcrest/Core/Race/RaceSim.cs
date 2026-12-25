@@ -1,0 +1,304 @@
+using System;
+using System.Collections.Generic;
+
+namespace Overcrest.Core
+{
+    public enum RacePhase : byte { Countdown, Running, Finished }
+
+    /// <summary>Where a car is relative to the track's routes.</summary>
+    public struct TrackPosition
+    {
+        public int Route, Leg;
+        public double S;
+        /// <summary>Reference distance along the main route.</summary>
+        public double Distance;
+        public double Lateral, Height;
+        /// <summary>Distance from the centre line (m). Large values mean the car has left the track.</summary>
+        public double Off;
+    }
+
+    /// <summary>
+    /// Follows a car along the routes with a local search, falling back to a wider one when the car takes a cut the
+    /// routes do not describe.
+    /// </summary>
+    public sealed class TrackTracker
+    {
+        private readonly TrackData _t;
+        private TrackPosition _pos;
+        private int _since;
+
+        public TrackTracker(TrackData t) { _t = t; Reset(); }
+        public TrackPosition Position { get { return _pos; } }
+
+        public void Reset() { _pos = default(TrackPosition); if (_t.Routes.Count > 0 && _t.Routes[0].Legs.Count > 0) _pos.S = _t.Routes[0].Legs[0].S0; _since = 0; }
+
+        private static double Eval(Road r, int i, in V3 p, out double s, out double lat, out double h)
+        {
+            var a = r.Nodes[i]; var b = r.Nodes[i + 1];
+            V3 d = b.P - a.P; double l2 = d.LengthSq;
+            double t = l2 < 1e-9 ? 0 : DM.Clamp01(V3.Dot(p - a.P, d) / l2);
+            V3 q = a.P + d * t; V3 off = p - q;
+            s = a.S + (b.S - a.S) * t;
+            V3 rr = V3.Lerp(a.R, b.R, t), uu = V3.Lerp(a.U, b.U, t);
+            lat = V3.Dot(off, rr); h = V3.Dot(off, uu);
+            double w = DM.Lerp(Math.Max(a.WL, a.WR), Math.Max(b.WL, b.WR), t);
+            // Being above or beside the surface costs more than being anywhere on it.
+            double side = Math.Max(0, Math.Abs(lat) - w);
+            double vert = h < -1.5 ? -h * 3 : Math.Max(0, h - 1.0);
+            double along = Math.Abs(V3.Dot(off, V3.Lerp(a.T, b.T, t)));
+            return side + vert * 0.6 + along * 2;
+        }
+
+        public void Update(in V3 p)
+        {
+            double best = 1e18; TrackPosition bp = _pos;
+            _since++;
+            // Local window on every route leg that contains the current road.
+            for (int ri = 0; ri < _t.Routes.Count; ri++)
+            {
+                var route = _t.Routes[ri];
+                for (int li = 0; li < route.Legs.Count; li++)
+                {
+                    var leg = route.Legs[li];
+                    bool same = leg.Road == _t.Routes[_pos.Route].Legs[_pos.Leg].Road;
+                    bool near = Math.Abs(leg.D0 - _pos.Distance) < 60 || Math.Abs(leg.D1 - _pos.Distance) < 60;
+                    if (!same && !near) continue;
+                    double c = same ? _pos.S : (Math.Abs(leg.D0 - _pos.Distance) < Math.Abs(leg.D1 - _pos.Distance) ? leg.S0 : leg.S1);
+                    Search(ri, li, leg, Math.Max(leg.S0, c - 25), Math.Min(leg.S1, c + 45), p, ref best, ref bp);
+                }
+            }
+            if (best > 14 && _since >= 20)
+            {
+                _since = 0;
+                for (int ri = 0; ri < _t.Routes.Count; ri++)
+                    for (int li = 0; li < _t.Routes[ri].Legs.Count; li++)
+                        Search(ri, li, _t.Routes[ri].Legs[li], _t.Routes[ri].Legs[li].S0, _t.Routes[ri].Legs[li].S1, p, ref best, ref bp);
+            }
+            bp.Off = best;
+            _pos = bp;
+        }
+
+        private void Search(int ri, int li, RouteLeg leg, double s0, double s1, in V3 p, ref double best, ref TrackPosition bp)
+        {
+            if (s1 <= s0) return;
+            int i0 = leg.Road.NodeIndex(s0), i1 = Math.Min(leg.Road.NodeIndex(s1) + 1, leg.Road.Nodes.Count - 2);
+            for (int i = i0; i <= i1; i++)
+            {
+                double c = Eval(leg.Road, i, p, out double s, out double lat, out double h);
+                if (c < best - 1e-9)
+                {
+                    best = c;
+                    double k = (s - leg.S0) / Math.Max(1e-6, leg.S1 - leg.S0);
+                    bp = new TrackPosition { Route = ri, Leg = li, S = s, Lateral = lat, Height = h, Distance = leg.D0 + (leg.D1 - leg.D0) * k };
+                }
+            }
+        }
+    }
+
+    /// <summary>What happened to the race during the last tick.</summary>
+    public sealed class RaceEvents
+    {
+        public bool Go, Checkpoint, Finished, Respawned, OutOfBounds, Released;
+        public int CheckpointIndex;
+        public double SplitTime;
+        public void Clear() { Go = Checkpoint = Finished = Respawned = OutOfBounds = Released = false; }
+    }
+
+    /// <summary>
+    /// Time trial rules on top of the vehicle simulation. All state lives in plain fields, so a restart is a handful of
+    /// assignments and takes effect on the next tick.
+    /// </summary>
+    public sealed class RaceSim
+    {
+        /// <summary>Ticks the car is held at a checkpoint after a respawn. The clock keeps running.</summary>
+        public const int RespawnHold = 70;
+        private const int OutOfBoundsHold = 45;
+
+        public readonly TrackData Track;
+        public readonly VehicleSim Car;
+        public readonly RaceEvents Events = new RaceEvents();
+        public readonly TrackTracker Tracker;
+        public readonly int CountdownTicks;
+
+        public RacePhase Phase;
+        /// <summary>Ticks since GO; negative during the countdown.</summary>
+        public int Tick;
+        public double FinishTime;
+        public int CheckpointsHit;
+        public readonly bool[] Hit;
+        /// <summary>Race time at each checkpoint in the order they were taken.</summary>
+        public readonly double[] Splits;
+        public int Respawns;
+        public int Hold;
+        private int _oob;
+
+        private VehicleState _cpState;
+        private Pose _cpPose;
+        private bool _hasCp;
+        private VehicleState _startState;
+
+        public RaceSim(TrackData track, VehicleTuning tuning, SurfaceParams[] surfaces, int countdownTicks = 150)
+        {
+            Track = track; CountdownTicks = countdownTicks;
+            Car = new VehicleSim(track.NewWorld(), tuning, surfaces);
+            Tracker = new TrackTracker(track);
+            Hit = new bool[Math.Max(1, track.CheckpointCount)];
+            Splits = new double[Math.Max(1, track.CheckpointCount)];
+            // Settle on the suspension once so every attempt starts from the same rested state.
+            Car.Reset(new Pose(track.Start.p + track.Start.q.Up * tuning.RideHeight, track.Start.q), 0);
+            for (int i = 0; i < 120; i++) Car.Step(new VehicleInput(0, false, true), -10);
+            _startState = Car.S;
+            _startState.V = V3.Zero; _startState.W = V3.Zero; _startState.Tick = 0; _startState.Rpm = 0.2;
+            Restart();
+        }
+
+        public double Time { get { return Phase == RacePhase.Finished ? FinishTime : Math.Max(0, Tick * VehicleSim.Dt); } }
+        public bool CanRespawn { get { return Phase == RacePhase.Running; } }
+
+        public void Restart(bool skipCountdown = false)
+        {
+            Car.S = _startState;
+            Phase = RacePhase.Countdown; Tick = skipCountdown ? 0 : -CountdownTicks;
+            if (skipCountdown) Phase = RacePhase.Running;
+            FinishTime = 0; CheckpointsHit = 0; Respawns = 0; Hold = 0; _oob = 0; _hasCp = false;
+            Array.Clear(Hit, 0, Hit.Length); Array.Clear(Splits, 0, Splits.Length);
+            Tracker.Reset();
+            Events.Clear(); Car.Events.Clear();
+        }
+
+        /// <summary>
+        /// Back to the last checkpoint. By default the car is handed back with the speed it crossed with; standing puts it
+        /// at rest on the road for a clean retry. Without a checkpoint this is a restart.
+        /// </summary>
+        public void Respawn(bool standing)
+        {
+            if (Phase != RacePhase.Running) return;
+            if (!_hasCp) { Restart(); return; }
+            int tick = Car.S.Tick;
+            if (standing)
+            {
+                VehicleState s = _startState;
+                s.P = _cpPose.p + _cpPose.q.Up * Car.T.RideHeight; s.Q = _cpPose.q; s.GroundN = _cpPose.q.Up;
+                Car.S = s;
+            }
+            else Car.S = _cpState;
+            Car.S.Tick = tick;
+            Hold = RespawnHold; Respawns++; _oob = 0;
+            Events.Respawned = true;
+        }
+
+        public void Step(in VehicleInput input)
+        {
+            Events.Clear();
+            Tick++;
+            if (Phase == RacePhase.Countdown)
+            {
+                Car.Events.Clear();
+                // Engine revs while waiting so the launch does not sound dead.
+                Car.S.Rpm += ((input.Gas ? 0.62 : 0.2) - Car.S.Rpm) * 0.08;
+                Car.S.Steer = DM.MoveTowards(Car.S.Steer, input.SteerF, 0.09);
+                if (Tick >= 0) { Phase = RacePhase.Running; Tick = 0; Events.Go = true; Car.S.Steer = 0; }
+                return;
+            }
+            if (Hold > 0)
+            {
+                Hold--; Car.Events.Clear();
+                if (Hold == 0) Events.Released = true;
+                return;
+            }
+
+            V3 before = Car.S.P;
+            ApplyVolumes();
+            Car.Step(Phase == RacePhase.Finished ? new VehicleInput(input.SteerF * 0.4, false, Car.S.Speed > 8) : input, Tick * VehicleSim.Dt);
+            Tracker.Update(Car.S.P);
+            if (Phase == RacePhase.Finished) return;
+            CheckGates(before, Car.S.P);
+
+            if (Phase == RacePhase.Running && Car.S.P.y < Track.KillY)
+            {
+                if (_oob == 0) Events.OutOfBounds = true;
+                if (++_oob >= OutOfBoundsHold) Respawn(false);
+            }
+            else _oob = 0;
+        }
+
+        private void ApplyVolumes()
+        {
+            V3 p = Car.S.P;
+            for (int i = 0; i < Track.Pads.Count; i++)
+            {
+                var pad = Track.Pads[i];
+                V3 l = pad.Pose.InverseTransformPoint(p);
+                if (Math.Abs(l.x) > pad.HalfWidth + 0.7 || Math.Abs(l.z) > pad.HalfLength + 0.8 || l.y < -0.6 || l.y > 1.7) continue;
+                switch (pad.Kind)
+                {
+                    case PadKind.Boost: Car.Boost(false); break;
+                    case PadKind.Super: Car.Boost(true); break;
+                    case PadKind.Coast: Car.S.EngineCut = 60; break;
+                    case PadKind.Reset: Car.S.EngineCut = 0; break;
+                }
+            }
+            for (int i = 0; i < Track.Winds.Count; i++)
+            {
+                var w = Track.Winds[i];
+                V3 l = w.Pose.InverseTransformPoint(p);
+                double ax = Math.Abs(l.x) / w.Half.x, ay = Math.Abs(l.y) / w.Half.y, az = Math.Abs(l.z) / w.Half.z;
+                double m = Math.Max(ax, Math.Max(ay, az));
+                if (m < 1) Car.S.V += w.Accel * (VehicleSim.Dt * DM.Clamp01((1 - m) * 4));
+            }
+        }
+
+        private void CheckGates(in V3 a, in V3 b)
+        {
+            for (int i = 0; i < Track.Gates.Count; i++)
+            {
+                var g = Track.Gates[i];
+                if (g.Kind == GateKind.Start) continue;
+                if (g.Kind == GateKind.Checkpoint && Hit[g.Group]) continue;
+                if (g.Kind == GateKind.Finish && CheckpointsHit < Track.CheckpointCount) continue;
+                V3 la = g.Pose.InverseTransformPoint(a), lb = g.Pose.InverseTransformPoint(b);
+                if (!(la.z < 0 && lb.z >= 0)) continue;
+                double f = la.z / (la.z - lb.z);
+                double x = la.x + (lb.x - la.x) * f, y = la.y + (lb.y - la.y) * f;
+                if (Math.Abs(x) > g.HalfWidth || y < -2.5 || y > g.Height) continue;
+                double t = (Tick - 1 + f) * VehicleSim.Dt;
+                if (g.Kind == GateKind.Checkpoint)
+                {
+                    Hit[g.Group] = true; Splits[CheckpointsHit] = t; CheckpointsHit++;
+                    _cpState = Car.S; _cpPose = g.Pose; _hasCp = true;
+                    Events.Checkpoint = true; Events.CheckpointIndex = CheckpointsHit - 1; Events.SplitTime = t;
+                }
+                else
+                {
+                    FinishTime = t; Phase = RacePhase.Finished; Events.Finished = true; Events.SplitTime = t;
+                    return;
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------- snapshots (used by the line optimiser)
+
+        public sealed class Snapshot
+        {
+            public VehicleState Car, CpState; public Pose CpPose; public bool HasCp;
+            public RacePhase Phase; public int Tick, CheckpointsHit, Respawns, Hold, Oob; public double Finish;
+            public bool[] Hit; public double[] Splits;
+        }
+
+        public Snapshot Save()
+        {
+            return new Snapshot
+            {
+                Car = Car.S, CpState = _cpState, CpPose = _cpPose, HasCp = _hasCp, Phase = Phase, Tick = Tick, CheckpointsHit = CheckpointsHit,
+                Respawns = Respawns, Hold = Hold, Oob = _oob, Finish = FinishTime, Hit = (bool[])Hit.Clone(), Splits = (double[])Splits.Clone()
+            };
+        }
+
+        public void Load(Snapshot s)
+        {
+            Car.S = s.Car; _cpState = s.CpState; _cpPose = s.CpPose; _hasCp = s.HasCp; Phase = s.Phase; Tick = s.Tick; CheckpointsHit = s.CheckpointsHit;
+            Respawns = s.Respawns; Hold = s.Hold; _oob = s.Oob; FinishTime = s.Finish;
+            Array.Copy(s.Hit, Hit, Hit.Length); Array.Copy(s.Splits, Splits, Splits.Length);
+        }
+    }
+}

@@ -1,0 +1,545 @@
+using System;
+using System.Collections.Generic;
+
+namespace Overcrest.Core
+{
+    /// <summary>
+    /// A road under construction. Calls advance a cursor and emit frames whose curvature is continuous, so the car never
+    /// sees a kink the designer did not ask for. Angles are degrees, distances metres, speeds km/h.
+    ///
+    /// Shape setters (Width, Dish, Deploy, Barriers) are targets: the next segment eases towards them.
+    /// Topology setters (Lanes, Edges, Body, Tunnel) take effect at the cursor.
+    /// </summary>
+    public sealed class Road
+    {
+        private struct Shape
+        {
+            public double WL, WR, Dish, QL, QR, HL, HR;
+            public static Shape Lerp(in Shape a, in Shape b, double t)
+            {
+                return new Shape
+                {
+                    WL = a.WL + (b.WL - a.WL) * t, WR = a.WR + (b.WR - a.WR) * t, Dish = a.Dish + (b.Dish - a.Dish) * t,
+                    QL = a.QL + (b.QL - a.QL) * t, QR = a.QR + (b.QR - a.QR) * t, HL = a.HL + (b.HL - a.HL) * t, HR = a.HR + (b.HR - a.HR) * t
+                };
+            }
+        }
+
+        public sealed class JumpInfo
+        {
+            public double S0, S1, Kmh, Air, MinKmh, Early;
+            public V3 Lip, Touch;
+            public double TakeoffPitch, LandPitch;
+            /// <summary>Speed into the surface at the nominal touchdown (m/s).</summary>
+            public double TouchSpeed;
+        }
+
+        public readonly TrackBuilder B;
+        public readonly string Name;
+        public readonly List<RNode> Nodes = new List<RNode>(1024);
+        public readonly List<Span> Spans = new List<Span>();
+        public readonly List<bool> SpanGap = new List<bool>();
+        public readonly List<JumpInfo> Jumps = new List<JumpInfo>();
+        public readonly Dictionary<string, double> Marks = new Dictionary<string, double>();
+
+        private V3 _p;
+        private double _yaw, _pitch, _roll, _s;
+        private Shape _cur, _next;
+        private LaneDef[] _lanes = { new LaneDef(Surf.Asphalt, 1) };
+        private EdgeDef _left = EdgeDef.Curb, _right = EdgeDef.Curb;
+        private BodyKind _body = BodyKind.Slab;
+        private double _tunnel, _pivot = 1;
+        private int _style;
+        // _dirty: the next segment opens a new span. _fresh: that span starts on its own node instead of sharing the last one.
+        private bool _dirty = true, _fresh = true;
+
+        public Road(TrackBuilder b, string name, in V3 p, double yawDeg, double pitchDeg, double rollDeg)
+        {
+            B = b; Name = name; _p = p; _yaw = yawDeg * DM.DEG; _pitch = pitchDeg * DM.DEG; _roll = rollDeg * DM.DEG;
+            _cur = new Shape { WL = 8, WR = 8, HL = 1, HR = 1 };
+            _next = _cur;
+        }
+
+        // ---------------------------------------------------------------- cursor
+        public V3 Position { get { return _p; } }
+        public double Heading { get { return _yaw * DM.RAD2DEG; } }
+        public double PitchDeg { get { return _pitch * DM.RAD2DEG; } }
+        public double RollDeg { get { return _roll * DM.RAD2DEG; } }
+        public double Length { get { return _s; } }
+        public Pose Cursor { get { return new Pose(_p, Qd.FromYawPitchRoll(_yaw, _pitch, _roll)); } }
+
+        // ---------------------------------------------------------------- shape targets
+        public Road Width(double w) { _next.WL = _next.WR = w * 0.5; return this; }
+        public Road Width(double left, double right) { _next.WL = left; _next.WR = right; return this; }
+        public Road Dish(double h) { _next.Dish = h; return this; }
+        /// <summary>Unfolds (1) or flattens (0) quarter pipe edges over the next segment.</summary>
+        public Road Deploy(double left, double right) { _next.QL = left; _next.QR = right; return this; }
+        public Road Barriers(double left, double right) { _next.HL = left; _next.HR = right; return this; }
+        /// <summary>
+        /// Which part of the road stays level when it banks: 1 = the inner edge (the outer edge climbs, nothing falls away under
+        /// the car), 0 = the centre line.
+        /// </summary>
+        public Road Pivot(double k) { _pivot = k; return this; }
+        /// <summary>Applies all shape targets immediately instead of over the next segment.</summary>
+        public Road Now() { _cur = _next; _dirty = true; _fresh = true; return this; }
+
+        // ---------------------------------------------------------------- topology
+        public Road Lanes(params LaneDef[] lanes) { _lanes = lanes; _dirty = true; return this; }
+        public Road Surface(Surf s) { return Lanes(new LaneDef(s, 1)); }
+        public Road Edges(in EdgeDef left, in EdgeDef right) { _left = left; _right = right; _dirty = true; return this; }
+        public Road Edges(in EdgeDef both) { return Edges(both, both); }
+        public Road Body(BodyKind b) { _body = b; _dirty = true; return this; }
+        public Road Tunnel(double height) { _tunnel = height; _dirty = true; return this; }
+        public Road Style(int s) { _style = s; _dirty = true; return this; }
+        public Road Mark(string name) { Marks[name] = _s; return this; }
+
+        // ---------------------------------------------------------------- features
+        public Road Start() { B.AddGate(this, GateKind.Start, _s, _cur.WL, _cur.WR); return this; }
+        public Road Finish() { B.AddGate(this, GateKind.Finish, _s, _cur.WL, _cur.WR); return this; }
+        public Road CP(int group = -1, bool visual = true) { B.AddGate(this, GateKind.Checkpoint, _s, _cur.WL, _cur.WR, group, visual); return this; }
+        public Road Boost(double ahead = 0, double x = 0, double width = 5, double length = 9) { B.AddPad(this, PadKind.Boost, _s + ahead, x, width, length); return this; }
+        public Road Super(double ahead = 0, double x = 0, double width = 5, double length = 9) { B.AddPad(this, PadKind.Super, _s + ahead, x, width, length); return this; }
+        public Road Coast(double ahead = 0, double x = 0, double width = 8, double length = 6) { B.AddPad(this, PadKind.Coast, _s + ahead, x, width, length); return this; }
+        public Road Reset(double ahead = 0, double x = 0, double width = 8, double length = 6) { B.AddPad(this, PadKind.Reset, _s + ahead, x, width, length); return this; }
+
+        // ---------------------------------------------------------------- segments
+
+        /// <summary>Integral of a trapezoid that rises over e, holds, and falls over e. Maps 0..1 to 0..1.</summary>
+        private static double Ease(double u, double e)
+        {
+            if (u <= 0) return 0; if (u >= 1) return 1;
+            if (e < 1e-6) return u;
+            double h = 1.0 / (1.0 - e);
+            if (u < e) return h * u * u / (2 * e);
+            if (u > 1 - e) { double w = 1 - u; return 1 - h * w * w / (2 * e); }
+            return h * (u - e * 0.5);
+        }
+
+        public Road Straight(double len) { double y = _yaw, p = _pitch, r = _roll; Emit(len, u => y, u => p, u => r); return this; }
+
+        /// <summary>
+        /// Horizontal arc. radius is the tightest radius on the centre line; curvature eases in and out over the given
+        /// fraction of the length. bank leans into the turn; exitBank is held at the end for chained corners.
+        /// </summary>
+        public Road Turn(double deg, double radius, double bank = 0, double pitch = double.NaN, double exitBank = 0,
+                         double ease = 0.25, double bankIn = 0.35, double bankOut = 0.35)
+        {
+            double a = deg * DM.DEG, len = Math.Abs(a) * radius / (1 - ease);
+            double y0 = _yaw, p0 = _pitch, r0 = _roll, sg = deg < 0 ? -1 : 1;
+            double p1 = double.IsNaN(pitch) ? _pitch : pitch * DM.DEG;
+            double rb = bank * DM.DEG * sg, r1 = exitBank * DM.DEG * sg;
+            Emit(len, u => y0 + a * Ease(u, ease), u => p0 + (p1 - p0) * Ease(u, 0.45),
+                 u => u < bankIn ? DM.Lerp(r0, rb, DM.Smooth(u / bankIn)) : u > 1 - bankOut ? DM.Lerp(r1, rb, DM.Smooth((1 - u) / bankOut)) : rb);
+            return this;
+        }
+
+        /// <summary>Vertical curve to an absolute slope (positive = climbing) at a minimum vertical radius.</summary>
+        public Road Slope(double toDeg, double radius, double ease = 0.25)
+        {
+            double p0 = _pitch, p1 = toDeg * DM.DEG, y = _yaw, r = _roll;
+            double len = Math.Max(0.5, Math.Abs(p1 - p0) * radius / (1 - ease));
+            Emit(len, u => y, u => p0 + (p1 - p0) * Ease(u, ease), u => r);
+            return this;
+        }
+
+        /// <summary>S-shaped change of height that starts and ends at the current slope.</summary>
+        public Road Hill(double rise, double len, double turnDeg = 0)
+        {
+            double y0 = _yaw, p0 = _pitch, r = _roll, a = turnDeg * DM.DEG;
+            Func<double, double> shape = u => { double k = u < 0.5 ? DM.Smoother(u * 2) : DM.Smoother((1 - u) * 2); return k; };
+            double lo = -1.2, hi = 1.2;
+            for (int it = 0; it < 50; it++)
+            {
+                double th = (lo + hi) * 0.5, sum = 0; const int N = 200;
+                for (int i = 0; i < N; i++) sum += DM.Sin(p0 + th * shape((i + 0.5) / N));
+                sum *= len / N;
+                if (sum < rise + len * DM.Sin(p0)) lo = th; else hi = th;
+            }
+            double theta = (lo + hi) * 0.5;
+            Emit(len, u => y0 + a * Ease(u, 0.3), u => p0 + theta * shape(u), u => r);
+            return this;
+        }
+
+        /// <summary>Changes bank to an absolute roll angle (positive = right side down). May exceed 90 for inverted roads.</summary>
+        public Road Bank(double toDeg, double len)
+        {
+            double y = _yaw, p = _pitch, r0 = _roll, r1 = toDeg * DM.DEG;
+            Emit(len, u => y, u => p, u => DM.Lerp(r0, r1, DM.Smoother(u)));
+            while (_roll > DM.PI + 1e-6) _roll -= DM.TAU;
+            while (_roll < -DM.PI - 1e-6) _roll += DM.TAU;
+            return this;
+        }
+
+        /// <summary>General segment: turn, slope and roll together.</summary>
+        public Road Arc(double len, double turnDeg, double pitchDeg, double rollDeg, double ease = 0.3)
+        {
+            double y0 = _yaw, p0 = _pitch, r0 = _roll, a = turnDeg * DM.DEG, p1 = pitchDeg * DM.DEG, r1 = rollDeg * DM.DEG;
+            Emit(len, u => y0 + a * Ease(u, ease), u => p0 + (p1 - p0) * Ease(u, 0.45), u => DM.Lerp(r0, r1, DM.Smoother(u)));
+            return this;
+        }
+
+        /// <summary>
+        /// Vertical loop. The radius shrinks from bottom to top so the load on the car stays even, and the exit is moved
+        /// sideways by shift so it clears the entry.
+        /// </summary>
+        public Road Loop(double top, double bottom, double shift, double power = 2.2)
+        {
+            V3 p0 = _p; Qd q = Qd.FromYawPitchRoll(_yaw, _pitch, 0);
+            V3 T0 = q.Forward, U0 = q.Up, R0 = q.Right;
+            const int N = 720;
+            var px = new double[N + 1]; var py = new double[N + 1]; var sl = new double[N + 1];
+            for (int i = 1; i <= N; i++)
+            {
+                double th = (i - 0.5) * DM.TAU / N;
+                double r = top + (bottom - top) * DM.Pow((1 + DM.Cos(th)) * 0.5, power);
+                double d = r * DM.TAU / N;
+                px[i] = px[i - 1] + DM.Cos(th) * d; py[i] = py[i - 1] + DM.Sin(th) * d;
+                sl[i] = sl[i - 1] + d;
+            }
+            double len = sl[N];
+            Func<double, V3> pos = u =>
+            {
+                double s = u * len; int lo = 0, hi = N;
+                while (hi - lo > 1) { int m = (lo + hi) >> 1; if (sl[m] <= s) lo = m; else hi = m; }
+                double t = (s - sl[lo]) / (sl[hi] - sl[lo]);
+                double x = px[lo] + (px[hi] - px[lo]) * t, y = py[lo] + (py[hi] - py[lo]) * t;
+                return p0 + T0 * x + U0 * y + R0 * (shift * DM.Smoother(u));
+            };
+            double step = Math.Min(0.7, Math.Sqrt(8 * 0.0025 * top));
+            EmitCurve(pos, (u, t) =>
+            {
+                double s = u * len; int lo = 0, hi = N;
+                while (hi - lo > 1) { int m = (lo + hi) >> 1; if (sl[m] <= s) lo = m; else hi = m; }
+                double th = (lo + (s - sl[lo]) / (sl[hi] - sl[lo])) * DM.TAU / N;
+                V3 up = U0 * DM.Cos(th) - T0 * DM.Sin(th);
+                return V3.Reject(up, t).Normalized;
+            }, (int)Math.Ceiling(len / step));
+            return this;
+        }
+
+        /// <summary>
+        /// Barrel roll: the road winds once around an axis 'height' above it, so the car rides the inside of a cylinder.
+        /// turns is signed; positive climbs the left wall first.
+        /// </summary>
+        public Road Barrel(double len, double height, double turns = 1)
+        {
+            V3 p0 = _p; Qd q = Qd.FromYawPitchRoll(_yaw, _pitch, 0);
+            V3 T0 = q.Forward, U0 = q.Up, R0 = q.Right;
+            Func<double, double> phi = u => turns * DM.TAU * Ease(u, 0.42);
+            Func<double, V3> pos = u =>
+            {
+                DM.SinCos(phi(u), out double s, out double c);
+                return p0 + T0 * (len * u) + U0 * (height - height * c) - R0 * (height * s);
+            };
+            EmitCurve(pos, (u, t) =>
+            {
+                DM.SinCos(phi(u), out double s, out double c);
+                return V3.Reject(U0 * c + R0 * s, t).Normalized;
+            }, (int)Math.Ceiling(len / 0.7));
+            return this;
+        }
+
+        /// <summary>Smooth connector to an exact frame. tension scales how far each end keeps its direction.</summary>
+        public Road To(in Pose target, double tension = 1.0, double midBank = 0)
+        {
+            Pose a = Cursor, b = target;
+            double dist = (b.p - a.p).Length;
+            V3 m0 = a.q.Forward * (dist * tension), m1 = b.q.Forward * (dist * tension);
+            V3 p0 = a.p, p1 = b.p;
+            Vec(b.q, out double yaw1, out double pitch1, out double roll1);
+            double r0 = _roll, r1 = roll1, mb = midBank * DM.DEG;
+            // quintic with zero end curvature so joints stay smooth
+            Func<double, V3> pos = u =>
+            {
+                double u2 = u * u, u3 = u2 * u, u4 = u3 * u, u5 = u4 * u;
+                double h0 = 1 - 10 * u3 + 15 * u4 - 6 * u5, h1 = u - 6 * u3 + 8 * u4 - 3 * u5;
+                double h4 = -4 * u3 + 7 * u4 - 3 * u5, h5 = 10 * u3 - 15 * u4 + 6 * u5;
+                return p0 * h0 + m0 * h1 + m1 * h4 + p1 * h5;
+            };
+            double len = 0; V3 prev = p0;
+            for (int i = 1; i <= 200; i++) { V3 c = pos(i / 200.0); len += (c - prev).Length; prev = c; }
+            EmitCurve(pos, (u, t) =>
+            {
+                V3 r = V3.Cross(V3.Up, t).Normalized; V3 up = V3.Cross(t, r);
+                double roll = DM.Lerp(r0, r1, DM.Smoother(u)) + mb * DM.Sin(DM.PI * DM.Smooth(u));
+                return V3.RotateAbout(up, t, -roll);
+            }, (int)Math.Ceiling(len / 1.0));
+            _p = p1; _yaw = yaw1; _pitch = pitch1; _roll = roll1;
+            return this;
+        }
+
+        /// <summary>Lifts off here: no surface until the cursor has moved by the given amounts in the heading frame.</summary>
+        public Road Gap(double forward, double up, double right = 0, double landPitchDeg = 0, double turnDeg = 0)
+        {
+            Pose a = Cursor;
+            DM.SinCos(_yaw, out double s, out double c);
+            V3 f = new V3(s, 0, c), r = new V3(c, 0, -s);
+            V3 p1 = _p + f * forward + V3.Up * up + r * right;
+            double y1 = _yaw + turnDeg * DM.DEG, pt = landPitchDeg * DM.DEG;
+            Flight(a, new Pose(p1, Qd.FromYawPitchRoll(y1, pt, 0)));
+            _p = p1; _yaw = y1; _pitch = pt; _roll = 0;
+            return this;
+        }
+
+        /// <summary>
+        /// Jump solved from the car's own flight model. The landing surface begins just under the path of the slowest car
+        /// that is meant to make it (min km/h, after 'air' seconds) and is tilted to that car's descent plus relief. Faster
+        /// cars fly over the start and settle further down the ramp; the nominal touchdown is recorded for the design report.
+        /// landPitch overrides the tilt.
+        /// </summary>
+        public Road Jump(double kmh, double min, double air, double relief = 2.5, double clearance = 0.45, double landPitch = double.NaN, double turnDeg = 0)
+        {
+            Pose a = Cursor;
+            V3 dir = a.q.Forward;
+            B.Ballistic(a.p, dir * (min / 3.6), air, out V3 pm, out V3 vm);
+            V3 start = pm - V3.Up * clearance;
+            double y1 = _yaw + turnDeg * DM.DEG;
+            DM.SinCos(_yaw, out double sy, out double cy);
+            V3 flat = new V3(sy, 0, cy);
+            double pt = double.IsNaN(landPitch) ? DM.Atan2(vm.y, Math.Sqrt(vm.x * vm.x + vm.z * vm.z)) + relief * DM.DEG : landPitch * DM.DEG;
+            FlightHit(a.p, dir * (kmh / 3.6), start, flat, pt, out V3 touch, out V3 vt, out double airNom);
+            Qd q1 = Qd.FromYawPitchRoll(y1, pt, 0);
+            var info = new JumpInfo
+            {
+                S0 = _s, Kmh = kmh, MinKmh = min, Air = airNom, Early = V3.Dot(touch - start, q1.Forward), Lip = a.p, Touch = touch, TakeoffPitch = PitchDeg, LandPitch = pt * DM.RAD2DEG,
+                TouchSpeed = -V3.Dot(vt, q1.Up)
+            };
+            Flight(a, new Pose(start, q1), dir * (kmh / 3.6));
+            info.S1 = _s;
+            Jumps.Add(info);
+            _p = start; _yaw = y1; _pitch = pt; _roll = 0;
+            return this;
+        }
+
+        /// <summary>Where a flight from p meets the plane that leaves 'start' at the given pitch.</summary>
+        private void FlightHit(in V3 p, in V3 v, in V3 start, in V3 flat, double pitch, out V3 hit, out V3 vel, out double time)
+        {
+            double tan = DM.Tan(pitch); V3 a = p, b = v; time = 0;
+            for (int i = 0; i < 3000; i++)
+            {
+                B.Ballistic(a, b, 0.004, out V3 a2, out V3 b2);
+                a = a2; b = b2; time += 0.004;
+                double along = V3.Dot(a - start, flat);
+                if (along > 0 && a.y <= start.y + along * tan) break;
+            }
+            hit = a; vel = b;
+        }
+
+        // ---------------------------------------------------------------- emission
+
+        private void Flight(in Pose a, in Pose b, V3 vel = default(V3))
+        {
+            if (Nodes.Count == 0) PushCursor();
+            var span = new Span { I0 = Nodes.Count - 1, Lanes = _lanes, Left = _left, Right = _right, Body = _body, Tunnel = 0, Style = _style };
+            double dist = (b.p - a.p).Length;
+            V3 m0 = vel.LengthSq > 1 ? vel.Normalized * dist : a.q.Forward * dist, m1 = b.q.Forward * dist;
+            int n = Math.Max(4, (int)Math.Ceiling(dist / 3));
+            V3 prev = a.p;
+            for (int i = 1; i <= n; i++)
+            {
+                double u = i / (double)n;
+                V3 p = V3.Hermite(a.p, m0, b.p, m1, u);
+                Qd q = Qd.Slerp(a.q, b.q, u);
+                _s += (p - prev).Length; prev = p;
+                Push(p, q.Forward, q.Up, Shape.Lerp(_cur, _next, u));
+            }
+            span.I1 = Nodes.Count - 1;
+            Spans.Add(span); SpanGap.Add(true);
+            _cur = _next; _dirty = true; _fresh = true;
+        }
+
+        private static void Vec(in Qd q, out double yaw, out double pitch, out double roll)
+        {
+            V3 f = q.Forward, u = q.Up;
+            yaw = DM.Atan2(f.x, f.z);
+            pitch = DM.Asin(DM.Clamp(f.y, -1, 1));
+            V3 r0 = V3.Cross(V3.Up, f).Normalized, u0 = V3.Cross(f, r0);
+            roll = DM.Atan2(V3.Dot(u, r0), V3.Dot(u, u0));
+        }
+
+        private void Begin()
+        {
+            if (!_dirty && Spans.Count > 0) return;
+            if (_fresh || Nodes.Count == 0) PushCursor();
+            Spans.Add(new Span
+            {
+                I0 = Nodes.Count - 1, I1 = Nodes.Count - 1, Lanes = _lanes, Left = _left, Right = _right, Body = _body, Tunnel = _tunnel, Style = _style
+            });
+            SpanGap.Add(false);
+            _dirty = false; _fresh = false;
+        }
+
+        private void CloseSpan()
+        {
+            if (Spans.Count > 0 && !SpanGap[Spans.Count - 1]) Spans[Spans.Count - 1].I1 = Nodes.Count - 1;
+        }
+
+        private void PushCursor()
+        {
+            Qd q = Qd.FromYawPitchRoll(_yaw, _pitch, _roll);
+            Push(_p, q.Forward, q.Up, _cur);
+        }
+
+        private void Push(in V3 p, in V3 t, in V3 up, in Shape sh)
+        {
+            V3 r = V3.Cross(up, t).Normalized;
+            V3 u = V3.Cross(t, r);
+            Nodes.Add(new RNode
+            {
+                S = _s, P = p, T = t, U = u, R = r, WL = sh.WL, WR = sh.WR, Dish = sh.Dish, QL = sh.QL, QR = sh.QR, HL = sh.HL, HR = sh.HR
+            });
+        }
+
+        /// <summary>How far the centre line rises when the road banks about its pivot.</summary>
+        private double BankLift(double roll, double u)
+        {
+            double sr = DM.Sin(roll), w = DM.Lerp(0.5 * (_cur.WL + _cur.WR), 0.5 * (_next.WL + _next.WR), DM.Smooth(u));
+            return _pivot * w * (Math.Sqrt(sr * sr + 0.01) - 0.1);
+        }
+
+        private void Emit(double len, Func<double, double> yaw, Func<double, double> pitch, Func<double, double> roll)
+        {
+            if (len <= 0.01) return;
+            Begin();
+            bool lifts = _pivot > 0 && Math.Abs(roll(0)) <= DM.HALF_PI + 1e-6 && Math.Abs(roll(1)) <= DM.HALF_PI + 1e-6;
+            double lift0 = lifts ? BankLift(roll(0), 0) : 0;
+            V3 basis = _p;
+            double kv = 1e-6, kh = 1e-6, tw = 1e-6;
+            const int Q = 64;
+            for (int i = 0; i < Q; i++)
+            {
+                double u0 = i / (double)Q, u1 = (i + 1) / (double)Q, um = (u0 + u1) * 0.5, dl = len / Q;
+                double dy = Math.Abs(yaw(u1) - yaw(u0)) * Math.Abs(DM.Cos(pitch(um))) / dl, dp = Math.Abs(pitch(u1) - pitch(u0)) / dl, dr = Math.Abs(roll(u1) - roll(u0)) / dl;
+                DM.SinCos(roll(um), out double sr, out double cr); sr = Math.Abs(sr); cr = Math.Abs(cr);
+                kv = Math.Max(kv, dp * cr + dy * sr); kh = Math.Max(kh, dy * cr + dp * sr); tw = Math.Max(tw, dr);
+            }
+            double ds = Math.Min(B.MaxStep, Math.Min(Math.Sqrt(8 * 0.0015 / kv), Math.Sqrt(8 * 0.010 / kh)));
+            ds = DM.Clamp(Math.Min(ds, 0.035 / tw), 0.4, B.MaxStep);
+            int n = Math.Max(1, (int)Math.Ceiling(len / ds));
+            const int Sub = 8;
+            for (int i = 1; i <= n; i++)
+            {
+                double u0 = (i - 1) / (double)n;
+                for (int k = 0; k < Sub; k++)
+                {
+                    double um = u0 + (k + 0.5) / (Sub * (double)n);
+                    DM.SinCos(yaw(um), out double sy, out double cy); DM.SinCos(pitch(um), out double sp, out double cp);
+                    basis += new V3(sy * cp, sp, cy * cp) * (len / (n * (double)Sub));
+                }
+                double u = i / (double)n, pv = pitch(u);
+                _yaw = yaw(u); _pitch = pv; _roll = roll(u);
+                V3 before = _p; _p = basis;
+                if (lifts)
+                {
+                    _p = basis + V3.Up * (BankLift(_roll, u) - lift0);
+                    double e = 0.25 / n, ua = Math.Max(0, u - e), ub = Math.Min(1, u + e);
+                    double rise = (BankLift(roll(ub), ub) - BankLift(roll(ua), ua)) / ((ub - ua) * len);
+                    pv = DM.Atan2(DM.Sin(pv) + rise, DM.Cos(pv));
+                }
+                _s += (_p - before).Length;
+                Qd q = Qd.FromYawPitchRoll(_yaw, pv, _roll);
+                Push(_p, q.Forward, q.Up, Shape.Lerp(_cur, _next, DM.Smooth(u)));
+            }
+            _cur = _next;
+            CloseSpan();
+        }
+
+        private void EmitCurve(Func<double, V3> pos, Func<double, V3, V3> up, int n)
+        {
+            Begin();
+            V3 prev = _p;
+            for (int i = 1; i <= n; i++)
+            {
+                double u = i / (double)n, e = 0.25 / n;
+                V3 p = pos(u);
+                V3 t = (pos(Math.Min(1, u + e)) - pos(u - e)).Normalized;
+                _s += (p - prev).Length; prev = p;
+                Push(p, t, up(u, t), Shape.Lerp(_cur, _next, DM.Smooth(u)));
+            }
+            _cur = _next; _p = prev;
+            CloseSpan();
+        }
+
+        /// <summary>Computes curvature after all segments exist.</summary>
+        public void Finalise()
+        {
+            for (int i = 0; i < Nodes.Count; i++)
+            {
+                int a = i, b = i;
+                while (a > 0 && Nodes[i].S - Nodes[a].S < 0.05) a--;
+                while (b < Nodes.Count - 1 && Nodes[b].S - Nodes[i].S < 0.05) b++;
+                var n = Nodes[i];
+                double ds = Nodes[b].S - Nodes[a].S;
+                if (ds > 1e-6)
+                {
+                    V3 dt = (Nodes[b].T - Nodes[a].T) / ds;
+                    n.Kh = V3.Dot(dt, n.R); n.Kv = V3.Dot(dt, n.U);
+                }
+                Nodes[i] = n;
+            }
+        }
+
+        // ---------------------------------------------------------------- queries
+
+        public int NodeIndex(double s)
+        {
+            int lo = 0, hi = Nodes.Count - 1;
+            while (hi - lo > 1) { int m = (lo + hi) >> 1; if (Nodes[m].S <= s) lo = m; else hi = m; }
+            return lo;
+        }
+
+        public RNode Sample(double s)
+        {
+            if (Nodes.Count == 1) return Nodes[0];
+            int i = NodeIndex(s); var a = Nodes[i]; var b = Nodes[Math.Min(i + 1, Nodes.Count - 1)];
+            double d = b.S - a.S, t = d < 1e-9 ? 0 : DM.Clamp01((s - a.S) / d);
+            V3 tt = V3.Lerp(a.T, b.T, t).Normalized, uu = V3.Reject(V3.Lerp(a.U, b.U, t), tt).Normalized;
+            return new RNode
+            {
+                S = a.S + d * t, P = V3.Lerp(a.P, b.P, t), T = tt, U = uu, R = V3.Cross(uu, tt),
+                WL = DM.Lerp(a.WL, b.WL, t), WR = DM.Lerp(a.WR, b.WR, t), Dish = DM.Lerp(a.Dish, b.Dish, t),
+                QL = DM.Lerp(a.QL, b.QL, t), QR = DM.Lerp(a.QR, b.QR, t), HL = DM.Lerp(a.HL, b.HL, t), HR = DM.Lerp(a.HR, b.HR, t),
+                Kh = DM.Lerp(a.Kh, b.Kh, t), Kv = DM.Lerp(a.Kv, b.Kv, t)
+            };
+        }
+
+        public Span SpanAt(double s, out bool gap)
+        {
+            int n = NodeIndex(s);
+            for (int i = 0; i < Spans.Count; i++)
+                if (n >= Spans[i].I0 && n < Spans[i].I1) { gap = SpanGap[i]; return Spans[i]; }
+            gap = Spans.Count > 0 && SpanGap[Spans.Count - 1];
+            return Spans.Count > 0 ? Spans[Spans.Count - 1] : null;
+        }
+
+        /// <summary>Height of the cross-section above the centre line at lateral offset x.</summary>
+        public static double DishAt(in RNode n, double x)
+        {
+            double w = x < 0 ? n.WL : n.WR;
+            double k = w > 0.01 ? x / w : 0;
+            return n.Dish * k * k;
+        }
+
+        /// <summary>Pose on the road surface at lateral offset x, optionally lifted along the normal.</summary>
+        public Pose At(double s, double x = 0, double lift = 0)
+        {
+            var n = Sample(s);
+            double w = x < 0 ? n.WL : n.WR;
+            double slope = w > 0.01 ? 2 * n.Dish * x / (w * w) : 0;
+            V3 up = (n.U - n.R * slope).Normalized;
+            V3 p = n.P + n.R * x + n.U * DishAt(n, x) + up * lift;
+            return new Pose(p, Qd.Look(n.T, up));
+        }
+
+        /// <summary>Frame for attaching another road: offset sideways and optionally rotated.</summary>
+        public Pose Attach(double s, double x, double turnDeg = 0)
+        {
+            var n = Sample(s);
+            Qd q = Qd.FromAxes(n.R, n.U, n.T);
+            if (turnDeg != 0) q = Qd.AxisAngle(n.U, turnDeg * DM.DEG) * q;
+            return new Pose(n.P + n.R * x, q.Normalized);
+        }
+
+        public double MarkS(string name) { return Marks[name]; }
+    }
+}

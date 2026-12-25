@@ -1,0 +1,19 @@
+* text=auto eol=lf
+*.cs text diff=csharp
+*.unity text
+*.asset text
+*.mat text
+*.prefab text
+*.meta text
+*.shader text
+*.hlsl text
+*.png binary
+*.jpg binary
+*.exr binary
+*.hdr binary
+*.fbx binary
+*.ogg binary
+*.wav binary
+*.ttf binary
+*.otf binary
+*.bytes binary

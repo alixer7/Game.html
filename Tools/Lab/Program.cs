@@ -1,0 +1,26 @@
+using System;
+using System.Globalization;
+
+namespace Overcrest.Lab
+{
+    public static class Program
+    {
+        public static int Main(string[] args)
+        {
+            CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+            CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+            string cmd = args.Length > 0 ? args[0] : "help";
+            var rest = new string[Math.Max(0, args.Length - 1)];
+            Array.Copy(args, 1, rest, 0, rest.Length);
+            switch (cmd)
+            {
+                case "bench": return Bench.Run(rest);
+                case "proving": return Proving.Run(rest);
+                case "check": return Checks.Run(rest);
+                default:
+                    Console.WriteLine("commands: bench, check, proving [every]");
+                    return 0;
+            }
+        }
+    }
+}

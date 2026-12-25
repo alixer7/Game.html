@@ -1,0 +1,158 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using Overcrest.Core;
+
+namespace Overcrest.Lab
+{
+    /// <summary>Automated checks of the promises the game makes: repeatable physics, exact restarts, sane collisions.</summary>
+    public static class Checks
+    {
+        static int _bad;
+        static void Ok(bool c, string what) { Console.WriteLine((c ? "  ok    " : "  FAIL  ") + what); if (!c) _bad++; }
+
+        public static int Run(string[] a)
+        {
+            var t = new TrackBuilder(Proving.Ground()).Build();
+            var line = Line.Create(t, t.Routes[0]); line.Speeds(1.0);
+            Determinism(t, line); Restart(t, line); Respawn(t, line); Noise(t); DM_(); Walls(); Rest(); LoopHold();
+            Console.WriteLine(_bad == 0 ? "all checks passed" : _bad + " checks FAILED");
+            return _bad == 0 ? 0 : 1;
+        }
+
+        static ulong Replay(RaceSim r, List<VehicleInput> inputs, out double time)
+        {
+            r.Restart(true); ulong h = 1469598103934665603UL;
+            foreach (var i in inputs) { r.Step(i); h = (h ^ r.Car.S.Hash()) * 1099511628211UL; }
+            time = r.FinishTime; return h;
+        }
+
+        static void Determinism(TrackData t, Line line)
+        {
+            Console.WriteLine("determinism");
+            var r = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default());
+            var res = Driver.Run(r, line, new Driver(line));
+            Ok(res.Finished, $"driver completes the proving ground ({res.Time:0.000} s, wall ticks {res.WallTicks}) {res.Why}");
+            ulong h1 = Replay(r, res.Inputs, out double t1), h2 = Replay(r, res.Inputs, out double t2);
+            Ok(h1 == h2 && t1 == t2, $"same instance replays bit for bit ({h1:x16})");
+            var t2d = new TrackBuilder(Proving.Ground()).Build();
+            var r2 = new RaceSim(t2d, new VehicleTuning(), SurfaceTable.Default());
+            ulong h3 = Replay(r2, res.Inputs, out double t3);
+            Ok(h3 == h1 && t3 == res.Time, "a freshly built track and simulation replay identically");
+            var other = new Random(5); for (int i = 0; i < 400; i++) r2.Step(new VehicleInput(other.NextDouble() * 2 - 1, true, other.Next(5) == 0));
+            Ok(Replay(r2, res.Inputs, out _) == h1, "a run is not affected by what was driven before it");
+        }
+
+        static void Restart(TrackData t, Line line)
+        {
+            Console.WriteLine("restart");
+            var r = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default());
+            r.Restart(true); ulong a = r.Car.S.Hash();
+            for (int i = 0; i < 700; i++) r.Step(new VehicleInput(0.2, true, false));
+            var sw = Stopwatch.StartNew(); r.Restart(true); sw.Stop();
+            Ok(r.Car.S.Hash() == a, $"state after restart equals the first start ({sw.Elapsed.TotalMilliseconds * 1000:0} us)");
+            V3 p0 = r.Car.S.P;
+            for (int i = 0; i < 200; i++) r.Step(new VehicleInput(0, false, false));
+            Ok((r.Car.S.P - p0).Length < 0.02, $"car stands still on the grid without input ({(r.Car.S.P - p0).Length * 1000:0.0} mm)");
+        }
+
+        static void Respawn(TrackData t, Line line)
+        {
+            Console.WriteLine("respawn");
+            var r = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default());
+            var d = new Driver(line); r.Restart(true); d.Reset(); double v = 0; int n = 0;
+            while (r.CheckpointsHit == 0 && n++ < 6000) { r.Step(d.Drive(r.Car.S)); v = r.Car.S.Speed; }
+            for (int i = 0; i < 150; i++) r.Step(new VehicleInput(1, true, false));
+            r.Respawn(false);
+            Ok(Math.Abs(r.Car.S.Speed - v) < 0.01, $"flying respawn returns the crossing speed ({r.Car.S.Kmh:0} km/h)");
+            V3 held = r.Car.S.P; int tk = r.Tick; for (int i = 0; i < RaceSim.RespawnHold - 1; i++) r.Step(new VehicleInput(0, true, false));
+            Ok((r.Car.S.P - held).Length < 1e-9 && r.Tick == tk + RaceSim.RespawnHold - 1, "car is held while the clock runs");
+            r.Respawn(true); for (int i = 0; i < RaceSim.RespawnHold + 100; i++) r.Step(new VehicleInput(0, false, false));
+            Ok(r.Car.S.Speed < 0.1 && r.Car.S.Ground > 0.9, $"standing respawn rests on the road (speed {r.Car.S.Speed:0.00})");
+        }
+
+        static void Noise(TrackData t)
+        {
+            Console.WriteLine("fuzz");
+            var r = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); var rnd = new Random(1); int bad = 0, falls = 0; double top = 0; int n = 0;
+            var sw = Stopwatch.StartNew();
+            for (int run = 0; run < 40; run++)
+            {
+                r.Restart(true); double st = 0; bool gas = true, brk = false;
+                for (int i = 0; i < 2500; i++)
+                {
+                    if (rnd.Next(25) == 0) st = rnd.NextDouble() * 2 - 1; if (rnd.Next(60) == 0) gas = rnd.Next(5) != 0; if (rnd.Next(60) == 0) brk = rnd.Next(5) == 0;
+                    r.Step(new VehicleInput(st, gas, brk)); n++;
+                    var s = r.Car.S; top = Math.Max(top, s.Kmh);
+                    if (r.Events.OutOfBounds) falls++;
+                    if (!(s.P.Length < 1e6) || !(s.V.Length < 400) || !(s.W.Length < 80) || Math.Abs(s.Q.x * s.Q.x + s.Q.y * s.Q.y + s.Q.z * s.Q.z + s.Q.w * s.Q.w - 1) > 1e-6) { bad++; break; }
+                }
+            }
+            Ok(bad == 0, $"random driving never breaks the state (top {top:0} km/h, {falls} respawns, {sw.Elapsed.TotalMilliseconds * 1000 / n:0.0} us per tick)");
+        }
+
+        static void DM_()
+        {
+            Console.WriteLine("maths"); double e1 = 0, e2 = 0, e3 = 0, e4 = 0; var r = new Random(3);
+            for (int i = 0; i < 200000; i++)
+            {
+                double x = (r.NextDouble() - 0.5) * 60; DM.SinCos(x, out double s, out double c); e1 = Math.Max(e1, Math.Max(Math.Abs(s - Math.Sin(x)), Math.Abs(c - Math.Cos(x))));
+                double y = (r.NextDouble() - 0.5) * 8, z = (r.NextDouble() - 0.5) * 8; e2 = Math.Max(e2, Math.Abs(DM.Atan2(y, z) - Math.Atan2(y, z)));
+                e3 = Math.Max(e3, Math.Abs(DM.Exp(y) / Math.Exp(y) - 1)); double b = r.NextDouble() * 20 + 0.01; e4 = Math.Max(e4, Math.Abs(DM.Pow(b, z * 0.4) / Math.Pow(b, z * 0.4) - 1));
+            }
+            Ok(e1 < 1e-9 && e2 < 1e-9 && e3 < 1e-9 && e4 < 1e-9, $"own trigonometry matches the library (sin {e1:0.0e0}, atan2 {e2:0.0e0}, exp {e3:0.0e0}, pow {e4:0.0e0})");
+        }
+
+        static TrackData Flat(Action<TrackBuilder> d) => new TrackBuilder(new TrackInfo { Id = "flat", Name = "flat", Design = d }).Build();
+
+        static void Walls()
+        {
+            Console.WriteLine("walls");
+            var t = Flat(b => { var r = b.Road("main", new V3(0, 10, 0), 0); r.Width(20).Now().Edges(EdgeDef.Wall()).Straight(20).Start().Straight(900).Finish().Straight(20); });
+            foreach (double ang in new[] { 5.0, 15, 30, 60, 90 })
+            {
+                foreach (double kmh in new[] { 150.0, 300 })
+                {
+                    var car = new VehicleSim(t.NewWorld(), new VehicleTuning(), SurfaceTable.Default());
+                    car.Reset(new Pose(new V3(0, 10 + car.T.RideHeight, 200), Qd.FromYawPitchRoll(ang * DM.DEG, 0, 0)), kmh / 3.6);
+                    double vmin = 1e9; bool flip = false, outside = false; int k = 0;
+                    for (int i = 0; i < 260; i++) { car.Step(new VehicleInput(0, true, false), i * 0.01); if (car.S.WallTicks > 0) k++; vmin = Math.Min(vmin, car.S.Kmh); if (car.S.Q.Up.y < 0.4) flip = true; if (Math.Abs(car.S.P.x) > 10.2) outside = true; }
+                    double hd = DM.Atan2(car.S.V.x, car.S.V.z) * DM.RAD2DEG;
+                    Ok(!flip && !outside && !(car.S.P.y < 9), $"{kmh:0} km/h into a wall at {ang:0} deg: lowest speed {vmin:0}, after 2.6 s {car.S.Kmh:0} km/h heading {hd:0}, contact ticks {k}");
+                }
+            }
+        }
+
+        static void Rest()
+        {
+            Console.WriteLine("slopes");
+            foreach (double p in new[] { 10.0, 25, -25 })
+            {
+                var t = Flat(b => { var r = b.Road("main", new V3(0, 200, 0), 0, p); r.Width(20).Now().Straight(20).Start().Straight(400).Finish().Straight(20); });
+                var car = new VehicleSim(t.NewWorld(), new VehicleTuning(), SurfaceTable.Default());
+                var at = t.Roads[0].At(200); car.Reset(new Pose(at.p + at.q.Up * car.T.RideHeight, at.q), 0);
+                for (int i = 0; i < 300; i++) car.Step(new VehicleInput(0, true, false), i * 0.01);
+                Ok(car.S.V.y * p > 0 && car.S.Kmh > 60, $"pulls away on {p:0} degrees ({car.S.Kmh:0} km/h after 3 s)");
+                car.Reset(new Pose(at.p + at.q.Up * car.T.RideHeight, at.q), 0);
+                for (int i = 0; i < 300; i++) car.Step(new VehicleInput(0, false, true), i * 0.01);
+                Ok(car.S.Kmh < 160, $"reverses on {p:0} degrees ({car.S.Kmh:0} km/h after 3 s)");
+            }
+        }
+
+        static void LoopHold()
+        {
+            Console.WriteLine("loops");
+            var t = Flat(b => { var r = b.Road("main", new V3(0, 10, 0), 0); r.Width(14).Now().Straight(20).Start().Straight(40).Loop(13, 40, 17).Straight(200).Finish().Straight(20); });
+            double min = 0;
+            for (double kmh = 120; kmh < 300; kmh += 10)
+            {
+                var r = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); r.Restart(true);
+                var line = Line.Create(t, t.Routes[0]); line.Speeds(1.0); var d = new Driver(line); d.Reset();
+                r.Car.S.V = r.Car.S.Q.Forward * (kmh / 3.6); bool ok = false;
+                for (int i = 0; i < 1500 && r.Respawns == 0; i++) { r.Step(d.Drive(r.Car.S)); if (r.Phase == RacePhase.Finished) { ok = true; break; } }
+                if (ok) { min = kmh; break; }
+            }
+            Ok(min > 0 && min < 260, $"slowest entry that completes a 13 m loop under power: {min:0} km/h");
+        }
+    }
+}

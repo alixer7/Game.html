@@ -1,0 +1,54 @@
+using System;
+using System.Diagnostics;
+using Overcrest.Core;
+
+namespace Overcrest.Lab
+{
+    /// <summary>Synthetic track with one of everything, used to check the kernel and the car against each other.</summary>
+    public static class Proving
+    {
+        public static TrackInfo Ground() => new TrackInfo
+        {
+            Id = "proving", Name = "Proving Ground",
+            Design = b =>
+            {
+                var r = b.Road("main", new V3(0, 40, 0), 0);
+                r.Width(18).Now().Straight(20).Start().Straight(120).Boost(-40);
+                r.Turn(90, 60, 15).Straight(60).CP();
+                r.Turn(-180, 45, 22).Straight(40);
+                r.Slope(12, 90).Straight(24);
+                r.Jump(225, 205, 0.95).Straight(70).Slope(0, 140).CP().Straight(50);
+                r.Width(12).Straight(40).Loop(13, 40, 17).Straight(40).Width(18).Straight(30).CP();
+                r.Edges(EdgeDef.Wall(), EdgeDef.Wall()).Surface(Surf.Dirt).Straight(30).Turn(120, 60, 12).Straight(40);
+                r.Surface(Surf.Asphalt).Edges(EdgeDef.Curb).Straight(30).Turn(-90, 55, 65).Straight(50).CP();
+                r.Barrel(170, 9, 1).Straight(60);
+                r.Edges(EdgeDef.Glass).Tunnel(6.5).Straight(80).Tunnel(0).Hill(5, 120).Straight(60);
+                r.Finish().Straight(120);
+                b.Route("main", (r, 20, r.Length));
+            }
+        };
+
+        public static int Run(string[] a)
+        {
+            var sw = Stopwatch.StartNew();
+            var t = new TrackBuilder(Ground()).Build();
+            Console.WriteLine($"build {sw.ElapsedMilliseconds} ms: roads {t.Roads.Count} nodes {t.Roads[0].Nodes.Count} tris {t.Collision.TriCount} render tris {t.Mesh.TriangleCount} verts {t.Mesh.VertexTotal} length {t.Routes[0].Length:0} m, bvh {t.Collision.NodeCount}");
+            foreach (var j in t.Roads[0].Jumps) Console.WriteLine($"jump nominal {j.Kmh} min {j.MinKmh:0} air {j.Air:0.00} land pitch {j.LandPitch:0.0} touch {j.Touch} = {j.Early:0} m after ramp start, {j.TouchSpeed:0.0} m/s into the surface");
+            sw.Restart();
+            var line = Line.Create(t, t.Routes[0]); line.Speeds(1.0);
+            Console.WriteLine($"line {sw.ElapsedMilliseconds} ms, stations {line.N}");
+            var race = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default());
+            sw.Restart();
+            var res = Driver.Run(race, line, new Driver(line), 120, true);
+            Console.WriteLine($"run {sw.ElapsedMilliseconds} ms: finished {res.Finished} {res.Time:0.000} {res.Why} wall {res.WallTicks} top {res.TopSpeed:0}");
+            Console.WriteLine($"checkpoints {race.CheckpointsHit}/{t.CheckpointCount}: " + string.Join(" ", System.Linq.Enumerable.Select(t.Gates, g => g.Kind == GateKind.Checkpoint ? $"[{g.Group} s{g.S:0} hit {race.Hit[g.Group]} hw {g.HalfWidth:0.0} h {g.Height}]" : $"[{g.Kind} s{g.S:0}]")));
+            int k = 0;
+            foreach (var s in res.Trace)
+            {
+                if (k++ % (a.Length > 0 ? int.Parse(a[0]) : 25) != 0) continue;
+                Console.WriteLine($"{k * 0.01,6:0.00} v{s.Kmh,4:0} P{s.P} slip{s.Slip * 57.3,4:0} slide{s.Slide:0.0} gnd{s.Ground:0.0} air{s.AirTicks} load{(s.W0.Load + s.W1.Load + s.W2.Load + s.W3.Load) / 4:0.0} w{s.W.Length:0.0} up{s.Q.Up.y:0.0} st{s.Steer:0.0}");
+            }
+            return 0;
+        }
+    }
+}
