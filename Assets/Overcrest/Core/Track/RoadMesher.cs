@@ -33,6 +33,8 @@ namespace Overcrest.Core
         private readonly List<Seg> _segs = new List<Seg>(64);
         private readonly List<Seg> _chain = new List<Seg>(32);
         private readonly List<V3> _pts = new List<V3>();
+        /// <summary>The span being built has a curved floor, so its underside has to follow the curve.</summary>
+        private bool _bowl;
 
         public RoadMesher(MeshSet mesh, CollisionMesh.Builder col) { _mesh = mesh; _col = col; }
 
@@ -92,6 +94,8 @@ namespace Overcrest.Core
 
             // ------------------------------------------------ edges, sides, underside
             int count = sp.I1 - sp.I0 + 1;
+            _bowl = false;
+            for (int i = sp.I0; i <= sp.I1; i++) if (Math.Abs(nodes[i].Dish) > 0.05) { _bowl = true; break; }
             var sections = new List<Seg[]>(count);
             for (int i = sp.I0; i <= sp.I1; i++)
             {
@@ -220,7 +224,7 @@ namespace Overcrest.Core
             // Underside first so the outline stays in order.
             var left = new List<Seg>(_segs.Count);
             AddChain(n.WL, n.Dish, slopeL, true, ref oxL, ref oyL);
-            if (sp.Body != BodyKind.Ground) Underside(sp, oxR, oyR, -oxL, oyL, n.WL + n.WR);
+            if (sp.Body != BodyKind.Ground) Underside(sp, n, oxR, oyR, -oxL, oyL, n.WL + n.WR);
             if (sp.Tunnel > 0) TunnelRoof(sp, n);
         }
 
@@ -395,18 +399,33 @@ namespace Overcrest.Core
             ox = sx - 0.95; oy = -Bottom;
         }
 
-        private void Underside(Span sp, double xr, double yr, double xl, double yl, double width)
+        private void Underside(Span sp, in RNode n, double xr, double yr, double xl, double yl, double width)
         {
             Action<double, double, double, double, Mat> add = (x0, y0, x1, y1, m) =>
                 _segs.Add(new Seg { x0 = x0, y0 = y0, x1 = x1, y1 = y1, Mat = m, Surf = Surf.Wall, Collide = true, Visible = true });
-            if (sp.Body == BodyKind.Thin) { add(xr, yr, xl, yl, Mat.PanelDark); return; }
-            double g = Math.Min(2.4, width * 0.16), y = Math.Min(yr, yl), d = 1.15;
+            bool thin = sp.Body == BodyKind.Thin;
+            if (_bowl)
+            {
+                double depth = thin ? 0.30 : Bottom, px = xr, py = yr; const int K = 5;
+                double gw = thin ? 0 : Math.Min(2.4, width * 0.16);
+                for (int i = 0; i < K; i++) { double x = DM.Lerp(n.WR * 0.86, gw, i / (double)(K - 1)), y = Road.DishAt(n, x) - depth; add(px, py, x, y, Mat.PanelDark); px = x; py = y; }
+                if (!thin)
+                {
+                    add(px, py, gw * 0.78, -depth - 1.15, Mat.PanelLight); add(gw * 0.78, -depth - 1.15, -gw * 0.78, -depth - 1.15, Mat.PanelDark);
+                    px = -gw; py = Road.DishAt(n, -gw) - depth; add(-gw * 0.78, -depth - 1.15, px, py, Mat.PanelLight);
+                }
+                for (int i = 1; i < K; i++) { double x = -DM.Lerp(gw, n.WL * 0.86, i / (double)(K - 1)), y = Road.DishAt(n, x) - depth; add(px, py, x, y, Mat.PanelDark); px = x; py = y; }
+                add(px, py, xl, yl, Mat.PanelDark);
+                return;
+            }
+            if (thin) { add(xr, yr, xl, yl, Mat.PanelDark); return; }
+            double g = Math.Min(2.4, width * 0.16), yy = Math.Min(yr, yl), d = 1.15;
             double c = (xr + xl) * 0.5;
-            add(xr, yr, c + g, y, Mat.PanelDark);
-            add(c + g, y, c + g * 0.78, y - d, Mat.PanelLight);
-            add(c + g * 0.78, y - d, c - g * 0.78, y - d, Mat.PanelDark);
-            add(c - g * 0.78, y - d, c - g, y, Mat.PanelLight);
-            add(c - g, y, xl, yl, Mat.PanelDark);
+            add(xr, yr, c + g, yy, Mat.PanelDark);
+            add(c + g, yy, c + g * 0.78, yy - d, Mat.PanelLight);
+            add(c + g * 0.78, yy - d, c - g * 0.78, yy - d, Mat.PanelDark);
+            add(c - g * 0.78, yy - d, c - g, yy, Mat.PanelLight);
+            add(c - g, yy, xl, yl, Mat.PanelDark);
         }
 
         /// <summary>Tunnel wall: kerb, wall with a light band, then the chamfer towards the roof; the outer shell comes back down.</summary>
@@ -511,8 +530,8 @@ namespace Overcrest.Core
             _pts.Add(new V3(wr, n.Dish, 0)); _pts.Add(new V3(wr, n.Dish - drop, 0));
             if (!thin)
             {
-                _pts.Add(new V3(wr - 0.95, n.Dish - bottom, 0)); _pts.Add(new V3(g, -bottom, 0)); _pts.Add(new V3(g * 0.78, -bottom - 1.15, 0));
-                _pts.Add(new V3(-g * 0.78, -bottom - 1.15, 0)); _pts.Add(new V3(-g, -bottom, 0)); _pts.Add(new V3(-wl + 0.95, n.Dish - bottom, 0));
+                _pts.Add(new V3(wr - 0.95, n.Dish - bottom, 0)); if (Math.Abs(n.Dish) > 0.05) _pts.Add(new V3(n.WR * 0.5, Road.DishAt(n, n.WR * 0.5) - bottom, 0)); _pts.Add(new V3(g, -bottom, 0)); _pts.Add(new V3(g * 0.78, -bottom - 1.15, 0));
+                _pts.Add(new V3(-g * 0.78, -bottom - 1.15, 0)); _pts.Add(new V3(-g, -bottom, 0)); if (Math.Abs(n.Dish) > 0.05) _pts.Add(new V3(-n.WL * 0.5, Road.DishAt(n, -n.WL * 0.5) - bottom, 0)); _pts.Add(new V3(-wl + 0.95, n.Dish - bottom, 0));
             }
             _pts.Add(new V3(-wl, n.Dish - drop, 0)); _pts.Add(new V3(-wl, n.Dish, 0));
             V3 c = n.P + n.U * (thin ? -0.15 : -0.7);

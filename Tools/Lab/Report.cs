@@ -21,17 +21,65 @@ namespace Overcrest.Lab
             var sw = Stopwatch.StartNew(); var t = new TrackBuilder(info).Build();
             Console.WriteLine($"=== {info.Name} ({info.Id}) theme {Theme.Names[info.Theme]} difficulty {info.Difficulty}: built in {sw.ElapsedMilliseconds} ms, {t.Collision.TriCount} collision tris, {t.Mesh.TriangleCount} render tris, {t.CheckpointCount} checkpoints, height {t.Min.y:0}..{t.Max.y:0}, size {t.Max.x - t.Min.x:0} x {t.Max.z - t.Min.z:0}");
             foreach (var r in t.Roads) foreach (var j in r.Jumps) Console.WriteLine($"  jump on {r.Name} at {j.S0:0}: nominal {j.Kmh:0} km/h, minimum {j.MinKmh:0}, air {j.Air:0.00} s, touchdown {j.Early:0} m down the ramp ({j.LandPitch:0} deg) at {j.TouchSpeed:0.0} m/s into the surface");
-            RunResult main = null; Line mainLine = null; int k = 0;
-            foreach (var route in t.Routes)
+            Clearance(t);
+            // routes are independent, so they are optimised side by side
+            int cnt = t.Routes.Count; var results = new (Line line, RunResult res, string log, int cps)[cnt]; int per = Math.Max(1, Environment.ProcessorCount / cnt);
+            System.Threading.Tasks.Parallel.For(0, cnt, i =>
             {
-                var line = Line.Create(t, route); var log = new List<string>(); line = Optimiser.Improve(t, line, secs, 1, log.Add); var race = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); var res = Driver.Run(race, line, new Driver(line), 150, true);
-                Console.WriteLine($"  route {route.Name}: {route.Length:0} m, {(res.Finished ? res.Time.ToString("0.000") + " s" : "FAILED " + res.Why)}, average {(res.Finished ? res.Dist / res.Time * 3.6 : 0):0} top {res.TopSpeed:0} km/h, drift {res.DriftTicks * 0.01:0.0} s, air {res.AirTicks * 0.01:0.0} s, wall ticks {res.WallTicks}, hardest landing {res.WorstLanding:0.0} m/s | {string.Join("; ", log)}");
-                Console.WriteLine("    splits " + string.Join(" ", res.Splits.Take(race.CheckpointsHit).Select(x => x.ToString("0.00"))));
-                if (detail) Features(t, line, res);
-                if (k++ == 0) { main = res; mainLine = line; }
+                var log = new List<string>(); var line = Optimiser.Improve(t, Line.Create(t, t.Routes[i]), secs, 1, log.Add, true, per);
+                var race = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); var res = Driver.Run(race, line, new Driver(line), 150, true); results[i] = (line, res, string.Join("; ", log), race.CheckpointsHit);
+            });
+            RunResult main = results[0].res;
+            for (int i = 0; i < cnt; i++)
+            {
+                var (line, res, log, cps) = results[i]; var route = t.Routes[i];
+                Console.WriteLine($"  route {route.Name}: {route.Length:0} m, {(res.Finished ? res.Time.ToString("0.000") + " s" : "FAILED " + res.Why)}, average {(res.Finished ? res.Dist / res.Time * 3.6 : 0):0} top {res.TopSpeed:0} km/h, drift {res.DriftTicks * 0.01:0.0} s, air {res.AirTicks * 0.01:0.0} s, wall ticks {res.WallTicks}, hardest landing {res.WorstLanding:0.0} m/s | {log}");
+                Console.WriteLine("    splits " + string.Join(" ", res.Splits.Take(cps).Select(x => x.ToString("0.00"))));
+                if (detail && (i == 0 || a.Length > 3)) Features(t, line, res);
+                if (i == 0 || a.Length > 3) Marks(t, route, res);
             }
-            string svg = Path.Combine(OutDir, info.Id + ".svg"); Map(svg, t, main); Images.Shell("convert", $"-density 96 \"{svg}\" \"{Path.ChangeExtension(svg, ".png")}\""); Console.WriteLine("  map " + Path.ChangeExtension(svg, ".png"));
+            string svg = Path.Combine(OutDir, info.Id + ".svg"); Map(svg, t, main); Console.WriteLine("  map " + svg);
             return main.Finished ? 0 : 1;
+        }
+
+        /// <summary>trace track route seconds from to every: what the car does tick by tick on one stretch.</summary>
+        public static int Trace(string[] a)
+        {
+            var t = new TrackBuilder(Find(a[0])).Build(); var line = Optimiser.Improve(t, Line.Create(t, t.Routes[int.Parse(a[1])]), double.Parse(a[2]), 1, Console.WriteLine);
+            var res = Driver.Run(new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()), line, new Driver(line), 150, true); Console.WriteLine(res.Finished ? $"{res.Time:0.000} s" : res.Why); Proving.Dump(res, line, a.Length > 5 ? int.Parse(a[5]) : 10, double.Parse(a[3]), double.Parse(a[4])); return 0;
+        }
+
+        /// <summary>Speed of the car at every named point of the design.</summary>
+        static void Marks(TrackData t, Route route, RunResult res)
+        {
+            var sb = new StringBuilder();
+            foreach (var leg in route.Legs)
+                foreach (var m in leg.Road.Marks.OrderBy(m => m.Value))
+                {
+                    if (m.Value < leg.S0 || m.Value > leg.S1) continue; var p = leg.Road.Sample(m.Value); int bi = -1; double bd = 1e9;
+                    for (int i = 0; i < res.Trace.Count; i++) { double d = (res.Trace[i].P - p.P).LengthSq; if (d < bd) { bd = d; bi = i; } }
+                    V3 f = p.T; sb.Append($"\n      {m.Key,-12} s{m.Value,5:0} at ({p.P.x,5:0},{p.P.y,4:0},{p.P.z,5:0}) heading {Math.Atan2(f.x, f.z) * 57.3,5:0} slope {Math.Asin(f.y) * 57.3,4:0}: {(bd < 900 ? $"{bi * 0.01,6:0.00} s {res.Trace[bi].Kmh,4:0} km/h{(res.Trace[bi].Airborne ? " in the air" : "")}" : "not reached")}");
+                }
+            if (sb.Length > 0) Console.WriteLine("    sections" + sb);
+        }
+
+        /// <summary>Lists places where one piece of road runs through or too close above another.</summary>
+        public static int Clearance(TrackData t, double need = 7.5)
+        {
+            var pts = new List<(int r, double s, V3 p, V3 u, double w)>();
+            for (int r = 0; r < t.Roads.Count; r++) { var road = t.Roads[r]; for (double s = 0; s <= road.Length; s += 4) { road.SpanAt(s, out bool gap); if (gap) continue; var n = road.Sample(s); pts.Add((r, s, n.P, n.U, Math.Max(n.WL, n.WR))); } }
+            int bad = 0; double last = -1e9; string lastKey = "";
+            for (int i = 0; i < pts.Count; i++)
+                for (int j = i + 1; j < pts.Count; j++)
+                {
+                    var a = pts[i]; var b = pts[j]; if (a.r == b.r && Math.Abs(a.s - b.s) < 45) continue; V3 d = b.p - a.p; double h = Math.Sqrt(d.x * d.x + d.z * d.z); if (h > a.w + b.w + 1.5 || Math.Abs(d.y) > need || d.Length < 0.01) continue;
+                    if (Math.Abs(a.u.y) < 0.4 || Math.Abs(b.u.y) < 0.4) continue;
+                    // roads that fork or merge touch by design
+                    if (a.r != b.r) { var A = t.Roads[a.r]; var B = t.Roads[b.r]; bool Near(double s, Road r) => s < 70 || s > r.Length - 70; if ((Near(b.s, B) || Near(a.s, A)) && Math.Abs(d.y) < 2.2) continue; }
+                    string key = a.r + "/" + b.r; if (key == lastKey && Math.Abs(a.s - last) < 40) { last = a.s; continue; }
+                    last = a.s; lastKey = key; bad++; Console.WriteLine($"  CLEARANCE {t.Roads[a.r].Name}@{a.s:0} and {t.Roads[b.r].Name}@{b.s:0}: {h:0.0} m apart sideways, {d.y:0.0} m in height near ({a.p.x:0},{a.p.y:0},{a.p.z:0})");
+                }
+            return bad;
         }
 
         static void Features(TrackData t, Line line, RunResult res)
@@ -47,6 +95,7 @@ namespace Overcrest.Lab
                 rows.Add((i0 * 0.01, $"{(c.Sign > 0 ? "right" : "left "),5} {Math.Abs(turn) * 57.3,4:0} deg, tightest line radius {1 / Math.Abs(line.K[c.Apex]),4:0} m on {line.Sf[c.Apex]}: in {res.Trace[i0].Kmh,3:0}, slowest {vmin,3:0}, out {res.Trace[Math.Min(i1, st.Length - 1)].Kmh,3:0} km/h, drift {dr * 100 / (i1 - i0)}% ({slip:0} deg), brake {br * 0.01:0.00} s, lift {lift * 0.01:0.00} s{(c.Drift ? " [drift]" : "")}"));
             }
             for (int i = 1; i < st.Length; i++) if (res.Trace[i].AirTicks == 0 && res.Trace[i - 1].AirTicks > 25) rows.Add((i * 0.01, $"flight of {res.Trace[i - 1].AirTicks * 0.01:0.00} s, off at {res.Trace[Math.Max(0, i - 1 - res.Trace[i - 1].AirTicks)].Kmh:0}, landing at {res.Trace[i].Kmh:0} km/h, pitch error {Pitch(res.Trace[i - 1]):0} deg, load peak {Enumerable.Range(i, Math.Min(12, st.Length - i)).Max(q => (res.Trace[q].W0.Load + res.Trace[q].W1.Load + res.Trace[q].W2.Load + res.Trace[q].W3.Load) / 4):0.0}"));
+            for (int i = 1, from = -1000; i < st.Length; i++) if (res.Trace[i].WallTicks > 0) { if (i - from > 60) rows.Add((i * 0.01, $"touches a wall at {res.Trace[i].Kmh:0} km/h, {res.Trace[i - 1].Kmh - res.Trace[Math.Min(i + 20, st.Length - 1)].Kmh:0} km/h lost, on {res.Trace[i].W0.Surface}")); from = i; }
             foreach (var r in rows.OrderBy(r => r.time)) Console.WriteLine($"    {r.time,6:0.00} {res.TraceDist[Math.Min((int)(r.time * 100), st.Length - 1)],6:0}   {r.s}");
         }
         static double Pitch(in VehicleState s) { V3 v = s.V.Normalized; return (DM.Asin(DM.Clamp(s.Q.Forward.y, -1, 1)) - DM.Asin(DM.Clamp(v.y, -1, 1))) * 57.3; }
@@ -61,14 +110,21 @@ namespace Overcrest.Lab
             var quads = new List<(double y, string s)>();
             foreach (var r in t.Roads) for (int i = 0; i + 1 < r.Nodes.Count; i++)
             {
-                var a = r.Nodes[i]; var b = r.Nodes[i + 1]; if (b.S - a.S < 1e-6) continue; var sp = r.SpanAt((a.S + b.S) * 0.5, out bool gap); if (gap) continue; V3 p0 = a.Point(-a.WL, 0), p1 = a.Point(a.WR, 0), p2 = b.Point(b.WR, 0), p3 = b.Point(-b.WL, 0); double h = (a.P.y - mn.y) / Math.Max(1, mx.y - mn.y);
-                string col = sp.Lanes[0].Surface switch { Surf.Dirt => "#8a5a34", Surf.Ice => "#8fd3e8", Surf.Snow => "#dfe6ee", Surf.Grass => "#4d7a33", Surf.Sand => "#c9a66b", Surf.Polymer => "#d9763a", Surf.Mag => "#8a6bd6", Surf.Wet => "#3d5a78", _ => $"rgb({70 + h * 90:0},{74 + h * 90:0},{82 + h * 92:0})" };
-                quads.Add((a.P.y, $"<polygon points='{X(p0):0.0},{Y(p0):0.0} {X(p1):0.0},{Y(p1):0.0} {X(p2):0.0},{Y(p2):0.0} {X(p3):0.0},{Y(p3):0.0}' fill='{col}' stroke='{col}' stroke-width='0.6'/>"));
+                var a = r.Nodes[i]; var b = r.Nodes[i + 1]; if (b.S - a.S < 1e-6) continue; var sp = r.SpanAt((a.S + b.S) * 0.5, out bool gap); if (gap) continue; double h = (a.P.y - mn.y) / Math.Max(1, mx.y - mn.y), tot = sp.Lanes.Sum(l => l.Share), acc = 0;
+                foreach (var lane in sp.Lanes)
+                {
+                    double f0 = acc / tot; acc += lane.Share; double f1 = acc / tot; double L(in RNode n, double f) => -n.WL + (n.WL + n.WR) * f;
+                    V3 p0 = a.Point(L(a, f0), 0), p1 = a.Point(L(a, f1), 0), p2 = b.Point(L(b, f1), 0), p3 = b.Point(L(b, f0), 0);
+                    string col = lane.Surface switch { Surf.Dirt => "#8a5a34", Surf.Ice => "#8fd3e8", Surf.Snow => "#dfe6ee", Surf.Grass => "#4d7a33", Surf.Sand => "#c9a66b", Surf.Polymer => "#d9763a", Surf.Mag => "#8a6bd6", Surf.Wet => "#3d5a78", Surf.Water => "#2a8fd0", _ => $"rgb({70 + h * 90:0},{74 + h * 90:0},{82 + h * 92:0})" };
+                    quads.Add((a.P.y, $"<polygon points='{X(p0):0.0},{Y(p0):0.0} {X(p1):0.0},{Y(p1):0.0} {X(p2):0.0},{Y(p2):0.0} {X(p3):0.0},{Y(p3):0.0}' fill='{col}' stroke='{col}' stroke-width='0.6'/>"));
+                }
             }
-            if (res != null && res.Trace != null) for (int i = 4; i < res.Trace.Count; i += 4) { V3 a = res.Trace[i - 4].P, b = res.Trace[i].P; double v = res.Trace[i].Kmh; string dash = res.Trace[i].Airborne ? " stroke-dasharray='2,2'" : ""; quads.Add((a.y + 0.6, $"<line x1='{X(a):0.0}' y1='{Y(a):0.0}' x2='{X(b):0.0}' y2='{Y(b):0.0}' stroke='{Heat((v - 80) / 300)}' stroke-width='{(res.Trace[i].Slide > 0.5 ? 4 : 2)}'{dash}/>")); }
-            foreach (var q in quads.OrderBy(q => q.y)) sb.Append(q.s);
+            var over = new StringBuilder();
+            if (res != null && res.Trace != null) for (int i = 4; i < res.Trace.Count; i += 4) { V3 a = res.Trace[i - 4].P, b = res.Trace[i].P; double v = res.Trace[i].Kmh; string dash = res.Trace[i].Airborne ? " stroke-dasharray='2,2'" : ""; over.Append($"<line x1='{X(a):0.0}' y1='{Y(a):0.0}' x2='{X(b):0.0}' y2='{Y(b):0.0}' stroke='{Heat((v - 80) / 300)}' stroke-width='{(res.Trace[i].Slide > 0.5 ? 4 : 2)}'{dash}/>"); }
+            foreach (var q in quads.OrderBy(q => q.y)) sb.Append(q.s); sb.Append(over);
             foreach (var p in t.Pads) sb.Append($"<circle cx='{X(p.Pose.p):0.0}' cy='{Y(p.Pose.p):0.0}' r='4' fill='{(p.Kind == PadKind.Boost ? "#ffd23a" : p.Kind == PadKind.Super ? "#ff4a3a" : "#55aaff")}'/>");
             foreach (var g in t.Gates) { V3 l = g.Pose.p - g.Pose.q.Right * g.HalfWidth, r = g.Pose.p + g.Pose.q.Right * g.HalfWidth; sb.Append($"<line x1='{X(l):0.0}' y1='{Y(l):0.0}' x2='{X(r):0.0}' y2='{Y(r):0.0}' stroke='#ffffff' stroke-width='3'/><text x='{X(r) + 4:0.0}' y='{Y(r):0.0}' fill='#fff' font-size='13' font-family='DejaVu-Sans'>{(g.Kind == GateKind.Checkpoint ? "C" + (g.Group + 1) : g.Kind.ToString())}</text>"); }
+            foreach (var r in t.Roads) foreach (var m in r.Marks) { var n = r.Sample(m.Value); sb.Append($"<text x='{X(n.P) - 8:0.0}' y='{Y(n.P) - 10:0.0}' fill='#9fd' font-size='11' font-family='DejaVu-Sans'>{m.Key} {n.P.y:0}</text>"); }
             // elevation and speed against distance
             if (res != null && res.Trace != null)
             {

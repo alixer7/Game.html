@@ -1,0 +1,40 @@
+namespace Overcrest.Core
+{
+    public static partial class Campaign
+    {
+        /// <summary>
+        /// Flat out. The brakes are for the very brave and the very late. Long bends reward a held, shallow slide with extra
+        /// thrust, so the fastest line is not the one that looks tidy.
+        /// </summary>
+        private static TrackInfo Skyhook()
+        {
+            return new TrackInfo
+            {
+                Id = "skyhook", Name = "Skyhook", Tagline = "Never lift", Difficulty = 4, Theme = 4, Seed = 53,
+                Surfaces = new[] { "Asphalt", "Mag-steel" },
+                Design = b =>
+                {
+                    var r = b.Road("a", new V3(0, 196, 0), 0);
+                    // Tower drop.
+                    r.Speed(300).Width(18).Now().Edges(EdgeDef.Curb).Straight(24).Start().Straight(16).Slope(-24, 120).Straight(56).Super(-20, 0).Slope(0, 300);
+                    // Slipdrive lesson: wide, long, and just too tight to grip at full speed. Hold a shallow slide and it pays.
+                    r.Mark("sweeper").Speed(400).Width(23).Turn(-138, 212, 13, 0, 0, 0.2).CP();
+                    // Double loop. Straight in, straight out.
+                    r.Mark("loops").Width(15).Straight(60).Loop(19, 42, 19).Straight(24).Loop(19, 42, 19).Width(18).Straight(50).Boost(-20, 0).CP();
+                    // Magnetic wall.
+                    r.Mark("mag wall").Speed(560).Surface(Surf.Mag).Edges(EdgeDef.Rail).Turn(152, 150, 72, 2, 0, 0.28, 0.4, 0.4).Surface(Surf.Asphalt).Edges(EdgeDef.Curb).Width(20).Straight(30).CP();
+                    // The gorge.
+                    r.Mark("gorge").Speed(400).Super(0, 0).Straight(44).Slope(5, 420).Straight(10).Jump(400, 318, 1.12, 2.5, 0.45, -9).Straight(130).Slope(0, 620).CP();
+                    // Needle: two bends that are flat only for a car placed to the metre.
+                    r.Mark("needle").Width(15).Straight(30).Turn(-44, 250, 12, 0, 0, 0.25).Turn(66, 232, 13, 0, 0, 0.25).Width(17).Straight(26);
+                    // Ceiling: the road turns over and the car stays on it.
+                    r.Mark("ceiling").Speed(420).Surface(Surf.Mag).Edges(EdgeDef.Rail).CP().Dish(1.2).Straight(30).Bank(-180, 170).Straight(110).Bank(-360, 170).Dish(0).Straight(36).Surface(Surf.Asphalt).Edges(EdgeDef.Curb).CP();
+                    // Last sweeper, tightening. The slide has to grow with it.
+                    r.Mark("hook").Speed(420).Width(23).Compound(15, -2, 60, 92, 235, 84, 186).Width(18).Straight(30).Super(-10, 0);
+                    r.Mark("run in").Slope(-5, 700).Straight(120).Slope(0, 700).Mark("finish").Straight(16).Finish().Straight(220);
+                    b.Route("main", (r, 24, -1));
+                }
+            };
+        }
+    }
+}

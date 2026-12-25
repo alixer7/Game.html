@@ -117,6 +117,35 @@ namespace Overcrest.Core
             return r;
         }
 
+        /// <summary>
+        /// Paves the wedge between two roads where they part or meet. side is -1 for the left edge and 1 for the right edge
+        /// of the respective road.
+        /// </summary>
+        public void Gore(Road a, int sideA, double a0, double a1, Road c, int sideC, double c0, double c1, Surf surf)
+        {
+            Late.Add(() =>
+            {
+                int n = Math.Max(2, (int)Math.Ceiling(Math.Abs(a1 - a0) / 2.4 - 1e-6)); Mat m = RoadMesher.SurfaceMat(surf);
+                V3 pa = V3.Zero, pc = V3.Zero, na = V3.Up, nc = V3.Up;
+                for (int i = 0; i <= n; i++)
+                {
+                    double u = i / (double)n; double sa = a0 + (a1 - a0) * u, sc = c0 + (c1 - c0) * u;
+                    var x = a.Sample(sa); var y = c.Sample(sc);
+                    Pose qa = a.At(sa, sideA < 0 ? -x.WL : x.WR), qc = c.At(sc, sideC < 0 ? -y.WL : y.WR);
+                    V3 ea = qa.p, ec = qc.p, ua = qa.q.Up, uc = qc.q.Up;
+                    if (i > 0)
+                    {
+                        // wind so that the front faces up whichever side is which
+                        bool flip = V3.Dot(V3.Cross(ea - pa, ec - pa), ua) < 0;
+                        Mesh.At(ea);
+                        if (!flip) { Mesh.Quad(m, pa, ea, ec, pc, MeshSet.White, u, u); Collision.Tri(pa, ea, ec, na, ua, uc, surf); Collision.Tri(pa, ec, pc, na, uc, nc, surf); }
+                        else { Mesh.Quad(m, pc, ec, ea, pa, MeshSet.White, u, u); Collision.Tri(pc, ec, ea, nc, uc, ua, surf); Collision.Tri(pc, ea, pa, nc, ua, na, surf); }
+                    }
+                    pa = ea; pc = ec; na = ua; nc = uc;
+                }
+            });
+        }
+
         // ---------------------------------------------------------------- solids
 
         /// <summary>Static block the car can hit or drive on.</summary>

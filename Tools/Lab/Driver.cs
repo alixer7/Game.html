@@ -31,7 +31,7 @@ namespace Overcrest.Lab
             }
             l.N = rr.Count; l.R = rr.ToArray(); l.S = ss.ToArray(); l.Gap = gp.ToArray(); l.Lo = lo.ToArray(); l.Hi = hi.ToArray(); int m = l.N;
             l.X = new double[m]; l.P = new V3[m]; l.T = new V3[m]; l.U = new V3[m]; l.Rt = new V3[m]; l.V = new double[m]; l.K = new double[m]; l.D = new double[m]; l.VG = new double[m]; l.VD = new double[m]; l.Sf = new Surf[m]; l.CornerAt = new int[m]; l.Bias = new double[m / Ctl + 2];
-            l.Place(); l.Pads(); l.Smooth(); l.FindCorners(); l.Speeds(1); return l;
+            l.Bowls(); l.Place(); l.Pads(); l.Steady(); l.Smooth(); l.FindCorners(); l.Speeds(1); return l;
         }
 
         public Line Clone()
@@ -65,6 +65,30 @@ namespace Overcrest.Lab
                 if (pad.Kind == PadKind.Coast) continue; int bi = -1; double bd = 1e9; for (int i = 0; i < N; i++) { double d = (R[i].Sample(S[i]).P - pad.Pose.p).LengthSq; if (d < bd) { bd = d; bi = i; } }
                 if (bd > 400) continue; double x = V3.Dot(pad.Pose.p - R[bi].Sample(S[bi]).P, Rt[bi]); if (x < Lo[bi] - 2 || x > Hi[bi] + 2) continue;
                 double hw = Math.Max(0.3, pad.HalfWidth - 0.4); int w = Math.Max(1, (int)(pad.HalfLength / Step)); for (int i = Math.Max(0, bi - w); i <= Math.Min(N - 1, bi + w); i++) { Lo[i] = DM.Clamp(x - hw, Lo[i], Hi[i]); Hi[i] = DM.Clamp(x + hw, Lo[i], Hi[i]); X[i] = DM.Clamp(X[i], Lo[i], Hi[i]); }
+            }
+        }
+
+        /// <summary>In a bowl the car settles where gravity balances the bend: up the outer wall. Starts the line there.</summary>
+        void Bowls()
+        {
+            var x = new double[N]; bool any = false; const double v = 56;
+            for (int i = 0; i < N; i++)
+            {
+                if (Gap[i]) continue; var n = R[i].Sample(S[i]); if (n.Dish < 1.2 || Math.Abs(n.U.y) < 0.3) continue; double w = n.WR; double k = 0, c = 0; for (int j = -5; j <= 5; j++) if (i + j >= 0 && i + j < N && R[i + j] == R[i]) { k += R[i + j].Sample(S[i + j]).Kh; c++; }
+                x[i] = -DM.Clamp(w * w * v * v * (k / c) / (2 * n.Dish * Tune.Gravity), -(w - 2), w - 2); any = true;
+            }
+            if (!any) return; var y = new double[N];
+            for (int i = 0; i < N; i++) { double a = 0, c = 0; for (int j = -8; j <= 8; j++) if (i + j >= 0 && i + j < N) { double g = 9 - Math.Abs(j); a += x[i + j] * g; c += g; } y[i] = a / c; }
+            for (int i = 0; i < N; i++) if (x[i] != 0) { X[i] = DM.Clamp(y[i], Lo[i], Hi[i]); double l = Lo[i], h = Hi[i]; Lo[i] = DM.Clamp(X[i] - 2.6, l, h); Hi[i] = DM.Clamp(X[i] + 2.6, l, h); }
+        }
+
+        /// <summary>Keeps the line near the middle through loops and rolls, where drifting sideways only unsettles the car.</summary>
+        void Steady()
+        {
+            for (int i = 0; i < N; i++)
+            {
+                if (Gap[i]) continue; var n = R[i].Sample(S[i]); var q = R[i].Sample(Math.Min(S[i] + 3, R[i].Length)); if (Math.Abs(V3.Dot(q.U - n.U, n.R)) / 3 < 0.03 || Math.Abs(n.Kv) < 1 / 120.0) continue;
+                for (int j = Math.Max(0, i - 9); j <= Math.Min(N - 1, i + 9); j++) { double k = Math.Abs(j - i) / 9.0, w = 0.9 + 5 * k * k; Lo[j] = Math.Max(Lo[j], -w); Hi[j] = Math.Min(Hi[j], w); if (Lo[j] > Hi[j]) Lo[j] = Hi[j] = 0; X[j] = DM.Clamp(X[j], Lo[j], Hi[j]); }
             }
         }
 
@@ -114,18 +138,25 @@ namespace Overcrest.Lab
             Curvature(); bool first = VG[0] == 0;
             for (int i = 0; i < N; i++)
             {
-                var sp = Surf[(int)Sf[i]]; double kk = Math.Abs(K[i]) + 1e-6, m = margin * (CornerAt[i] >= 0 ? Corners[CornerAt[i]].Scale : 1), sg = Math.Sign(K[i]), bank = V3.Dot(new V3(0, -Tune.Gravity, 0), Rt[i]) * sg;
+                var sp = Surf[(int)Sf[i]]; double kn = 0; { int a = Math.Max(0, i - 3), b = Math.Min(N - 1, i + 3); if (b > a + 1 && !Gap[a] && !Gap[b]) kn = V3.Dot(T[b] - T[a], U[i]) / Math.Max(1, D[b] - D[a]); }
+                double kk = Math.Abs(K[i]) + 1e-6, m = margin * (CornerAt[i] >= 0 ? Corners[CornerAt[i]].Scale : 1), sg = Math.Sign(K[i]), bank = V3.Dot(new V3(0, -Tune.Gravity, 0), Rt[i]) * sg;
                 double v = InvRadius(1.0 / kk * sp.Steer * m * 0.93), w = 90;
                 for (int it = 0; it < 8; it++)
                 {
-                    double lat = Math.Max(3, (sp.Loose ? Math.Max(sp.GripLat.Eval(v), sp.SlideLat.Eval(v)) : sp.GripLat.Eval(v)) * m + bank), vg = Math.Sqrt(lat / kk); if (vg < v) v = 0.5 * (v + vg);
-                    double ls = Math.Max(3, sp.SlideLat.Eval(w) * m * 0.92 + bank), vd = Math.Sqrt(ls / kk); w = 0.5 * (w + Math.Min(vd, 110));
+                    double load = Tune.Gravity * U[i].y + v * v * kn + Math.Min(Tune.DownBase + Tune.DownSpeed * v * v, Tune.DownMax) + sp.Adhesion * 0.6, lf = DM.Clamp(Math.Sqrt(Math.Max(0.5, load) / Tune.Gravity) * 0.9, 0.25, 1.35);
+                    double lat = Math.Max(3, (sp.Loose ? sp.SlideLat.Eval(v) * Math.Min(lf, 1.05) : sp.GripLat.Eval(v) * lf) * m + bank), vg = Math.Sqrt(lat / kk); if (vg < v) v = 0.5 * (v + vg);
+                    double ls = Math.Max(3, sp.SlideLat.Eval(w) * m * 0.92 * Math.Min(lf, 1.08) + bank), vd = Math.Sqrt(ls / kk); w = 0.5 * (w + Math.Min(vd, 110));
                 }
                 VG[i] = Math.Max(v, 8); VD[i] = Math.Max(w, 8);
             }
             if (first) foreach (var c in Corners) c.Drift = VG[c.Apex] < 0.84 * VD[c.Apex] && VD[c.Apex] > 24 && VG[c.Apex] < 72;
             for (int i = 0; i < N; i++) V[i] = Gap[i] ? 300 : CornerAt[i] >= 0 && Corners[CornerAt[i]].Drift ? Math.Max(VD[i], VG[i]) : VG[i];
-            for (int i = N - 2; i >= 0; i--) { double ds = D[i + 1] - D[i], b = Gap[i] ? 0 : Surf[(int)Sf[i]].Brake * 0.85 + 2; V[i] = Math.Min(V[i], Math.Sqrt(V[i + 1] * V[i + 1] + 2 * b * ds)); }
+            for (int i = N - 2; i >= 0; i--)
+            {
+                // Brakes fade once the tyres are busy with cornering, and a slope helps or hurts.
+                var sp = Surf[(int)Sf[i]]; double ds = D[i + 1] - D[i], use = DM.Clamp01(V[i + 1] * V[i + 1] * Math.Abs(K[i]) / (sp.Loose ? sp.SlideLat.Eval(V[i + 1]) : sp.GripLat.Eval(V[i + 1]) * 1.1)), b = sp.Brake * 0.85 * DM.Lerp(1, sp.Loose ? 0.4 : 0.6, DM.InvLerp(0.35, 0.95, use)) + Tune.Gravity * T[i].y + 1.5;
+                if (Gap[i]) b = 0; V[i] = Math.Min(V[i], Math.Sqrt(V[i + 1] * V[i + 1] + 2 * Math.Max(0.3, b) * ds));
+            }
         }
 
         public int Nearest(in V3 p, int from, int back = 4, int fwd = 40)
@@ -163,7 +194,7 @@ namespace Overcrest.Lab
             bool brake = false, gas = true; double target = _l.V[a];
             if (slide)
             {
-                double need = k * v * v, vt = DM.Clamp(need / Math.Max(1, sp.SlideStiffness), -v * 0.95, v * 0.95), beta = DM.Asin(vt / v), maxB = sp.SlideAngle * DM.DEG * _l.Tune.DriftAngleScale.Eval(v); steer = beta / maxB;
+                double cap = 1.2 * sp.SlideLat.Eval(v) * (sp.Loose ? 1 : 1.25), need = DM.Clamp(k * v * v, -cap, cap), vt = DM.Clamp(need / Math.Max(1, sp.SlideStiffness), -v * 0.95, v * 0.95), beta = DM.Asin(vt / v), maxB = sp.SlideAngle * DM.DEG * _l.Tune.DriftAngleScale.Eval(v); steer = beta / maxB;
                 // damp towards the requested angle
                 steer += (beta + s.Slip) * 0.25; if (v > target * 1.06 + 1) brake = true; else if (v > target * 1.03 + 0.5 && !sp.Loose) gas = false;
             }
@@ -225,14 +256,29 @@ namespace Overcrest.Lab
         }
 
         /// <summary>Returns the improved line. Reports progress through log.</summary>
-        public static Line Improve(TrackData t, Line start, double seconds, int seed, Action<string> log, bool drift = true)
+        public static Line Improve(TrackData t, Line start, double seconds, int seed, Action<string> log, bool drift = true, int threads = 4)
         {
-            int th = Math.Min(4, Environment.ProcessorCount); var sims = Enumerable.Range(0, th).Select(_ => new RaceSim(t, new VehicleTuning(), SurfaceTable.Default())).ToArray();
-            var best = start.Clone(); best.Speeds(1); var cur = Simulate(sims[0], best, null, 0, null, 0);
-            // make it finish first: slow the corner before the failure
-            for (int k = 0; k < 60 && !cur.Ok; k++)
+            int th = Math.Max(1, Math.Min(threads, Environment.ProcessorCount)); var sims = Enumerable.Range(0, th).Select(_ => new RaceSim(t, new VehicleTuning(), SurfaceTable.Default())).ToArray();
+var best = start.Clone(); best.Speeds(1); var cur = Simulate(sims[0], best, null, 0, null, 0);
+            // First find any run that finishes: more careful everywhere, then slower only where it still goes wrong.
+            if (!cur.Ok)
             {
-                var c = best.Corners.LastOrDefault(q => q.I0 <= cur.Reach + 4); if (c == null) break; int ix = best.Corners.IndexOf(c); if (k % 5 == 4) c.Drift = !c.Drift; else { c.Scale *= 0.92; if (ix > 0 && k % 3 == 2) best.Corners[ix - 1].Scale *= 0.95; } best.Speeds(1); cur = Simulate(sims[0], best, null, 0, null, 0);
+                var tryScale = new[] { 0.92, 0.85, 0.78, 0.70, 0.62 }; var set = new (Line l, Attempt a)[tryScale.Length];
+                Parallel.For(0, set.Length, new ParallelOptions { MaxDegreeOfParallelism = th }, i => { var l = start.Clone(); foreach (var c in l.Corners) c.Scale = tryScale[i]; l.Speeds(1); set[i] = (l, Simulate(new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()), l, null, 0, null, 0)); });
+                foreach (var q in set) if (q.a.Ok && (!cur.Ok || q.a.Time < cur.Time) || !cur.Ok && q.a.Reach > cur.Reach) { best = q.l; cur = q.a; }
+            }
+            var spare = cur.Ok ? null : Enumerable.Range(0, 4).Select(_ => new RaceSim(t, new VehicleTuning(), SurfaceTable.Default())).ToArray();
+            for (int k = 0; k < 80 && !cur.Ok; k++)
+            {
+                var set = new (Line l, Attempt a)[4];
+                Parallel.For(0, 4, new ParallelOptions { MaxDegreeOfParallelism = th }, i =>
+                {
+                    var g = new Random(seed * 7919 + k * 4 + i); var l = best.Clone(); int near = l.Corners.FindLastIndex(q => q.I0 <= cur.Reach + 4);
+                    for (int back = 0; back < 3; back++) if (near - back >= 0) { var c = l.Corners[near - back]; if (g.NextDouble() < 0.75 - back * 0.2) c.Scale = DM.Clamp(c.Scale * (0.82 + 0.26 * g.NextDouble()), 0.35, 1.5); if (g.NextDouble() < 0.18) c.Drift = !c.Drift; }
+                    int bi = Math.Max(0, (int)(cur.Reach / Line.Ctl) - g.Next(14)), span = 1 + g.Next(4); double amt = (g.NextDouble() * 2 - 1) * 4; for (int q = -span; q <= span; q++) if (bi + q >= 0 && bi + q < l.Bias.Length) l.Bias[bi + q] += amt * (1 - Math.Abs(q) / (span + 1.0)); l.Place();
+                    l.Speeds(1); set[i] = (l, Simulate(spare[i], l, null, 0, null, 0));
+                });
+                foreach (var q in set) if (q.a.Ok || q.a.Reach > cur.Reach) { best = q.l; cur = q.a; if (cur.Ok) break; }
             }
             log?.Invoke($"start: {(cur.Ok ? cur.Time.ToString("0.000") : "does not finish, reached station " + cur.Reach + "/" + best.N)}"); if (!cur.Ok) return best;
             var sw = System.Diagnostics.Stopwatch.StartNew(); int tries = 0, wins = 0; var rngs = Enumerable.Range(0, th).Select(i => new Random(seed * 100 + i)).ToArray();

@@ -79,7 +79,7 @@ namespace Overcrest.Core
 
         private static F4 Rgb(float r, float g, float b, float a = 1) { return new F4(r, g, b, a); }
 
-        public static readonly string[] Names = { "Azure Coast", "Red Mesa", "Glacier Pass", "Night Harbor" };
+        public static readonly string[] Names = { "Azure Coast", "Red Mesa", "Glacier Pass", "Night Harbor", "Golden Coast", "Dusk City" };
 
         public static Theme Get(int id)
         {
@@ -87,7 +87,7 @@ namespace Overcrest.Core
             {
                 case 1: return Mesa();
                 case 2: return Glacier();
-                case 3: return Harbor();
+                case 3: return Harbor(); case 4: return Coast(); case 5: return Harbor();
                 default: return Coast();
             }
         }

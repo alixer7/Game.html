@@ -1,0 +1,49 @@
+namespace Overcrest.Core
+{
+    public static partial class Campaign
+    {
+        /// <summary>
+        /// Docks at night. Wet asphalt grips until about 200 km/h and then quietly stops, so the track keeps asking for speeds
+        /// on either side of that line. Halfway through it splits: over the containers or around them.
+        /// </summary>
+        private static TrackInfo NeonTide()
+        {
+            return new TrackInfo
+            {
+                Id = "neon-tide", Name = "Neon Tide", Tagline = "High road or low road", Difficulty = 3, Theme = 3, Seed = 37,
+                Surfaces = new[] { "Wet asphalt", "Mag-steel", "Polymer" },
+                Design = b =>
+                {
+                    var r = b.Road("a", new V3(0, 6, 0), 0);
+                    // Dock lane and a street corner each way: brake in a straight line, wet asphalt punishes both at once.
+                    r.Speed(150).Width(15).Now().Surface(Surf.Wet).Edges(EdgeDef.Curb).Body(BodyKind.Ground).Straight(24).Start().Straight(78).Boost(-30, 0);
+                    r.Mark("grid").Edges(EdgeDef.Wall(1.1)).Turn(90, 25, 5, 0, 0, 0.2).Straight(30).Turn(-90, 30, 5, 0, 0, 0.2).Edges(EdgeDef.Curb).Straight(14).CP();
+                    // Crane wall: the road stands up on magnetic steel. Low is short, high keeps the speed.
+                    r.Mark("crane wall").Speed(330).Body(BodyKind.Slab).Width(16).Boost(6, 0).Slope(4, 200).Straight(20).Surface(Surf.Mag).Edges(EdgeDef.Rail);
+                    r.Turn(-158, 66, 74, 0, 0, 0.28, 0.42, 0.42).Surface(Surf.Wet).Edges(EdgeDef.Curb).Straight(16).CP();
+                    // Split. The road goes around the stacks with a pad on the way, the narrow line goes over them.
+                    r.Mark("split").Speed(210).Body(BodyKind.Ground).Slope(-4, 240).Straight(20).Slope(-1, 240).Width(8, 16).Straight(30).Mark("fork").Width(8, 8).Now().Straight(8);
+                    r.Turn(-46, 88, 9, 0).Turn(82, 82, 12, 0).Boost(-34, 3).Turn(-36, 100, 8, 0).Straight(20).Mark("merge").Width(8, 16).Now().Width(8, 8).Straight(30).CP();
+                    r.Mark("quay").Speed(190).Turn(70, 58, 8, 0);
+                    // Pontoons: springy decks. Stay light on the steering, land straight, skip across.
+                    r.Mark("pontoons").Speed(240).Body(BodyKind.Slab).Surface(Surf.Polymer).Straight(14);
+                    for (int i = 0; i < 4; i++) r.Hill(1.5, 22).Hill(-1.5, 22);
+                    // Loop and roll.
+                    r.Mark("loop").Speed(300).Surface(Surf.Asphalt).CP().Super(6, 0).Width(13).Straight(54).Loop(13.5, 25, 16).Mark("roll").Dish(1.4).Straight(20).Surface(Surf.Mag).Straight(14).Barrel(120, 9, 1).Width(17).Dish(0).Straight(30).Surface(Surf.Asphalt);
+                    // Glass gallery: dry under the roof, flat out if the first bend is entered high.
+                    r.Mark("gallery").Speed(330).Width(17).Turn(98, 118, 24, 1, 0, 0.25).CP().Surface(Surf.Wet).Tunnel(8).Straight(10).Turn(42, 135, 9, 1).Turn(-30, 160, 8, 1).Tunnel(0);
+                    // Onto the ship.
+                    r.Mark("boarding").Speed(300).Surface(Surf.Asphalt).Boost(4, -3).Slope(6, 260).Straight(8).Jump(300, 235, 0.9, 2.5, 0.45, -5).Straight(44).Slope(0, 260).Mark("finish").Finish().Straight(110);
+
+                    // High road: brake for the kink, then three gaps from box to box.
+                    var top = b.Road("top", r.Attach(r.MarkS("fork"), 11.5));
+                    top.Speed(150).Width(7).Now().Edges(EdgeDef.None, EdgeDef.Curb).Surface(Surf.Asphalt).Straight(10).Edges(EdgeDef.Curb).Slope(8, 130).Turn(22, 72, 6, 8, 0, 0.3).Slope(0, 110).Turn(-22, 76, 6).Slope(0, 100);
+                    top.Edges(EdgeDef.Open).Straight(10).Gap(15, -1.0).Straight(26).Boost(-12, 0).Gap(18, -1.2).Straight(26).Gap(18, -1.3).Straight(14);
+                    top.Edges(EdgeDef.Curb).To(r.Attach(r.MarkS("merge"), 12), 0.95);
+                    b.Route("low road", (r, 24, -1));
+                    b.Route("high road", (r, 24, r.MarkS("fork")), (top, 0, -1), (r, r.MarkS("merge"), -1));
+                }
+            };
+        }
+    }
+}

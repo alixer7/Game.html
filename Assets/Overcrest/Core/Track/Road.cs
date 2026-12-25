@@ -50,6 +50,11 @@ namespace Overcrest.Core
         private BodyKind _body = BodyKind.Slab;
         private double _tunnel, _pivot = 1;
         private int _style;
+        // Nodes from _run on are still provisional: their roll is filtered and their height corrected by Settle.
+        private struct Raw { public V3 P; public double Yaw, Pitch, Roll, Pivot, Sigma; }
+        private readonly List<Raw> _raw = new List<Raw>(1024);
+        private int _run = -1;
+        private double _sigma = 9.5;
         // _dirty: the next segment opens a new span. _fresh: that span starts on its own node instead of sharing the last one.
         private bool _dirty = true, _fresh = true;
 
@@ -61,12 +66,12 @@ namespace Overcrest.Core
         }
 
         // ---------------------------------------------------------------- cursor
-        public V3 Position { get { return _p; } }
+        public V3 Position { get { Settle(); return _p; } }
         public double Heading { get { return _yaw * DM.RAD2DEG; } }
         public double PitchDeg { get { return _pitch * DM.RAD2DEG; } }
         public double RollDeg { get { return _roll * DM.RAD2DEG; } }
         public double Length { get { return _s; } }
-        public Pose Cursor { get { return new Pose(_p, Qd.FromYawPitchRoll(_yaw, _pitch, _roll)); } }
+        public Pose Cursor { get { Settle(); return new Pose(_p, Qd.FromYawPitchRoll(_yaw, _pitch, _roll)); } }
 
         // ---------------------------------------------------------------- shape targets
         public Road Width(double w) { _next.WL = _next.WR = w * 0.5; return this; }
@@ -80,6 +85,11 @@ namespace Overcrest.Core
         /// the car), 0 = the centre line.
         /// </summary>
         public Road Pivot(double k) { _pivot = k; return this; }
+        /// <summary>
+        /// Speed the following road is meant for. It sets how gently the road rolls in and out of banking, so that the outer
+        /// edge never drops away faster than the car can follow.
+        /// </summary>
+        public Road Speed(double kmh) { _sigma = kmh / 3.6 * 0.17; return this; }
         /// <summary>Applies all shape targets immediately instead of over the next segment.</summary>
         public Road Now() { _cur = _next; _dirty = true; _fresh = true; return this; }
 
@@ -199,8 +209,27 @@ namespace Overcrest.Core
         {
             double y = _yaw, p = _pitch, r0 = _roll, r1 = toDeg * DM.DEG;
             Emit(len, u => y, u => p, u => DM.Lerp(r0, r1, DM.Smoother(u)));
-            while (_roll > DM.PI + 1e-6) _roll -= DM.TAU;
-            while (_roll < -DM.PI - 1e-6) _roll += DM.TAU;
+            if (Math.Abs(_roll) > DM.PI + 1e-6)
+            {
+                Settle();
+                while (_roll > DM.PI + 1e-6) _roll -= DM.TAU;
+                while (_roll < -DM.PI - 1e-6) _roll += DM.TAU;
+            }
+            return this;
+        }
+
+        /// <summary>
+        /// Half loop followed by half a roll: the road climbs, comes back overhead and turns the right way up again, heading
+        /// the other way.
+        /// </summary>
+        public Road Immelmann(double radius, double rollLen, double shift = 0, double exitPitch = 0)
+        {
+            double p0 = _pitch, y0 = _yaw, len = (DM.PI - p0) * radius * 1.18, a = shift;
+            Emit(len, u => y0 + a * DM.DEG * u, u => p0 + (DM.PI + exitPitch * DM.DEG - p0) * Ease(u, 0.15), u => 0);
+            double y1 = _yaw, p1 = _pitch;
+            Emit(rollLen, u => y1, u => p1, u => DM.PI * DM.Smoother(u));
+            Settle();
+            _yaw = y1 + DM.PI; _pitch = DM.PI - p1; _roll = 0;
             return this;
         }
 
@@ -218,6 +247,7 @@ namespace Overcrest.Core
         /// </summary>
         public Road Loop(double top, double bottom, double shift, double power = 2.2)
         {
+            Settle();
             V3 p0 = _p; Qd q = Qd.FromYawPitchRoll(_yaw, _pitch, 0);
             V3 T0 = q.Forward, U0 = q.Up, R0 = q.Right;
             const int N = 720;
@@ -257,6 +287,7 @@ namespace Overcrest.Core
         /// </summary>
         public Road Barrel(double len, double height, double turns = 1)
         {
+            Settle();
             V3 p0 = _p; Qd q = Qd.FromYawPitchRoll(_yaw, _pitch, 0);
             V3 T0 = q.Forward, U0 = q.Up, R0 = q.Right;
             Func<double, double> phi = u => turns * DM.TAU * Ease(u, 0.42);
@@ -363,6 +394,7 @@ namespace Overcrest.Core
 
         private void Flight(in Pose a, in Pose b, V3 vel = default(V3))
         {
+            Settle();
             if (Nodes.Count == 0) PushCursor();
             var span = new Span { I0 = Nodes.Count - 1, Lanes = _lanes, Left = _left, Right = _right, Body = _body, Tunnel = 0, Style = _style };
             double dist = (b.p - a.p).Length;
@@ -425,32 +457,34 @@ namespace Overcrest.Core
         }
 
         /// <summary>How far the centre line rises when the road banks about its pivot.</summary>
-        private double BankLift(double roll, double u)
+        private static double BankLift(double roll, double half, double pivot)
         {
-            double sr = DM.Sin(roll), w = DM.Lerp(0.5 * (_cur.WL + _cur.WR), 0.5 * (_next.WL + _next.WR), DM.Smooth(u));
-            return _pivot * w * (Math.Sqrt(sr * sr + 0.01) - 0.1);
+            if (Math.Abs(roll) > DM.HALF_PI + 1e-6) return 0;
+            double sr = DM.Sin(roll);
+            return pivot * half * (Math.Sqrt(sr * sr + 0.01) - 0.1);
         }
 
         private void Emit(double len, Func<double, double> yaw, Func<double, double> pitch, Func<double, double> roll)
         {
             if (len <= 0.01) return;
             Begin();
-            bool lifts = _pivot > 0 && Math.Abs(roll(0)) <= DM.HALF_PI + 1e-6 && Math.Abs(roll(1)) <= DM.HALF_PI + 1e-6;
-            double lift0 = lifts ? BankLift(roll(0), 0) : 0;
-            V3 basis = _p;
-            double kv = 1e-6, kh = 1e-6, tw = 1e-6;
+            if (_run < 0) _run = Nodes.Count - 1;
+            while (_raw.Count < Nodes.Count) _raw.Add(new Raw { P = _p, Yaw = _yaw, Pitch = _pitch, Roll = _roll, Pivot = _pivot, Sigma = _sigma });
+            double kv = 1e-6, kh = 1e-6, tw = 1e-6, rMin = 1e9, rMax = -1e9;
             const int Q = 64;
             for (int i = 0; i < Q; i++)
             {
-                double u0 = i / (double)Q, u1 = (i + 1) / (double)Q, um = (u0 + u1) * 0.5, dl = len / Q;
+                double u0 = i / (double)Q, u1 = (i + 1) / (double)Q, um = (u0 + u1) * 0.5, dl = len / Q, r = roll(um);
                 double dy = Math.Abs(yaw(u1) - yaw(u0)) * Math.Abs(DM.Cos(pitch(um))) / dl, dp = Math.Abs(pitch(u1) - pitch(u0)) / dl, dr = Math.Abs(roll(u1) - roll(u0)) / dl;
-                DM.SinCos(roll(um), out double sr, out double cr); sr = Math.Abs(sr); cr = Math.Abs(cr);
+                DM.SinCos(r, out double sr, out double cr); sr = Math.Abs(sr); cr = Math.Abs(cr); rMin = Math.Min(rMin, r); rMax = Math.Max(rMax, r);
                 kv = Math.Max(kv, dp * cr + dy * sr); kh = Math.Max(kh, dy * cr + dp * sr); tw = Math.Max(tw, dr);
             }
+            // The filter in Settle limits how fast the road can really roll, whatever this segment asks for.
+            tw = Math.Max(Math.Min(tw, (rMax - rMin) / (2.5 * _sigma)), 0.12 / (2.5 * _sigma));
             double ds = Math.Min(B.MaxStep, Math.Min(Math.Sqrt(8 * 0.0015 / kv), Math.Sqrt(8 * 0.010 / kh)));
             ds = DM.Clamp(Math.Min(ds, 0.035 / tw), 0.4, B.MaxStep);
-            int n = Math.Max(1, (int)Math.Ceiling(len / ds));
-            const int Sub = 8;
+            int n = Math.Max(1, (int)Math.Ceiling(len / ds - 1e-6));
+            const int Sub = 8; V3 p = _p; double s0 = _s;
             for (int i = 1; i <= n; i++)
             {
                 double u0 = (i - 1) / (double)n;
@@ -458,28 +492,75 @@ namespace Overcrest.Core
                 {
                     double um = u0 + (k + 0.5) / (Sub * (double)n);
                     DM.SinCos(yaw(um), out double sy, out double cy); DM.SinCos(pitch(um), out double sp, out double cp);
-                    basis += new V3(sy * cp, sp, cy * cp) * (len / (n * (double)Sub));
+                    p += new V3(sy * cp, sp, cy * cp) * (len / (n * (double)Sub));
                 }
-                double u = i / (double)n, pv = pitch(u);
-                _yaw = yaw(u); _pitch = pv; _roll = roll(u);
-                V3 before = _p; _p = basis;
-                if (lifts)
-                {
-                    _p = basis + V3.Up * (BankLift(_roll, u) - lift0);
-                    double e = 0.25 / n, ua = Math.Max(0, u - e), ub = Math.Min(1, u + e);
-                    double rise = (BankLift(roll(ub), ub) - BankLift(roll(ua), ua)) / ((ub - ua) * len);
-                    pv = DM.Atan2(DM.Sin(pv) + rise, DM.Cos(pv));
-                }
-                _s += (_p - before).Length;
-                Qd q = Qd.FromYawPitchRoll(_yaw, pv, _roll);
+                double u = i / (double)n;
+                _yaw = yaw(u); _pitch = pitch(u); _roll = roll(u); _p = p; _s = s0 + len * u;
+                Qd q = Qd.FromYawPitchRoll(_yaw, _pitch, _roll);
+                _raw.Add(new Raw { P = _p, Yaw = _yaw, Pitch = _pitch, Roll = _roll, Pivot = _pivot, Sigma = _sigma });
                 Push(_p, q.Forward, q.Up, Shape.Lerp(_cur, _next, DM.Smooth(u)));
             }
             _cur = _next;
             CloseSpan();
         }
 
+        /// <summary>
+        /// Turns the provisional nodes of the current run into final ones. The roll profile is filtered with a Gaussian whose
+        /// width follows the design speed, the road is raised so that banking pivots about its inner edge, and frames are
+        /// rebuilt from the result. Both ends of the run keep their exact roll, so whatever joins there still fits.
+        /// </summary>
+        private void Settle()
+        {
+            if (_run < 0) return;
+            int i0 = _run, i1 = Nodes.Count - 1; _run = -1;
+            if (i1 <= i0) { return; }
+            int n = i1 - i0 + 1;
+            var s = new double[n]; var r = new double[n]; var o = new double[n]; var lift = new double[n];
+            for (int i = 0; i < n; i++) { s[i] = Nodes[i0 + i].S; r[i] = _raw[i0 + i].Roll; }
+            double sa = s[0], sb = s[n - 1];
+            Func<double, double> at = x =>
+            {
+                // odd reflection keeps the end values and their slope
+                if (x < sa) return 2 * r[0] - Lookup(s, r, Math.Min(sb, 2 * sa - x));
+                if (x > sb) return 2 * r[n - 1] - Lookup(s, r, Math.Max(sa, 2 * sb - x));
+                return Lookup(s, r, x);
+            };
+            for (int i = 0; i < n; i++)
+            {
+                double sg = _raw[i0 + i].Sigma, sum = 0, wt = 0; const int K = 14;
+                for (int k = -K; k <= K; k++) { double d = k * 2.6 / K, w = DM.Exp(-0.5 * d * d); sum += w * at(s[i] + d * sg); wt += w; }
+                o[i] = i == 0 || i == n - 1 ? r[i] : sum / wt;
+            }
+            for (int i = 0; i < n; i++) { var nd = Nodes[i0 + i]; lift[i] = BankLift(o[i], 0.5 * (nd.WL + nd.WR), _raw[i0 + i].Pivot); }
+            double l0 = lift[0];
+            for (int i = 1; i < n; i++)
+            {
+                var q = _raw[i0 + i]; q.P += V3.Up * (lift[i] - l0); q.Roll = o[i]; _raw[i0 + i] = q;
+            }
+            for (int i = 0; i < n; i++)
+            {
+                int a = i, b = i; while (a > 0 && s[i] - s[a] < 0.02) a--; while (b < n - 1 && s[b] - s[i] < 0.02) b++;
+                var w = _raw[i0 + i]; double ds = s[b] - s[a], rise = ds > 1e-6 ? (lift[b] - lift[a]) / ds : 0;
+                double pv = DM.Atan2(DM.Sin(w.Pitch) + rise, DM.Cos(w.Pitch));
+                Qd rot = Qd.FromYawPitchRoll(w.Yaw, pv, w.Roll);
+                var nd = Nodes[i0 + i];
+                V3 t = rot.Forward, rr = V3.Cross(rot.Up, t).Normalized;
+                nd.P = w.P; nd.T = t; nd.R = rr; nd.U = V3.Cross(t, rr);
+                Nodes[i0 + i] = nd;
+            }
+            _p = _raw[i1].P;
+        }
+
+        private static double Lookup(double[] s, double[] r, double x)
+        {
+            int lo = 0, hi = s.Length - 1; if (x <= s[0]) return r[0]; if (x >= s[hi]) return r[hi];
+            while (hi - lo > 1) { int m = (lo + hi) >> 1; if (s[m] <= x) lo = m; else hi = m; }
+            double d = s[hi] - s[lo]; return d < 1e-9 ? r[hi] : r[lo] + (r[hi] - r[lo]) * (x - s[lo]) / d;
+        }
+
         private void EmitCurve(Func<double, V3> pos, Func<double, V3, V3> up, int n)
         {
+            Settle();
             Begin();
             V3 prev = _p;
             for (int i = 1; i <= n; i++)
@@ -497,6 +578,7 @@ namespace Overcrest.Core
         /// <summary>Computes curvature after all segments exist.</summary>
         public void Finalise()
         {
+            Settle();
             for (int i = 0; i < Nodes.Count; i++)
             {
                 int a = i, b = i;
@@ -557,6 +639,7 @@ namespace Overcrest.Core
         /// <summary>Pose on the road surface at lateral offset x, optionally lifted along the normal.</summary>
         public Pose At(double s, double x = 0, double lift = 0)
         {
+            Settle();
             var n = Sample(s);
             double w = x < 0 ? n.WL : n.WR;
             double slope = w > 0.01 ? 2 * n.Dish * x / (w * w) : 0;
@@ -583,6 +666,7 @@ namespace Overcrest.Core
         /// <summary>Frame for attaching another road: offset sideways and optionally rotated.</summary>
         public Pose Attach(double s, double x, double turnDeg = 0)
         {
+            Settle();
             var n = Sample(s);
             Qd q = Qd.FromAxes(n.R, n.U, n.T);
             if (turnDeg != 0) q = Qd.AxisAngle(n.U, turnDeg * DM.DEG) * q;

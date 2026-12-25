@@ -68,7 +68,7 @@ namespace Overcrest.Core
 
             bool wasAir = S.Ground <= 0;
             int airTicks = S.AirTicks;
-            double fall = -V3.Dot(S.V, S.GroundN);
+            V3 before = S.V;
             bool wasSliding = S.Slide > 0.5;
             _wallThisTick = false;
 
@@ -78,7 +78,7 @@ namespace Overcrest.Core
             if (wasAir && S.Ground > 0 && airTicks > 8)
             {
                 Events.Landed = true; Events.LandAirTicks = airTicks;
-                Events.LandSpeed = Math.Max(0, fall);
+                Events.LandSpeed = Math.Max(0, -V3.Dot(before, S.GroundN));
             }
             S.WallTicks = _wallThisTick ? S.WallTicks + 1 : 0;
             bool sliding = S.Slide > 0.5;

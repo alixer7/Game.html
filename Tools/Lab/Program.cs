@@ -19,6 +19,7 @@ namespace Overcrest.Lab
                 case "check": return Checks.Run(rest);
                 case "shot": return Shots.Run(rest);
                 case "report": return Report.Run(rest);
+                case "trace": return Report.Trace(rest);
                 default:
                     Console.WriteLine("commands: bench, check, proving [every]");
                     return 0;
