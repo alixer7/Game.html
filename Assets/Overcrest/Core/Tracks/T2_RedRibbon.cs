@@ -26,7 +26,7 @@ namespace Overcrest.Core
                     for (int i = 0; i < 3; i++) r.Hill(2.3, 27).Hill(-2.3, 27);
                     // Leap over the canyon from a paved ramp.
                     r.Mark("ramp").Surface(Surf.Asphalt).Edges(EdgeDef.Curb).Body(BodyKind.Slab).Straight(34).Boost(-10, 0).Slope(9, 150).Straight(6);
-                    r.Mark("leap").Surface(Surf.Dirt).Jump(262, 215, 1.25, 2.5, 0.45, -13).Edges(dirt).Body(BodyKind.Ground).Straight(66).Slope(-2, 220).CP();
+                    r.Mark("leap").Surface(Surf.Dirt).Jump(272, 215, 1.25, 2.5, 0.45, -9).Edges(dirt).Body(BodyKind.Ground).Slope(-20, 380).Straight(14).Slope(-2, 240).CP();
                     // Two lanes: asphalt outside, dirt inside. Grip or distance.
                     r.Mark("two lanes").Speed(220).Width(20).Edges(EdgeDef.Curb).Lanes(new LaneDef(Surf.Asphalt, 1), new LaneDef(Surf.Dirt, 0.9)).Straight(40).Turn(142, 64, 10, -3, 0, 0.22).Straight(24);
                     // Great berm: the wall is the fast way round, and it points the car back down the canyon.

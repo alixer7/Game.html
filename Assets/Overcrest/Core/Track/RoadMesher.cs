@@ -35,6 +35,10 @@ namespace Overcrest.Core
         private readonly List<V3> _pts = new List<V3>();
         /// <summary>The span being built has a curved floor, so its underside has to follow the curve.</summary>
         private bool _bowl;
+        /// <summary>Barrier ends of the span being built, left and right: how wide the mouth is and how long it takes to close.</summary>
+        private readonly double[] _mouth = new double[2], _mouthLen = new double[2];
+        private readonly bool[] _freeEnd = new bool[2];
+        private double _s0, _s1, _flL, _flR, _hsL, _hsR;
 
         public RoadMesher(MeshSet mesh, CollisionMesh.Builder col) { _mesh = mesh; _col = col; }
 
@@ -67,8 +71,51 @@ namespace Overcrest.Core
                 if (sp.I1 <= sp.I0) continue;
                 bool openStart = i == 0 || road.SpanGap[i - 1] || !SameBody(road.Spans[i - 1], sp);
                 bool openEnd = i == road.Spans.Count - 1 || road.SpanGap[i + 1] || !SameBody(sp, road.Spans[i + 1]);
+                Ends(road, i);
                 BuildSpan(road, sp, openStart, openEnd, ground);
             }
+        }
+
+        private static bool Barrier(in EdgeDef e) { return e.Kind == EdgeKind.Wall || e.Kind == EdgeKind.Rail || e.Kind == EdgeKind.Glass; }
+
+        /// <summary>
+        /// A barrier never starts as a blunt end next to the lane. It opens like a funnel: as wide as whatever drivable
+        /// ground lies in front of it, low at first and closing towards the road.
+        /// </summary>
+        private void Ends(Road road, int i)
+        {
+            var sp = road.Spans[i];
+            _s0 = road.Nodes[sp.I0].S; _s1 = road.Nodes[sp.I1].S;
+            Span prev = i > 0 && !road.SpanGap[i - 1] ? road.Spans[i - 1] : null, next = i + 1 < road.Spans.Count && !road.SpanGap[i + 1] ? road.Spans[i + 1] : null;
+            for (int side = 0; side < 2; side++)
+            {
+                _mouth[side] = 0; _mouthLen[side] = 0; _freeEnd[side] = false;
+                var e = side == 0 ? sp.Left : sp.Right;
+                if (!Barrier(e) || sp.Tunnel > 0) continue;
+                bool same = false;
+                double width = 0.9;
+                if (prev != null)
+                {
+                    var pe = side == 0 ? prev.Left : prev.Right;
+                    same = Barrier(pe) || prev.Tunnel > 0;
+                    if (pe.Kind == EdgeKind.Quarter) width = pe.Size * pe.Angle * DM.DEG + pe.Extend;
+                    else if (pe.Kind == EdgeKind.Shoulder) width = Math.Max(1.0, pe.Extend);
+                }
+                if (!same) { _mouth[side] = width; _mouthLen[side] = Math.Min((_s1 - _s0) * 0.6, 10 + width * 3.2); }
+                if (next != null) { var ne = side == 0 ? next.Left : next.Right; _freeEnd[side] = !Barrier(ne) && next.Tunnel <= 0; } else _freeEnd[side] = true;
+            }
+        }
+
+        /// <summary>Sideways offset and height share of a barrier at distance s.</summary>
+        private void End(int side, double s, out double flare, out double height)
+        {
+            flare = 0; height = 1;
+            if (_mouthLen[side] > 0.5)
+            {
+                double t = DM.Clamp((s - _s0) / _mouthLen[side], 0, 1);
+                flare = _mouth[side] * (1 - t) * (1 - t) * (1 + 0.5 * t); height = DM.Lerp(0.30, 1, DM.Smooth(DM.Clamp((s - _s0) / 9.0, 0, 1)));
+            }
+            if (_freeEnd[side]) height = Math.Min(height, DM.Lerp(0.30, 1, DM.Smooth(DM.Clamp((_s1 - s) / 7.0, 0, 1))));
         }
 
         private static bool SameBody(Span a, Span b)
@@ -100,6 +147,7 @@ namespace Overcrest.Core
             for (int i = sp.I0; i <= sp.I1; i++)
             {
                 _segs.Clear();
+                End(0, nodes[i].S, out _flL, out _hsL); End(1, nodes[i].S, out _flR, out _hsR);
                 Outline(nodes[i], sp, ground);
                 sections.Add(_segs.ToArray());
             }
@@ -214,11 +262,11 @@ namespace Overcrest.Core
         {
             double oxR, oyR, oxL, oyL;
             _chain.Clear();
-            if (sp.Tunnel > 0) TunnelSide(sp, n.WR, out oxR, out oyR); else Side(sp.Right, sp, n.WR, n.QR, n.HR, ground, out oxR, out oyR);
+            if (sp.Tunnel > 0) TunnelSide(sp, n.WR, out oxR, out oyR); else Side(sp.Right, sp, n.WR, n.QR, n.HR * _hsR, _flR, 1, ground, out oxR, out oyR);
             double slopeR = n.WR > 0.01 ? DM.Atan(2 * n.Dish / n.WR) : 0;
             AddChain(n.WR, n.Dish, slopeR, false, ref oxR, ref oyR);
             _chain.Clear();
-            if (sp.Tunnel > 0) TunnelSide(sp, n.WL, out oxL, out oyL); else Side(sp.Left, sp, n.WL, n.QL, n.HL, ground, out oxL, out oyL);
+            if (sp.Tunnel > 0) TunnelSide(sp, n.WL, out oxL, out oyL); else Side(sp.Left, sp, n.WL, n.QL, n.HL * _hsL, _flL, 0, ground, out oxL, out oyL);
             int leftStart = _segs.Count;
             double slopeL = n.WL > 0.01 ? DM.Atan(2 * n.Dish / n.WL) : 0;
             // Underside first so the outline stays in order.
@@ -255,9 +303,12 @@ namespace Overcrest.Core
         }
 
         /// <summary>One side of the road from the lane edge outward and down. ox, oy: where the underside starts.</summary>
-        private void Side(in EdgeDef e, Span sp, double w, double deploy, double hScale, Surf ground, out double ox, out double oy)
+        private void Side(in EdgeDef e, Span sp, double w, double deploy, double hScale, double flare, int side, Surf ground, out double ox, out double oy)
         {
-            double o = 0, top = 0;
+            double o = 0, top = 0, lane = w;
+            // Everything past the lane edge moves out with the mouth; the strip in between is drivable.
+            w += flare; Surf mouth = sp.Lanes[side == 1 ? sp.Lanes.Length - 1 : 0].Surface;
+            bool wide = _mouth[side] > 1.5; Mat mouthMat = wide ? SurfaceMat(mouth) : Mat.PanelDark; Surf mouthSurf = wide ? mouth : Surf.Curb;
             Mat groundMat = SurfaceMat(ground);
             switch (e.Kind)
             {
@@ -280,7 +331,7 @@ namespace Overcrest.Core
                 case EdgeKind.Wall:
                 {
                     double h = Math.Max(0.02, e.Size * hScale);
-                    Line(w, 0, w + 0.10, 0, Mat.PanelDark, Surf.Curb, true);
+                    Line(lane, 0, w + 0.10, 0, mouthMat, mouthSurf, true);
                     Line(w + 0.10, 0, w + 0.10, h * 0.30, Mat.PanelDark, Surf.Barrier, true);
                     Line(w + 0.10, h * 0.30, w + 0.10, h - 0.05, Mat.PanelLight, Surf.Barrier, true, 0.3);
                     Line(w + 0.10, h - 0.05, w + 0.15, h, Mat.PanelAccent, Surf.Barrier, true);
@@ -293,7 +344,7 @@ namespace Overcrest.Core
                 case EdgeKind.Rail:
                 {
                     double h = Math.Max(0.02, e.Size * hScale);
-                    Line(w, 0, w + 0.55, 0, Mat.PanelDark, Surf.Curb, true);
+                    Line(lane, 0, w + 0.55, 0, mouthMat, mouthSurf, true);
                     // collision sheet, both ways
                     Line(w + 0.22, 0, w + 0.22, h, Mat.Steel, Surf.Barrier, true, 0, false);
                     Line(w + 0.24, h, w + 0.24, 0, Mat.Steel, Surf.Barrier, true, 0, false);
@@ -313,7 +364,7 @@ namespace Overcrest.Core
                 case EdgeKind.Glass:
                 {
                     double h = Math.Max(0.02, e.Size * hScale), f = Math.Min(0.55, h * 0.4);
-                    Line(w, 0, w + 0.10, 0, Mat.PanelDark, Surf.Curb, true);
+                    Line(lane, 0, w + 0.10, 0, mouthMat, mouthSurf, true);
                     Line(w + 0.10, 0, w + 0.10, f, Mat.PanelLight, Surf.Barrier, true);
                     Line(w + 0.10, f, w + 0.20, f, Mat.PanelLight, Surf.Barrier, false);
                     Line(w + 0.22, f, w + 0.22, h, Mat.Glass, Surf.Barrier, true);
@@ -329,7 +380,7 @@ namespace Overcrest.Core
                 case EdgeKind.Quarter:
                 {
                     double A = e.Angle * DM.DEG, r = e.Size, arc = r * A, ext = e.Extend, q = Math.Max(deploy, 0.0005);
-                    int cells = Math.Max(6, (int)Math.Ceiling(A / (7.5 * DM.DEG)));
+                    int cells = Math.Max(6, (int)Math.Ceiling(A / (7.5 * DM.DEG) - 1e-6));
                     int extCells = ext > 0.1 ? Math.Max(1, (int)Math.Round(ext / 2.0)) : 0;
                     double thick = 0.38;
                     var P = new List<V3>(); var Nn = new List<V3>();
@@ -522,7 +573,8 @@ namespace Overcrest.Core
             _pts.Clear();
             const int Cells = 8;
             for (int j = 0; j <= Cells; j++) { double x = LaneX(n, j / (double)Cells); _pts.Add(new V3(x, Road.DishAt(n, x), 0)); }
-            double wr = n.WR + SideWidth(sp.Right), wl = n.WL + SideWidth(sp.Left);
+            End(0, n.S, out double fl, out _); End(1, n.S, out double fr, out _);
+            double wr = n.WR + SideWidth(sp.Right) + fr, wl = n.WL + SideWidth(sp.Left) + fl;
             if (sp.Tunnel > 0) { wr = n.WR + 1.2; wl = n.WL + 1.2; }
             bool thin = sp.Body == BodyKind.Thin;
             double drop = thin ? 0.30 : SideDrop, bottom = thin ? 0.30 : Bottom;
@@ -565,6 +617,7 @@ namespace Overcrest.Core
             {
                 var e = side == 0 ? sp.Left : sp.Right;
                 double hs = side == 0 ? n.HL : n.HR, w = side == 0 ? n.WL : n.WR, sg = side == 0 ? -1 : 1;
+                End(side, n.S, out double flare, out double share); w += flare; hs *= share;
                 double x0, x1, h;
                 if (sp.Tunnel > 0) { x0 = w + 0.5; x1 = w + 1.2; h = sp.Tunnel * 0.62; }
                 else if (e.Kind == EdgeKind.Wall) { x0 = w + 0.10; x1 = w + 0.50; h = e.Size * hs; }
@@ -594,7 +647,8 @@ namespace Overcrest.Core
                 {
                     double s = s0 + (s1 - s0) * i / cnt;
                     var n = road.Sample(s);
-                    double hs = side == 0 ? n.HL : n.HR, w = side == 0 ? n.WL : n.WR, h = e.Size * hs;
+                    double hs = side == 0 ? n.HL : n.HR, w = side == 0 ? n.WL : n.WR;
+                    End(side, n.S, out double flare, out double share); w += flare; hs *= share; double h = e.Size * hs;
                     if (h < 0.2) continue;
                     V3 basePt = n.Point(sg * (w + 0.30), n.Dish);
                     _mesh.At(basePt, true);

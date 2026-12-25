@@ -214,6 +214,7 @@ namespace Overcrest.Core
                 Settle();
                 while (_roll > DM.PI + 1e-6) _roll -= DM.TAU;
                 while (_roll < -DM.PI - 1e-6) _roll += DM.TAU;
+                Rebase();
             }
             return this;
         }
@@ -230,7 +231,14 @@ namespace Overcrest.Core
             Emit(rollLen, u => y1, u => p1, u => DM.PI * DM.Smoother(u));
             Settle();
             _yaw = y1 + DM.PI; _pitch = DM.PI - p1; _roll = 0;
+            Rebase();
             return this;
+        }
+
+        /// <summary>The cursor now describes the same frame with other angles; the last provisional node has to agree.</summary>
+        private void Rebase()
+        {
+            if (_raw.Count == Nodes.Count && _raw.Count > 0) _raw[_raw.Count - 1] = new Raw { P = _p, Yaw = _yaw, Pitch = _pitch, Roll = _roll, Pivot = _pivot, Sigma = _sigma };
         }
 
         /// <summary>General segment: turn, slope and roll together.</summary>
@@ -277,7 +285,7 @@ namespace Overcrest.Core
                 double th = (lo + (s - sl[lo]) / (sl[hi] - sl[lo])) * DM.TAU / N;
                 V3 up = U0 * DM.Cos(th) - T0 * DM.Sin(th);
                 return V3.Reject(up, t).Normalized;
-            }, (int)Math.Ceiling(len / step));
+            }, (int)Math.Ceiling(len / step - 1e-6));
             return this;
         }
 
@@ -300,7 +308,7 @@ namespace Overcrest.Core
             {
                 DM.SinCos(phi(u), out double s, out double c);
                 return V3.Reject(U0 * c + R0 * s, t).Normalized;
-            }, (int)Math.Ceiling(len / 0.7));
+            }, (int)Math.Ceiling(len / 0.7 - 1e-6));
             return this;
         }
 
@@ -328,7 +336,7 @@ namespace Overcrest.Core
                 V3 r = V3.Cross(V3.Up, t).Normalized; V3 up = V3.Cross(t, r);
                 double roll = DM.Lerp(r0, r1, DM.Smoother(u)) + mb * DM.Sin(DM.PI * DM.Smooth(u));
                 return V3.RotateAbout(up, t, -roll);
-            }, (int)Math.Ceiling(len / 1.0));
+            }, (int)Math.Ceiling(len / 1.0 - 1e-6));
             _p = p1; _yaw = yaw1; _pitch = pitch1; _roll = roll1;
             return this;
         }
@@ -399,7 +407,7 @@ namespace Overcrest.Core
             var span = new Span { I0 = Nodes.Count - 1, Lanes = _lanes, Left = _left, Right = _right, Body = _body, Tunnel = 0, Style = _style };
             double dist = (b.p - a.p).Length;
             V3 m0 = vel.LengthSq > 1 ? vel.Normalized * dist : a.q.Forward * dist, m1 = b.q.Forward * dist;
-            int n = Math.Max(4, (int)Math.Ceiling(dist / 3));
+            int n = Math.Max(4, (int)Math.Ceiling(dist / 3 - 1e-6));
             V3 prev = a.p;
             for (int i = 1; i <= n; i++)
             {
@@ -459,7 +467,7 @@ namespace Overcrest.Core
         /// <summary>How far the centre line rises when the road banks about its pivot.</summary>
         private static double BankLift(double roll, double half, double pivot)
         {
-            if (Math.Abs(roll) > DM.HALF_PI + 1e-6) return 0;
+            // Past vertical the lift shrinks again, so an inverted road is level with where it started.
             double sr = DM.Sin(roll);
             return pivot * half * (Math.Sqrt(sr * sr + 0.01) - 0.1);
         }

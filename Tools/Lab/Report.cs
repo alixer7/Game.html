@@ -20,8 +20,8 @@ namespace Overcrest.Lab
             var info = Find(a[0]); double secs = a.Length > 1 ? double.Parse(a[1]) : 15; bool detail = a.Length > 2; Directory.CreateDirectory(OutDir);
             var sw = Stopwatch.StartNew(); var t = new TrackBuilder(info).Build();
             Console.WriteLine($"=== {info.Name} ({info.Id}) theme {Theme.Names[info.Theme]} difficulty {info.Difficulty}: built in {sw.ElapsedMilliseconds} ms, {t.Collision.TriCount} collision tris, {t.Mesh.TriangleCount} render tris, {t.CheckpointCount} checkpoints, height {t.Min.y:0}..{t.Max.y:0}, size {t.Max.x - t.Min.x:0} x {t.Max.z - t.Min.z:0}");
-            foreach (var r in t.Roads) foreach (var j in r.Jumps) Console.WriteLine($"  jump on {r.Name} at {j.S0:0}: nominal {j.Kmh:0} km/h, minimum {j.MinKmh:0}, air {j.Air:0.00} s, touchdown {j.Early:0} m down the ramp ({j.LandPitch:0} deg) at {j.TouchSpeed:0.0} m/s into the surface");
-            Clearance(t);
+            foreach (var r in t.Roads) foreach (var j in r.Jumps) Jump(r, j);
+            Clearance(t); Kinks(t, Console.WriteLine);
             // routes are independent, so they are optimised side by side
             int cnt = t.Routes.Count; var results = new (Line line, RunResult res, string log, int cps)[cnt]; int per = Math.Max(1, Environment.ProcessorCount / cnt);
             System.Threading.Tasks.Parallel.For(0, cnt, i =>
@@ -47,6 +47,57 @@ namespace Overcrest.Lab
         {
             var t = new TrackBuilder(Find(a[0])).Build(); var line = Optimiser.Improve(t, Line.Create(t, t.Routes[int.Parse(a[1])]), double.Parse(a[2]), 1, Console.WriteLine);
             var res = Driver.Run(new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()), line, new Driver(line), 150, true); Console.WriteLine(res.Finished ? $"{res.Time:0.000} s" : res.Why); Proving.Dump(res, line, a.Length > 5 ? int.Parse(a[5]) : 10, double.Parse(a[3]), double.Parse(a[4])); return 0;
+        }
+
+        /// <summary>Where cars of different speeds come down, how long they fly and how hard they hit.</summary>
+        static void Jump(Road r, Road.JumpInfo j)
+        {
+            var sb = new StringBuilder($"  jump on {r.Name} at {j.S0:0} for {j.Kmh:0} km/h (at least {j.MinKmh:0}):");
+            foreach (double kmh in new[] { j.MinKmh, (j.MinKmh + j.Kmh) * 0.5, j.Kmh, j.Kmh * 1.06, j.Kmh * 1.12 })
+            {
+                var lip = r.Sample(j.S0); V3 p = lip.P, v = lip.T * (kmh / 3.6); double time = 0; string res = " lost"; int k = r.NodeIndex(j.S1 + 0.01);
+                for (int i = 0; i < 2500; i++)
+                {
+                    r.B.Ballistic(p, v, 0.004, out V3 p2, out V3 v2); p = p2; v = v2; time += 0.004;
+                    while (k < r.Nodes.Count - 2 && V3.Dot(p - r.Nodes[k + 1].P, r.Nodes[k + 1].T) > 0) k++;
+                    var n = r.Nodes[k]; if (n.S < j.S1 - 0.01 || V3.Dot(p - r.Sample(j.S1).P, r.Sample(j.S1).T) < 0) continue; if (V3.Dot(p - n.P, n.U) <= 0) { var q = r.Sample(n.S + V3.Dot(p - n.P, n.T)); res = $" {time:0.00} s, {q.S - j.S1:0} m in, {-V3.Dot(v, q.U):0.0} m/s"; break; }
+                }
+                sb.Append($"  [{kmh:0}:{res}]");
+            }
+            Console.WriteLine(sb);
+        }
+
+        /// <summary>line track route from to: the planned line before any optimisation.</summary>
+        public static int LineDump(string[] a)
+        {
+            var t = new TrackBuilder(Find(a[0])).Build(); var l = Line.Create(t, t.Routes[int.Parse(a[1])]); double d0 = double.Parse(a[2]), d1 = double.Parse(a[3]);
+            for (int i = 0; i < l.N; i++) if (l.D[i] >= d0 && l.D[i] <= d1) Console.WriteLine($"{i,5} d {l.D[i],7:0.0} {l.R[i].Name,-5} s {l.S[i],7:0.0} x {l.X[i],6:0.00} [{l.Lo[i],6:0.0} {l.Hi[i],6:0.0}] {(l.Gap[i] ? "gap" : "   ")} {l.Sf[i],-8} R {(Math.Abs(l.K[i]) < 1e-4 ? 9999 : 1 / l.K[i]),6:0} grip {l.VG[i] * 3.6,4:0} slide {l.VD[i] * 3.6,4:0} plan {l.V[i] * 3.6,4:0} step {(i > 0 ? (l.P[i] - l.P[i - 1]).Length : 0):0.00}");
+            return 0;
+        }
+
+        /// <summary>nodes track road from to [step]: raw geometry of one stretch.</summary>
+        public static int Nodes(string[] a)
+        {
+            var t = new TrackBuilder(Find(a[0])).Build(); var r = t.Roads.First(q => q.Name == a[1]); double s0 = double.Parse(a[2]), s1 = double.Parse(a[3]), st = a.Length > 4 ? double.Parse(a[4]) : 0, last = -1e9;
+            foreach (var n in r.Nodes) { if (n.S < s0 || n.S > s1 || n.S - last < st) continue; last = n.S; Console.WriteLine($"s {n.S,8:0.00}  p {n.P.x,8:0.00} {n.P.y,7:0.00} {n.P.z,8:0.00}  yaw {Math.Atan2(n.T.x, n.T.z) * 57.3,7:0.0} pitch {Math.Asin(DM.Clamp(n.T.y, -1, 1)) * 57.3,6:0.0} up {n.U.y,5:0.00}  kh {n.Kh,8:0.0000} kv {n.Kv,8:0.0000}  w {n.WL:0.0}/{n.WR:0.0} dish {n.Dish:0.0}"); }
+            return 0;
+        }
+
+        /// <summary>Finds steps and kinks: places where the frames do not follow each other smoothly.</summary>
+        public static int Kinks(TrackData t, Action<string> log)
+        {
+            int bad = 0;
+            foreach (var r in t.Roads)
+            {
+                double last = -1e9;
+                for (int i = 1; i < r.Nodes.Count; i++)
+                {
+                    var a = r.Nodes[i - 1]; var b = r.Nodes[i]; double ds = b.S - a.S; if (ds < 1e-6) { if ((a.P - b.P).Length < 1e-3) continue; } r.SpanAt((a.S + b.S) * 0.5, out bool gap); if (gap) continue;
+                    double step = (b.P - a.P - (a.T + b.T) * (0.5 * ds)).Length, ang = Math.Acos(DM.Clamp(V3.Dot(a.T, b.T), -1, 1)), rol = Math.Acos(DM.Clamp(V3.Dot(a.U, b.U), -1, 1));
+                    if ((step > 0.03 * Math.Max(ds, 0.5) || ang > 0.12 || rol > 0.16) && b.S - last > 6) { bad++; last = b.S; log($"  KINK {r.Name}@{b.S:0}: step {step:0.000} m over {ds:0.00} m, direction {ang * 57.3:0.0} deg, roll {rol * 57.3:0.0} deg"); }
+                }
+            }
+            return bad;
         }
 
         /// <summary>Speed of the car at every named point of the design.</summary>

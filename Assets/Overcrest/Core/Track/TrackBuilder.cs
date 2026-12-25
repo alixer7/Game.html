@@ -32,6 +32,7 @@ namespace Overcrest.Core
         public List<WindZone> Winds;
         public List<Route> Routes;
         public List<Road> Roads;
+        public List<KeyValuePair<V3, double>> Posts;
         public Pose Start;
         public double KillY;
         public Terrain Terrain;
@@ -57,6 +58,8 @@ namespace Overcrest.Core
         public readonly CollisionMesh.Builder Collision = new CollisionMesh.Builder();
         /// <summary>Scenery placed by the track itself, run after the roads exist.</summary>
         public readonly List<Action> Late = new List<Action>();
+        /// <summary>Upright things standing on a road, as position and radius, so that a driver can plan around them.</summary>
+        public readonly List<KeyValuePair<V3, double>> Posts = new List<KeyValuePair<V3, double>>();
 
         private sealed class PadReq { public Road R; public PadKind K; public double S, X, W, L; }
         private readonly List<PadReq> _pads = new List<PadReq>();
@@ -159,6 +162,7 @@ namespace Overcrest.Core
         /// <summary>Upright post with a round collision shape.</summary>
         public void Bollard(in Pose pose, double radius, double height, Mat mat, Surf surf = Surf.Bumper)
         {
+            Posts.Add(new KeyValuePair<V3, double>(pose.p, radius));
             Mesh.At(pose.p);
             Mesh.Lathe(mat, pose, new[] { radius * 1.18, 0, radius * 1.18, 0.12, radius, 0.2, radius, height - 0.18, radius * 0.86, height - 0.04, radius * 0.7, height, 0, height }, 20, MeshSet.White);
             Mesh.Lathe(Mat.LightAccent, new Pose(pose.p + pose.q.Up * (height * 0.68), pose.q), new[] { radius * 1.015, 0, radius * 1.03, 0.02, radius * 1.03, 0.14, radius * 1.015, 0.16 }, 20, MeshSet.White);
@@ -237,6 +241,7 @@ namespace Overcrest.Core
         /// <summary>Horizontal arms turning about the pose's up axis.</summary>
         public Mover Rotor(in Pose pose, int arms, double length, double height, double period, double phase = 0)
         {
+            Posts.Add(new KeyValuePair<V3, double>(pose.p, 1.0));
             var col = new CollisionMesh.Builder(); var mesh = new MeshSet(); mesh.At(V3.Zero);
             mesh.Lathe(Mat.PanelDark, new Pose(new V3(0, -height, 0), Qd.Identity), new[] { 0.95, 0, 0.95, 0.25, 0.55, 0.5, 0.5, height + 0.55, 0.62, height + 0.62, 0.62, height + 0.9, 0.3, height + 1.0, 0, height + 1.0 }, 24, MeshSet.White);
             col.Box(new Pose(new V3(0, -height * 0.5 + 0.3, 0), Qd.Identity), new V3(0.5, height * 0.5 + 0.3, 0.5), Surf.Barrier);
@@ -287,7 +292,7 @@ namespace Overcrest.Core
 
             var data = new TrackData
             {
-                Info = Info, Mesh = Mesh, Movers = Movers, MoverVisuals = MoverVisuals, MoverMeshes = MoverMeshes, Gates = Gates, Pads = Pads, Winds = Winds, Routes = Routes, Roads = Roads
+                Info = Info, Mesh = Mesh, Movers = Movers, MoverVisuals = MoverVisuals, MoverMeshes = MoverMeshes, Gates = Gates, Pads = Pads, Winds = Winds, Routes = Routes, Roads = Roads, Posts = Posts
             };
 
             foreach (var q in _pads)
