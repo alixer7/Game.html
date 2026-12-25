@@ -16,6 +16,10 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The phone player's own renderer and mixer, so that they can be tested here. -->
+    <Compile Include="../Phone/Shared/**/*.cs" LinkBase="PhoneShared" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../Core/Core.csproj" />
     <ProjectReference Include="../Unity/Engine/Engine.csproj" />
     <ProjectReference Include="../Unity/Runtime/Runtime.csproj" />

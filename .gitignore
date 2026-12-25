@@ -45,3 +45,6 @@ Tools/.cache/
 Tools/out/
 __pycache__/
 *.pyc
+
+# Phone player: made by the tools
+Tools/Phone/Assets/

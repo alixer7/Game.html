@@ -9,6 +9,8 @@ namespace Overcrest.Core
         public TrackInfo Info; public Theme Theme; public TrackData Data; public RaceSim Sim; public CollisionWorld World;
         /// <summary>What there is to see, ready for the graphics card. The engine layer lets go of it after copying.</summary>
         public List<PackedMesh> Meshes; public List<MovingMesh> Moving = new List<MovingMesh>();
+        /// <summary>True if the vertices carry baked light.</summary>
+        public bool Baked;
         /// <summary>Crest, gold, silver, bronze and apex run, as far as they exist.</summary>
         public List<Ghost> Medals = new List<Ghost>();
         public double Crest { get { return Medals.Count > 0 ? Medals[0].Time : 0; } }

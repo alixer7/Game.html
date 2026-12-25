@@ -26,6 +26,9 @@ namespace Overcrest.Lab
         readonly string _dir, _shim, _cache; readonly Dictionary<string, Prog> _progs = new Dictionary<string, Prog>(); readonly Dictionary<string, string> _files = new Dictionary<string, string>();
         readonly string _incHash;
 
+        /// <summary>Extra definitions in front of every shader, e.g. for the phone player.</summary>
+        public string Defines = "";
+
         public ShaderBank(string shaderDir, string shimDir)
         {
             _dir = shaderDir; _shim = shimDir; _cache = Path.Combine(Images.Cache, "glsl"); Directory.CreateDirectory(_cache);
@@ -59,6 +62,14 @@ namespace Overcrest.Lab
 
         Prog Build(string file, string shader, string pass, string[] keywords)
         {
+            var p = Source(shader, pass, keywords, out string vs, out string fs); if (p == null) return null;
+            p.Id = Gl.Link(Gl.Compile(0x8B31, vs, file + " vertex"), Gl.Compile(0x8B30, fs, file + " fragment"), file); Reflect(p, vs); return p;
+        }
+
+        /// <summary>The pass as GLSL ES and its render state, without using a graphics driver.</summary>
+        public Prog Source(string shader, string pass, string[] keywords, out string vs, out string fs)
+        {
+            string file = _files[shader]; vs = fs = null;
             string src = File.ReadAllText(file);
             string inc = ""; foreach (Match m in Regex.Matches(src, "HLSLINCLUDE(.*?)ENDHLSL", RegexOptions.Singleline)) inc += m.Groups[1].Value;
             string nohl = Regex.Replace(src, "HLSLINCLUDE.*?ENDHLSL", "", RegexOptions.Singleline);
@@ -76,15 +87,13 @@ namespace Overcrest.Lab
             string state = Regex.Replace(found, "HLSLPROGRAM.*?ENDHLSL", "", RegexOptions.Singleline);
             string outer = Regex.Replace(nohl, "\\bPass\\s*\\{.*", "", RegexOptions.Singleline);
             string ve = Regex.Match(hl, "#pragma\\s+vertex\\s+(\\w+)").Groups[1].Value, fe = Regex.Match(hl, "#pragma\\s+fragment\\s+(\\w+)").Groups[1].Value;
-            string code = string.Join("", keywords.Select(k => "#define " + k + " 1\n")) + "#define SHADER_API_GLES3 1\n" + Regex.Replace(inc + "\n" + hl, "^\\s*#pragma\\s+(vertex|fragment|target|multi_compile|shader_feature|exclude|only|prefer|skip|require|instancing).*$", "", RegexOptions.Multiline);
+            string code = string.Join("", keywords.Select(k => "#define " + k + " 1\n")) + Defines + "#define SHADER_API_GLES3 1\n" + Regex.Replace(inc + "\n" + hl, "^\\s*#pragma\\s+(vertex|fragment|target|multi_compile|shader_feature|exclude|only|prefer|skip|require|instancing).*$", "", RegexOptions.Multiline);
             string id = Hash(code + _incHash + ve + fe);
-            string vs = Translate(code, id, "vert", ve, file), fs = Translate(code, id, "frag", fe, file);
+            vs = Translate(code, id, "vert", ve, file); fs = Translate(code, id, "frag", fe, file);
             // Each stage numbers its uniform blocks on its own, so drop the numbers and let the linker match them by name.
             vs = Regex.Replace(vs, "layout\\(binding = \\d+, std140", "layout(std140"); fs = Regex.Replace(fs, "layout\\(binding = \\d+, std140", "layout(std140");
             var p = new Prog { Name = shader + "/" + pass };
-            p.Id = Gl.Link(Gl.Compile(0x8B31, vs, file + " vertex"), Gl.Compile(0x8B30, fs, file + " fragment"), file);
             State(p, outer); State(p, state);
-            Reflect(p, vs);
             return p;
         }
 

@@ -1,0 +1,64 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using Overcrest.Core;
+using Overcrest.Phone;
+using P = Overcrest.Phone.Gles;
+
+namespace Overcrest.Lab
+{
+    /// <summary>The files of the phone player on this machine.</summary>
+    public sealed class PhoneFiles : IFiles, IHost
+    {
+        readonly string _assets = Path.Combine(Shots.Root(), "Tools/Phone/Assets"), _data; public PhoneFiles(string data) { _data = data; CacheFolder = Path.Combine(data, "cache"); Directory.CreateDirectory(CacheFolder); }
+        public string CacheFolder { get; }
+        public byte[] Read(string p) { p = Path.Combine(_assets, p); return File.Exists(p) ? File.ReadAllBytes(p) : null; }
+        public byte[] Asset(string p) => Read(p + ".bytes"); public string AssetText(string p) => File.ReadAllText(Path.Combine(_assets, p + ".txt"));
+        public byte[] ReadFile(string n) { n = Path.Combine(_data, n); return File.Exists(n) ? File.ReadAllBytes(n) : null; }
+        public void WriteFile(string n, byte[] d) { n = Path.Combine(_data, n); if (d == null) File.Delete(n); else File.WriteAllBytes(n, d); }
+        public void Haptic(double s, int ms) { } public long Today => 20000;
+    }
+
+    /// <summary>Runs the phone player's game loop and renderer off screen, exactly as the app does.</summary>
+    public static unsafe class PhoneRun
+    {
+        /// <summary>phone out.png WxH cols command... : track:ID go wait:S bot[:skill] until:T finish tap:X,Y page:NAME set:key=value shot noise</summary>
+        public static int Run(string[] a)
+        {
+            var wh = a[1].Split('x').Select(int.Parse).ToArray(); int w = wh[0], h = wh[1], cols = int.Parse(a[2]); string data = Path.Combine(Path.GetTempPath(), "overcrest-phone-" + Environment.ProcessId); var shots = new List<string>(); var clock = Stopwatch.StartNew(); Gl.Init();
+            try
+            {
+                var files = new PhoneFiles(data); var app = new App(files) { Threads = false }; var input = new InputFrame { PixelW = w, PixelH = h, Safe = new Box(w / (double)h > 1.9 ? h * 0.075 : 0, 0, w - 2 * (w / (double)h > 1.9 ? h * 0.075 : 0), h) }; var view = new GameView(app, files);
+                int tex = P.Texture(); P.glBindTexture(P.Texture2D, tex); P.glTexImage2D(P.Texture2D, 0, P.Srgb8Alpha8, w, h, 0, P.Rgba, P.UByte, null); int fb = P.Frame(); P.glBindFramebuffer(P.Framebuffer, fb); P.glFramebufferTexture2D(P.Framebuffer, P.Colour0, P.Texture2D, tex, 0); int fb2 = 0, tex2 = 0;
+                bool drawn = false; void Step() { app.Frame(1 / 60.0, input); if (app.SettingsChanged) view.ApplySettings(); view.Update(); for (int i = input.Fingers.Count - 1; i >= 0; i--) { var f = input.Fingers[i]; if (f.Phase == TouchPhase.Ended) input.Fingers.RemoveAt(i); else { f.Phase = TouchPhase.Held; input.Fingers[i] = f; } } input.Back = false; }
+                void Tap(double x, double y) { double k = h / 1080.0; var f = new Finger { Id = 9, X = x * k, Y = h - y * k, Phase = TouchPhase.Began }; input.Fingers.Add(f); Step(); Step(); int i = input.Fingers.FindIndex(q => q.Id == 9); f.Phase = TouchPhase.Ended; if (i >= 0) input.Fingers[i] = f; Step(); }
+                void Shot(bool srgb)
+                {
+                    int target = fb; if (!srgb) { if (fb2 == 0) { tex2 = P.Texture(); P.glBindTexture(P.Texture2D, tex2); P.glTexImage2D(P.Texture2D, 0, P.Rgba8, w, h, 0, P.Rgba, P.UByte, null); fb2 = P.Frame(); P.glBindFramebuffer(P.Framebuffer, fb2); P.glFramebufferTexture2D(P.Framebuffer, P.Colour0, P.Texture2D, tex2, 0); } target = fb2; }
+                    view.Draw(target, w, h, srgb); P.Check("frame"); if (!drawn) { view.Draw(target, w, h, srgb); drawn = true; } P.glBindFramebuffer(P.Framebuffer, target); var px = new byte[w * h * 4]; fixed (byte* p = px) P.glReadPixels(0, 0, w, h, P.Rgba, P.UByte, p); P.Check("read");
+                    string f = a[0].Replace(".png", $"_{shots.Count}.png"); Images.SavePng(f, w, h, px, true); shots.Add(f); Console.WriteLine($"shot {shots.Count - 1}: {app.Page} {(app.Race != null ? app.Race.Clock : 0):0.00} s, {view.Calls} draw calls, {view.Triangles} triangles, {clock.Elapsed.TotalSeconds:0.0} s");
+                }
+                while (app.Track == null || !view.Ready) Step(); Console.WriteLine(view.Description);
+                foreach (string c in a.Skip(3))
+                {
+                    int i = c.IndexOf(':'); string k = i < 0 ? c : c.Substring(0, i), v = i < 0 ? "" : c.Substring(i + 1); double D(string s) => double.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
+                    switch (k)
+                    {
+                        case "track": app.Select(App.FindTrack(v).Id); do Step(); while (app.Loading || app.Pending != null); Step(); break; case "go": app.Go(Page.Race); Step(); break; case "wait": for (double t = 0; t < D(v); t += 1 / 60.0) Step(); break;
+                        case "bot": { var l = Best.Load(app.Track.Data, app.Track.Info.Id, 0, out double _); var bot = new Driver(l); app.Race.Pilot = s => { if (s.Phase != RacePhase.Countdown) return bot.Drive(s.Car.S); bot.Reset(); return new VehicleInput(0, true, false); }; break; }
+                        case "until": while (app.Race.Clock < D(v) && app.Race.Sim.Phase != RacePhase.Finished) Step(); break; case "finish": while (app.Race.Sim.Phase != RacePhase.Finished) Step(); break;
+                        case "tap": { var q = v.Split(','); Tap(D(q[0]), D(q[1])); break; } case "page": app.Go(Enum.Parse<Page>(v, true)); Step(); break; case "back": input.Back = true; Step(); break; case "set": { var q = v.Split('='); app.Profile.Read(app.Profile.Write() + q[0] + " " + q[1] + "\n"); view.ApplySettings(); break; }
+                        case "shot": Shot(v != "plain"); break;
+                        case "speed": { var sw = Stopwatch.StartNew(); long before = GC.GetTotalAllocatedBytes(true); int n = v == "" ? 60 : int.Parse(v); double logic = 0; for (int f = 0; f < n; f++) { double t0 = sw.Elapsed.TotalMilliseconds; Step(); logic += sw.Elapsed.TotalMilliseconds - t0; view.Draw(fb, w, h, true); } P.glFinish(); Console.WriteLine($"{n} frames: logic {logic / n:0.00} ms, all {sw.Elapsed.TotalMilliseconds / n:0.0} ms on this machine, {(GC.GetTotalAllocatedBytes(true) - before) / n} bytes of garbage per frame"); break; }
+                        default: throw new Exception("unknown command " + c);
+                    }
+                }
+                if (shots.Count > 0) Shots.Sheet(a[0], cols, shots.ToArray(), shots.Count > 1 ? Math.Min(w, 1920 / cols) : w);
+            }
+            finally { Directory.Delete(data, true); }
+            return 0;
+        }
+    }
+}

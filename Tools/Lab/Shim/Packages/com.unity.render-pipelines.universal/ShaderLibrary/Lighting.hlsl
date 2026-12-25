@@ -23,6 +23,14 @@ half MainLightRealtimeShadow(float4 c)
 {
     if (c.z <= 0 || c.z >= 1) return 1;
     float s = 0; float2 t = _ShimShadowSize.xy;
+#ifdef OC_PHONE
+    // four filtered taps, turned a little so that they do not line up with the texels
+    s += _MainLightShadowmapTexture.SampleCmpLevelZero(sampler_MainLightShadowmapTexture, c.xy + float2(0.95, 0.35) * t, c.z);
+    s += _MainLightShadowmapTexture.SampleCmpLevelZero(sampler_MainLightShadowmapTexture, c.xy + float2(-0.35, 0.95) * t, c.z);
+    s += _MainLightShadowmapTexture.SampleCmpLevelZero(sampler_MainLightShadowmapTexture, c.xy + float2(-0.95, -0.35) * t, c.z);
+    s += _MainLightShadowmapTexture.SampleCmpLevelZero(sampler_MainLightShadowmapTexture, c.xy + float2(0.35, -0.95) * t, c.z);
+    return s * 0.25;
+#endif
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += _MainLightShadowmapTexture.SampleCmpLevelZero(sampler_MainLightShadowmapTexture, c.xy + float2(x, y) * t * 1.1, c.z);
     return s / 9.0;
 }
