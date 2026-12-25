@@ -156,7 +156,7 @@ namespace Overcrest.Phone
         private readonly object _keys = new object();
         private Session _session;
         private Mixer _mixer;
-        private int _w, _h, _interval, _fps;
+        private int _w, _h, _interval, _fps, _frames, _nextReport;
         private double _last, _refresh = 1 / 60.0;
         private bool _srgb, _broken, _new;
         private Box _safe;
@@ -242,12 +242,20 @@ namespace Overcrest.Phone
                 _session.Frame(seconds, _refresh, _w, _h, _safe);
                 _session.View.Draw(0, _w, _h, _srgb);
                 _activity.Driving(_session.Driving, _session.Driving && _session.App.Profile.Set.Steer == SteerMode.Tilt);
+                if (++_frames >= _nextReport) Report(now);
             }
             catch (Exception problem)
             {
                 _broken = true;
                 _activity.Fail(problem);
             }
+        }
+
+        /// <summary>A line in the system log after the 1st, 10th, 100th... frame, for finding out why a device stays dark or is slow.</summary>
+        private void Report(double now)
+        {
+            _nextReport = Math.Max(10, _frames * 10);
+            Android.Util.Log.Info("Overcrest", "frame " + _frames + " after " + now.ToString("0.0") + " s, page " + _session.App.Page + (_session.App.Loading ? ", loading" : "") + ", GL error " + GLES30.GlGetError());
         }
 
         /// <summary>Shows a new picture every second, third... refresh if the display is faster than the player wants.</summary>

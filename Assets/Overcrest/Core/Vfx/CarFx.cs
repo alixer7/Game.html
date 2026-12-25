@@ -112,7 +112,7 @@ namespace Overcrest.Core
                 double load = DM.Clamp01(Math.Abs(V3.Dot(c.V, rt)) / 30 + _slip) * DM.Clamp01((c.Speed - 45) / 30) * c.Ground, tail = DM.Clamp01(_env.Night * 1.2 - 0.3) * DM.Clamp01((c.Speed - 20) / 40);
                 for (int i = 0; i < 2; i++) { double s = i == 0 ? -1 : 1; _tips[i].Update(c.P + fw * -2.06 + up * 0.55 + rt * (0.90 * s), load * 0.5, dt, 1.2); _tails[i].Update(c.P + fw * -2.17 + up * 0.09 + rt * (0.86 * s), tail, dt, 1.0); }
             }
-            float air = 0.8f * (float)DM.Clamp01((c.Speed - 22) / 20); foreach (var t in _tips) t.Draw(Mesh, cam.p, 0.05, 0.30, new F4(_light.x * air, _light.y * air, _light.z * air, 0.75f * air), 11); foreach (var t in _tails) t.Draw(Mesh, cam.p, 0.09, 0.02, new F4(1.7f, 0.08f, 0.05f, 0), 4.6);
+            float air = 0.8f * (float)DM.Clamp01((c.Speed - 22) / 20); foreach (var t in _tips) t.Draw(Mesh, cam.p, 0.05, 0.30, new F4(_light.x * air, _light.y * air, _light.z * air, 0.75f * air), 11); foreach (var t in _tails) t.Draw(Mesh, cam.p, 0.10, 0.03, new F4(1.15f, 0.05f, 0.03f, 0), 2.3);
             Weather(c, cam, dt); Air.Draw(Mesh, cam);
         }
 

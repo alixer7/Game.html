@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using Overcrest.Core;
 
 namespace Overcrest.Lab
@@ -69,13 +70,13 @@ namespace Overcrest.Lab
             var r = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default());
             var d = new Driver(line); r.Restart(true); d.Reset(); double v = 0; int n = 0;
             while (r.CheckpointsHit == 0 && n++ < 6000) { r.Step(d.Drive(r.Car.S)); v = r.Car.S.Speed; }
-            for (int i = 0; i < 150; i++) r.Step(new VehicleInput(1, true, false));
-            r.Respawn(false);
-            Ok(Math.Abs(r.Car.S.Speed - v) < 0.01, $"flying respawn returns the crossing speed ({r.Car.S.Kmh:0} km/h)");
+            var at = t.Gates.First(g => g.Kind == GateKind.Checkpoint); double launch = at.Launch, crossing = v * 3.6; for (int i = 0; i < 40; i++) r.Step(new VehicleInput(1, true, false));
+            int before = r.Respawns; r.Respawn(false);
+            Ok(before == 0 && Math.Abs(r.Car.S.Kmh - Math.Max(crossing, launch)) < 0.05, $"flying respawn returns the crossing speed or the launch speed, whichever is higher (crossed at {crossing:0}, launch {launch:0}, back at {r.Car.S.Kmh:0} km/h)");
             V3 held = r.Car.S.P; int tk = r.Tick; for (int i = 0; i < RaceSim.RespawnHold - 1; i++) r.Step(new VehicleInput(0, true, false));
             Ok((r.Car.S.P - held).Length < 1e-9 && r.Tick == tk + RaceSim.RespawnHold - 1, "car is held while the clock runs");
-            r.Respawn(true); for (int i = 0; i < RaceSim.RespawnHold + 100; i++) r.Step(new VehicleInput(0, false, false));
-            Ok(r.Car.S.Speed < 0.1 && r.Car.S.Ground > 0.9, $"standing respawn rests on the road (speed {r.Car.S.Speed:0.00})");
+            r.Respawn(true); double clean = r.Car.S.Kmh; V3 ahead = r.Car.S.Q.Forward, from = r.Car.S.P; for (int i = 0; i < RaceSim.RespawnHold + 30; i++) r.Step(new VehicleInput(0, true, false)); V3 way = r.Car.S.P - from; double aside = (way - ahead * V3.Dot(way, ahead)).Length;
+            Ok(Math.Abs(clean - launch) < 0.05 && r.Car.S.Ground > 0.9 && r.Car.S.Kmh > launch && aside < 0.6, $"a clean start rolls off at the launch speed, straight and on its wheels ({clean:0} km/h, {r.Car.S.Kmh:0} after 0.3 s, {aside:0.00} m aside)");
         }
 
         static void Noise(TrackData t)

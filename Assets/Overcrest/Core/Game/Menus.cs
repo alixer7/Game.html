@@ -6,7 +6,7 @@ namespace Overcrest.Core
     public sealed class Menus
     {
         private readonly App _a; private int _tab; private bool _options; private double _resultAge;
-        private static readonly string[] Steering = { "Slide", "Buttons", "Tilt" }, GhostNames = { "None", "My best", "Next medal", "Crest" }, Cameras = { "Near", "Far", "Nose" }, Qualities = { "Auto", "Fast", "Balanced", "High", "Ultra" }, Rates = { "60", "90", "120" }, Tabs = { "Controls", "Race", "Picture", "Sound" }, Icons = { "wheel", "flag", "eye", "speaker" };
+        private static readonly string[] Steering = { "Slide", "Buttons", "Tilt" }, GhostNames = { "None", "My best", "Next medal", "Crest" }, Cameras = { "Near", "Far", "Nose" }, Qualities = { "Auto", "Fast", "Balanced", "High", "Ultra" }, Rates = { "60", "90", "120" }, Tabs = { "Controls", "Race", "Picture", "Sound" }, Icons = { "wheel", "flag", "camera", "speaker" };
 
         public Menus(App a) { _a = a; }
 
