@@ -108,6 +108,8 @@ namespace Overcrest.Lab
                 e3 = Math.Max(e3, Math.Abs(DM.Exp(y) / Math.Exp(y) - 1)); double b = r.NextDouble() * 20 + 0.01; e4 = Math.Max(e4, Math.Abs(DM.Pow(b, z * 0.4) / Math.Pow(b, z * 0.4) - 1));
             }
             Ok(e1 < 1e-9 && e2 < 1e-9 && e3 < 1e-9 && e4 < 1e-9, $"own trigonometry matches the library (sin {e1:0.0e0}, atan2 {e2:0.0e0}, exp {e3:0.0e0}, pow {e4:0.0e0})");
+            int wrong = 0; for (int i = 0; i < 400000; i++) { float f = BitConverter.Int32BitsToSingle(r.Next() ^ (r.Next(2) << 31)); if (i % 2 == 0) f = (float)((r.NextDouble() - 0.5) * Math.Pow(10, r.Next(-8, 5))); if (float.IsNaN(f) || Math.Abs(f) > 65500) continue; if (MeshPacker.Half(f) != BitConverter.HalfToUInt16Bits((Half)f)) wrong++; }
+            Ok(wrong == 0, $"own half precision conversion matches the library ({wrong} differ)");
         }
 
         static TrackData Flat(Action<TrackBuilder> d) => new TrackBuilder(new TrackInfo { Id = "flat", Name = "flat", Design = d }).Build();

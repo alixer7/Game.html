@@ -55,7 +55,7 @@ namespace Overcrest.Lab
 
         public void Save(string path, bool ui = true)
         {
-            var a = App; if (_shown != a.Track) { _shown = a.Track; Rend.Environment(_shown.Theme, false); _static = Rend.Track(_shown.Data, _shown.Theme); _looks.Clear(); }
+            var a = App; if (_shown != a.Track) { _shown = a.Track; Rend.Environment(_shown.Theme, false); _static = Rend.Track(_shown); _looks.Clear(); }
             var l = new List<Draw>(_static); l.AddRange(Rend.Moving(_shown.Data, _shown.Theme, a.SceneTime)); if (a.Player.Visible) l.AddRange(Car(a.Player, _shown.Theme)); if (a.Rival.Visible) l.AddRange(Car(a.Rival, _shown.Theme)); var dyn = new List<GpuMesh>(); void Fx(FxMesh m, MaterialDef mat) { if (m.Quads == 0) return; var g = Dynamic(m); dyn.Add(g); l.Add(new Draw { Mesh = g, Mat = mat }); } Fx(a.Marks.Mesh, _marks); Fx(a.Fx, _fx);
             List<Draw> over = null; var um = a.Ui.Mesh; if (ui && um.Verts > 0) { var g = new GpuMesh(); g.Stream("positionOS", um.Pos.Take(um.Verts).ToArray(), 3); g.Stream("uv", um.A.Take(um.Verts).ToArray(), 4); g.Stream("aux", um.B.Take(um.Verts).ToArray(), 4); g.Stream("tint", um.C.Take(um.Verts).ToArray(), 4); g.Indices(um.Idx.Take(um.Count).ToArray()); dyn.Add(g); over = new List<Draw> { new Draw { Mesh = g, Mat = _ui } }; double w = a.Ui.W, h = a.Ui.H; Rend.OverlayMatrix = new M4 { E = new double[] { 2 / w, 0, 0, -1, 0, 2 / h, 0, -1, 0, 0, 1, 0, 0, 0, 0, 1 } }; }
             Rend.Time = a.Time; Rend.Save(path, new Cam { Pose = a.Camera, Fov = a.Fov }, l, _w, _h, over); foreach (var g in dyn) g.Dispose();

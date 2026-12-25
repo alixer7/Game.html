@@ -25,12 +25,20 @@ namespace Overcrest.Lab
             g.Indices(p.Idx.ToArray()); return g;
         }
 
+        /// <summary>The compact vertex format of the game: one interleaved buffer.</summary>
+        public static GpuMesh From(PackedMesh p)
+        {
+            var g = new GpuMesh { Min = p.Min.ToV3(), Max = p.Max.ToV3(), Stride = PackedVertex.Size }; int b = Buf(ARRAY_BUFFER, p.Vertices); void A(string n, int size, int type, bool norm, int at) { g.Streams[n] = (b, size, type, (byte)(norm ? 1 : 0)); g.Offsets[n] = at; }
+            A("positionOS", 3, FLOAT, false, 0); A("normalOS", 4, 0x1402, true, 12); A("tangentOS", 4, 0x1400, true, 20); A("color", 4, UBYTE, true, 24); A("uv", 2, FLOAT, false, 28); A("aux", 4, HALF, false, 36); A("light", 4, UBYTE, true, 44); g.Indices(p.Indices.Select(i => (int)i).ToArray()); return g;
+        }
+        public int Stride; public readonly Dictionary<string, int> Offsets = new Dictionary<string, int>();
+
         public void Bind(Prog p)
         {
             if (!Vaos.TryGetValue(p.Id, out int vao))
             {
                 glGenVertexArrays(1, out vao); glBindVertexArray(vao); Vaos[p.Id] = vao;
-                foreach (var a in p.Attr) if (Streams.TryGetValue(a.Key, out var s)) { glBindBuffer(ARRAY_BUFFER, s.buf); glEnableVertexAttribArray(a.Value); glVertexAttribPointer(a.Value, s.size, s.type, s.norm, 0, IntPtr.Zero); }
+                foreach (var a in p.Attr) if (Streams.TryGetValue(a.Key, out var s)) { glBindBuffer(ARRAY_BUFFER, s.buf); glEnableVertexAttribArray(a.Value); glVertexAttribPointer(a.Value, s.size, s.type, s.norm, Stride, (IntPtr)(Offsets.TryGetValue(a.Key, out int at) ? at : 0)); }
                 glBindBuffer(ELEMENT_BUFFER, Index);
             }
             glBindVertexArray(vao);
@@ -38,7 +46,7 @@ namespace Overcrest.Lab
         }
         public void Dispose()
         {
-            foreach (var s in Streams.Values) { int b = s.buf; glDeleteBuffers(1, ref b); } int i = Index; glDeleteBuffers(1, ref i);
+            foreach (int buf in Streams.Values.Select(s => s.buf).Distinct()) { int b = buf; glDeleteBuffers(1, ref b); } int i = Index; glDeleteBuffers(1, ref i);
             foreach (var v in Vaos.Values) { int a = v; glDeleteVertexArrays(1, ref a); }
         }
     }
@@ -290,6 +298,7 @@ void main(){ vec3 c = texture(a, uv).rgb + texture(b, uv).rgb*k.x; vec2 d = abs(
             for (int i = 0; i < t.Movers.Count; i++) if (t.MoverMeshes[i] != null) l.AddRange(Object(t.MoverMeshes[i], t.Movers[i].PoseAt(time), th)); return l;
         }
 
+        public List<Draw> Track(LoadedTrack t) => t.Meshes.Select(p => new Draw { Mesh = GpuMesh.From(p), Mat = t.Theme.Material(p.Material), Range = p.Detail ? 260 : 1e9f }).ToList();
         public List<Draw> Track(TrackData t, Theme th) => t.Mesh.Parts.Where(p => p.Idx.Count > 0).Select(p => new Draw { Mesh = GpuMesh.From(p), Mat = th.Material(p.Material), Range = p.Detail ? 260 : 1e9f }).ToList();
     }
 }

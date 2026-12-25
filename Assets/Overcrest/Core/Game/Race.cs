@@ -7,6 +7,8 @@ namespace Overcrest.Core
     public sealed class LoadedTrack
     {
         public TrackInfo Info; public Theme Theme; public TrackData Data; public RaceSim Sim; public CollisionWorld World;
+        /// <summary>What there is to see, ready for the graphics card. The engine layer lets go of it after copying.</summary>
+        public List<PackedMesh> Meshes;
         /// <summary>Crest, gold, silver, bronze and apex run, as far as they exist.</summary>
         public List<Ghost> Medals = new List<Ghost>();
         public double Crest { get { return Medals.Count > 0 ? Medals[0].Time : 0; } }
@@ -16,6 +18,7 @@ namespace Overcrest.Core
         public static LoadedTrack Build(TrackInfo info, byte[] medals)
         {
             var th = Theme.Get(info.Theme); var t = new TrackBuilder(info).Build(new Scenery(th)); var l = new LoadedTrack { Info = info, Theme = th, Data = t, World = new CollisionWorld(t.Collision, null) }; l.Sim = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default());
+            l.Meshes = MeshPacker.Pack(t.Mesh, m => th.Material(m).Transparent); t.Mesh = null;
             if (medals != null) try { l.Medals = Ghost.ReadAll(medals); } catch (Exception) { l.Medals = new List<Ghost>(); } return l;
         }
     }
