@@ -112,7 +112,12 @@ namespace Overcrest.Core
     {
         /// <summary>Ticks the car is held at a checkpoint after a respawn. The clock keeps running.</summary>
         public const int RespawnHold = 70;
-        private const int OutOfBoundsHold = 45;
+        /// <summary>Ticks between noticing that a car is lost and bringing it back.</summary>
+        private const int LostHold = 40;
+        /// <summary>A car this far off the road (see TrackPosition.Off) is not coming back.</summary>
+        private const double LostOff = 18;
+        /// <summary>A car that stopped with its wheels in the air for this many ticks lies on its roof or hangs on an edge.</summary>
+        private const int DownTicks = 110;
 
         public readonly TrackData Track;
         public readonly VehicleSim Car;
@@ -130,11 +135,14 @@ namespace Overcrest.Core
         public readonly double[] Splits;
         public int Respawns;
         public int Hold;
-        private int _oob;
+        private int _lost;
 
         private VehicleState _cpState;
         private Pose _cpPose;
+        private double _cpLaunch;
         private bool _hasCp;
+        // Respawns at the current checkpoint so far.
+        private int _tries;
         private VehicleState _startState;
 
         public RaceSim(TrackData track, VehicleTuning tuning, SurfaceParams[] surfaces, int countdownTicks = 150)
@@ -160,7 +168,7 @@ namespace Overcrest.Core
             Car.S = _startState;
             Phase = RacePhase.Countdown; Tick = skipCountdown ? 0 : -CountdownTicks;
             if (skipCountdown) Phase = RacePhase.Running;
-            FinishTime = 0; CheckpointsHit = 0; Respawns = 0; Hold = 0; _oob = 0; _hasCp = false;
+            FinishTime = 0; CheckpointsHit = 0; Respawns = 0; Hold = 0; _lost = 0; _hasCp = false; _tries = 0;
             Array.Clear(Hit, 0, Hit.Length); Array.Clear(Splits, 0, Splits.Length);
             Tracker.Reset();
             Events.Clear(); Car.Events.Clear();
@@ -175,24 +183,39 @@ namespace Overcrest.Core
         }
 
         /// <summary>
-        /// Back to the last checkpoint. By default the car is handed back with the speed it crossed with; standing puts it
-        /// at rest on the road for a clean retry. Without a checkpoint this is a restart.
+        /// Back to the last checkpoint. The first time the car is handed back exactly as it came through. If that was a wild
+        /// or slow pass, did not work out, or the player asks for it, the car gets a clean start instead: straight, in the middle
+        /// of the road and rolling with the speed the next section needs. Without a checkpoint this is a restart.
         /// </summary>
-        public void Respawn(bool standing)
+        public void Respawn(bool clean)
         {
             if (Phase != RacePhase.Running) return;
             if (!_hasCp) { Restart(); return; }
             int tick = Car.S.Tick;
-            if (standing)
+            if (clean || _tries > 0 || _cpState.Kmh < _cpLaunch || !Tidy(_cpState, _cpPose))
             {
                 VehicleState s = _startState;
                 s.P = _cpPose.p + _cpPose.q.Up * Car.T.RideHeight; s.Q = _cpPose.q; s.GroundN = _cpPose.q.Up;
+                s.V = _cpPose.q.Forward * (_cpLaunch / 3.6);
                 Car.S = s;
             }
             else Car.S = _cpState;
             Car.S.Tick = tick;
-            Hold = RespawnHold; Respawns++; _oob = 0;
+            Hold = RespawnHold; Respawns++; _tries++; _lost = 0;
             Events.Respawned = true;
+        }
+
+        /// <summary>Was the car on its wheels and heading down the road?</summary>
+        private static bool Tidy(in VehicleState s, in Pose gate)
+        {
+            return s.Ground > 0.5 && V3.Dot(s.Q.Up, gate.q.Up) > 0.9 && V3.Dot(s.Q.Forward, gate.q.Forward) > 0.87 && s.Speed > 8 && V3.Dot(s.V, gate.q.Forward) > 0.94 * s.Speed;
+        }
+
+        /// <summary>Nobody should have to wait for a long fall to end or push a car off its roof.</summary>
+        private bool Lost()
+        {
+            ref VehicleState c = ref Car.S;
+            return c.P.y < Track.KillY || Tracker.Position.Off > LostOff || c.AirTicks > DownTicks && c.Speed < 9;
         }
 
         public void Step(in VehicleInput input)
@@ -222,12 +245,10 @@ namespace Overcrest.Core
             if (Phase == RacePhase.Finished) return;
             CheckGates(before, Car.S.P);
 
-            if (Phase == RacePhase.Running && Car.S.P.y < Track.KillY)
-            {
-                if (_oob == 0) Events.OutOfBounds = true;
-                if (++_oob >= OutOfBoundsHold) Respawn(false);
-            }
-            else _oob = 0;
+            if (Phase != RacePhase.Running) return;
+            if (!Lost()) { _lost = 0; return; }
+            if (_lost++ == 0) Events.OutOfBounds = true;
+            if (_lost >= LostHold) Respawn(false);
         }
 
         private void ApplyVolumes()
@@ -273,7 +294,7 @@ namespace Overcrest.Core
                 if (g.Kind == GateKind.Checkpoint)
                 {
                     Hit[g.Group] = true; Splits[CheckpointsHit] = t; CheckpointsHit++;
-                    _cpState = Car.S; _cpPose = g.Pose; _hasCp = true;
+                    _cpState = Car.S; _cpPose = g.Pose; _cpLaunch = g.Launch; _hasCp = true; _tries = 0;
                     Events.Checkpoint = true; Events.CheckpointIndex = CheckpointsHit - 1; Events.SplitTime = t;
                 }
                 else
@@ -288,8 +309,8 @@ namespace Overcrest.Core
 
         public sealed class Snapshot
         {
-            public VehicleState Car, CpState; public Pose CpPose; public bool HasCp;
-            public RacePhase Phase; public int Tick, CheckpointsHit, Respawns, Hold, Oob; public double Finish;
+            public VehicleState Car, CpState; public Pose CpPose; public double CpLaunch; public bool HasCp;
+            public RacePhase Phase; public int Tick, CheckpointsHit, Respawns, Hold, Lost, Tries; public double Finish;
             public bool[] Hit; public double[] Splits;
         }
 
@@ -297,15 +318,15 @@ namespace Overcrest.Core
         {
             return new Snapshot
             {
-                Car = Car.S, CpState = _cpState, CpPose = _cpPose, HasCp = _hasCp, Phase = Phase, Tick = Tick, CheckpointsHit = CheckpointsHit,
-                Respawns = Respawns, Hold = Hold, Oob = _oob, Finish = FinishTime, Hit = (bool[])Hit.Clone(), Splits = (double[])Splits.Clone()
+                Car = Car.S, CpState = _cpState, CpPose = _cpPose, CpLaunch = _cpLaunch, HasCp = _hasCp, Phase = Phase, Tick = Tick, CheckpointsHit = CheckpointsHit,
+                Respawns = Respawns, Hold = Hold, Lost = _lost, Tries = _tries, Finish = FinishTime, Hit = (bool[])Hit.Clone(), Splits = (double[])Splits.Clone()
             };
         }
 
         public void Load(Snapshot s)
         {
-            Car.S = s.Car; _cpState = s.CpState; _cpPose = s.CpPose; _hasCp = s.HasCp; Phase = s.Phase; Tick = s.Tick; CheckpointsHit = s.CheckpointsHit;
-            Respawns = s.Respawns; Hold = s.Hold; _oob = s.Oob; FinishTime = s.Finish;
+            Car.S = s.Car; _cpState = s.CpState; _cpPose = s.CpPose; _cpLaunch = s.CpLaunch; _hasCp = s.HasCp; Phase = s.Phase; Tick = s.Tick; CheckpointsHit = s.CheckpointsHit;
+            Respawns = s.Respawns; Hold = s.Hold; _lost = s.Lost; _tries = s.Tries; FinishTime = s.Finish;
             Array.Copy(s.Hit, Hit, Hit.Length); Array.Copy(s.Splits, Splits, Splits.Length);
         }
     }

@@ -99,7 +99,8 @@ namespace Overcrest.Core
                     var pe = side == 0 ? prev.Left : prev.Right;
                     same = Barrier(pe) || prev.Tunnel > 0;
                     if (pe.Kind == EdgeKind.Quarter) width = pe.Size * pe.Angle * DM.DEG + pe.Extend;
-                    else if (pe.Kind == EdgeKind.Shoulder) width = Math.Max(1.0, pe.Extend);
+                    else if (pe.Kind == EdgeKind.Shoulder) width = pe.Size + Math.Max(1.0, pe.Extend);
+                    else if (pe.Kind == EdgeKind.None) width = 0.15; // a fork: the other road is right there, and a bumper covers the end
                 }
                 if (!same) { _mouth[side] = width; _mouthLen[side] = Math.Min((_s1 - _s0) * 0.6, 10 + width * 3.2); }
                 if (next != null) { var ne = side == 0 ? next.Left : next.Right; _freeEnd[side] = !Barrier(ne) && next.Tunnel <= 0; } else _freeEnd[side] = true;
@@ -415,6 +416,13 @@ namespace Overcrest.Core
                 }
                 case EdgeKind.Shoulder:
                 {
+                    if (e.Size > 0)
+                    {
+                        Line(w, 0, w + 0.12, 0.035, Mat.Curb, Surf.Curb, true);
+                        Line(w + 0.12, 0.035, w + e.Size - 0.06, 0.04, Mat.Curb, Surf.Curb, true, 0.12);
+                        Line(w + e.Size - 0.06, 0.04, w + e.Size, 0, Mat.PanelLight, Surf.Curb, true);
+                        w += e.Size;
+                    }
                     double x1 = w + Math.Max(1.0, e.Extend);
                     Line(w, 0, w + 0.5, -0.03, SurfaceMat(e.Surface), e.Surface, true);
                     Line(w + 0.5, -0.03, x1, -0.55, SurfaceMat(e.Surface), e.Surface, true, 0.5);

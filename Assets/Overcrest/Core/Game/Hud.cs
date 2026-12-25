@@ -19,8 +19,8 @@ namespace Overcrest.Core
             // progress with the rival
             double len = Math.Max(1, race.Track.Data.Routes[0].Length), at = DM.Clamp01(sim.Tracker.Position.Distance / len); Box bar = new Box(cx - 178, 116, 356, 7); ui.Rect(bar, new Ink(0, 0, 0, 0.45f), 3.5); ui.Rect(new Box(bar.X, bar.Y, bar.W * at, bar.H), Ink.Hex(ui.Accent), 3.5); foreach (var g in race.Track.Data.Gates) if (g.Kind == GateKind.Checkpoint) ui.Rect(Box.At(bar.X + bar.W * DM.Clamp01(g.Progress / len), bar.CY, 4, 15), Ink.White.Fade(0.8), 2);
             if (race.Ghosts[0].Run != null && s.Ghost != GhostChoice.None) { double gx = bar.X + bar.W * DM.Clamp01(race.Ghosts[0].Frame.Distance / len); ui.Icon("ghost", gx, bar.CY + 22, 26, Ink.White.Fade(0.8), 0.5); }
-            // next medal still in reach
-            double crest = race.Track.Crest; if (crest > 0 && sim.Phase != RacePhase.Finished) { int tier = Medal.CrestTier; while (tier > 1 && race.Clock > Medal.Time(crest, tier)) tier--; double t = Medal.Time(crest, tier); if (race.Clock <= t) { double y = 64, x = plate.X - 34; ui.Icon("medal", x, y, 44, Widgets.Medals(tier), 0.5); n = Fmt.Time(b, t, tier == Medal.CrestTier ? 3 : 1); ui.Halo(b.Slice(0, n), x - 32, y, 34, Ink.White.Fade(0.92), Face.Bold, 1); } }
+            // the opponent: ghost, splits and live difference all refer to this time
+            if (race.Reference != null && sim.Phase != RacePhase.Finished) { double y = 64, x = plate.X - 34; bool medal = race.ReferenceTier > Medal.None; ui.Icon(medal ? "medal" : "flag", x, y, medal ? 44 : 36, medal ? Widgets.Medals(race.ReferenceTier) : Ink.White.Fade(0.92), 0.5); n = Fmt.Time(b, race.Reference.Time); ui.Halo(b.Slice(0, n), x - 32, y, 34, Ink.White.Fade(0.92), Face.Bold, 1); }
             // live difference
             if (s.LiveDelta && race.HasLive && _splitAge > 2.4) { n = Fmt.Delta(b, race.LiveDelta, 2); ui.Halo(b.Slice(0, n), plate.R + 32, 64, 38, race.LiveDelta <= 0 ? Ahead : Behind, Face.Bold, 0); }
             // checkpoint splash

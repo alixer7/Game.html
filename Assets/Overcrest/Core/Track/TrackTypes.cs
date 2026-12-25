@@ -39,7 +39,7 @@ namespace Overcrest.Core
     public struct EdgeDef
     {
         public EdgeKind Kind;
-        /// <summary>Barrier height, or quarter pipe radius.</summary>
+        /// <summary>Barrier height, quarter pipe radius, or width of the kerb in front of a shoulder.</summary>
         public double Size;
         /// <summary>Quarter pipe sweep in degrees.</summary>
         public double Angle;
@@ -55,6 +55,8 @@ namespace Overcrest.Core
         public static EdgeDef Wall(double h = 1.1) { return new EdgeDef { Kind = EdgeKind.Wall, Size = h }; }
         public static EdgeDef Quarter(double radius, double angle, double extend, Surf s) { return new EdgeDef { Kind = EdgeKind.Quarter, Size = radius, Angle = angle, Extend = extend, Surface = s }; }
         public static EdgeDef Shoulder(Surf s, double width = 3.0) { return new EdgeDef { Kind = EdgeKind.Shoulder, Extend = width, Surface = s }; }
+        /// <summary>A flat kerb with open ground behind it: the inside of a corner that may be cut a little.</summary>
+        public static EdgeDef Verge(Surf s, double width = 3.0, double kerb = 0.9) { return new EdgeDef { Kind = EdgeKind.Shoulder, Size = kerb, Extend = width, Surface = s }; }
 
         public bool Same(in EdgeDef o) { return Kind == o.Kind && Size == o.Size && Angle == o.Angle && Extend == o.Extend && Surface == o.Surface; }
     }
@@ -106,11 +108,13 @@ namespace Overcrest.Core
         /// <summary>Gates sharing a group count as the same checkpoint (parallel routes).</summary>
         public int Group;
         public Pose Pose;
-        public double HalfWidth = 10, Height = 9;
+        public double HalfWidth = 10, Height = 14;
         public Road Road;
         public double S;
         /// <summary>Distance along the reference route.</summary>
         public double Progress;
+        /// <summary>Speed of a clean start from here (km/h). Has to be enough for whatever comes next.</summary>
+        public double Launch;
         public bool Visual = true;
     }
 

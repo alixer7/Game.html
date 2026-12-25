@@ -25,11 +25,16 @@ namespace Overcrest.Lab
                 case "layout": return LayoutReport.Run(rest);
                 case "best": return Best.Run(rest);
                 case "medals": return Best.Medals(rest);
+                case "ghosts": return Best.Ghosts(rest);
+                case "pace": return Best.PaceReport(rest);
+                case "touch": return Best.Touch(rest);
+                case "crowd": return Crowd.Run(rest);
                 case "carfile": return CarShots.Export(rest);
                 case "report": return Report.Run(rest);
                 case "impostor": return Impostor.Run(rest);
                 case "trace": return Report.Trace(rest);
                 case "nodes": return Report.Nodes(rest);
+                case "land": return Report.Land(rest);
                 case "plan": return Report.Plan(rest);
                 case "line": return Report.LineDump(rest);
                 default:

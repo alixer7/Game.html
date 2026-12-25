@@ -72,6 +72,8 @@ namespace Overcrest.Core
         public Curve DriftAngleScale = new Curve(0, 0.7, 25, 1.0, 55, 1.0, 80, 0.72, 110, 0.42, 140, 0.34, 200, 0.28);
         /// <summary>Braking force left while the car is sideways.</summary>
         public double DriftBrake = 0.38;
+        /// <summary>Share of the engine's thrust that is left when brake and throttle are both held in a slide.</summary>
+        public double DriftThrottle = 0.25;
 
         // ------------------------------------------------------------------ slipdrive: controlled slip at speed adds thrust
         public double SlipdriveFrom = 92, SlipdriveFull = 112;

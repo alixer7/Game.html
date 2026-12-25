@@ -54,7 +54,7 @@ namespace Overcrest.Core
         private struct Raw { public V3 P; public double Yaw, Pitch, Roll, Pivot, Sigma; }
         private readonly List<Raw> _raw = new List<Raw>(1024);
         private int _run = -1;
-        private double _sigma = 9.5;
+        private double _sigma = 9.5, _kmh = 200;
         // _dirty: the next segment opens a new span. _fresh: that span starts on its own node instead of sharing the last one.
         private bool _dirty = true, _fresh = true;
 
@@ -89,7 +89,7 @@ namespace Overcrest.Core
         /// Speed the following road is meant for. It sets how gently the road rolls in and out of banking, so that the outer
         /// edge never drops away faster than the car can follow.
         /// </summary>
-        public Road Speed(double kmh) { _sigma = kmh / 3.6 * 0.17; return this; }
+        public Road Speed(double kmh) { _kmh = kmh; _sigma = kmh / 3.6 * 0.17; return this; }
         /// <summary>Applies all shape targets immediately instead of over the next segment.</summary>
         public Road Now() { _cur = _next; _dirty = true; _fresh = true; return this; }
 
@@ -98,6 +98,35 @@ namespace Overcrest.Core
         public Road Surface(Surf s) { return Lanes(new LaneDef(s, 1)); }
         public Road Edges(in EdgeDef left, in EdgeDef right) { _left = left; _right = right; _dirty = true; return this; }
         public Road Edges(in EdgeDef both) { return Edges(both, both); }
+        /// <summary>Changes the edges of a stretch that exists already, regardless of where its segments begin. Null keeps an edge.</summary>
+        public Road Fence(double s0, double s1, EdgeDef? left, EdgeDef? right)
+        {
+            Settle();
+            int a = Cut(s0), b = Cut(s1);
+            for (int i = 0; i < Spans.Count; i++)
+            {
+                var sp = Spans[i];
+                if (SpanGap[i] || sp.I0 < a || sp.I1 > b) continue;
+                if (left.HasValue) sp.Left = left.Value;
+                if (right.HasValue) sp.Right = right.Value;
+            }
+            _dirty = true;
+            return this;
+        }
+        /// <summary>Makes sure a span begins at the node next to s.</summary>
+        private int Cut(double s)
+        {
+            int n = NodeIndex(DM.Clamp(s, 0, _s)); if (n + 1 < Nodes.Count && Nodes[n + 1].S - s < s - Nodes[n].S) n++;
+            for (int i = 0; i < Spans.Count; i++)
+            {
+                var o = Spans[i];
+                if (SpanGap[i] || n <= o.I0 || n >= o.I1) continue;
+                Spans.Insert(i + 1, new Span { I0 = n, I1 = o.I1, Lanes = o.Lanes, Left = o.Left, Right = o.Right, Body = o.Body, Tunnel = o.Tunnel, Style = o.Style });
+                SpanGap.Insert(i + 1, false); o.I1 = n;
+                break;
+            }
+            return n;
+        }
         public Road Body(BodyKind b) { _body = b; _dirty = true; return this; }
         public Road Tunnel(double height) { _tunnel = height; _dirty = true; return this; }
         public Road Style(int s) { _style = s; _dirty = true; return this; }
@@ -106,7 +135,9 @@ namespace Overcrest.Core
         // ---------------------------------------------------------------- features
         public Road Start() { B.AddGate(this, GateKind.Start, _s, _cur.WL, _cur.WR); return this; }
         public Road Finish() { B.AddGate(this, GateKind.Finish, _s, _cur.WL, _cur.WR); return this; }
-        public Road CP(int group = -1, bool visual = true) { B.AddGate(this, GateKind.Checkpoint, _s, _cur.WL, _cur.WR, group, visual); return this; }
+        public Road CP(int group = -1, bool visual = true) { B.AddGate(this, GateKind.Checkpoint, _s, _cur.WL, _cur.WR, group, visual); return Launch(_kmh * 0.6); }
+        /// <summary>Speed (km/h) the last checkpoint gives to a car that starts from it.</summary>
+        public Road Launch(double kmh) { B.Gates[B.Gates.Count - 1].Launch = kmh; return this; }
         public Road Boost(double ahead = 0, double x = 0, double width = 5, double length = 9) { B.AddPad(this, PadKind.Boost, _s + ahead, x, width, length); return this; }
         public Road Super(double ahead = 0, double x = 0, double width = 5, double length = 9) { B.AddPad(this, PadKind.Super, _s + ahead, x, width, length); return this; }
         public Road Coast(double ahead = 0, double x = 0, double width = 8, double length = 6) { B.AddPad(this, PadKind.Coast, _s + ahead, x, width, length); return this; }

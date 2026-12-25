@@ -151,7 +151,7 @@ namespace Overcrest.Core
         {
             if (k == GateKind.Checkpoint && group < 0) group = _group++;
             else if (k == GateKind.Checkpoint) _group = Math.Max(_group, group + 1);
-            Gates.Add(new Gate { Kind = k, Road = r, S = s, HalfWidth = Math.Max(wl, wr) + 1.5, Group = group, Visual = visual });
+            Gates.Add(new Gate { Kind = k, Road = r, S = s, HalfWidth = Math.Max(wl, wr) + 4, Group = group, Visual = visual });
         }
 
         public void AddPad(Road r, PadKind k, double s, double x, double w, double l)
@@ -195,6 +195,51 @@ namespace Overcrest.Core
                     pa = ea; pc = ec; na = ua; nc = uc;
                 }
             });
+        }
+
+        /// <summary>
+        /// The first metres after a branch leaves the main road at s: both facing edges stay open and the wedge between them is
+        /// paved, so choosing a side late is still possible. It ends at a bumper, where there is room for two barriers.
+        /// </summary>
+        public void Fork(Road main, double s, int side, Road branch, Surf surf)
+        {
+            double l = Apart(main, s, 1, side, branch, 0);
+            Facing(main, s, s + l, side); Facing(branch, 0, l, -side);
+            Gore(main, side, s, s + l, branch, -side, 0, l, surf);
+            Nose(main, s + l, side, branch, l);
+        }
+
+        /// <summary>The last metres before a branch joins the main road at s. See Fork.</summary>
+        public void Merge(Road main, double s, int side, Road branch, Surf surf)
+        {
+            double e = branch.Length, l = Apart(main, s, -1, side, branch, e);
+            Facing(main, s - l, s, side); Facing(branch, e - l, e, -side);
+            Gore(main, side, s - l, s, branch, -side, e - l, e, surf);
+            Nose(main, s - l, side, branch, e - l);
+        }
+
+        /// <summary>Distance from the point where two roads touch to where they are 2.6 m apart.</summary>
+        private static double Apart(Road main, double s, int dir, int side, Road branch, double c)
+        {
+            for (double l = 4; l < 70; l += 0.5) if (Between(main, s + dir * l, side, branch, c + dir * l, out _) > 2.6) return l;
+            return 70;
+        }
+
+        private static double Between(Road main, double s, int side, Road branch, double c, out Pose mid)
+        {
+            var x = main.Sample(s); var y = branch.Sample(c);
+            Pose a = main.At(s, side < 0 ? -x.WL : x.WR), b = branch.At(c, side < 0 ? y.WR : -y.WL);
+            mid = new Pose((a.p + b.p) * 0.5, a.q); return (a.p - b.p).Length;
+        }
+
+        private static void Facing(Road r, double s0, double s1, int side)
+        {
+            if (side < 0) r.Fence(s0, s1, EdgeDef.None, null); else r.Fence(s0, s1, null, EdgeDef.None);
+        }
+
+        private void Nose(Road main, double s, int side, Road branch, double c)
+        {
+            Between(main, s, side, branch, c, out Pose mid); Bollard(mid, 0.55, 1.1, Mat.PanelAccent);
         }
 
         // ---------------------------------------------------------------- solids

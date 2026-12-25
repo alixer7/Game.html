@@ -57,7 +57,7 @@ namespace Overcrest.Core
             switch (e.Kind)
             {
                 case EdgeKind.Quarter: { DM.SinCos(e.Angle * DM.DEG, out double s, out double c); return e.Size * s + e.Extend * c + 0.6; }
-                case EdgeKind.Shoulder: return Math.Max(1, e.Extend) + 1.2;
+                case EdgeKind.Shoulder: return e.Size + Math.Max(1, e.Extend) + 1.2;
                 case EdgeKind.None: return 0;
                 default: return 0.8;
             }

@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -102,6 +103,22 @@ namespace Overcrest.Lab
         }
 
         /// <summary>nodes track road from to [step]: raw geometry of one stretch.</summary>
+        /// <summary>land track [step] : how high the edges of the road are above the ground, to decide where barriers are needed.</summary>
+        public static int Land(string[] a)
+        {
+            var t = Dress(Find(a[0])); double step = a.Length > 1 ? double.Parse(a[1], CultureInfo.InvariantCulture) : 20; var w = t.NewWorld();
+            foreach (var r in t.Roads)
+            {
+                Console.WriteLine($"{t.Info.Id} {r.Name} {r.Length:0} m; drop from the edge to the ground 1.5 / 5 / 12 m outside, left and right"); var marks = r.Marks.OrderBy(m => m.Value).ToArray(); int k = 0;
+                for (double s = 0; s < r.Length; s += step)
+                {
+                    while (k < marks.Length && marks[k].Value <= s) Console.WriteLine("  " + marks[k++].Key); var f = r.At(s, 0); var n = r.Sample(s); string row = $"  {s,5:0} y{f.p.y,4:0} roll{DM.Asin(DM.Clamp(-f.q.Right.y, -1, 1)) * 57.3,4:0} ";
+                    foreach (int side in new[] { -1, 1 }) { row += side < 0 ? " L" : "  R"; foreach (double o in new[] { 1.5, 5.0, 12.0 }) { double x = side < 0 ? -n.WL - o : n.WR + o; V3 e = f.TransformPoint(new V3(side < 0 ? -n.WL : n.WR, 0, 0)), p = f.TransformPoint(new V3(x, 0, 0)); p.y = e.y; row += w.Raycast(p + V3.Up * 3, V3.Up * -1, 90, out var h) ? $" {e.y - h.P.y,5:0.0}" + (h.Surface == Surf.Wild ? "" : "*") : "   deep"; } } Console.WriteLine(row);
+                }
+            }
+            return 0;
+        }
+
         /// <summary>plan track [step]: one line per road with x,y,z every step metres, for placing scenery.</summary>
         public static int Plan(string[] a)
         {

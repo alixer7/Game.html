@@ -17,7 +17,7 @@ namespace Overcrest.Core
         private static double Reach(in EdgeDef e, Span sp)
         {
             if (sp != null && sp.Tunnel > 0) return 1.3;
-            switch (e.Kind) { case EdgeKind.Quarter: { DM.SinCos(e.Angle * DM.DEG, out double s, out double c); return e.Size * s + e.Extend * c + 0.5; } case EdgeKind.Shoulder: return Math.Max(1, e.Extend) + 0.6; case EdgeKind.None: return 0; default: return 0.85; }
+            switch (e.Kind) { case EdgeKind.Quarter: { DM.SinCos(e.Angle * DM.DEG, out double s, out double c); return e.Size * s + e.Extend * c + 0.5; } case EdgeKind.Shoulder: return e.Size + Math.Max(1, e.Extend) + 0.6; case EdgeKind.None: return 0; default: return 0.85; }
         }
 
         // ---------------------------------------------------------------- pads and paint

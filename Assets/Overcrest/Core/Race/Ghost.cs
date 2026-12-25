@@ -54,6 +54,16 @@ namespace Overcrest.Core
             hint = i; double a = Frames[i].Distance, b = Frames[i + 1].Distance, t = b - a < 1e-3 ? 0 : DM.Clamp01((distance - a) / (b - a)); return (i + t) * Every * VehicleSim.Dt;
         }
 
+        /// <summary>The same run at another pace: every moment takes this many times as long.</summary>
+        public Ghost Stretched(double factor)
+        {
+            var g = new Ghost { Track = Track, Name = Name, Look = Look, Time = Time * factor, Splits = new double[Splits.Length] };
+            for (int i = 0; i < Splits.Length; i++) g.Splits[i] = Splits[i] * factor;
+            double dt = Every * VehicleSim.Dt;
+            for (int i = 0; i * dt <= Length * factor + 1e-9; i++) { var f = At(i * dt / factor); f.V = f.V / factor; g.Frames.Add(f); }
+            return g;
+        }
+
         // ---------------------------------------------------------------- storage
 
         public byte[] Write()

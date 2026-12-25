@@ -204,13 +204,17 @@ namespace Overcrest.Lab
         }
 
         /// <summary>Speed limits from steering radius and grip (or slide grip in drift corners), then braking distances back from each corner.</summary>
+        /// <summary>Stretches where a careful driver may not slow down, such as the run-up to a jump.</summary>
+        public bool[] Keep;
+
+        /// <summary>Target speeds for every station. A margin below 1 takes the corners with that share of the grip.</summary>
         public void Speeds(double margin)
         {
             Curvature(); bool first = VG[0] == 0;
             for (int i = 0; i < N; i++)
             {
                 var sp = Surf[(int)Sf[i]]; double kn = 0; { int a = Math.Max(0, i - 3), b = Math.Min(N - 1, i + 3); if (b > a + 1 && !Gap[a] && !Gap[b]) kn = V3.Dot(T[b] - T[a], U[i]) / Math.Max(1, D[b] - D[a]); }
-                double kk = Math.Abs(K[i]) + 1e-6, m = margin * (CornerAt[i] >= 0 ? Corners[CornerAt[i]].Scale : 1), sg = Math.Sign(K[i]), bank = V3.Dot(new V3(0, -Tune.Gravity, 0), Rt[i]) * sg;
+                double kk = Math.Abs(K[i]) + 1e-6, m = (Keep != null && Keep[i] ? Math.Max(margin, 0.985) : margin) * (CornerAt[i] >= 0 ? Corners[CornerAt[i]].Scale : 1), sg = Math.Sign(K[i]), bank = V3.Dot(new V3(0, -Tune.Gravity, 0), Rt[i]) * sg;
                 double v = InvRadius(1.0 / kk * sp.Steer * m * 0.93), w = 90;
                 for (int it = 0; it < 8; it++)
                 {

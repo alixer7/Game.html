@@ -227,6 +227,7 @@ namespace Overcrest.Core
                 double demand = Math.Abs(vt) * stiff;
                 double want = 0;
                 if (input.Brake && vl > 0) want = speedGate * DM.InvLerp(T.DriftSteerMin, T.DriftSteerFull, Math.Abs(st));
+                double thrown = Math.Max(want, S.Slide);
                 double over = demand / Math.Max(grip, 1.0);
                 if (over > 1.0 && sp > 9) want = Math.Max(want, DM.Clamp01((over - 1.0) * (1.6 + 2.4 * loose)));
                 if (want > S.Slide) S.Slide += (want - S.Slide) * _kGripRise;
@@ -253,6 +254,8 @@ namespace Overcrest.Core
                 if (input.Gas && S.EngineCut <= 0)
                 {
                     eng = T.Engine.Eval(Math.Max(0, vl)) * drive * ground;
+                    // The brake beats the throttle, which many players never let go of. In a slide a little thrust remains.
+                    if (input.Brake) eng *= T.DriftThrottle * thrown;
                     if (S.Shift > 0) eng *= T.ShiftCut;
                     // Slipdrive: a small, held slip angle at very high speed is worth extra thrust.
                     double deg = absBeta * DM.RAD2DEG;
@@ -269,13 +272,13 @@ namespace Overcrest.Core
 
                 if (input.Brake)
                 {
-                    if (vl > 0.5) aLong -= Math.Min(brake * DM.Lerp(1.0, T.DriftBrake, sl) * ground * Math.Min(1.0, lf), vl / H);
-                    else if (!input.Gas && S.EngineCut <= 0) aLong -= T.ReverseAccel * drive * ground * DM.Clamp01(1.0 + vl / T.ReverseMax);
+                    if (vl > 0.5) aLong -= Math.Min(brake * DM.Lerp(1.0, T.DriftBrake, thrown) * ground * Math.Min(1.0, lf), vl / H);
+                    else if (S.EngineCut <= 0) aLong -= T.ReverseAccel * drive * ground * DM.Clamp01(1.0 + vl / T.ReverseMax);
                 }
                 else if (!input.Gas && Math.Abs(vl) > 0.02) aLong -= DM.Sign(vl) * Math.Min(T.EngineBrake * ground, Math.Abs(vl) / H);
 
                 double resist = (roll + drag * Math.Abs(vl) + scrub * Math.Abs(aLat) * (1.0 - sl)) * ground;
-                if (!input.Gas || vl > 1.0) aLong -= DM.Sign(vl) * Math.Min(resist, Math.Abs(vl) / H);
+                if (!input.Gas || input.Brake || vl > 1.0) aLong -= DM.Sign(vl) * Math.Min(resist, Math.Abs(vl) / H);
 
                 V3 force = f * aLong + s * aLat;
 
@@ -348,7 +351,7 @@ namespace Overcrest.Core
             {
                 ref WheelState w = ref VehicleState.WheelRef(ref S, i);
                 double wheelSpeed = vf;
-                if (input.Brake && !input.Gas && i >= 2 && S.Slide > 0.4) wheelSpeed *= 0.25;
+                if (input.Brake && i >= 2 && S.Slide > 0.4) wheelSpeed *= 0.25;
                 w.Spin += wheelSpeed / T.WheelRadius * H;
                 if (w.Spin > DM.TAU * 64) w.Spin -= DM.TAU * 64;
                 else if (w.Spin < -DM.TAU * 64) w.Spin += DM.TAU * 64;

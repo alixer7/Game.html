@@ -52,35 +52,93 @@ namespace Overcrest.Lab
             return 0;
         }
 
-        static (RunResult res, Ghost g) Record(TrackData t, TrackInfo info, Line l, string name, int look)
+        static (RunResult res, Ghost g, int at) Record(TrackData t, TrackInfo info, Line l, string name, int look)
         {
             var race = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); var rec = new GhostRecorder(); var d = new Driver(l); race.Restart(true); d.Reset(); int wild = 0;
             for (int i = 0; i < 16000; i++)
             {
-                var inp = d.Drive(race.Car.S); race.Step(inp); rec.Step(race, inp); if (race.Phase == RacePhase.Finished && race.Tick * VehicleSim.Dt > race.FinishTime + 0.35) break; if (race.Car.S.Ground > 0) wild = Driver.OnLand(race.Car.S) ? wild + 1 : 0; if (race.Respawns > 0 || race.Events.OutOfBounds || wild > 40) return (new RunResult { Why = "off the road" }, null);
+                var inp = d.Drive(race.Car.S); race.Step(inp); rec.Step(race, inp); if (race.Phase == RacePhase.Finished && race.Tick * VehicleSim.Dt > race.FinishTime + 0.35) break; if (race.Car.S.Ground > 0) wild = Driver.OnLand(race.Car.S) ? wild + 1 : 0; if (race.Respawns > 0 || race.Events.OutOfBounds || wild > 40) return (new RunResult { Why = "off the road" }, null, d.Station);
             }
-            if (race.Phase != RacePhase.Finished) return (new RunResult { Why = "too slow" }, null); return (new RunResult { Finished = true, Time = race.FinishTime }, rec.Finish(race, info.Id, name, look));
+            if (race.Phase != RacePhase.Finished) return (new RunResult { Why = "too slow" }, null, d.Station); return (new RunResult { Finished = true, Time = race.FinishTime }, rec.Finish(race, info.Id, name, look), 0);
         }
 
-        /// <summary>medals [track...] : writes Resources/Ghosts. The crest time is the driver's best, the others are the same driver taking every corner more carefully.</summary>
+        /// <summary>touch track route margin d0 d1 : contacts of a run between two distances, with the surface and the place on the road.</summary>
+        public static int Touch(string[] a)
+        {
+            double D(string x) => double.Parse(x, System.Globalization.CultureInfo.InvariantCulture); var info = Report.Find(a[0]); var t = Report.Dress(info); var l = Load(t, info.Id, int.Parse(a[1]), out _); l.Speeds(D(a[2])); var race = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); var d = new Driver(l); race.Restart(true); d.Reset(); double d0 = D(a[3]), d1 = D(a[4]);
+            for (int i = 0; i < 9000; i++)
+            {
+                race.Step(d.Drive(race.Car.S)); double at = race.Tracker.Position.Distance; if (at < d0 || at > d1 || race.Respawns > 0) continue; var s = race.Car.S; int st = d.Station; var road = l.R[st]; var n = road.At(l.S[st], 0); V3 q = n.InverseTransformPoint(s.P);
+                Console.Write($"{i * 0.01,6:0.00} d{at,5:0} v{s.Kmh,4:0} x{q.x,6:0.00} y{q.y,5:0.00} (road -{road.Sample(l.S[st]).WL:0.0}..{road.Sample(l.S[st]).WR:0.0}) vup{V3.Dot(s.V, n.q.Up),5:0.0} up{s.Q.Up.y,5:0.00}  "); for (int k = 0; k < 4; k++) { var w = s.Wheel(k); Console.Write(w.Contact ? $"{w.Surface}:{w.Length:0.00} " : "- "); } foreach (var im in race.Car.Events.Impacts) { V3 at2 = n.InverseTransformPoint(im.Point); Console.Write($" HIT {im.Speed:0.0} m/s n({im.Normal.x:0.00},{im.Normal.y:0.00},{im.Normal.z:0.00}) at {at2.x:0.00},{at2.y:0.00}"); } Console.WriteLine();
+            }
+            return 0;
+        }
+
+/// <summary>pace track [margin...] : how the stored lines fare at a slower pace, and where they fail.</summary>
+        public static int PaceReport(string[] a)
+        {
+            var info = Report.Find(a[0]); var t = Report.Dress(info);
+            if (a.Length > 3) { var x = Load(t, info.Id, int.Parse(a[1]), out _); x.Speeds(double.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture)); var res = Driver.Run(new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()), x, new Driver(x), 150, true); Console.WriteLine(res.Finished ? $"{res.Time:0.000} s" : res.Why); Proving.Dump(res, x, a.Length > 5 ? int.Parse(a[5]) : 10, double.Parse(a[3]), double.Parse(a[4])); return 0; }
+            var ms = a.Length > 1 ? a.Skip(1).Select(x => double.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray() : new[] { 1, 0.99, 0.97, 0.95, 0.92, 0.88, 0.84, 0.8, 0.7, 0.6, 0.5 };
+            for (int i = 0; i < t.Routes.Count; i++)
+            {
+                var b = Load(t, info.Id, i, out double time); if (b == null) continue; Console.WriteLine($"{info.Id} route {i}, best {time:0.000}");
+                var rows = new string[ms.Length]; System.Threading.Tasks.Parallel.For(0, ms.Length, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 4 }, k =>
+                {
+                    var l = b.Clone(); l.Speeds(ms[k]); var r = Record(t, info, l, "", 0); if (r.res.Finished) { rows[k] = $"  {ms[k]:0.00}  {r.res.Time:0.000}"; return; }
+                    int at = Math.Min(r.at, l.N - 1); var road = l.R[at]; var mark = road.Marks.Where(m => m.Value <= l.S[at]).OrderByDescending(m => m.Value).Select(m => m.Key).FirstOrDefault(); rows[k] = $"  {ms[k]:0.00}  {r.res.Why} at {l.D[at]:0} m ({road.Name}@{l.S[at]:0}, after '{mark}'), target there {l.V[at] * 3.6:0} km/h";
+                }); foreach (var row in rows) Console.WriteLine(row);
+            }
+            return 0;
+        }
+
+                /// <summary>ghosts [track...] : times and splits of the shipped ghosts and of the stored lines, and how they relate to the medal times.</summary>
+        public static int Ghosts(string[] a)
+        {
+            foreach (var info in Campaign.Tracks.Where(t => a.Length == 0 || a.Contains(t.Id)))
+            {
+                string f = System.IO.Path.Combine(Shots.Root(), "Assets/Overcrest/Resources/Ghosts", info.Id + ".bytes"); if (!System.IO.File.Exists(f)) { Console.WriteLine(info.Id + ": no ghosts"); continue; }
+                var all = Ghost.ReadAll(System.IO.File.ReadAllBytes(f)); string S(double[] d) => string.Join(" ", d.Select(x => x.ToString("0.00").PadLeft(6))); Console.WriteLine(info.Id); foreach (var g in all) Console.WriteLine($"  {g.Name,-8} {g.Time,7:0.000}  target {(Array.IndexOf(Medal.Names, g.Name) is int m && m > 0 ? Medal.Time(all[0].Time, m) : 0),6:0.00}  {S(g.Splits)}");
+                var t = new TrackBuilder(info).Build(new Scenery(Theme.Get(info.Theme))); for (int i = 0; i < t.Routes.Count; i++) { var l = Load(t, info.Id, i, out double time); if (l == null) continue; var r = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); r.Restart(true); var d = new Driver(l); while (r.Phase != RacePhase.Finished && r.Tick < 20000) r.Step(d.Drive(r.Car.S)); Console.WriteLine($"  route {i}  {r.FinishTime,7:0.000}  stored {time,6:0.00}  {S(r.Splits)}"); }
+            }
+            return 0;
+        }
+
+/// <summary>
+        /// medals [track...] : writes Resources/Ghosts. The apex is the driver's best run. Every medal is the same driver taking the
+        /// corners more carefully, at a pace that comes close to the time to beat; the run is then stretched to that time exactly.
+        /// </summary>
         public static int Medals(string[] a)
         {
             string dir = Path.Combine(Shots.Root(), "Assets/Overcrest/Resources/Ghosts"); Directory.CreateDirectory(dir); var ids = a.Length > 0 ? a : Campaign.Tracks.Select(t => t.Id).ToArray(); int fail = 0;
             System.Threading.Tasks.Parallel.ForEach(ids, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 3 }, id =>
             {
-                var info = Report.Find(id); var t = Report.Dress(info); var lines = Enumerable.Range(0, t.Routes.Count).Select(r => Load(t, info.Id, r, out _)).Where(l => l != null).Select(l => (l, r: Record(t, info, l, "Crest", 4))).Where(q => q.r.res.Finished).OrderBy(q => q.r.res.Time).ToList();
+                var clock = System.Diagnostics.Stopwatch.StartNew(); int runs = 0; var info = Report.Find(id); var t = Report.Dress(info); var lines = Enumerable.Range(0, t.Routes.Count).Select(r => Load(t, info.Id, r, out _)).Where(l => l != null).Select(l => (l, r: Record(t, info, l, Medal.Apex, 4))).Where(q => q.r.res.Finished).OrderBy(q => q.r.res.Time).ToList();
                 if (lines.Count == 0) { Console.WriteLine($"{info.Id}: no line finishes"); fail++; return; }
-                var apex = lines[0]; apex.r.g.Name = Medal.Apex; double top = apex.r.res.Time; string note = "";
-                // Look for a pace that lands just under a time; not every pace survives every jump, so scan instead of bisecting.
-                (Ghost g, double t) Pace(double want, string name, int look, double from, double step, double close) { double got = 0; Ghost pick = null; foreach (var q in lines) for (double m = from; m > 0.42; m -= step) { var l = q.l.Clone(); l.Speeds(m); var r = Record(t, info, l, name, look); if (!r.res.Finished || r.res.Time > want) continue; if (r.res.Time > got) { got = r.res.Time; pick = r.g; } if (want - got < close) break; if (from - m > 0.12 && name == "Crest") break; } return (pick, got); }
-                var crest = Pace(top * Medal.Crest, "Crest", 4, 0.999, 0.002, 0.06); if (crest.g == null || crest.t < top * 1.006) { crest = (apex.r.g, top); note += " crest falls back to the apex"; } double best = crest.t; var all = new List<Ghost> { crest.g };
-                foreach (var (name, f, look) in new[] { ("Gold", Medal.Gold, 3), ("Silver", Medal.Silver, 6), ("Bronze", Medal.Bronze, 7) })
+                var apex = lines[0].r.g; double top = apex.Time; string note = "";
+                // The slowest run that is still quicker than the time to beat. Where a careful pace fails, the run-up to that place is driven at full speed, as anybody would.
+                Ghost Pace(double want, string name, int look)
                 {
-                    double want = Medal.Time(best, f); var p = Pace(want, name, look, 0.98, 0.01, 0.12); if (p.g != null && want - p.t < 2.5) all.Add(p.g); note += $" {name} {want:0.00} (ghost {(p.g != null ? p.t.ToString("0.00") : "-")})";
+                    Ghost pick = null; foreach (var q in lines)
+                    {
+                        var keep = new bool[q.l.N]; double m = DM.Clamp(1 - (want / q.r.res.Time - 1) * 0.6, 0.6, 0.998); int repairs = 0;
+                        for (int i = 0; i < 40 && m > 0.25; i++)
+                        {
+                            var l = q.l.Clone(); l.Keep = keep; l.Speeds(m); runs++; var r = Record(t, info, l, name, look);
+                            if (!r.res.Finished)
+                            {
+                                if (++repairs > 24) break; int e = Math.Min(r.at, l.N - 1), j = e; while (j > 1 && l.D[e] - l.D[j] < 320 && !(l.Gap[j] && !l.Gap[j - 1])) j--; if (l.D[e] - l.D[j] >= 320) j = e; int k = j; while (k > 0 && keep[k]) k--; int from = k; while (k > 0 && l.D[from] - l.D[k] < 90) keep[k--] = true; for (k = j; k <= e; k++) keep[k] = true; continue;
+                            }
+                            if (r.res.Time <= want && (pick == null || r.res.Time > pick.Time)) pick = r.g; double off = want / r.res.Time - 1; if (off >= 0 && off < 0.004) break; m = Math.Min(0.998, m - (off > 0 ? DM.Clamp(off * 0.7, 0.003, 0.08) : DM.Clamp(off * 0.6, -0.05, -0.003)));
+                        }
+                        if (pick != null && want / pick.Time < 1.02) break;
+                    }
+                    if (pick == null) pick = lines[0].r.g; double factor = want / pick.Time; var g = pick.Stretched(factor); g.Name = name; g.Look = look; note += $"  {name} {want:0.000} (x{factor:0.000})"; return g;
                 }
-                if (crest.g != apex.r.g) all.Add(apex.r.g);
+                double crest = Math.Floor(top * Medal.Crest * 1000) / 1000; var all = new List<Ghost> { Pace(crest, "Crest", 4) };
+                foreach (var (tier, look) in new[] { (Medal.GoldTier, 3), (Medal.SilverTier, 6), (Medal.BronzeTier, 7) }) all.Add(Pace(Medal.Time(crest, tier), Medal.Names[tier], look)); all.Add(apex);
                 var data = Ghost.WriteAll(all); File.WriteAllBytes(Path.Combine(dir, info.Id + ".bytes"), data); var back = Ghost.ReadAll(data); double worst = 0; for (int i = 0; i < back[0].Frames.Count; i++) worst = Math.Max(worst, (back[0].Frames[i].P - all[0].Frames[i].P).Length);
-                Console.WriteLine($"{info.Id}: apex {top:0.000} crest {best:0.000}{note}, {data.Length / 1024} kB, storage error {worst * 1000:0.0} mm");
+                Console.WriteLine($"{info.Id}: apex {top:0.000}{note}, {data.Length / 1024} kB, {runs} runs, {clock.Elapsed.TotalSeconds:0} s, storage error {worst * 1000:0.0} mm");
             });
             return fail;
         }
