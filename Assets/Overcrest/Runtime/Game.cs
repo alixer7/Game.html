@@ -14,6 +14,7 @@ namespace Overcrest
         private readonly DeviceHost _host = new DeviceHost();
         private readonly InputReader _input = new InputReader();
         private readonly Picture _picture = new Picture();
+        private readonly EdgeGestures _edges = new EdgeGestures();
         private readonly App _app;
         private readonly World _world;
         private readonly InterfaceView _interface;
@@ -48,6 +49,7 @@ namespace Overcrest
             _interface.Show(_app.Ui.Mesh, _app.Ui.H);
             _speakers.Play(_app.Sound, Time.unscaledDeltaTime);
             KeepAwake(Driving);
+            _edges.Hold(Driving);
         }
 
         /// <summary>The player has left the app, perhaps for good.</summary>

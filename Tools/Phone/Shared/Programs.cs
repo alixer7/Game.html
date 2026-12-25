@@ -17,7 +17,7 @@ namespace Overcrest.Phone
     /// <summary>One uniform block as the driver laid it out.</summary>
     internal sealed class Layout
     {
-        public struct Member { public string Name; public int Offset, Floats, Count, Stride; public bool Matrix, RowMajor; }
+        public struct Member { public string Name; public int Offset, Floats, Count, Stride; public bool Matrix; }
 
         public string Signature;
         public int Size;
@@ -32,7 +32,7 @@ namespace Overcrest.Phone
                 {
                     for (int c = 0; c < 4; c++)
                         for (int r = 0; r < 4; r++)
-                            *(float*)(b + m.Offset + (m.RowMajor ? c * m.Stride + r * 4 : r * m.Stride + c * 4)) = v[c * 4 + r];
+                            *(float*)(b + m.Offset + c * m.Stride + r * 4) = v[c * 4 + r];
                     return;
                 }
                 for (int e = 0; e < m.Count && e * m.Floats < v.Length; e++)
@@ -210,7 +210,7 @@ namespace Overcrest.Phone
                 bool matrix = type == 0x8B5C;
                 members[block].Add(new Layout.Member
                 {
-                    Name = member, Offset = Query(p.Id, i, 0x8A3B), Matrix = matrix, RowMajor = Query(p.Id, i, 0x8A3E) != 0, Count = size,
+                    Name = member, Offset = Query(p.Id, i, 0x8A3B), Matrix = matrix, Count = size,
                     Floats = type == Float ? 1 : type == 0x8B50 ? 2 : type == 0x8B51 ? 3 : 4, Stride = matrix ? Query(p.Id, i, 0x8A3D) : Query(p.Id, i, 0x8A3C)
                 });
             }
@@ -231,7 +231,7 @@ namespace Overcrest.Phone
         {
             members.Sort((a, b) => a.Offset.CompareTo(b.Offset));
             var s = new StringBuilder().Append(size);
-            foreach (Layout.Member m in members) s.Append('|').Append(m.Name).Append('@').Append(m.Offset).Append('x').Append(m.Count).Append(m.RowMajor ? "r" : "");
+            foreach (Layout.Member m in members) s.Append('|').Append(m.Name).Append('@').Append(m.Offset).Append('x').Append(m.Count);
             string signature = s.ToString();
             if (_layouts.TryGetValue(signature, out Layout l)) return l;
             return _layouts[signature] = new Layout { Signature = signature, Size = size, Members = members.ToArray() };

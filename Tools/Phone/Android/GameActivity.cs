@@ -87,7 +87,11 @@ namespace Overcrest.Phone
             if (driving != _awake)
             {
                 _awake = driving;
-                RunOnUiThread(() => { if (driving) Window.AddFlags(WindowManagerFlags.KeepScreenOn); else Window.ClearFlags(WindowManagerFlags.KeepScreenOn); });
+                RunOnUiThread(() =>
+                {
+                    if (driving) Window.AddFlags(WindowManagerFlags.KeepScreenOn); else Window.ClearFlags(WindowManagerFlags.KeepScreenOn);
+                    _surface.HoldEdges(driving);
+                });
             }
             if (tilt != _tilting) RunOnUiThread(() => Tilt(tilt));
         }
@@ -292,6 +296,15 @@ namespace Overcrest.Phone
         }
 
         // ---------------------------------------------------------------- main thread: fingers, keys, sticks
+
+        /// <summary>While driving, a swipe from the edge steers. Everywhere else it means "back", as in other apps.</summary>
+        public void HoldEdges(bool hold)
+        {
+            if (!OperatingSystem.IsAndroidVersionAtLeast(29)) return;
+            var areas = new System.Collections.Generic.List<Android.Graphics.Rect>();
+            if (hold) areas.Add(new Android.Graphics.Rect(0, 0, Width, Height));
+            SystemGestureExclusionRects = areas;
+        }
 
         public override bool OnTouchEvent(MotionEvent e)
         {

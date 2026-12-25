@@ -22,4 +22,14 @@ cd ../Phone/Android && dotnet build -c Release -p:RuntimeIdentifiers=android-arm
 Needs the .NET 8 Android workload, an Android SDK with platform 34, and a signing key of your own.
 
 If the app cannot start it shows the reason with a button to copy it. After the 1st, 10th, 100th... frame it writes a line with
-the tag `Overcrest` to the system log.
+the tag `Overcrest` to the system log. Built with `-p:Snapshots=true` it also saves a picture of itself every six seconds in
+its external files folder, for test phones that cannot take screenshots.
+
+## Shaders
+
+The lab translates the project's HLSL with glslang, SPIRV-Tools and SPIRV-Cross. Two steps in between are our own:
+
+- `Tools/Lab/Phone/Precision.cs` gives `half` the meaning it has in Unity's compiler. glslang alone would squeeze world
+  positions into 16 bits whenever a direction made of them is stored in a `half`.
+- Matrices are stored column by column and turned over in the shader, because phone drivers differ in how well they
+  support the other layout.

@@ -596,6 +596,11 @@ namespace Overcrest.Phone
         private int _multi, _multiColour, _depth, _levels, _w, _h, _hdr = R11G11B10F;
         private int _bright, _downAcross, _downUp, _mix, _final, _copy, _triangle;
 
+        /// <summary>The finished scene before the last filters, for tests.</summary>
+        public int SceneFrame { get { return _scene.Frame; } }
+        public int SceneWidth { get { return _w; } }
+        public int SceneHeight { get { return _h; } }
+
         public Detail Detail
         {
             get { return _detail; }
@@ -685,7 +690,7 @@ namespace Overcrest.Phone
         private void CreateFilters()
         {
             const string Vertex = "#version 300 es\nout highp vec2 uv; void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); uv = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }";
-            const string Head = "#version 300 es\nprecision mediump float; in highp vec2 uv; out vec4 o; uniform sampler2D a; uniform sampler2D b; uniform highp vec4 k; uniform highp vec4 g; uniform highp vec4 f;\n";
+            const string Head = "#version 300 es\nprecision mediump float; precision mediump sampler2D; in highp vec2 uv; out vec4 o; uniform sampler2D a; uniform sampler2D b; uniform highp vec4 k; uniform highp vec4 g; uniform highp vec4 f;\n";
             _bright = Filter(Vertex, Head + "void main(){ vec3 c = min(texture(a, uv).rgb, vec3(60.0)); float br = max(c.r, max(c.g, c.b)); float s = clamp(br - k.x + k.y, 0.0, 2.0 * k.y); s = s * s / (4.0 * k.y + 1e-3); c *= max(br - k.x, s) / max(br, 1e-3); o = vec4(c, 1.0); }");
 
             // the same filters as URP: nine taps across while halving, then five bilinear taps down
@@ -731,6 +736,10 @@ void main(){
         {
             glBindFramebuffer(Framebuffer, frame);
             glViewport(0, 0, w, h);
+
+            // Every pixel is replaced: a phone chip need not fetch the old picture from memory.
+            int colour = frame == 0 ? 0x1800 : Colour0;
+            glInvalidateFramebuffer(Framebuffer, 1, &colour);
             glUseProgram(program);
             glActiveTexture(Unit0);
             glBindTexture(Texture2D, a);

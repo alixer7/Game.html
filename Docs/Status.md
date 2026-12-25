@@ -45,9 +45,8 @@ These need a Unity editor or a real phone, which the development environment doe
 - First Light: the dirt cut is about one second faster than the road, half of that would be enough.
 - Glacier Pass: fine vertical lines on the most distant mountains.
 - Azure Coast: the ground texture repeats visibly on some far hillsides.
-- Neon Tide: two bright reflections on the wet ground next to the start that do not belong to a lamp.
-- A finish line crossed without all checkpoints does not count, but the game does not say so clearly yet.
 - The village houses on the coast are plain, grandstands have blank side walls.
+- Untested road parts, not used on any track yet: kicker, wind zone, Immelmann turn.
 
 ## Decisions
 
@@ -62,4 +61,6 @@ These need a Unity editor or a real phone, which the development environment doe
 - **Settings files are generated** by `lab unity`, with stable identifiers. After adding or removing a file under `Assets`, run it
   again. Changes made in the Unity editor are kept, unless it is run with `force`.
 - **The medal times come from a program**, not from taste: a search improves the driving line until nothing more is found.
+- **Shaders must survive 16 bit arithmetic.** Phone chips compute everything declared `half` with 16 bits, computers do not.
+  Positions, distances and directions made of positions are `float`; `lab phonepack half` imitates a phone chip.
 - **On touch screens the throttle is automatic** and braking always wins, so two thumbs are enough: one steers, one brakes.

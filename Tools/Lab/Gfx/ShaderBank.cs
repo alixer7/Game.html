@@ -66,6 +66,13 @@ namespace Overcrest.Lab
             p.Id = Gl.Link(Gl.Compile(0x8B31, vs, file + " vertex"), Gl.Compile(0x8B30, fs, file + " fragment"), file); Reflect(p, vs); return p;
         }
 
+        /// <summary>Gives every single operation its own variable, so that its precision can be studied.</summary>
+        public bool Steps;
+
+        /// <summary>Treat "half" as Unity does, for shaders that really run with 16 bits.</summary>
+        public bool Halves;
+        public int Raised, Marked;
+
         /// <summary>The pass as GLSL ES and its render state, without using a graphics driver.</summary>
         public Prog Source(string shader, string pass, string[] keywords, out string vs, out string fs)
         {
@@ -88,7 +95,7 @@ namespace Overcrest.Lab
             string outer = Regex.Replace(nohl, "\\bPass\\s*\\{.*", "", RegexOptions.Singleline);
             string ve = Regex.Match(hl, "#pragma\\s+vertex\\s+(\\w+)").Groups[1].Value, fe = Regex.Match(hl, "#pragma\\s+fragment\\s+(\\w+)").Groups[1].Value;
             string code = string.Join("", keywords.Select(k => "#define " + k + " 1\n")) + Defines + "#define SHADER_API_GLES3 1\n" + Regex.Replace(inc + "\n" + hl, "^\\s*#pragma\\s+(vertex|fragment|target|multi_compile|shader_feature|exclude|only|prefer|skip|require|instancing).*$", "", RegexOptions.Multiline);
-            string id = Hash(code + _incHash + ve + fe);
+            string id = Hash(code + _incHash + ve + fe + (Steps ? "steps" : "") + (Halves ? "halves3" : ""));
             vs = Translate(code, id, "vert", ve, file); fs = Translate(code, id, "frag", fe, file);
             // Each stage numbers its uniform blocks on its own, so drop the numbers and let the linker match them by name.
             vs = Regex.Replace(vs, "layout\\(binding = \\d+, std140", "layout(std140"); fs = Regex.Replace(fs, "layout\\(binding = \\d+, std140", "layout(std140");
@@ -115,9 +122,15 @@ namespace Overcrest.Lab
         {
             string glsl = Path.Combine(_cache, id + "." + stage + ".glsl"); if (File.Exists(glsl)) return File.ReadAllText(glsl);
             string own = id + "." + stage + "." + Environment.ProcessId; string hl = Path.Combine(_cache, own + ".hlsl"), spv = Path.Combine(_cache, own + ".spv"); File.WriteAllText(hl, code); // several renders may run at once
-            try { Images.Shell("glslangValidator", $"-D -V -S {stage} -e {entry} --source-entrypoint {entry} \"-I{_dir}\" \"-I{_shim}\" --auto-map-bindings --auto-map-locations -o \"{spv}\" \"{hl}\""); }
+            try { Images.Shell("glslangValidator", $"-D -V {(Halves ? "-Od " : "")}-S {stage} -e {entry} --source-entrypoint {entry} \"-I{_dir}\" \"-I{_shim}\" --auto-map-bindings --auto-map-locations -o \"{spv}\" \"{hl}\""); }
             catch (Exception e) { throw new Exception(Path.GetFileName(file) + " " + stage + ":\n" + string.Join("\n", e.Message.Split('\n').Where(l => l.Contains("ERROR") || l.Contains("error")).Take(12))); }
-            string outp = Images.Shell("spirv-cross", $"\"{spv}\" --es --version 310"); File.WriteAllText(glsl + "." + Environment.ProcessId, outp); File.Move(glsl + "." + Environment.ProcessId, glsl, true); File.Delete(hl); File.Delete(spv); return outp;
+            if (Halves)
+            {
+                var names = new HashSet<string>(Directory.GetFiles(_dir, "*.hlsl").Select(File.ReadAllText).Append(code).SelectMany(t => Regex.Matches(t, "\\bhalf[234]?\\s+(_\\w+)\\s*;").Select(m => m.Groups[1].Value)));
+                var fix = new Precision(); File.WriteAllBytes(spv, fix.Fix(File.ReadAllBytes(spv), names)); Raised += fix.Raised; Marked += fix.Marked;
+                Images.Shell("spirv-opt", $"--legalize-hlsl \"{spv}\" -o \"{spv}\"");
+            }
+            string outp = Images.Shell("spirv-cross", $"\"{spv}\" --es --version 310{(Steps ? " --force-temporary" : "")}"); File.WriteAllText(glsl + "." + Environment.ProcessId, outp); File.Move(glsl + "." + Environment.ProcessId, glsl, true); File.Delete(hl); File.Delete(spv); return outp;
         }
 
         void Reflect(Prog p, string vs)

@@ -28,7 +28,7 @@ Shader "Overcrest/CarGhost"
 
             half4 frag(Varyings i) : SV_Target
             {
-                half3 v = normalize(_WorldSpaceCameraPos - i.positionWS); half rim = pow(1 - abs(dot(normalize(i.normalWS), v)), 2.2); half scan = 0.75 + 0.25 * OcStripes(i.h * 14.0);
+                half3 v = normalize(_WorldSpaceCameraPos - i.positionWS); half rim = pow(max(1 - abs(dot(normalize(i.normalWS), v)), 0.001), 2.2); half scan = 0.75 + 0.25 * OcStripes(i.h * 14.0);
                 half base = OcLuma(_OcAmbSky.rgb) * 1.3 + 0.10; half3 c = lerp(_Paint.rgb * 0.5 + 0.2, _Paint3.rgb + 0.15, rim) * (0.35 + 1.5 * rim) * base * scan; half a = saturate(0.16 + 0.62 * rim) * _Ghost.x;
                 half4 fog = OcFog(i.positionWS); return half4((c * fog.a + fog.rgb) * a, a);
             }

@@ -14,7 +14,7 @@ namespace Overcrest.Lab
     {
         readonly string _assets = Path.Combine(Shots.Root(), "Tools/Phone/Assets"), _data; public PhoneFiles(string data) { _data = data; CacheFolder = Path.Combine(data, "cache"); Directory.CreateDirectory(CacheFolder); }
         public string CacheFolder { get; }
-        public byte[] Read(string p) { p = Path.Combine(_assets, p); return File.Exists(p) ? File.ReadAllBytes(p) : null; }
+        public byte[] Read(string p) { string own = Environment.GetEnvironmentVariable("OC_SHADERS"); p = p == "shaders.bin" && !string.IsNullOrEmpty(own) ? own : Path.Combine(_assets, p); return File.Exists(p) ? File.ReadAllBytes(p) : null; }
         public byte[] Asset(string p) => Read(p + ".bytes"); public string AssetText(string p) => File.ReadAllText(Path.Combine(_assets, p + ".txt"));
         public byte[] ReadFile(string n) { n = Path.Combine(_data, n); return File.Exists(n) ? File.ReadAllBytes(n) : null; }
         public void WriteFile(string n, byte[] d) { n = Path.Combine(_data, n); if (d == null) File.Delete(n); else File.WriteAllBytes(n, d); }
@@ -51,6 +51,20 @@ namespace Overcrest.Lab
                         case "until": while (app.Race.Clock < D(v) && app.Race.Sim.Phase != RacePhase.Finished) Step(); break; case "finish": while (app.Race.Sim.Phase != RacePhase.Finished) Step(); break;
                         case "tap": { var q = v.Split(','); Tap(D(q[0]), D(q[1])); break; } case "page": app.Go(Enum.Parse<Page>(v, true)); Step(); break; case "back": input.Back = true; Step(); break; case "set": { var q = v.Split('='); app.Profile.Read(app.Profile.Write() + q[0] + " " + q[1] + "\n"); view.ApplySettings(); break; }
                         case "shot": Shot(v != "plain"); break;
+                        case "scan":
+                        {
+                            // Looks at the raw picture every quarter of a second for values that are not numbers, infinite or absurd.
+                            int bad = 0, frames = 0; double peak = 0; float[] raw = null;
+                            for (double t = 0; t < D(v) && app.Race.Sim.Phase != RacePhase.Finished; t += 0.25)
+                            {
+                                for (int q = 0; q < 15; q++) Step();
+                                view.Draw(fb, w, h, true); if (!drawn) { view.Draw(fb, w, h, true); drawn = true; }
+                                int sw = view.Renderer.SceneWidth, sh = view.Renderer.SceneHeight; raw ??= new float[sw * sh * 4]; P.glBindFramebuffer(P.Framebuffer, view.Renderer.SceneFrame); fixed (float* p = raw) P.glReadPixels(0, 0, sw, sh, P.Rgba, P.Float, p); frames++; int n = 0, at = 0;
+                                for (int q = 0; q < raw.Length; q++) { if ((q & 3) == 3) continue; float x = raw[q]; if (float.IsNaN(x) || float.IsInfinity(x) || x < 0 || x > 20000) { n++; at = q / 4; } else if (x > peak) peak = x; }
+                                if (n > 0) { bad++; if (bad <= 12) Console.WriteLine($"  {app.Track.Info.Id} {app.Race.Clock:0.00} s: {n} bad values, last at {at % sw},{at / sw} of {sw}x{sh}"); }
+                            }
+                            Console.WriteLine($"{app.Track.Info.Id}: {frames} pictures, {bad} with bad values, brightest {peak:0}"); P.Check("scan"); break;
+                        }
                         case "record": tape = new List<short>(); break;
                         case "wav": { var x = new double[2][]; for (int q = 0; q < 2; q++) { x[q] = new double[tape.Count / 2]; for (int j = 0; j < x[q].Length; j++) x[q][j] = tape[j * 2 + q] / 32768.0; } Audio.SoundFiles.Wav(v, 48000, x); tape = null; break; }
                         case "speed": { var sw = Stopwatch.StartNew(); long before = GC.GetTotalAllocatedBytes(true); int n = v == "" ? 60 : int.Parse(v); double logic = 0; for (int f = 0; f < n; f++) { double t0 = sw.Elapsed.TotalMilliseconds; Step(); logic += sw.Elapsed.TotalMilliseconds - t0; view.Draw(fb, w, h, true); } P.glFinish(); Console.WriteLine($"{n} frames: logic {logic / n:0.00} ms, all {sw.Elapsed.TotalMilliseconds / n:0.0} ms on this machine, {(GC.GetTotalAllocatedBytes(true) - before) / n} bytes of garbage per frame"); break; }

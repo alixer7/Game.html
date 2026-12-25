@@ -18,11 +18,12 @@ dotnet bin/Release/net8.0/lab.dll <command>
 | `medals`, `ghosts` | records the medal ghosts, lists them |
 | `game out.png 1600x720 2 track:first-light go bot wait:5 shot` | plays the real game loop with menus and HUD, takes pictures or films |
 | `shot neon-tide -1 out.png 960x432 s:260` | a picture from any point of a track |
-| `stage` | runs the Unity layer against a stand-in engine |
+| `stage out.png 1200x540` | runs the Unity layer against a stand-in engine |
 | `shaders <Graphics repository>/Packages` | compiles every shader variant with the real URP includes |
 | `unity` | writes all .meta files, pipelines, scene and settings, and checks them |
 | `audio` | synthesises all sounds and music |
 | `phonepack`, `phone` | packs data for the phone player and runs it without a phone |
+| `phonepack half <file>`, then `phone` with `OC_SHADERS=<file>` | shows the picture with the 16 bit arithmetic of phone chips |
 
 `Tools/Unity/ApiCheck` compiles the Unity scripts against Unity's published assemblies, for the editor, Android and iOS.
 `Tools/Unity/check_files.py` compares the generated settings with files written by Unity itself.

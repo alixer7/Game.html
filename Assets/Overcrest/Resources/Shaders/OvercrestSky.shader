@@ -47,7 +47,7 @@ Shader "Overcrest/Sky"
                 float u = atan2(d.x, d.z) * (0.5 / PI) + _Exposure.y, w = asin(clamp(d.y, -1, 1)) / PI + 0.5;
                 float vv = saturate((w - _Exposure.z) / (_Exposure.w - _Exposure.z));
                 half3 c = SAMPLE_TEXTURE2D_LOD(_MainTex, sampler_MainTex, float2(u, vv), 0).rgb; c = c * c * _Exposure.x; // stored as square root
-                half g = saturate(dot(d, _MainLightPosition.xyz));
+                float g = saturate(dot(d, _MainLightPosition.xyz)); // the edge of the sun needs more than 16 bits
                 c += _SunDisc.rgb * (saturate((g - (1 - _SunDisc.w)) / (_SunDisc.w * 0.25)) * 30.0 + pow(g, 900.0) * 1.2 + pow(g, 60.0) * 0.10);
                 half4 f = OcFog(_WorldSpaceCameraPos + d * 9000.0);
                 c = lerp(c, _Ground.rgb, saturate(-d.y * 14.0) * _Ground.a);

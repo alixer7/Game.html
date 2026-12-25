@@ -79,9 +79,10 @@ half3 OcSkyLod(half3 d, half lod) { return SAMPLE_TEXTURECUBE_LOD(_OcSky, sample
 
 half OcSpecular(half3 n, half3 l, half3 v, half r)
 {
-    half3 h = normalize(l + v);
-    half nh = saturate(dot(n, h)), lh = saturate(dot(l, h));
-    half a = max(r * r, 0.002), a2 = a * a;
+    // Sharp highlights need more than 16 bits, as in URP itself.
+    float3 h = normalize(float3(l) + float3(v));
+    float nh = saturate(dot(float3(n), h)), lh = saturate(dot(float3(l), h));
+    float a = max(float(r) * r, 0.002), a2 = a * a;
     float d = nh * nh * (a2 - 1.0) + 1.00001;
     return min(a2 / (d * d * max(0.1, lh * lh) * (a * 4.0 + 2.0)), 60.0);
 }

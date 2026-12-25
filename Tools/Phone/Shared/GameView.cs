@@ -66,6 +66,7 @@ namespace Overcrest.Phone
         }
 
         public string Description { get { return _renderer.Description + ", level " + _level + ", " + _renderer.Programs.Compiled + " programs compiled, " + _renderer.Programs.Cached + " from the cache"; } }
+        internal Renderer Renderer { get { return _renderer; } }
         public int Calls { get { return _renderer.Calls; } }
         public int Triangles { get { return _renderer.Triangles; } }
         public bool Ready { get { return _scene != null; } }
