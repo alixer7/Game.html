@@ -38,6 +38,10 @@ namespace Overcrest.Lab
         public void Lift(int id) { int i = In.Fingers.FindIndex(q => q.Id == id); if (i >= 0) { var f = In.Fingers[i]; f.Phase = TouchPhase.Ended; In.Fingers[i] = f; } }
 
         /// <summary>Lets the stored best line drive.</summary>
+        /// <summary>Puts the car a second ahead of a gate, rolling at 150 km/h. Counted along the track, the finish is the last one.</summary>
+        public void ToGate(int n) { var sim = App.Race.Sim; var gates = sim.Track.Gates.Where(q => q.Kind != GateKind.Start).OrderBy(q => q.Progress).ToList(); var g = gates[n < 0 ? gates.Count + n : n]; Place(sim, g, 40); }
+        public static void Place(RaceSim sim, Gate g, double back) { var s = sim.Car.S; s.Q = g.Pose.q; s.P = g.Pose.p - g.Pose.q.Forward * back + g.Pose.q.Up * sim.Car.T.RideHeight; s.V = g.Pose.q.Forward * 41.7; s.W = V3.Zero; sim.Car.S = s; }
+
         public void UseBot(double skill = 1)
         {
             var r = App.Race; var b = Enumerable.Range(0, r.Track.Data.Routes.Count).Select(i => (l: Best.Load(r.Track.Data, r.Track.Info.Id, i, out double t), t)).Where(x => x.l != null).OrderBy(x => x.t).FirstOrDefault(); Line = b.l ?? Line.Create(r.Track.Data, r.Track.Data.Routes[0]); if (skill < 1) Line.Speeds(skill); Bot = new Driver(Line); r.Pilot = s => { if (s.Phase == RacePhase.Countdown) { Bot.Reset(); return new VehicleInput(0, true, false); } return Bot.Drive(s.Car.S); };
@@ -74,7 +78,7 @@ namespace Overcrest.Lab
                     int i = c.IndexOf(':'); string k = i < 0 ? c : c.Substring(0, i), v = i < 0 ? "" : c.Substring(i + 1); double D(string s) => double.Parse(s, System.Globalization.CultureInfo.InvariantCulture); double[] N() => v.Split(',').Select(D).ToArray();
                     switch (k)
                     {
-                        case "track": p.App.Select(App.FindTrack(v).Id); p.Step(); p.Step(); break; case "go": p.App.Go(Page.Race); p.Step(); break; case "wait": for (double t = 0; t < D(v); t += 1 / 60.0) p.Step(); break; case "bot": p.UseBot(v == "" ? 1 : D(v)); break; case "tap": p.Tap(N()[0], N()[1]); break; case "hold": p.Hold((int)N()[0], N()[1], N()[2]); break; case "lift": p.Lift((int)D(v)); break; case "back": p.In.Back = true; p.Step(); break;
+                        case "track": p.App.Select(App.FindTrack(v).Id); p.Step(); p.Step(); break; case "go": p.App.Go(Page.Race); p.Step(); break; case "gate": p.ToGate(int.Parse(v)); break; case "wait": for (double t = 0; t < D(v); t += 1 / 60.0) p.Step(); break; case "bot": p.UseBot(v == "" ? 1 : D(v)); break; case "tap": p.Tap(N()[0], N()[1]); break; case "hold": p.Hold((int)N()[0], N()[1], N()[2]); break; case "lift": p.Lift((int)D(v)); break; case "back": p.In.Back = true; p.Step(); break;
                         case "page": p.App.Go(Enum.Parse<Page>(v, true)); p.Step(); break; case "until": { double at = D(v); int n = 0; while (p.App.Race.Clock < at && p.App.Race.Sim.Phase != RacePhase.Finished && n++ < 12000) p.Step(); break; }
                         case "finish": { int n = 0; while (p.App.Race.Sim.Phase != RacePhase.Finished && n++ < 12000) p.Step(); break; }
                         case "set": { var q = v.Split('='); p.App.Profile.Read(p.App.Profile.Write() + q[0] + " " + q[1] + "\n"); break; }

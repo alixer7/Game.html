@@ -53,7 +53,7 @@ namespace Overcrest.Lab
         public static void Car(CarModel c, int rays)
         {
             var parts = new List<(MeshSet, Pose)> { (c.Occluders, new Pose(new V3(0, -CarModel.Ride, 0), Qd.Identity)) }; for (int i = 0; i < 4; i++) parts.Add((i < 2 ? c.WheelF : c.WheelR, CarPose(i, 0, 0)));
-            Ao(c.Body, Mesh(parts.ToArray()), -CarModel.Ride, 1.1, rays); Prune(c.Body, 6); Ao(c.WheelF, Mesh((c.WheelF, Pose.Identity)), double.NaN, 0.25, rays); Ao(c.WheelR, Mesh((c.WheelR, Pose.Identity)), double.NaN, 0.25, rays); foreach (var h in new[] { c.HubF, c.HubR }) foreach (var p in h.Parts) for (int i = 0; i < p.Col.Count; i++) { var k = p.Col[i]; p.Col[i] = new C32(k.r, k.g, k.b, 120); }
+            Ao(c.Body, Mesh(parts.ToArray()), -CarModel.Ride, 1.1, rays); foreach (var (part, from, count) in c.Keep) for (int i = from; i < from + count; i++) { var k = part.Col[i]; part.Col[i] = new C32(k.r, k.g, k.b, Math.Max(k.a, (byte)12)); } Prune(c.Body, 6); Ao(c.WheelF, Mesh((c.WheelF, Pose.Identity)), double.NaN, 0.25, rays); Ao(c.WheelR, Mesh((c.WheelR, Pose.Identity)), double.NaN, 0.25, rays); foreach (var h in new[] { c.HubF, c.HubR }) foreach (var p in h.Parts) for (int i = 0; i < p.Col.Count; i++) { var k = p.Col[i]; p.Col[i] = new C32(k.r, k.g, k.b, 120); }
         }
 
         /// <summary>Where a wheel sits on a car standing on flat ground: 0 front left, 1 front right, 2 rear left, 3 rear right.</summary>

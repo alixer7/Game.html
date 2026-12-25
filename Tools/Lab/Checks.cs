@@ -16,7 +16,7 @@ namespace Overcrest.Lab
         {
             var t = new TrackBuilder(Proving.Ground()).Build();
             var line = Optimiser.Improve(t, Line.Create(t, t.Routes[0]), 3, 1, null);
-            Speed(t, line); Determinism(t, line); Restart(t, line); Respawn(t, line); Noise(t); DM_(); Walls(); Rest(); LoopHold();
+            Speed(t, line); Determinism(t, line); Restart(t, line); Respawn(t, line); Order(t); Noise(t); DM_(); Walls(); Rest(); LoopHold();
             Console.WriteLine(_bad == 0 ? "all checks passed" : _bad + " checks FAILED");
             return _bad == 0 ? 0 : 1;
         }
@@ -77,6 +77,15 @@ namespace Overcrest.Lab
             Ok((r.Car.S.P - held).Length < 1e-9 && r.Tick == tk + RaceSim.RespawnHold - 1, "car is held while the clock runs");
             r.Respawn(true); double clean = r.Car.S.Kmh; V3 ahead = r.Car.S.Q.Forward, from = r.Car.S.P; for (int i = 0; i < RaceSim.RespawnHold + 30; i++) r.Step(new VehicleInput(0, true, false)); V3 way = r.Car.S.P - from; double aside = (way - ahead * V3.Dot(way, ahead)).Length;
             Ok(Math.Abs(clean - launch) < 0.05 && r.Car.S.Ground > 0.9 && r.Car.S.Kmh > launch && aside < 0.6, $"a clean start rolls off at the launch speed, straight and on its wheels ({clean:0} km/h, {r.Car.S.Kmh:0} after 0.3 s, {aside:0.00} m aside)");
+        }
+
+        /// <summary>Checkpoints count in order, and a missing one is announced.</summary>
+        static void Order(TrackData t)
+        {
+            Console.WriteLine("checkpoint order"); var gates = t.Gates.Where(g => g.Kind != GateKind.Start).OrderBy(g => g.Progress).ToList(); var r = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); r.Restart(true);
+            bool Cross(Gate g) { bool missed = false; for (int i = 0; i < 5; i++) r.Step(new VehicleInput(0, true, false)); Player.Place(r, g, 4); for (int i = 0; i < 25; i++) { r.Step(new VehicleInput(0, true, false)); missed |= r.Events.Missed; } return missed; }
+            bool last = Cross(gates[gates.Count - 1]); Ok(last && r.Phase == RacePhase.Running, "the finish does not count without the checkpoints, and says so");
+            bool second = Cross(gates[1]); Ok(second && r.CheckpointsHit == 0, "the second checkpoint does not count without the first"); bool first = Cross(gates[0]); Ok(!first && r.CheckpointsHit == 1, "the first one does"); for (int i = 1; i < gates.Count; i++) first |= Cross(gates[i]); Ok(!first && r.Phase == RacePhase.Finished, "all in order finish the race");
         }
 
         static void Noise(TrackData t)

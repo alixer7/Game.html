@@ -1,0 +1,65 @@
+# Status
+
+Read this first when picking the project up again. Update it with every larger change.
+
+## Objective
+
+A 3D arcade racing game for phones, made with Unity, in the spirit of modern Trackmania but with its own tracks, assets and
+look. In this order: track design and engineering, driving physics, modern graphics. Then precise touch controls, time-trial
+play that makes one want to restart, and a stable 60 frames per second on a Snapdragon 8 Gen 3 with settings for weaker phones.
+It is not finished because it runs. It is finished when it feels and looks like a professional game.
+
+## Where it stands: first version to try
+
+| Part | State |
+|---|---|
+| Driving physics | complete, deterministic, checked automatically |
+| Tracks | six, playable and tested with 36 imperfect artificial drivers each; reference lines searched by a program |
+| Rules | time trial, checkpoints, five ghosts per track, records, medals, restart in an instant, recovery at checkpoints |
+| Look | six places with their own light, sky, ground and architecture; reflections, shadows, glow, weather, skid marks, sparks |
+| Car | own model, eight paint schemes |
+| Controls | slide, buttons or tilt; sensitivity, response, size, transparency, side; gamepad and keyboard |
+| Sound | engine, tyres, wind, places, menu and race music, all made for this game |
+| Unity project | complete: scene, editor preview, pipelines for four quality levels, Android and iOS settings, icons |
+| Phone player | Android app without Unity for quick trials, same game code |
+
+## Not verified yet
+
+These need a Unity editor or a real phone, which the development environment does not have:
+
+- The project has not been opened in a Unity editor yet. Scripts are compiled against Unity's published assemblies for the
+  editor, Android and iOS, every shader variant is compiled with the real pipeline includes, and every generated settings file
+  is compared with files written by Unity. A first import can still show something these checks cannot see.
+- Frame rate, heat and memory on a real Snapdragon 8 Gen 3. Budgets are set from counted draw calls and triangles.
+- How the touch controls feel under a real thumb. Sensitivity and response curve are first guesses made by calculation.
+
+## Next
+
+1. Feedback from the first trial: controls, camera, difficulty, frame rate.
+2. Baked light: soft shadows and bounced light in every place, computed by the lab and shipped with the game.
+3. Polish list below.
+4. More to come back for: daily goals, sharing ghosts, a track editor built on the same road vocabulary.
+
+## Known issues
+
+- First Light: the dirt cut is about one second faster than the road, half of that would be enough.
+- Glacier Pass: fine vertical lines on the most distant mountains.
+- Azure Coast: the ground texture repeats visibly on some far hillsides.
+- Neon Tide: two bright reflections on the wet ground next to the start that do not belong to a lamp.
+- A finish line crossed without all checkpoints does not count, but the game does not say so clearly yet.
+- The village houses on the coast are plain, grandstands have blank side walls.
+
+## Decisions
+
+- **The core knows no engine.** Physics, tracks, scenery, rules and menus are plain C# in one assembly. They can be tested in
+  seconds, run identically everywhere, and Unity only shows the result.
+- **Own physics instead of PhysX.** Time trials need the same result for the same input on every device. Fixed 100 Hz steps, own
+  trigonometry, no random numbers.
+- **Ghosts store positions, not inputs.** Twenty positions a second with smooth interpolation: small files that stay valid when
+  the driving model changes.
+- **Tracks are code.** A short vocabulary of road pieces builds surface, walls, supports, signs, scenery and collision from one
+  description. The scene file only holds camera, sun and one component.
+- **Settings files are generated** by `lab unity`, with stable identifiers. After adding or removing a file under `Assets`, run it
+  again. Changes made in the Unity editor are kept, unless it is run with `force`.
+- **The medal times come from a program**, not from taste: a search improves the driving line until nothing more is found.
+- **On touch screens the throttle is automatic** and braking always wins, so two thumbs are enough: one steers, one brakes.

@@ -5,14 +5,14 @@ namespace Overcrest.Core
     /// <summary>The race screen: clock, splits, speed, progress. Everything sits at the edges, away from the road.</summary>
     public sealed class Hud
     {
-        private double _split, _splitTime, _splitAge = 99; private bool _splitDelta; private double _shown, _goAge = 99, _offAge = 99, _tip; private int _tipAt = -1;
+        private double _split, _splitTime, _splitAge = 99; private bool _splitDelta; private double _shown, _goAge = 99, _offAge = 99, _missAge = 99, _tip; private int _tipAt = -1;
         private static readonly Ink Ahead = Ink.Hex(0x38E08C), Behind = Ink.Hex(0xFF5347), Plate = Ink.Hex(0x070B12, 0.58);
 
-        public void Reset() { _splitAge = _goAge = _offAge = 99; _shown = 0; }
+        public void Reset() { _splitAge = _goAge = _offAge = _missAge = 99; _shown = 0; }
 
         public void Draw(Ui ui, Race race, Settings s, Profile profile, double dt, double show)
         {
-            var sim = race.Sim; var e = race.Now; ui.Alpha = show; Span<char> b = stackalloc char[24]; _splitAge += dt; _goAge += dt; _offAge += dt; double cx = ui.W * 0.5; if (e.Restarted) { _splitAge = 99; _goAge = 99; } if (e.Go) _goAge = 0; if (e.OutOfBounds) _offAge = 0; if (e.Respawned) _offAge = 99;
+            var sim = race.Sim; var e = race.Now; ui.Alpha = show; Span<char> b = stackalloc char[24]; _splitAge += dt; _goAge += dt; _offAge += dt; _missAge += dt; double cx = ui.W * 0.5; if (e.Restarted) { _splitAge = 99; _goAge = 99; _missAge = 99; } if (e.Missed) { _missAge = 0; _splitAge = 99; } if (e.Go) _goAge = 0; if (e.OutOfBounds) _offAge = 0; if (e.Respawned) { _offAge = 99; _missAge = 99; }
             if (e.Checkpoint) { _split = e.SplitDelta; _splitTime = e.Split; _splitDelta = e.HasDelta; _splitAge = 0; }
             // clock
             Box plate = Box.At(cx, 64, 356, 88); ui.Rect(plate, Plate, 14, 0, 0, Widgets.Lean); int n = Fmt.Time(b, race.Clock); ui.Text(b.Slice(0, n), cx, 64, 74, Ink.White, Face.Digits, 0.5, 0.08);
@@ -31,6 +31,7 @@ namespace Overcrest.Core
             }
             Speed(ui, race, s, dt, b); Start(ui, race, show, cx);
             if (_offAge < 0.7) { double k = DM.Smooth(_offAge / 0.12); ui.Halo("OFF TRACK", cx, 420, 96, Behind.Fade(k), Face.Bold, 0.5, 0.12, 0.06); }
+            if (_missAge < 2.6) { double k = DM.Smooth(_missAge / 0.14) * DM.Smooth((2.6 - _missAge) / 0.35), grow = 1 + 0.18 * Math.Exp(-_missAge * 10); ui.Alpha = show * k; Box p = Box.At(cx, 206, 620 * grow, 92 * grow); ui.Rect(p, Behind.Fade(0.92), 14, 0, 0, Widgets.Lean); ui.Text("CHECKPOINT MISSED", cx, 206, 56 * grow, Ink.White, Face.Bold, 0.5, 0.12, 0.05); ui.Alpha = show; }
             if (!s.TipsDone && race.Track.Info.Difficulty == 1) Tips(ui, race, s, dt, show); ui.Alpha = 1;
         }
 

@@ -99,9 +99,11 @@ namespace Overcrest.Core
     public sealed class RaceEvents
     {
         public bool Go, Checkpoint, Finished, Respawned, OutOfBounds, Released;
+        /// <summary>A gate was crossed although an earlier checkpoint is still missing. It does not count.</summary>
+        public bool Missed;
         public int CheckpointIndex;
         public double SplitTime;
-        public void Clear() { Go = Checkpoint = Finished = Respawned = OutOfBounds = Released = false; }
+        public void Clear() { Go = Checkpoint = Finished = Respawned = OutOfBounds = Released = Missed = false; }
     }
 
     /// <summary>
@@ -284,13 +286,15 @@ namespace Overcrest.Core
                 var g = Track.Gates[i];
                 if (g.Kind == GateKind.Start) continue;
                 if (g.Kind == GateKind.Checkpoint && Hit[g.Group]) continue;
-                if (g.Kind == GateKind.Finish && CheckpointsHit < Track.CheckpointCount) continue;
                 V3 la = g.Pose.InverseTransformPoint(a), lb = g.Pose.InverseTransformPoint(b);
                 if (!(la.z < 0 && lb.z >= 0)) continue;
                 double f = la.z / (la.z - lb.z);
                 double x = la.x + (lb.x - la.x) * f, y = la.y + (lb.y - la.y) * f;
                 if (Math.Abs(x) > g.HalfWidth || y < -2.5 || y > g.Height) continue;
                 double t = (Tick - 1 + f) * VehicleSim.Dt;
+                // Checkpoints count in order, so recovering always leads back to a place before the one that is missing.
+                if (Skipped(g)) { Events.Missed = true; continue; }
+                if (g.Kind == GateKind.Finish && CheckpointsHit < Track.CheckpointCount) continue;
                 if (g.Kind == GateKind.Checkpoint)
                 {
                     Hit[g.Group] = true; Splits[CheckpointsHit] = t; CheckpointsHit++;
@@ -303,6 +307,17 @@ namespace Overcrest.Core
                     return;
                 }
             }
+        }
+
+        /// <summary>Is there a checkpoint before this gate that has not been taken?</summary>
+        private bool Skipped(Gate gate)
+        {
+            for (int i = 0; i < Track.Gates.Count; i++)
+            {
+                var g = Track.Gates[i];
+                if (g.Kind == GateKind.Checkpoint && g.Group != gate.Group && !Hit[g.Group] && g.Progress < gate.Progress - 5) return true;
+            }
+            return false;
         }
 
         // ---------------------------------------------------------------- snapshots (used by the line optimiser)

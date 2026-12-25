@@ -842,6 +842,7 @@ void main(){
             glDisable(DepthTest);
             glDisable(Blend);
             glDisable(CullFace);
+            if (_final == 0) CreateFilters(); // the opening screen comes before the first scene
             glBindVertexArray(_triangle);
             Pass(_copy, target, w, h, texture, 0, 0, 0, 0);
             Forget();

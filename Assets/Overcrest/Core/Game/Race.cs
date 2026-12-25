@@ -29,7 +29,7 @@ namespace Overcrest.Core
     /// <summary>What has happened since the last frame, however many ticks that was.</summary>
     public struct FrameEvents
     {
-        public bool Go, Beep, Checkpoint, Behind, Finished, Respawned, Restarted, Boost, Super, Shift, DriftStart, OutOfBounds; public double Land, Impact; public int Index; public double Split, SplitDelta; public bool HasDelta;
+        public bool Go, Beep, Checkpoint, Behind, Finished, Respawned, Restarted, Boost, Super, Shift, DriftStart, OutOfBounds, Missed; public double Land, Impact; public int Index; public double Split, SplitDelta; public bool HasDelta;
     }
 
     public sealed class GhostCar { public Ghost Run; public CarPoint Point; public GhostFrame Frame; public bool Visible; public double Fade = 1, Spin; public int Look; }
@@ -47,7 +47,9 @@ namespace Overcrest.Core
         public double SceneTime { get { return (Sim.Tick - 1 + Alpha) * VehicleSim.Dt; } }
         public Ghost Finished; public double SinceFinish; public readonly double[] Spin = new double[4]; public double Heat, Dive, Roll;
 
-        private VehicleState _prev; private double _acc; private readonly GhostRecorder _rec = new GhostRecorder(); private int _hint; private readonly Settings _set; private bool _recorded;
+        private VehicleState _prev; private double _acc; private readonly GhostRecorder _rec = new GhostRecorder(); private int _hint; private readonly Settings _set; private bool _recorded, _missed; private double _astray;
+        /// <summary>Off the road for a while or past a missed checkpoint: time to suggest going back.</summary>
+        public bool Astray { get { return Sim.Phase == RacePhase.Running && (_missed || _astray > 1.5); } }
         /// <summary>When set, drives instead of the player, one decision per tick: demonstrations and tests.</summary>
         public Func<RaceSim, VehicleInput> Pilot;
 
@@ -62,7 +64,7 @@ namespace Overcrest.Core
 
         public void Restart()
         {
-            Sim.Restart(); _prev = Sim.Car.S; _acc = 0; Alpha = 1; Finished = null; SinceFinish = 0; _rec.Clear(); _recorded = false; Fx.Clear(); Cam.Reset(); _hint = 0; HasLive = false; Heat = 0; Now.Restarted = true; Sample();
+            Sim.Restart(); _prev = Sim.Car.S; _acc = 0; Alpha = 1; Finished = null; SinceFinish = 0; _rec.Clear(); _recorded = false; Fx.Clear(); Cam.Reset(); _hint = 0; HasLive = false; Heat = 0; Now.Restarted = true; _missed = false; _astray = 0; Sample();
         }
 
         /// <summary>Back to the last checkpoint, or to the start if there is none.</summary>
@@ -70,7 +72,7 @@ namespace Overcrest.Core
         {
             if (Sim.Phase != RacePhase.Running) { if (Sim.Phase == RacePhase.Finished) Restart(); return; } if (Sim.CheckpointsHit == 0) { Restart(); return; } Sim.Respawn(standing); AfterRespawn();
         }
-        private void AfterRespawn() { _prev = Sim.Car.S; Cam.Reset(); Fx.Marks.Lift(); Fx.Air.Clear(); Now.Respawned = true; _hint = 0; }
+        private void AfterRespawn() { _prev = Sim.Car.S; Cam.Reset(); Fx.Marks.Lift(); Fx.Air.Clear(); Now.Respawned = true; _hint = 0; _missed = false; _astray = 0; }
 
         private void Sample() { Car = CarPoint.Between(_prev, Sim.Car.S, Alpha, Input); }
 
@@ -84,13 +86,13 @@ namespace Overcrest.Core
                 // Lost before the first checkpoint: the simulation has gone back to the start, everything else has to follow.
                 if (phase == RacePhase.Running && Sim.Phase == RacePhase.Countdown) { Restart(); break; }
                 _rec.Step(Sim, input); if (Sim.Respawns != was) AfterRespawn();
-                if (Sim.Phase == RacePhase.Countdown) { if (Sim.Tick == -150 + 1 || Sim.Tick == -100 || Sim.Tick == -50) Now.Beep = true; } var e = Sim.Events; if (e.Go) Now.Go = true; if (e.OutOfBounds) Now.OutOfBounds = true; if (e.Released) Now.Go = false;
+                if (Sim.Phase == RacePhase.Countdown) { if (Sim.Tick == -150 + 1 || Sim.Tick == -100 || Sim.Tick == -50) Now.Beep = true; } var e = Sim.Events; if (e.Go) Now.Go = true; if (e.OutOfBounds) Now.OutOfBounds = true; if (e.Missed) { Now.Missed = true; _missed = true; } else if (e.Checkpoint) _missed = false; if (e.Released) Now.Go = false;
                 if (e.Checkpoint) { Now.Checkpoint = true; Now.Index = e.CheckpointIndex; Now.Split = e.SplitTime; Now.HasDelta = Reference != null && e.CheckpointIndex < Reference.Splits.Length; if (Now.HasDelta) { Now.SplitDelta = e.SplitTime - Reference.Splits[e.CheckpointIndex]; Now.Behind = Now.SplitDelta > 0; } }
                 if (e.Finished) { Now.Finished = true; Now.Split = e.SplitTime; Cam.Jolt(0); foreach (var g in Track.Data.Gates) if (g.Kind == GateKind.Finish) Fx.Confetti(g.Pose, g.HalfWidth); }
                 var c = Sim.Car.Events; if (Sim.Hold == 0) { Fx.Tick(Sim.Car.S, c, input); if (c.BoostStart) { Now.Boost = true; Now.Super |= c.SuperBoost; } if (c.ShiftUp) Now.Shift = true; if (c.DriftStart) Now.DriftStart = true; if (c.Landed) { Now.Land = Math.Max(Now.Land, c.LandSpeed); if (c.LandSpeed > 3) Cam.Land(c.LandSpeed); } foreach (var h in c.Impacts) { Now.Impact = Math.Max(Now.Impact, h.Speed); if (h.Speed > 2) Cam.Jolt(h.Speed); } }
                 if (Sim.Phase == RacePhase.Finished) { SinceFinish += VehicleSim.Dt; if (!_recorded && SinceFinish > 0.32) { Commit(); } } Heat = DM.Clamp01(Heat + (input.Brake && Sim.Car.S.Speed > 15 && Sim.Car.S.Ground > 0 ? 0.9 : -0.45) * VehicleSim.Dt);
             }
-            Alpha = _acc / VehicleSim.Dt; Sample();
+            Alpha = _acc / VehicleSim.Dt; Sample(); _astray = Sim.Phase == RacePhase.Running && Sim.Hold == 0 && Sim.Tracker.Position.Off > 5 ? _astray + dt : 0;
             for (int i = 0; i < 4; i++) Spin[i] = (Spin[i] + (Sim.Phase == RacePhase.Countdown ? 0 : V3.Dot(Car.V, Car.Q.Forward) / 0.34 * dt)) % DM.TAU; if (Input.Brake && Car.Slide > 0.5) { }
             // body language on top of the suspension: small, but a car that does not lean looks like a toy
             double la = DM.Clamp(Sim.Car.S.LatAcc / 80, -1, 1) * Car.Ground, lo = DM.Clamp(Sim.Car.S.LongAcc / 45, -1, 1) * Car.Ground, k = 1 - Math.Exp(-dt * 9); Roll += (la * 0.030 - Roll) * k; Dive += (lo * 0.018 - Dive) * k;

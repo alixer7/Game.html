@@ -44,6 +44,8 @@ namespace Overcrest.Lab
 
         /// <summary>The large shapes only. Thin parts would leave dirty spots in the ambient shading.</summary>
         public readonly MeshSet Occluders;
+        /// <summary>Vertices that hardly see any light but do show, so the bake must not remove their triangles.</summary>
+        public readonly List<(MeshPart part, int from, int count)> Keep = new List<(MeshPart, int, int)>();
         static MeshSet Copy(MeshSet m) { var r = new MeshSet(); foreach (var p in m.Parts) { var q = r.Fresh(p.Material); q.Pos.AddRange(p.Pos); q.Idx.AddRange(p.Idx); } return r; }
 
         // ---------------------------------------------------------------- decals: patches laid onto the finished body
@@ -164,7 +166,7 @@ namespace Overcrest.Lab
             }
             var st = Skin.Span(0.78, 2.13, _st); st.AddRange(new[] { 2.15, 2.16 }); foreach (double z in ArchStations(ZF, ArchF, _st < 0.08 ? 18 : 10)) { st.RemoveAll(q => Math.Abs(q - z) < 0.018 && q < 2.1 && q > 0.8); st.Add(z); } st.Sort();
             var k = Skin.Loft(st, S, _lv); int C = k.Cols; k.Trim(z => Arch(z, ZF, ArchF, 0.12), 0, C / 2); k.Trim(z => Arch(z, ZF, ArchF, 0.12), C - 1, C / 2); Paint(k); Lip(k, 0, -1); Lip(k, C - 1, 1);
-            Liner(ZF, ArchF, 0.612, 0.945); Cap(k, 0, Trim.Black, true); Cap(k, k.Rows - 1, Trim.Carbon, false);
+            Liner(ZF, ArchF, 0.612, 0.945); Screen(ZF, ArchF, 0.607); Cap(k, 0, Trim.Black, true); Cap(k, k.Rows - 1, Trim.Carbon, false);
         }
 
         static readonly Key Pxo = new Key(0.62, 0.915, 0.50, 0.94, 0.20, 0.925, -0.10, 0.91, -0.45, 0.925, -0.80, 0.965, -1.10, 0.995, -1.35, 1.0, -1.65, 0.99, -1.90, 0.965, -2.10, 0.92);
@@ -200,8 +202,23 @@ namespace Overcrest.Lab
         void Liner(double zc, double r, double x0, double x1)
         {
             int n = 14; var rows = new List<V3[]>(); for (int i = 0; i <= n; i++) { double a = -0.35 + (Math.PI + 0.7) * i / n; double z = zc - Math.Cos(a) * (r + 0.004), y = 0.34 + Math.Sin(a) * (r + 0.004); rows.Add(new[] { new V3(x0, y, z), new V3(x1, y, z) }); } var k = new Skin { P = rows.ToArray() }; k.Normals(); Skinned(k, Trim.Black, false, true); Skinned(k, Trim.Black, true, true);
-            // inner wall
-            var (c, ax) = Of(Trim.Black); Both(s => { var m = _m.Part(Mat.CarTrim); V3 o = new V3(s * x0, 0.34, zc), nn = new V3(s, 0, 0); int f = MeshSet.V(m, o, nn, V3.Forward, 1, 0, 0, ax, c); for (int i = 0; i <= n; i++) { double a = -0.35 + (Math.PI + 0.7) * i / n; MeshSet.V(m, new V3(s * x0, 0.34 + Math.Sin(a) * (r + 0.01), zc - Math.Cos(a) * (r + 0.01)), nn, V3.Forward, 1, 0, 0, ax, c); } for (int i = 0; i < n; i++) if (s > 0) MeshSet.T(m, f, f + 2 + i, f + 1 + i); else MeshSet.T(m, f, f + 1 + i, f + 2 + i); });
+            // Inner wall, a ring that shows in the gap around the tyre. The wheel itself is closed.
+            var (c, ax) = Of(Trim.Black); Both(s =>
+            {
+                var m = _m.Part(Mat.CarTrim); V3 nn = new V3(s, 0, 0); int f = m.Pos.Count; for (int i = 0; i <= n; i++) { double a = -0.35 + (Math.PI + 0.7) * i / n; for (int k2 = 0; k2 < 3; k2++) { double q = k2 == 0 ? 0.300 : k2 == 1 ? r - 0.014 : r + 0.01; MeshSet.V(m, new V3(s * x0, 0.34 + Math.Sin(a) * q, zc - Math.Cos(a) * q), nn, V3.Forward, 1, 0, 0, ax, c); } }
+                Keep.Add((m, f, m.Pos.Count - f)); for (int i = 0; i < n; i++) for (int k2 = 0; k2 < 2; k2++) { int a = f + i * 3 + k2, b = a + 1, d = a + 3, e = a + 4; if (s < 0) { MeshSet.T(m, a, e, b); MeshSet.T(m, a, d, e); } else { MeshSet.T(m, a, b, e); MeshSet.T(m, a, e, d); } }
+            });
+        }
+
+        /// <summary>Carbon panel that closes a front arch towards the nose, open below where the wishbones pass.</summary>
+        void Screen(double zc, double r, double x)
+        {
+            const int N = 14; const double A0 = 0.06; var (c, ax) = Of(Trim.Carbon); Both(s =>
+            {
+                var m = _m.Part(Mat.CarTrim); V3 n = new V3(-s, 0, 0); V3 P(double a) => new V3(s * x, 0.34 + Math.Sin(a) * (r + 0.006), zc - Math.Cos(a) * (r + 0.006)); double low = 0.34 + Math.Sin(A0) * (r + 0.006);
+                int f = MeshSet.V(m, new V3(s * x, low, zc), n, V3.Forward, 1, zc, low, ax, c); for (int i = 0; i <= N; i++) { V3 q = P(A0 + (Math.PI - 2 * A0) * i / N); MeshSet.V(m, q, n, V3.Forward, 1, q.z, q.y, ax, c); }
+                for (int i = 0; i < N; i++) if (s > 0) MeshSet.T(m, f, f + 2 + i, f + 1 + i); else MeshSet.T(m, f, f + 1 + i, f + 2 + i);
+            });
         }
 
         /// <summary>Closes the first or last row of a skin with a fan.</summary>
