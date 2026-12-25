@@ -1,0 +1,21 @@
+{
+    "name": "Overcrest.Editor",
+    "rootNamespace": "Overcrest.EditorTools",
+    "references": [
+        "Overcrest.Core",
+        "Overcrest.Runtime",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

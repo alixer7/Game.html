@@ -22,6 +22,7 @@ namespace Overcrest.Lab
                 case "game": return Player.Run(rest);
                 case "stage": return StageRun.Run(rest);
                 case "audio": return Audio.SoundFiles.Run(rest);
+                case "unity": return UnityProject.UnityFiles.Run(rest);
                 case "phonepack": return PhonePack.Run(rest);
                 case "phone": return PhoneRun.Run(rest);
                 case "shaders": return ShaderCheck.Run(rest);

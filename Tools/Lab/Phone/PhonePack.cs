@@ -55,8 +55,30 @@ namespace Overcrest.Lab
                 w.Write((Encoding.ASCII.GetString(v) + Encoding.ASCII.GetString(f)).GetHashCodeStable()); w.Write(v.Length); w.Write(v); w.Write(f.Length); w.Write(f); n++; text += v.Length + f.Length;
             }
             w.Flush(); byte[] all = body.ToArray(); using (var o = new BinaryWriter(File.Create(Path.Combine(dst, "shaders.bin")))) { o.Write(Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(all)).Substring(0, 12)); o.Write(n); o.Write(all); }
-            int files = 0; long bytes = 0; foreach (string dir in new[] { "Ghosts", "Models", "Sky", "UI", "Light", "Audio" }) { string from = Path.Combine(res, dir); if (!Directory.Exists(from)) continue; foreach (string f in Directory.GetFiles(from)) { string ext = Path.GetExtension(f); if (ext != ".bytes" && ext != ".txt") continue; string to = Path.Combine(dst, dir, Path.GetFileName(f)); Directory.CreateDirectory(Path.GetDirectoryName(to)); File.Copy(f, to, true); files++; bytes += new FileInfo(f).Length; } }
-            Console.WriteLine($"{n} shader programs, {text / 1024} KB; {files} files, {bytes / 1048576.0:0.0} MB"); return 0;
+            int files = 0; long bytes = 0; foreach (string dir in new[] { "Ghosts", "Models", "Sky", "UI", "Light" }) { string from = Path.Combine(res, dir); if (!Directory.Exists(from)) continue; foreach (string f in Directory.GetFiles(from)) { string ext = Path.GetExtension(f); if (ext != ".bytes" && ext != ".txt") continue; string to = Path.Combine(dst, dir, Path.GetFileName(f)); Directory.CreateDirectory(Path.GetDirectoryName(to)); File.Copy(f, to, true); files++; bytes += new FileInfo(f).Length; } }
+            Console.WriteLine($"{n} shader programs, {text / 1024} KB; {files} files, {bytes / 1048576.0:0.0} MB; {Sounds(Path.Combine(res, "Audio"), Path.Combine(dst, "Audio")) / 1048576.0:0.0} MB of sound"); return 0;
+        }
+
+        /// <summary>Short sounds stay as they are; places and music are packed to a quarter and unpacked while they play.</summary>
+        private static long Sounds(string from, string to)
+        {
+            const int Block = 1024; Directory.CreateDirectory(to); long total = 0;
+            foreach (string f in Directory.GetFiles(from))
+            {
+                string ext = Path.GetExtension(f), wav = f; if (ext != ".wav" && ext != ".ogg") continue; bool song = ext == ".ogg";
+                if (song) { wav = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".wav"); Images.Shell("ffmpeg", $"-y -v error -i \"{f}\" -c:a pcm_s16le \"{wav}\""); }
+                short[] x = Audio.SoundFiles.ReadWav(File.ReadAllBytes(wav), out int channels, out int rate); if (song) File.Delete(wav);
+                var clip = new Clip { Rate = rate, Channels = channels, Frames = x.Length / channels, Samples = x };
+                if (song)
+                {
+                    // Whole blocks only: the few samples too many or too few are taken from the pitch, a change nobody can hear.
+                    int blocks = (int)Math.Round(clip.Frames / (double)Block), frames = blocks * Block; var y = new short[frames * channels];
+                    for (int i = 0; i < frames; i++) { double at = i * (double)clip.Frames / frames; int a = (int)at; double u = at - a; for (int c = 0; c < channels; c++) { double p = x[a * channels + c], q = x[(a + 1) % clip.Frames * channels + c]; y[i * channels + c] = (short)Math.Round(p + (q - p) * u); } }
+                    clip.Samples = y; clip.Frames = frames; clip = clip.Pack(Block);
+                }
+                byte[] file = clip.Write(); File.WriteAllBytes(Path.Combine(to, Path.GetFileNameWithoutExtension(f) + ".snd"), file); total += file.Length;
+            }
+            return total;
         }
     }
 }

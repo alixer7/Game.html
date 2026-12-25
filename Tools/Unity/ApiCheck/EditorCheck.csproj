@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compiles the editor scripts together with the runtime they belong to. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>Overcrest.Editor</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Nullable>disable</Nullable>
+    <NoWarn>1591;0649;1701;1702</NoWarn>
+    <DefineConstants>UNITY_EDITOR;UNITY_STANDALONE;ENABLE_LEGACY_INPUT_MANAGER;UNITY_6000_0_OR_NEWER;UNITY_2021_3_OR_NEWER</DefineConstants>
+    <IntermediateOutputPath>obj/Editor/</IntermediateOutputPath>
+    <OutputPath>bin/EditorScripts/</OutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../Assets/Overcrest/Editor/**/*.cs" />
+    <Compile Include="../../../Assets/Overcrest/Runtime/**/*.cs" />
+    <Compile Include="PipelineApi.cs" />
+    <Compile Include="PhoneApi.cs" />
+    <Compile Include="EditorApi.cs" />
+    <ProjectReference Include="../../Core/Core.csproj" />
+    <PackageReference Include="UnityEngine.Modules" Version="2021.3.33" PrivateAssets="all" />
+  </ItemGroup>
+</Project>
