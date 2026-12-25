@@ -287,6 +287,9 @@ namespace Overcrest.Lab
             return new VehicleInput(steer, gas, brake);
         }
 
+        /// <summary>Open ground beside the track.</summary>
+        public static bool OnLand(in VehicleState s) => (s.W0.Contact && s.W0.Surface == Surf.Wild ? 1 : 0) + (s.W1.Contact && s.W1.Surface == Surf.Wild ? 1 : 0) + (s.W2.Contact && s.W2.Surface == Surf.Wild ? 1 : 0) + (s.W3.Contact && s.W3.Surface == Surf.Wild ? 1 : 0) >= 3;
+
         public static RunResult Run(RaceSim race, Line line, Driver d, double maxTime = 150, bool trace = false)
         {
             race.Restart(true); d.Reset(); var r = new RunResult(); if (trace) { r.Trace = new List<VehicleState>(); r.TraceDist = new List<double>(); } double bestD = 0; int stuck = 0; int n = (int)(maxTime * 100);
@@ -326,14 +329,14 @@ namespace Overcrest.Lab
             var d = new Driver(line); var r = new Attempt { Checks = new List<Check>(), At = new double[line.N] }; Array.Fill(r.At, 1e9);
             if (from != null && startCheck > 0) { for (int i = 0; i <= startCheck; i++) r.Checks.Add(from.Checks[i]); var c = from.Checks[startCheck]; race.Load(c.Race); d.Reset(c.Station); d.Kick = c.Kick; for (int i = 0; i <= c.Station; i++) r.At[i] = from.At[i]; }
             else { race.Restart(true); d.Reset(); }
-            int last = d.Station, idle = 0, good = last;
+            int last = d.Station, idle = 0, good = last, wild = 0;
             for (int i = 0; i < 16000; i++)
             {
                 if (race.Tick % 60 == 0 && (r.Checks.Count == 0 || race.Tick > r.Checks[r.Checks.Count - 1].Tick)) r.Checks.Add(new Check { Race = race.Save(), Station = d.Station, Kick = d.Kick, Tick = race.Tick });
                 race.Step(d.Drive(race.Car.S)); if (race.Phase == RacePhase.Finished) { r.Ok = true; r.Time = race.FinishTime; return r; }
                 // Progress only counts while the car is still on the road.
                 if (race.Car.S.Ground > 0 && (line.P[d.Station] - race.Car.S.P).LengthSq < 90) good = d.Station;
-                if (race.Respawns > 0 || race.Events.OutOfBounds) { r.Reach = good; return r; }
+                if (race.Car.S.Ground > 0) wild = Driver.OnLand(race.Car.S) ? wild + 1 : 0; if (wild > 40 || race.Respawns > 0 || race.Events.OutOfBounds) { r.Reach = good; return r; }
                 foreach (var g in line.Checks) if (d.Station > g.at + 14 && !race.Hit[g.group]) { r.Reach = Math.Min(good, g.at - 1); return r; }
                 int st = d.Station; if (st > last) { for (int q = last + 1; q <= st; q++) r.At[q] = race.Tick * 0.01; last = st; idle = 0; if (bound != null && race.Tick * 0.01 > bound[st] + limit) { r.Reach = st; return r; } } else if (++idle > 250) { r.Reach = good; return r; }
             }

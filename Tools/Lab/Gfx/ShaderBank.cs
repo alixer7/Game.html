@@ -105,10 +105,10 @@ namespace Overcrest.Lab
         string Translate(string code, string id, string stage, string entry, string file)
         {
             string glsl = Path.Combine(_cache, id + "." + stage + ".glsl"); if (File.Exists(glsl)) return File.ReadAllText(glsl);
-            string hl = Path.Combine(_cache, id + "." + stage + ".hlsl"), spv = Path.Combine(_cache, id + "." + stage + ".spv"); File.WriteAllText(hl, code);
+            string own = id + "." + stage + "." + Environment.ProcessId; string hl = Path.Combine(_cache, own + ".hlsl"), spv = Path.Combine(_cache, own + ".spv"); File.WriteAllText(hl, code); // several renders may run at once
             try { Images.Shell("glslangValidator", $"-D -V -S {stage} -e {entry} --source-entrypoint {entry} \"-I{_dir}\" \"-I{_shim}\" --auto-map-bindings --auto-map-locations -o \"{spv}\" \"{hl}\""); }
             catch (Exception e) { throw new Exception(Path.GetFileName(file) + " " + stage + ":\n" + string.Join("\n", e.Message.Split('\n').Where(l => l.Contains("ERROR") || l.Contains("error")).Take(12))); }
-            string outp = Images.Shell("spirv-cross", $"\"{spv}\" --es --version 310"); File.WriteAllText(glsl, outp); return outp;
+            string outp = Images.Shell("spirv-cross", $"\"{spv}\" --es --version 310"); File.WriteAllText(glsl + "." + Environment.ProcessId, outp); File.Move(glsl + "." + Environment.ProcessId, glsl, true); File.Delete(hl); File.Delete(spv); return outp;
         }
 
         void Reflect(Prog p, string vs)

@@ -12,16 +12,18 @@ namespace Overcrest.Lab
     public static class Report
     {
         public static TrackInfo Find(string id) => id == "proving" ? Proving.Ground() : Campaign.Tracks.First(t => t.Id == id || t.Id.StartsWith(id));
+        /// <summary>The track as the player gets it, scenery and its collision included.</summary>
+        public static TrackData Dress(TrackInfo info) => new TrackBuilder(info).Build(new Scenery(Theme.Get(info.Theme)));
         public static string OutDir = Environment.GetEnvironmentVariable("OC_OUT") ?? Path.Combine(Path.GetTempPath(), "overcrest-out");
 
         /// <summary>report track [seconds of optimisation per route] [detail]</summary>
         public static int Run(string[] a)
         {
             var info = Find(a[0]); double secs = a.Length > 1 ? double.Parse(a[1]) : 15; bool detail = a.Length > 2; Directory.CreateDirectory(OutDir);
-            var sw = Stopwatch.StartNew(); var t = new TrackBuilder(info).Build();
+            var sw = Stopwatch.StartNew(); var t = Dress(info);
             Console.WriteLine($"=== {info.Name} ({info.Id}) theme {Theme.Names[info.Theme]} difficulty {info.Difficulty}: built in {sw.ElapsedMilliseconds} ms, {t.Collision.TriCount} collision tris, {t.Mesh.TriangleCount} render tris, {t.CheckpointCount} checkpoints, height {t.Min.y:0}..{t.Max.y:0}, size {t.Max.x - t.Min.x:0} x {t.Max.z - t.Min.z:0}");
             foreach (var r in t.Roads) foreach (var j in r.Jumps) Jump(r, j);
-            Clearance(t); Kinks(t, Console.WriteLine);
+            Clearance(t); Kinks(t, Console.WriteLine); Intruders(t);
             // routes are independent, so they are optimised side by side
             int cnt = t.Routes.Count; var results = new (Line line, RunResult res, string log, int cps)[cnt]; int per = Math.Max(1, Environment.ProcessorCount / cnt);
             System.Threading.Tasks.Parallel.For(0, cnt, i =>
@@ -42,10 +44,34 @@ namespace Overcrest.Lab
             return main.Finished ? 0 : 1;
         }
 
+        /// <summary>Looks for land or buildings inside the space cars drive and fly through.</summary>
+        public static int Intruders(TrackData t)
+        {
+            var w = new CollisionWorld(t.Collision, null); int total = 0;
+            foreach (var r in t.Roads)
+            {
+                double from = -1, last = -1; string what = "";
+                void Flush() { if (from >= 0) Console.WriteLine($"  INTRUDER on {r.Name} from {from:0} to {last:0}: {what} near {r.Sample(from).P}"); from = -1; }
+                for (double s = 1; s < r.Length - 3; s += 2)
+                {
+                    var n = r.Sample(s); var sp = r.SpanAt(s, out bool gap); string hit = null;
+                    foreach (double fx in new[] { -0.92, -0.6, -0.3, 0, 0.3, 0.6, 0.92 })
+                    {
+                        double x = fx < 0 ? -fx * -n.WL : fx * n.WR; V3 a = n.P + n.R * x + n.U * (Road.DishAt(n, x)); var m = r.Sample(Math.Min(r.Length, s + 2)); V3 b = m.P + m.R * (fx < 0 ? fx * m.WL : fx * m.WR) + m.U * Road.DishAt(m, x);
+                        if (!gap && w.Raycast(a + n.U * 3.4, -n.U, 3.2, out RayHit h) && h.Surface != 0 && (h.Surface == Surf.Wild || h.Surface == Surf.Barrier || h.T < 2.9)) hit = $"{h.Surface} {3.4 - h.T:0.0} m above the road at x {x:0.0}";
+                        foreach (double up in new[] { 0.7, 1.8, 3.0 }) { V3 o = a + n.U * up, d = b + m.U * up - o; double l = d.Length; if (w.Raycast(o, d / l, l, out RayHit k) && (k.Surface == Surf.Wild || k.Surface == Surf.Barrier)) hit = $"{k.Surface} at x {x:0.0}, {up} m up"; }
+                    }
+                    if (hit != null) { if (from < 0) { from = s; what = hit; total++; } last = s; } else if (s - last > 6) Flush();
+                }
+                Flush();
+            }
+            return total;
+        }
+
         /// <summary>trace track route seconds from to every: what the car does tick by tick on one stretch.</summary>
         public static int Trace(string[] a)
         {
-            var t = new TrackBuilder(Find(a[0])).Build(); var line = Optimiser.Improve(t, Line.Create(t, t.Routes[int.Parse(a[1])]), double.Parse(a[2]), 1, Console.WriteLine);
+            var t = Dress(Find(a[0])); var line = Optimiser.Improve(t, Line.Create(t, t.Routes[int.Parse(a[1])]), double.Parse(a[2]), 1, Console.WriteLine);
             var res = Driver.Run(new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()), line, new Driver(line), 150, true); Console.WriteLine(res.Finished ? $"{res.Time:0.000} s" : res.Why); Proving.Dump(res, line, a.Length > 5 ? int.Parse(a[5]) : 10, double.Parse(a[3]), double.Parse(a[4])); return 0;
         }
 
@@ -70,7 +96,7 @@ namespace Overcrest.Lab
         /// <summary>line track route from to: the planned line before any optimisation.</summary>
         public static int LineDump(string[] a)
         {
-            var t = new TrackBuilder(Find(a[0])).Build(); var l = Line.Create(t, t.Routes[int.Parse(a[1])]); double d0 = double.Parse(a[2]), d1 = double.Parse(a[3]);
+            var t = Dress(Find(a[0])); var l = Line.Create(t, t.Routes[int.Parse(a[1])]); double d0 = double.Parse(a[2]), d1 = double.Parse(a[3]);
             for (int i = 0; i < l.N; i++) if (l.D[i] >= d0 && l.D[i] <= d1) Console.WriteLine($"{i,5} d {l.D[i],7:0.0} {l.R[i].Name,-5} s {l.S[i],7:0.0} x {l.X[i],6:0.00} [{l.Lo[i],6:0.0} {l.Hi[i],6:0.0}] {(l.Gap[i] ? "gap" : "   ")} {l.Sf[i],-8} R {(Math.Abs(l.K[i]) < 1e-4 ? 9999 : 1 / l.K[i]),6:0} grip {l.VG[i] * 3.6,4:0} slide {l.VD[i] * 3.6,4:0} plan {l.V[i] * 3.6,4:0} step {(i > 0 ? (l.P[i] - l.P[i - 1]).Length : 0):0.00}");
             return 0;
         }
@@ -79,7 +105,7 @@ namespace Overcrest.Lab
         /// <summary>plan track [step]: one line per road with x,y,z every step metres, for placing scenery.</summary>
         public static int Plan(string[] a)
         {
-            var info = Find(a[0]); var t = new TrackBuilder(info).Build(); double step = a.Length > 1 ? double.Parse(a[1]) : 80;
+            var info = Find(a[0]); var t = Dress(info); double step = a.Length > 1 ? double.Parse(a[1]) : 80;
             Console.WriteLine($"{info.Id} x {t.Min.x:0}..{t.Max.x:0} y {t.Min.y:0}..{t.Max.y:0} z {t.Min.z:0}..{t.Max.z:0}");
             foreach (var r in t.Roads) { var sb = new System.Text.StringBuilder(r.Name + ":"); for (double s = 0; s <= r.Length; s += step) { var n = r.Sample(s); sb.Append($" {s:0}({n.P.x:0},{n.P.y:0},{n.P.z:0})"); } Console.WriteLine(sb); }
             foreach (var g in t.Gates) Console.WriteLine($"{g.Kind} {g.Road.Name}@{g.S:0} ({g.Pose.p.x:0},{g.Pose.p.y:0},{g.Pose.p.z:0}) yaw {Math.Atan2(g.Pose.q.Forward.x, g.Pose.q.Forward.z) * 57.3:0}");
@@ -88,7 +114,7 @@ namespace Overcrest.Lab
 
         public static int Nodes(string[] a)
         {
-            var t = new TrackBuilder(Find(a[0])).Build(); var r = t.Roads.First(q => q.Name == a[1]); double s0 = double.Parse(a[2]), s1 = double.Parse(a[3]), st = a.Length > 4 ? double.Parse(a[4]) : 0, last = -1e9;
+            var t = Dress(Find(a[0])); var r = t.Roads.First(q => q.Name == a[1]); double s0 = double.Parse(a[2]), s1 = double.Parse(a[3]), st = a.Length > 4 ? double.Parse(a[4]) : 0, last = -1e9;
             foreach (var n in r.Nodes) { if (n.S < s0 || n.S > s1 || n.S - last < st) continue; last = n.S; Console.WriteLine($"s {n.S,8:0.00}  p {n.P.x,8:0.00} {n.P.y,7:0.00} {n.P.z,8:0.00}  yaw {Math.Atan2(n.T.x, n.T.z) * 57.3,7:0.0} pitch {Math.Asin(DM.Clamp(n.T.y, -1, 1)) * 57.3,6:0.0} up {n.U.y,5:0.00}  kh {n.Kh,8:0.0000} kv {n.Kv,8:0.0000}  w {n.WL:0.0}/{n.WR:0.0} dish {n.Dish:0.0}"); }
             return 0;
         }

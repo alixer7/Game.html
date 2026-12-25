@@ -87,11 +87,12 @@ Shader "Overcrest/Structure"
                 // curtain wall: glass bays with mullions, a few lit at night. Everything fades to its average before it can shimmer.
                 float2 g = i.uv / float2(1.6, 3.4); float2 c = frac(g); float2 id = floor(g); half2 fw = fwidth(g); half blur = saturate(max(fw.x, fw.y) * 1.3 - 0.35);
                 half mull = max(OcLine((c.x - 0.5) * 1.6 - sign(c.x - 0.5) * 0.8, 0.05), OcLine((c.y - 0.5) * 3.4 - sign(c.y - 0.5) * 1.7, 0.32)); mull = lerp(mull, 0.26, blur);
-                half h0 = OcHash(id + i.color.rg * 91.0), wing = OcHash(floor(g / float2(5, 3)) + i.color.rg * 37.0); half lit = step(0.90 - 0.55 * wing * wing, h0); lit = lerp(lit, 0.20, blur) * _OcWorld.y; h0 = lerp(h0, 0.72, blur);
+                half h0 = OcHash(id + i.color.rg * 91.0), wing = OcHash(floor(g / float2(5, 3)) + i.color.rg * 37.0); half far = saturate(max(fw.x / 5, fw.y / 3) * 1.6 - 0.35); wing = lerp(wing * wing, 0.33, far);
+                half lit = step(0.90 - 0.55 * wing, h0); lit = lerp(lit, 0.05 + 0.26 * wing, blur) * _OcWorld.y; h0 = lerp(h0, 0.62, blur);
                 half3 glass = _Color2.rgb * (0.7 + 0.6 * h0);
                 base = lerp(glass, _Color.rgb * i.color.rgb, mull); s.metallic = 0; s.specular = lerp(2.2, 1, mull);
                 s.rough = lerp(0.06 + 0.05 * h0, 0.6, mull); nts = lerp(half3((h0 - 0.5) * 0.03, (OcHash(id + 3.3) - 0.5) * 0.03, 1), nts, mull);
-                half3 lamp = lerp(half3(1.0, 0.60, 0.30), half3(0.62, 0.80, 1.0), step(0.86, h0)); half drape = lerp(0.55 + 0.45 * saturate(c.y * 1.4), 0.8, blur);
+                half3 lamp = lerp(half3(1.0, 0.60, 0.30), half3(0.62, 0.80, 1.0), lerp(step(0.86, h0), 0.18, blur)); half drape = lerp(0.55 + 0.45 * saturate(c.y * 1.4), 0.8, blur);
                 s.emission = lit * (1 - mull) * lamp * (0.35 + h0 * 0.9) * drape * 0.85; dirt *= mull;
             #elif defined(_PAT_CORR)
                 // pressed steel sheet of containers and sheds
