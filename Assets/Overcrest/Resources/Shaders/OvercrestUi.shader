@@ -32,7 +32,8 @@ Shader "Overcrest/Ui"
 
             Varyings vert(Attributes i)
             {
-                Varyings o; o.positionCS = TransformObjectToHClip(i.positionOS); o.a = i.uv; o.b = i.aux; o.c = i.tint; o.c.rgb = lerp(o.c.rgb, Linear(o.c.rgb), _Params.z); return o;
+                Varyings o; o.positionCS = mul(unity_MatrixVP, mul(unity_ObjectToWorld, float4(i.positionOS, 1.0))); // the matrices that a canvas sets
+                o.a = i.uv; o.b = i.aux; o.c = i.tint; o.c.rgb = lerp(o.c.rgb, Linear(o.c.rgb), _Params.z); return o;
             }
 
             half4 frag(Varyings i) : SV_Target

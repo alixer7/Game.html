@@ -206,7 +206,7 @@ namespace Overcrest.Lab
 
         // ---------------------------------------------------------------- frame
 
-        int _w, _h, _msFb, _msCol, _msDep, _fb, _col; readonly List<(int fb, int tex, int w, int h)> _bloom = new List<(int, int, int, int)>(); int _outFb, _outTex; int _pBright, _pDown, _pUp, _pFinal, _quadVao;
+        int _w, _h, _msFb, _msCol, _msDep, _fb, _col; readonly List<(int fb, int tex, int w, int h)> _bloom = new List<(int, int, int, int)>(); int _outFb, _outTex; int _pBright, _pDownH, _pDownV, _pUp, _pFinal, _quadVao;
 
         static int Target(int w, int h, int ifmt, int fmt, int type, out int tex)
         {
@@ -228,14 +228,18 @@ namespace Overcrest.Lab
                 const string V = "#version 300 es\nout vec2 uv; void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); uv = p; gl_Position = vec4(p*2.0-1.0, 0, 1); }";
                 int v = Compile(0x8B31, V, "quad"); const string H = "#version 300 es\nprecision highp float; in vec2 uv; out vec4 o; uniform sampler2D a; uniform sampler2D b; uniform vec4 k; uniform vec4 g; uniform vec4 f;\n";
                 _pBright = Link(v, Compile(0x8B30, H + "void main(){ vec3 c = min(texture(a, uv).rgb, vec3(60.0)); float br = max(c.r, max(c.g, c.b)); float s = clamp(br - k.x + k.y, 0.0, 2.0*k.y); s = s*s/(4.0*k.y+1e-4); c *= max(br - k.x, s)/max(br, 1e-4); o = vec4(c,1); }", "bright"), "bright");
-                _pDown = Link(v, Compile(0x8B30, H + "void main(){ vec2 t = k.xy; vec3 c = texture(a, uv).rgb*0.25; c += (texture(a, uv+t*vec2(1,1)).rgb+texture(a, uv+t*vec2(-1,1)).rgb+texture(a, uv+t*vec2(1,-1)).rgb+texture(a, uv+t*vec2(-1,-1)).rgb)*0.1; c += (texture(a, uv+t*vec2(2,0)).rgb+texture(a, uv+t*vec2(-2,0)).rgb+texture(a, uv+t*vec2(0,2)).rgb+texture(a, uv+t*vec2(0,-2)).rgb)*0.0875; o = vec4(c,1); }", "down"), "down");
-                _pUp = Link(v, Compile(0x8B30, H + "void main(){ vec2 t = k.xy; vec3 c = vec3(0); for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++) c += texture(b, uv+t*vec2(x,y)).rgb*(x==0?2.0:1.0)*(y==0?2.0:1.0)/16.0; o = vec4(mix(texture(a, uv).rgb, c, k.z),1); }", "up"), "up");
-                // neutral tone mapping, contrast in log space, saturation and vignette as URP applies them
+                // the same filters as URP: nine taps across while halving, five bilinear taps down
+                _pDownH = Link(v, Compile(0x8B30, H + "void main(){ float t = k.x*2.0; vec3 c = texture(a, uv).rgb*0.22702703; c += (texture(a, uv+vec2(t,0)).rgb+texture(a, uv-vec2(t,0)).rgb)*0.19459459; c += (texture(a, uv+vec2(t*2.0,0)).rgb+texture(a, uv-vec2(t*2.0,0)).rgb)*0.12162162; c += (texture(a, uv+vec2(t*3.0,0)).rgb+texture(a, uv-vec2(t*3.0,0)).rgb)*0.05405405; c += (texture(a, uv+vec2(t*4.0,0)).rgb+texture(a, uv-vec2(t*4.0,0)).rgb)*0.01621622; o = vec4(c,1); }", "downh"), "downh");
+                _pDownV = Link(v, Compile(0x8B30, H + "void main(){ float t = k.y; vec3 c = texture(a, uv).rgb*0.22702703; c += (texture(a, uv+vec2(0,t*1.38461538)).rgb+texture(a, uv-vec2(0,t*1.38461538)).rgb)*0.31621622; c += (texture(a, uv+vec2(0,t*3.23076923)).rgb+texture(a, uv-vec2(0,t*3.23076923)).rgb)*0.07027027; o = vec4(c,1); }", "downv"), "downv");
+                _pUp = Link(v, Compile(0x8B30, H + "void main(){ o = vec4(mix(texture(a, uv).rgb, texture(b, uv).rgb, k.z),1); }", "up"), "up");
+                // order and formulas of URP's final pass with HDR grading: bloom, vignette, exposure, contrast in LogC, filter, saturation, neutral curve
                 _pFinal = Link(v, Compile(0x8B30, H + @"
 vec3 nc(vec3 x){ const float a=0.2,b=0.29,c=0.24,d=0.272,e=0.02,f_=0.3; return ((x*(a*x+c*b)+d*e)/(x*(a*x+b)+d*f_))-e/f_; }
-vec3 neutral(vec3 x){ const float w=5.3; vec3 ws = 1.0/nc(vec3(w)); return nc(max(x*ws,0.0))*0.0 + nc(x)*ws; }
-void main(){ vec3 c = texture(a, uv).rgb + texture(b, uv).rgb*k.x; vec2 d = abs(uv-0.5)*k.y*2.0; d.x *= 1.0; float vf = pow(clamp(1.0-dot(d,d),0.0,1.0), 1.6); c *= mix(vec3(0.0), vec3(1.0), vf); c *= k.z; c *= f.rgb;
- vec3 lg = log2(max(c,1e-5)+0.0); lg = (lg - log2(0.18))*g.x + log2(0.18); c = exp2(lg); float l = dot(c, vec3(0.2126,0.7152,0.0722)); c = max(vec3(0), l + (c-l)*g.y); c = neutral(c); c = clamp(c,0.0,1.0);
+vec3 neutral(vec3 x){ vec3 ws = 1.0/nc(vec3(5.3)); return nc(max(x,0.0)*ws)*ws; }
+vec3 toLog(vec3 x){ return 0.244161*log(max(5.555556*x+0.047996,1e-5))/log(10.0)+0.386036; }
+vec3 fromLog(vec3 x){ return (pow(vec3(10.0),(x-0.386036)/0.244161)-0.047996)/5.555556; }
+void main(){ vec3 c = texture(a, uv).rgb + texture(b, uv).rgb*k.x; vec2 d = abs(uv-0.5)*k.y*2.0; float vf = pow(clamp(1.0-dot(d,d),0.0,1.0), 1.6); c *= vf; c *= k.z;
+ vec3 lg = clamp(toLog(c),0.0,1.0); lg = (lg-0.4135884)*g.x+0.4135884; c = max(fromLog(lg)*f.rgb,0.0); float l = dot(c, vec3(0.2126729,0.7151522,0.0721750)); c = max(vec3(0), l + (c-l)*g.y); c = clamp(neutral(c),0.0,1.0);
  c = mix(c*12.92, 1.055*pow(c, vec3(1.0/2.4))-0.055, step(0.0031308, c)); float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898,78.233)))*43758.5453); c = clamp(c + (n-0.5)/255.0, 0.0, 1.0); o = vec4(mix(c/12.92, pow((c+0.055)/1.055, vec3(2.4)), step(0.04045, c)), 1); }", "final"), "final");
                 glGenVertexArrays(1, out _quadVao);
             }
@@ -273,9 +277,10 @@ void main(){ vec3 c = texture(a, uv).rgb + texture(b, uv).rgb*k.x; vec2 d = abs(
             glBindFramebuffer(READ_FB, _msFb); glBindFramebuffer(DRAW_FB, _fb); glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, COLOR_BIT, 0x2600);
             glDepthMask(1);
             Quad(_pBright, _bloom[0].fb, _bloom[0].w, _bloom[0].h, _col, 0, e.BloomThreshold, e.BloomThreshold * 0.5f, 0, 0);
-            for (int i = 1; i < _bloom.Count; i++) Quad(_pDown, _bloom[i].fb, _bloom[i].w, _bloom[i].h, _bloom[i - 1].tex, 0, 1f / _bloom[i - 1].w, 1f / _bloom[i - 1].h, 0, 0);
+            var kill = new List<(int, int)>();
+            for (int i = 1; i < _bloom.Count; i++) { int f = Target(_bloom[i].w, _bloom[i].h, 0x881A, 0x1908, HALF, out int t); Quad(_pDownH, f, _bloom[i].w, _bloom[i].h, _bloom[i - 1].tex, 0, 1f / _bloom[i - 1].w, 1f / _bloom[i - 1].h, 0, 0); Quad(_pDownV, _bloom[i].fb, _bloom[i].w, _bloom[i].h, t, 0, 1f / _bloom[i].w, 1f / _bloom[i].h, 0, 0); kill.Add((f, t)); }
             // upsample into fresh targets reusing the down chain from the smallest level
-            var tmp = _bloom[_bloom.Count - 1].tex; var kill = new List<(int, int)>();
+            var tmp = _bloom[_bloom.Count - 1].tex;
             for (int i = _bloom.Count - 2; i >= 0; i--) { int f = Target(_bloom[i].w, _bloom[i].h, 0x881A, 0x1908, HALF, out int t); Quad(_pUp, f, _bloom[i].w, _bloom[i].h, _bloom[i].tex, tmp, 1f / _bloom[i + 1].w, 1f / _bloom[i + 1].h, e.BloomScatter, 0); kill.Add((f, t)); tmp = t; }
             Quad(_pFinal, _outFb, w, h, _col, tmp, e.BloomIntensity, e.Vignette, e.Exposure, 0, e.Contrast, e.Saturation, 0, 0, e.Filter.x, e.Filter.y, e.Filter.z, 1);
             foreach (var (f, t) in kill) { int ff = f, tt = t; glDeleteFramebuffers(1, ref ff); glDeleteTextures(1, ref tt); }

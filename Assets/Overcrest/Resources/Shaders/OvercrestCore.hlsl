@@ -63,7 +63,7 @@ half OcSun(float3 p, half baked)
 {
 #if defined(MAIN_LIGHT_CALCULATE_SHADOWS)
     half rt = MainLightRealtimeShadow(TransformWorldToShadowCoord(p));
-    half fade = GetMainLightShadowFade(p);
+    half fade = max(GetMainLightShadowFade(p), 1 - _MainLightShadowParams.x); // strength 0 = no real time shadows at all (night)
     return lerp(rt, baked, fade);
 #else
     return baked;

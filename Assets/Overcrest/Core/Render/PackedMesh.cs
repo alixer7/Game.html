@@ -34,14 +34,27 @@ namespace Overcrest.Core
         public F3 Min, Max;
     }
 
+    /// <summary>Something that travels or turns: its shape in local coordinates and where it stands at any time.</summary>
+    public sealed class MovingMesh
+    {
+        public List<PackedMesh> Meshes;
+        public Func<double, Pose> At;
+    }
+
     /// <summary>Turns the lists that the track builder fills into compact buffers. Runs on the loading thread.</summary>
     public static class MeshPacker
     {
         /// <summary>Parts with fewer vertices than this are joined with their neighbours, as a draw call costs more than what culling saves.</summary>
         private const int Small = 2600;
         private const int MaxVertices = 65535;
+        /// <summary>Cells so large that there is only one.</summary>
+        private const int WholeLevel = 16;
 
-        public static List<PackedMesh> Pack(MeshSet set, Func<Mat, bool> keepSmall = null)
+        /// <summary>
+        /// keepSmall names materials whose parts must stay in their cells, because they are sorted by distance. whole joins
+        /// everything of one material, for objects that are always seen as a unit.
+        /// </summary>
+        public static List<PackedMesh> Pack(MeshSet set, Func<Mat, bool> keepSmall = null, bool whole = false)
         {
             var result = new List<PackedMesh>();
             var open = new List<MeshPart>();
@@ -49,7 +62,7 @@ namespace Overcrest.Core
 
             // Cells grow from 90 to 360 metres until a part is worth its draw call. Details stay in small cells because
             // they are culled by distance.
-            for (int level = 0; level <= 2 && open.Count > 0; level++)
+            for (int level = whole ? WholeLevel : 0; level <= (whole ? WholeLevel : 2) && open.Count > 0; level++)
             {
                 var groups = new Dictionary<long, List<MeshPart>>();
                 var order = new List<long>();
@@ -65,7 +78,7 @@ namespace Overcrest.Core
                     var g = groups[key];
                     int vertices = 0;
                     foreach (var p in g) vertices += p.VertexCount;
-                    bool final = level == 2 || g[0].Detail && level == 1 || keepSmall != null && keepSmall(g[0].Material);
+                    bool final = level >= 2 || g[0].Detail && level == 1 || keepSmall != null && keepSmall(g[0].Material);
                     if (vertices < Small && !final) rest.AddRange(g); else Join(g, result);
                 }
                 open = rest;
@@ -75,6 +88,7 @@ namespace Overcrest.Core
 
         private static long Key(MeshPart p, int level)
         {
+            if (level == WholeLevel) return ((long)p.Material << 1) | (p.Detail ? 1L : 0L);
             return ((long)((p.CellX >> level) + 4096) << 32) | ((long)((p.CellZ >> level) + 4096) << 12) | ((long)p.Material << 1) | (p.Detail ? 1L : 0L);
         }
 
