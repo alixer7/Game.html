@@ -564,9 +564,13 @@ namespace Overcrest.Core
                 if (x > sb) return 2 * r[n - 1] - Lookup(s, r, Math.Max(sa, 2 * sb - x));
                 return Lookup(s, r, x);
             };
+            // The width of the filter follows the design speed, but only gradually, or the road would twist where the speed changes.
+            var wide = new double[n]; for (int i = 0; i < n; i++) wide[i] = _raw[i0 + i].Sigma;
+            for (int i = 1; i < n; i++) wide[i] = Math.Min(wide[i], wide[i - 1] + 0.12 * (s[i] - s[i - 1]));
+            for (int i = n - 2; i >= 0; i--) wide[i] = Math.Min(wide[i], wide[i + 1] + 0.12 * (s[i + 1] - s[i]));
             for (int i = 0; i < n; i++)
             {
-                double sg = _raw[i0 + i].Sigma, sum = 0, wt = 0; const int K = 14;
+                double sg = wide[i], sum = 0, wt = 0; const int K = 14;
                 for (int k = -K; k <= K; k++) { double d = k * 2.6 / K, w = DM.Exp(-0.5 * d * d); sum += w * at(s[i] + d * sg); wt += w; }
                 o[i] = i == 0 || i == n - 1 ? r[i] : sum / wt;
             }

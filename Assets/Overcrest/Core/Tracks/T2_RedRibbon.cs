@@ -28,8 +28,8 @@ namespace Overcrest.Core
                     r.Mark("rollers").Speed(200).Edges(rail).Slope(0, 150).Straight(12).Edges(gully).Deploy(0, 0).Now().Deploy(1, 1).Straight(34).Boost(-12, 5, 4).CP();
                     for (int i = 0; i < 3; i++) r.Hill(2.3, 27).Hill(-2.3, 27);
                     // Leap over the canyon from a paved ramp.
-                    r.Mark("ramp").Surface(Surf.Asphalt).Deploy(0, 0).Straight(30).Edges(rail).Body(BodyKind.Slab).Straight(36).Boost(-10, 0, 13).Slope(9, 150).Straight(6);
-                    r.Mark("leap").Surface(Surf.Dirt).Width(24).Jump(272, 170, 1.12, 2.5, 0.45, -9).Edges(rail).Body(BodyKind.Ground).Slope(-20, 380).Straight(52).Slope(-2, 240).CP();
+                    r.Mark("ramp").Surface(Surf.Asphalt).Deploy(0, 0).Straight(30).Edges(rail).Body(BodyKind.Slab).Width(20).Straight(66).Boost(-10, 0, 15).Slope(6, 170).Straight(8);
+                    r.Mark("leap").Surface(Surf.Dirt).Width(26).Jump(272, 175, 1.05, 2.5, 0.45, -10).Edges(rail).Body(BodyKind.Ground).Slope(-20, 650).Straight(64).Slope(-2, 260).CP();
                     // Two lanes: asphalt outside, dirt inside. Grip or distance.
                     r.Mark("two lanes").Speed(220).Width(20).Edges(rail, kerb).Lanes(new LaneDef(Surf.Asphalt, 1), new LaneDef(Surf.Dirt, 0.9)).Straight(40).Turn(142, 64, 10, -3, 0, 0.22).Straight(24);
                     // Great berm: the wall is the fast way round, and it points the car back down the canyon.

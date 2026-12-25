@@ -218,10 +218,10 @@ namespace Overcrest.Core
             Nose(main, s - l, side, branch, e - l);
         }
 
-        /// <summary>Distance from the point where two roads touch to where they are 2.6 m apart.</summary>
+        /// <summary>Distance from the point where two roads touch to where they are 3.4 m apart.</summary>
         private static double Apart(Road main, double s, int dir, int side, Road branch, double c)
         {
-            for (double l = 4; l < 70; l += 0.5) if (Between(main, s + dir * l, side, branch, c + dir * l, out _) > 2.6) return l;
+            for (double l = 4; l < 70; l += 0.5) if (Between(main, s + dir * l, side, branch, c + dir * l, out _) > 3.4) return l;
             return 70;
         }
 

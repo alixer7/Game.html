@@ -40,7 +40,7 @@ namespace Overcrest.Core
                     // High road: brake for the kink, then three gaps from box to box.
                     var top = b.Road("top", r.Attach(r.MarkS("fork"), 11.5));
                     top.Speed(150).Width(7).Now().Edges(rail).Surface(Surf.Asphalt).Straight(10).Slope(8, 130).Turn(-19, 84, 7, 8, 0, 0.3).Slope(0, 120).Straight(8).Turn(19, 84, 7, 0, 0, 0.3);
-                    top.Edges(EdgeDef.Open).Straight(24).Gap(16, -0.9).Straight(26).Gap(20, -1.2).Straight(28).Gap(20, -1.3).Straight(18);
+                    top.Edges(EdgeDef.Open).Straight(26).Boost(-16, 0).Gap(15, -1.5).Straight(27).Gap(18, -2.0).Straight(29).Gap(18, -2.0).Straight(20);
                     top.Edges(rail).To(r.Attach(r.MarkS("merge"), 12), 0.95);
                     b.Fork(r, r.MarkS("fork"), 1, top, Surf.Wet); b.Merge(r, r.MarkS("merge"), 1, top, Surf.Wet);
                     b.Route("low road", (r, 24, -1));

@@ -14,7 +14,7 @@ namespace Overcrest.Core
                 Surfaces = new[] { "Asphalt", "Mag-steel" },
                 Design = b =>
                 {
-                    var r = b.Road("a", new V3(0, 196, 0), 0);
+                    var r = b.Road("a", new V3(0, 236, 0), 0);
                     // Rails wherever the speed decides, open edges only at the needle, where the line does.
                     EdgeDef rail = EdgeDef.Rail, kerb = EdgeDef.Curb;
                     // Tower drop.
@@ -26,7 +26,7 @@ namespace Overcrest.Core
                     // Magnetic wall.
                     r.Mark("mag wall").Speed(560).Surface(Surf.Mag).Turn(152, 150, 72, 2, 0, 0.28, 0.4, 0.4).Surface(Surf.Asphalt).Width(20).Straight(30).CP().Launch(400);
                     // The gorge.
-                    r.Mark("gorge").Speed(460).Super(0, 0, 15).Straight(44).Slope(4, 560).Straight(12).Jump(490, 330, 0.95, 2.5, 0.45, -5).Slope(-17, 820).Straight(60).Slope(0, 620).CP();
+                    r.Mark("gorge").Speed(460).Super(0, 0, 15).Straight(44).Slope(4, 560).Straight(12).Jump(490, 330, 0.95, 2.5, 0.45, -3).Straight(150).Slope(-19, 900).Straight(40).Slope(0, 640).CP();
                     // Needle: two bends that are flat only for a car placed to the metre.
                     r.Mark("needle").Width(15).Straight(30).Edges(kerb).Turn(-44, 250, 12, 0, 0, 0.25).Turn(66, 232, 13, 0, 0, 0.25).Width(17).Straight(26).Edges(rail);
                     // Ceiling: the road turns over and the car stays on it.
