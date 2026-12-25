@@ -88,7 +88,7 @@ Shader "Overcrest/Terrain"
                 half4 nx = SAMPLE_TEXTURE2D(_NormalR, sampler_NormalR, ux), nz = SAMPLE_TEXTURE2D(_NormalR, sampler_NormalR, uz);
 
                 half slope = 1 - n.y;
-                half wr = saturate((max(slope, i.color.b * 0.9) + (mid.b - 0.5) * 0.16 + (OcLuma(r) - 0.3) * 0.12 - _Slope.x) / (_Slope.y - _Slope.x));
+                half wr = saturate((max(slope, i.color.b * 0.9) + (mid.b - 0.5) * 0.16 + (OcLuma(r) - 0.3) * 0.12 - _Slope.x) / ((_Slope.y - _Slope.x) * (1 + 0.5 * far)));
                 half top = saturate((n.y - 0.62) * 4.0 + (mid.r - 0.5)); wr *= 1 - top * (1 - i.color.b * 0.35) * step(0.5, i.color.b); // boulders wear the ground on top
 
                 OcSurface s; s.metallic = 0; s.emission = 0; s.specular = 1;

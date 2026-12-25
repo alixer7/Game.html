@@ -63,9 +63,9 @@ namespace Overcrest.Core
         }
 
         /// <summary>Boulder: a sphere cut by random planes, which gives the flat faces and hard edges real rock breaks into.</summary>
-        public static void Rock(MeshSet m, in V3 p, in V3 size, int seed, C32 col, Mat mat = Mat.Terrain, int cuts = 11, double sink = 0.25)
+        public static void Rock(MeshSet m, in V3 p, in V3 size, int seed, C32 col, Mat mat = Mat.Terrain, int cuts = 11, double sink = 0.25, int detail = 0)
         {
-            const int A = 14, B = 9; var rng = new Rng(seed); var pos = new V3[(A + 1) * (B + 1)];
+            double big = Math.Max(size.x, size.z); int A = detail > 0 ? detail : big > 4 ? 14 : big > 1.9 ? 11 : 8, B = Math.Max(4, A * 5 / 8); var rng = new Rng(seed); var pos = new V3[(A + 1) * (B + 1)];
             var pn = new V3[cuts]; var pd = new double[cuts];
             for (int k = 0; k < cuts; k++) { V3 n = new V3(rng.Range(-1.0, 1.0), rng.Range(-0.6, 1.0), rng.Range(-1.0, 1.0)); if (n.LengthSq < 0.05) n = V3.Up; pn[k] = n.Normalized; pd[k] = rng.Range(0.52, 0.86); }
             Qd q = Qd.AxisAngle(V3.Up, rng.Range(0, DM.TAU));

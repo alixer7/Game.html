@@ -76,6 +76,16 @@ namespace Overcrest.Lab
         }
 
         /// <summary>nodes track road from to [step]: raw geometry of one stretch.</summary>
+        /// <summary>plan track [step]: one line per road with x,y,z every step metres, for placing scenery.</summary>
+        public static int Plan(string[] a)
+        {
+            var info = Find(a[0]); var t = new TrackBuilder(info).Build(); double step = a.Length > 1 ? double.Parse(a[1]) : 80;
+            Console.WriteLine($"{info.Id} x {t.Min.x:0}..{t.Max.x:0} y {t.Min.y:0}..{t.Max.y:0} z {t.Min.z:0}..{t.Max.z:0}");
+            foreach (var r in t.Roads) { var sb = new System.Text.StringBuilder(r.Name + ":"); for (double s = 0; s <= r.Length; s += step) { var n = r.Sample(s); sb.Append($" {s:0}({n.P.x:0},{n.P.y:0},{n.P.z:0})"); } Console.WriteLine(sb); }
+            foreach (var g in t.Gates) Console.WriteLine($"{g.Kind} {g.Road.Name}@{g.S:0} ({g.Pose.p.x:0},{g.Pose.p.y:0},{g.Pose.p.z:0}) yaw {Math.Atan2(g.Pose.q.Forward.x, g.Pose.q.Forward.z) * 57.3:0}");
+            return 0;
+        }
+
         public static int Nodes(string[] a)
         {
             var t = new TrackBuilder(Find(a[0])).Build(); var r = t.Roads.First(q => q.Name == a[1]); double s0 = double.Parse(a[2]), s1 = double.Parse(a[3]), st = a.Length > 4 ? double.Parse(a[4]) : 0, last = -1e9;

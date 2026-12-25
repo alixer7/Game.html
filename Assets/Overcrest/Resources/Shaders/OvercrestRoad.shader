@@ -105,7 +105,7 @@ Shader "Overcrest/Road"
                 half3 base = lerp(_Color.rgb * (0.5 + OcLuma(col.rgb) * 1.2), col.rgb * _Color.rgb * 2.0, _Mix.x);
                 half4 col2 = SAMPLE_TEXTURE2D(_ColorMap, sampler_ColorMap, uv.yx * 0.37 + 0.21);
                 base = lerp(base, base * (col2.rgb * 1.6 + 0.35), 0.45);
-                base = lerp(base, _Color2.rgb * (0.5 + OcLuma(col.rgb)), saturate(macro.g * 2 - 0.7) * _Mix.y);
+                base = lerp(base, _Color2.rgb * (0.5 + OcLuma(col.rgb)), saturate(macro.g * 1.1 - 0.15) * _Mix.y * 0.8);
                 // ruts: packed, darker and smoother where cars run
                 half rut = saturate(wear * 1.5) * (0.6 + 0.4 * streak.g);
                 base *= 1 - 0.34 * rut; s.rough = saturate(s.rough - 0.12 * rut);

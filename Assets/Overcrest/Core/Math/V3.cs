@@ -141,6 +141,7 @@ namespace Overcrest.Core
         {
             return new C32(ToByte(r), ToByte(g), ToByte(b), ToByte(a));
         }
+        public static C32 Lerp(C32 a, C32 b, float t) { return new C32((byte)(a.r + (b.r - a.r) * t + 0.5f), (byte)(a.g + (b.g - a.g) * t + 0.5f), (byte)(a.b + (b.b - a.b) * t + 0.5f), (byte)(a.a + (b.a - a.a) * t + 0.5f)); }
         public static byte ToByte(double v) { return (byte)(DM.Clamp01(v) * 255.0 + 0.5); }
     }
 }

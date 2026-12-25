@@ -32,10 +32,11 @@ Shader "Overcrest/Structure"
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
-            #pragma multi_compile_local _PAT_PLAIN _PAT_PANEL _PAT_CURB _PAT_HAZARD _PAT_FACADE _PAT_PRINT
+            #pragma multi_compile_local _PAT_PLAIN _PAT_PANEL _PAT_CURB _PAT_HAZARD _PAT_FACADE _PAT_PRINT _PAT_CORR _PAT_STREET
 
             TEXTURE2D(_DetailMap); SAMPLER(sampler_DetailMap);
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
+            float DOT2(float2 v) { return dot(v, v); }
 
             struct Attributes { float3 positionOS : POSITION; float3 normalOS : NORMAL; float4 tangentOS : TANGENT; float2 uv : TEXCOORD0; float4 aux : TEXCOORD1; float4 light : TEXCOORD2; float4 color : COLOR; };
             struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half3 normalWS : TEXCOORD1; half4 tangentWS : TEXCOORD2; float2 uv : TEXCOORD3; float4 aux : TEXCOORD4; half4 light : TEXCOORD5; half4 fog : TEXCOORD6; half4 color : COLOR; };
@@ -83,14 +84,28 @@ Shader "Overcrest/Structure"
                 base = lerp(_Color.rgb, _Color2.rgb, k) * i.color.rgb;
                 half chip = saturate(grime.b * 2.2 - 1.45); base = lerp(base, half3(0.2, 0.2, 0.21), chip * 0.7); s.rough += chip * 0.2;
             #elif defined(_PAT_FACADE)
-                // curtain wall: glass bays with mullions, a few lit at night
-                float2 g = i.uv / float2(1.6, 3.4); float2 c = frac(g); float2 id = floor(g);
-                half mull = max(OcLine((c.x - 0.5) * 1.6 - sign(c.x - 0.5) * 0.8, 0.05), OcLine((c.y - 0.5) * 3.4 - sign(c.y - 0.5) * 1.7, 0.32));
-                half h0 = OcHash(id + i.color.rg * 91.0), lit = step(0.62, h0) * _OcWorld.y;
+                // curtain wall: glass bays with mullions, a few lit at night. Everything fades to its average before it can shimmer.
+                float2 g = i.uv / float2(1.6, 3.4); float2 c = frac(g); float2 id = floor(g); half2 fw = fwidth(g); half blur = saturate(max(fw.x, fw.y) * 1.3 - 0.35);
+                half mull = max(OcLine((c.x - 0.5) * 1.6 - sign(c.x - 0.5) * 0.8, 0.05), OcLine((c.y - 0.5) * 3.4 - sign(c.y - 0.5) * 1.7, 0.32)); mull = lerp(mull, 0.26, blur);
+                half h0 = OcHash(id + i.color.rg * 91.0), wing = OcHash(floor(g / float2(5, 3)) + i.color.rg * 37.0); half lit = step(0.90 - 0.55 * wing * wing, h0); lit = lerp(lit, 0.20, blur) * _OcWorld.y; h0 = lerp(h0, 0.72, blur);
                 half3 glass = _Color2.rgb * (0.7 + 0.6 * h0);
                 base = lerp(glass, _Color.rgb * i.color.rgb, mull); s.metallic = 0; s.specular = lerp(2.2, 1, mull);
                 s.rough = lerp(0.06 + 0.05 * h0, 0.6, mull); nts = lerp(half3((h0 - 0.5) * 0.03, (OcHash(id + 3.3) - 0.5) * 0.03, 1), nts, mull);
-                s.emission = lit * (1 - mull) * lerp(half3(1.0, 0.62, 0.32), half3(0.65, 0.82, 1.0), step(0.86, h0)) * (0.5 + h0) * 0.9; dirt *= mull;
+                half3 lamp = lerp(half3(1.0, 0.60, 0.30), half3(0.62, 0.80, 1.0), step(0.86, h0)); half drape = lerp(0.55 + 0.45 * saturate(c.y * 1.4), 0.8, blur);
+                s.emission = lit * (1 - mull) * lamp * (0.35 + h0 * 0.9) * drape * 0.85; dirt *= mull;
+            #elif defined(_PAT_CORR)
+                // pressed steel sheet of containers and sheds
+                float w = i.uv.x / _Look.y; half keep = saturate(1.2 - fwidth(w) * 2.4); half wave = abs(frac(w) - 0.5) * 2; half face = smoothstep(0.30, 0.42, wave) - smoothstep(0.58, 0.70, wave);
+                nts.x += (frac(w) < 0.5 ? 1 : -1) * face * 0.9 * keep; base *= lerp(0.92, lerp(0.8, 1.04, smoothstep(0.3, 0.7, wave)), keep);
+                half rust = saturate(grime.b * 2.4 - 1.55) * _Look.z; base = lerp(base, half3(0.16, 0.07, 0.035), rust * 0.8); s.rough += rust * 0.3;
+            #elif defined(_PAT_STREET)
+                // city streets far below: blocks, lanes, lamp light and traffic. uv = world position in metres.
+                float2 q = i.uv / _Look.y, cell = floor(q); float2 m = (frac(q) - 0.5) * _Look.y; float2 a = abs(m); float hw = _Look.w * 0.5; half road = saturate(OcStep(a.x - (_Look.y * 0.5 - hw)) + OcStep(a.y - (_Look.y * 0.5 - hw)));
+                base = lerp(_Color2.rgb * (0.7 + 0.6 * OcHash(floor(i.uv / 7.0))), _Color.rgb, road);
+                float2 d = _Look.y * 0.5 - a; half alongZ = d.x < d.y ? 1 : 0; float lat = alongZ > 0.5 ? d.x * (m.x < 0 ? 1 : -1) : d.y * (m.y < 0 ? 1 : -1), run = alongZ > 0.5 ? i.uv.y : i.uv.x;
+                base += road * 0.35 * OcLine(lat, 0.12); half pole = exp(-DOT2(float2(abs(lat) - hw + 1.0, (frac(run / 28.0) - 0.5) * 28.0)) / 40.0); s.emission = half3(1.0, 0.62, 0.32) * pole * 0.28 * _OcWorld.y;
+                float side = lat < 0 ? 1 : -1, lane = abs(lat) < hw * 0.55 ? 0 : 1, vel = side * (9 + lane * 4), u = (run - vel * _OcWorld.x) / 24.0; half h1 = OcHash(float2(floor(u), lane * 7 + side * 3 + floor(alongZ > 0.5 ? q.x + 0.5 : q.y + 0.5) * 13.7 + alongZ * 91)); float du = (frac(u) - 0.5) * 24.0, dl = abs(lat) - hw * (0.28 + 0.5 * lane);
+                half car = step(0.45, h1) * road * saturate(1.6 - fwidth(run) * 0.35); s.emission += car * _OcWorld.y * (exp(-(du * du * 0.5 + dl * dl * 1.6)) * lerp(half3(3.2, 0.25, 0.12), half3(3.0, 2.8, 2.4), step(0, side)) + exp(-(DOT2(float2(du - 5 * sign(vel), dl)) * 0.07)) * 0.16 * half3(1, 0.95, 0.85));
             #elif defined(_PAT_PRINT)
                 // printed sheets and crowds: uv addresses the sign atlas, aux.xy carries metres for the detail
                 base *= SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv).rgb; nts = half3(0, 0, 1); s.rough = 0.62; dirt = 0;

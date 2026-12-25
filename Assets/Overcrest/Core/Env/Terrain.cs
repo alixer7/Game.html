@@ -20,42 +20,50 @@ namespace Overcrest.Core
         public Func<double, double, double, double, double, F4> Paint;
         /// <summary>Distance from a road inside which the ground can be driven on.</summary>
         public double Solid = 46;
+        /// <summary>When set, only cells for which it returns true are land; everything else is open water down to Floor.</summary>
+        public Func<double, double, bool> Quay;
+        public double Floor = -14;
         public bool Collide = true;
     }
 
     /// <summary>
     /// Height field that knows where the roads are. It keeps below raised roads and flight paths, meets ground level roads at
-    /// their verge, and runs out to the horizon with ever larger cells.
+    /// their verge, and runs out to the horizon in rings of square cells that double in size.
     /// </summary>
     public sealed class Terrain
     {
+        /// <summary>One grid. All but the first have a hole that the finer grid fills.</summary>
+        public sealed class Level
+        {
+            public double X0, Z0, Cell; public int NX, NZ, HI0, HI1, HJ0, HJ1;
+            public float[] H, D;
+            public double X1 { get { return X0 + (NX - 1) * Cell; } }
+            public double Z1 { get { return Z0 + (NZ - 1) * Cell; } }
+            public bool Hole(int i, int j) { return i >= HI0 && i < HI1 && j >= HJ0 && j < HJ1; }
+            /// <summary>Cells that exist, null when all do.</summary>
+            public bool[] Land;
+            public bool Dry(int i, int j) { return Land == null || i >= 0 && j >= 0 && i < NX - 1 && j < NZ - 1 && Land[j * NX + i]; }
+        }
+
         public readonly LandSpec Spec;
         public readonly RoadField Field;
         public readonly double Water;
-        public double[] X, Z;
-        /// <summary>Heights, row by row along x.</summary>
-        public float[] H;
-        /// <summary>Distance to the closest road edge, capped.</summary>
-        public float[] D;
-        private double _ix, _iz; private int _i0, _i1, _j0, _j1;
+        public readonly List<Level> Levels = new List<Level>();
+        private const double Reach = 150, Steepest = 2.2;
 
         public Terrain(LandSpec spec, RoadField field, V3 min, V3 max)
         {
-            Spec = spec; Field = field; Water = spec.Water;
-            X = Lines(min.x - spec.Margin, max.x + spec.Margin, spec.Cell, spec.Far, out _i0, out _i1); Z = Lines(min.z - spec.Margin, max.z + spec.Margin, spec.Cell, spec.Far, out _j0, out _j1);
-            _ix = X[_i0]; _iz = Z[_j0];
-            Guide(min, max); Solve();
-        }
-
-        private static double[] Lines(double a, double b, double cell, double far, out int i0, out int i1)
-        {
-            a = Math.Floor(a / cell) * cell; int n = (int)Math.Ceiling((b - a) / cell - 1e-6);
-            var outer = new List<double>(); double d = 0, s = cell;
-            while (d < far) { s = Math.Min(s * 1.17, cell < 10 ? 150 : 320); d += s; outer.Add(d); }
-            var l = new double[n + 1 + outer.Count * 2];
-            for (int i = 0; i < outer.Count; i++) { l[outer.Count - 1 - i] = a - outer[i]; l[outer.Count + n + 1 + i] = a + n * cell + outer[i]; }
-            for (int i = 0; i <= n; i++) l[outer.Count + i] = a + i * cell;
-            i0 = outer.Count; i1 = outer.Count + n; return l;
+            Spec = spec; Field = field; Water = spec.Water; Guide(min, max);
+            double c = spec.Cell, a = c * 2, x0 = Math.Floor((min.x - spec.Margin) / a) * a, x1 = Math.Ceiling((max.x + spec.Margin) / a) * a, z0 = Math.Floor((min.z - spec.Margin) / a) * a, z1 = Math.Ceiling((max.z + spec.Margin) / a) * a;
+            Levels.Add(new Level { X0 = x0, Z0 = z0, Cell = c, NX = (int)Math.Round((x1 - x0) / c) + 1, NZ = (int)Math.Round((z1 - z0) / c) + 1 }); double out0 = 0;
+            while (out0 < spec.Far)
+            {
+                c *= 2; a = c * 2; double w = c * 12, u0 = Math.Floor((x0 - w) / a) * a, u1 = Math.Ceiling((x1 + w) / a) * a, v0 = Math.Floor((z0 - w) / a) * a, v1 = Math.Ceiling((z1 + w) / a) * a;
+                var l = new Level { X0 = u0, Z0 = v0, Cell = c, NX = (int)Math.Round((u1 - u0) / c) + 1, NZ = (int)Math.Round((v1 - v0) / c) + 1 };
+                l.HI0 = (int)Math.Round((x0 - u0) / c); l.HI1 = (int)Math.Round((x1 - u0) / c); l.HJ0 = (int)Math.Round((z0 - v0) / c); l.HJ1 = (int)Math.Round((z1 - v0) / c);
+                Levels.Add(l); out0 += w; x0 = u0; x1 = u1; z0 = v0; z1 = v1;
+            }
+            Solve();
         }
 
         // ---------------------------------------------------------------- guide: a smooth surface through the roads
@@ -86,127 +94,132 @@ namespace Overcrest.Core
 
         private void Solve()
         {
-            int nx = X.Length, nz = Z.Length; H = new float[nx * nz]; D = new float[nx * nz]; var near = new List<int>();
-            const double Reach = 150;
+            Level l = Levels[0]; int nx = l.NX, nz = l.NZ; l.H = new float[nx * nz]; l.D = new float[nx * nz]; var near = new List<int>();
             for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++)
             {
-                double x = X[i], z = Z[j], dist = 900, top = 1e9, floor = -1e9;
-                bool inner = i >= _i0 && i <= _i1 && j >= _j0 && j <= _j1;
-                if (inner)
+                double x = l.X0 + i * l.Cell, z = l.Z0 + j * l.Cell, dist = Reach, top = 1e9, floor = -1e9; Field.Gather(x, z, Reach + 14, near);
+                foreach (int k in near)
                 {
-                    dist = Reach; Field.Gather(x, z, Reach + 14, near);
-                    foreach (int k in near)
+                    var s = Field.All[k]; double dx = x - s.P.x, dz = z - s.P.z, flat = Math.Sqrt(s.R.x * s.R.x + s.R.z * s.R.z);
+                    double lat = flat > 0.05 ? (dx * s.R.x + dz * s.R.z) / flat : 0, cl = DM.Clamp(lat, -s.WL * flat, s.WR * flat);
+                    double px = dx - (flat > 0.05 ? s.R.x / flat * cl : 0), pz = dz - (flat > 0.05 ? s.R.z / flat * cl : 0), e = Math.Sqrt(px * px + pz * pz);
+                    if (e < dist) dist = e;
+                    if (e > 70 && !s.Ground) continue;
+                    double ye = s.P.y + (flat > 0.05 ? s.R.y * cl / flat : 0);
+                    if (s.Ground)
                     {
-                        var s = Field.All[k]; double dx = x - s.P.x, dz = z - s.P.z, flat = Math.Sqrt(s.R.x * s.R.x + s.R.z * s.R.z);
-                        double lat = flat > 0.05 ? (dx * s.R.x + dz * s.R.z) / flat : 0, cl = DM.Clamp(lat, -s.WL * flat, s.WR * flat);
-                        double px = dx - (flat > 0.05 ? s.R.x / flat * cl : 0), pz = dz - (flat > 0.05 ? s.R.z / flat * cl : 0), e = Math.Sqrt(px * px + pz * pz);
-                        if (e < dist) dist = e;
-                        if (e > 70) continue;
-                        double ye = s.P.y + (flat > 0.05 ? s.R.y * cl / flat : 0);
-                        if (s.Ground)
-                        {
-                            double hi = ye - 0.95 + Math.Max(0, e - 4.6) * 0.62, lo = ye - 0.95 - Math.Max(0, e - 3.6) * 0.42;
-                            if (hi < top) top = hi; if (e < 26 && lo > floor) floor = lo;
-                        }
-                        else
-                        {
-                            double hi = ye - (s.Flight ? 9 : Spec.Clear) + Math.Max(0, e - 2.5) * Spec.Cutting; if (hi < top) top = hi;
-                        }
+                        // meet the verge, then fall away: gently at first, like a hillside further out
+                        double hi = ye - 0.95 + Math.Max(0, e - 4.6) * 0.62, lo = ye - 0.95 - Math.Max(0, Math.Min(e, 26) - 3.6) * 0.42 - Math.Max(0, e - 26) * 0.95;
+                        if (hi < top) top = hi; if (lo > floor) floor = lo;
                     }
+                    else { double hi = ye - (s.Flight ? 9 : Spec.Clear) + Math.Max(0, e - 2.5) * Spec.Cutting; if (hi < top) top = hi; }
                 }
-                else { double ox = Math.Max(0, Math.Max(X[_i0] - x, x - X[_i1])), oz = Math.Max(0, Math.Max(Z[_j0] - z, z - Z[_j1])); dist = Spec.Margin + Math.Sqrt(ox * ox + oz * oz); }
-                double h = Spec.Height(x, z, GuideAt(x, z), dist);
-                if (floor > h) h = floor;
+                double h = Spec.Height(x, z, GuideAt(x, z), dist); if (floor > h) h = floor;
                 // A soft minimum keeps the edge of a cutting from looking like a fold.
                 if (top < 1e8) { double q = h - top; h = q > 3 ? top : q > -3 ? h - (q + 3) * (q + 3) / 12 : h; if (h > top) h = top; }
-                H[j * nx + i] = (float)h; D[j * nx + i] = (float)dist;
+                l.H[j * nx + i] = (float)h; l.D[j * nx + i] = (float)dist;
+            }
+            Relax(l);
+            if (Spec.Quay != null) foreach (var q in Levels) { q.Land = new bool[q.NX * q.NZ]; if (q == l) for (int j = 0; j < nz - 1; j++) for (int i = 0; i < nx - 1; i++) q.Land[j * nx + i] = Spec.Quay(l.X0 + (i + 0.5) * l.Cell, l.Z0 + (j + 0.5) * l.Cell); }
+            for (int k = 1; k < Levels.Count; k++)
+            {
+                Level o = Levels[k], f = Levels[k - 1]; o.H = new float[o.NX * o.NZ]; o.D = new float[o.NX * o.NZ];
+                for (int j = 0; j < o.NZ; j++) for (int i = 0; i < o.NX; i++)
+                {
+                    int q = j * o.NX + i; double x = o.X0 + i * o.Cell, z = o.Z0 + j * o.Cell;
+                    if (i >= o.HI0 && i <= o.HI1 && j >= o.HJ0 && j <= o.HJ1) { int a = (i - o.HI0) * 2, b = (j - o.HJ0) * 2; o.H[q] = f.H[b * f.NX + a]; o.D[q] = f.D[b * f.NX + a]; continue; }
+                    double ox = Math.Max(0, Math.Max(l.X0 - x, x - l.X1)), oz = Math.Max(0, Math.Max(l.Z0 - z, z - l.Z1)), dist = Reach + Math.Sqrt(ox * ox + oz * oz); o.D[q] = (float)dist; o.H[q] = (float)Spec.Height(x, z, GuideAt(x, z), dist);
+                }
+                // Points on the rim of the finer grid that the coarser one lacks sit on the coarser edge, so no crack opens.
+                for (int i = 1; i < f.NX; i += 2) { f.H[i] = (f.H[i - 1] + f.H[i + 1]) * 0.5f; int q = (f.NZ - 1) * f.NX + i; f.H[q] = (f.H[q - 1] + f.H[q + 1]) * 0.5f; }
+                for (int j = 1; j < f.NZ; j += 2) { int q = j * f.NX; f.H[q] = (f.H[q - f.NX] + f.H[q + f.NX]) * 0.5f; q += f.NX - 1; f.H[q] = (f.H[q - f.NX] + f.H[q + f.NX]) * 0.5f; }
             }
         }
 
-        private int Index(double[] l, int a, double origin, double v)
+        /// <summary>Lowers whatever would be steeper than the grid can draw without teeth. Two sweeps find the exact envelope.</summary>
+        private static void Relax(Level l)
         {
-            int n = l.Length; int i = a + (int)Math.Floor((v - origin) / Spec.Cell);
-            if (i >= 0 && i < n - 1 && l[i] <= v && v <= l[i + 1]) return i;
-            int lo = 0, hi = n - 2; while (lo < hi) { int m = (lo + hi + 1) >> 1; if (l[m] <= v) lo = m; else hi = m - 1; }
-            return lo;
+            int nx = l.NX, nz = l.NZ; float a = (float)(Steepest * l.Cell), b = a * 1.4142f; var h = l.H;
+            for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) { int q = j * nx + i; float v = h[q]; if (i > 0) v = Math.Min(v, h[q - 1] + a); if (j > 0) { v = Math.Min(v, h[q - nx] + a); if (i > 0) v = Math.Min(v, h[q - nx - 1] + b); if (i < nx - 1) v = Math.Min(v, h[q - nx + 1] + b); } h[q] = v; }
+            for (int j = nz - 1; j >= 0; j--) for (int i = nx - 1; i >= 0; i--) { int q = j * nx + i; float v = h[q]; if (i < nx - 1) v = Math.Min(v, h[q + 1] + a); if (j < nz - 1) { v = Math.Min(v, h[q + nx] + a); if (i < nx - 1) v = Math.Min(v, h[q + nx + 1] + b); if (i > 0) v = Math.Min(v, h[q + nx - 1] + b); } h[q] = v; }
         }
 
         /// <summary>Height of the rendered surface, on the very triangle that is drawn.</summary>
         public double At(double x, double z)
         {
-            int i = Index(X, _i0, _ix, x), j = Index(Z, _j0, _iz, z), nx = X.Length; double u = DM.Clamp01((x - X[i]) / (X[i + 1] - X[i])), v = DM.Clamp01((z - Z[j]) / (Z[j + 1] - Z[j]));
-            double a = H[j * nx + i], b = H[(j + 1) * nx + i], c = H[(j + 1) * nx + i + 1], d = H[j * nx + i + 1];
+            Level l = Levels[Levels.Count - 1]; for (int k = 0; k < Levels.Count; k++) { var q = Levels[k]; if (x >= q.X0 && x <= q.X1 && z >= q.Z0 && z <= q.Z1) { l = q; break; } }
+            double fx = DM.Clamp((x - l.X0) / l.Cell, 0, l.NX - 1.0001), fz = DM.Clamp((z - l.Z0) / l.Cell, 0, l.NZ - 1.0001); int i = (int)fx, j = (int)fz; double u = fx - i, v = fz - j; int n = j * l.NX + i; if (!l.Dry(i, j)) return Spec.Floor;
+            double a = l.H[n], b = l.H[n + l.NX], c = l.H[n + l.NX + 1], d = l.H[n + 1]; if (Math.Abs(a - c) > Math.Abs(b - d)) return u + v <= 1 ? a + (b - a) * v + (d - a) * u : c + (b - c) * (1 - u) + (d - c) * (1 - v);
             return v >= u ? a + (b - a) * v + (c - b) * u : a + (d - a) * u + (c - d) * v;
         }
 
-        public V3 NormalAt(double x, double z)
+        public V3 NormalAt(double x, double z, double e = 3) { return new V3(At(x - e, z) - At(x + e, z), 2 * e, At(x, z - e) - At(x, z + e)).Normalized; }
+
+        private V3 NormalOf(Level l, int i, int j)
         {
-            const double e = 3; return new V3(At(x - e, z) - At(x + e, z), 2 * e, At(x, z - e) - At(x, z + e)).Normalized;
+            if (i > 0 && j > 0 && i < l.NX - 1 && j < l.NZ - 1 && (l.Land != null || !(i >= l.HI0 && i <= l.HI1 && j >= l.HJ0 && j <= l.HJ1))) { int q = j * l.NX + i; return new V3(l.H[q - 1] - l.H[q + 1], 2 * l.Cell, l.H[q - l.NX] - l.H[q + l.NX]).Normalized; }
+            // on a rim both grids must agree, so both measure with the finer cell
+            double e = l != Levels[0] && i >= l.HI0 && i <= l.HI1 && j >= l.HJ0 && j <= l.HJ1 ? l.Cell * 0.5 : l.Cell; return NormalAt(l.X0 + i * l.Cell, l.Z0 + j * l.Cell, e);
         }
 
-        private V3 NormalOf(int i, int j)
+        /// <summary>Calls back for every stretch of shore between a land cell and open water: two ends, and the direction to the water.</summary>
+        public void Shore(Action<V3, V3, V3> edge)
         {
-            int nx = X.Length, nz = Z.Length, a = Math.Max(0, i - 1), b = Math.Min(nx - 1, i + 1), c = Math.Max(0, j - 1), d = Math.Min(nz - 1, j + 1);
-            return new V3(-(H[j * nx + b] - H[j * nx + a]) / (X[b] - X[a]), 1, -(H[d * nx + i] - H[c * nx + i]) / (Z[d] - Z[c])).Normalized;
+            var l = Levels[0]; if (l.Land == null) return; int nx = l.NX;
+            for (int j = 0; j < l.NZ - 1; j++) for (int i = 0; i < nx - 1; i++)
+            {
+                if (!l.Dry(i, j)) continue; double x = l.X0 + i * l.Cell, z = l.Z0 + j * l.Cell, c = l.Cell; int q = j * nx + i; V3 p0 = new V3(x, l.H[q], z), p1 = new V3(x, l.H[q + nx], z + c), p2 = new V3(x + c, l.H[q + nx + 1], z + c), p3 = new V3(x + c, l.H[q + 1], z);
+                if (!l.Dry(i - 1, j)) edge(p1, p0, -V3.Right); if (!l.Dry(i + 1, j)) edge(p3, p2, V3.Right); if (!l.Dry(i, j - 1)) edge(p0, p3, -V3.Forward); if (!l.Dry(i, j + 1)) edge(p2, p1, V3.Forward);
+            }
         }
 
         // ---------------------------------------------------------------- mesh
 
         public void Mesh(MeshSet set, CollisionMesh.Builder col)
         {
-            int nx = X.Length, nz = Z.Length; const int B = 28; bool wet = !double.IsNaN(Water);
-            var map = new int[(B + 1) * (B + 1)];
-            for (int bj = 0; bj < nz - 1; bj += B) for (int bi = 0; bi < nx - 1; bi += B)
+            const int B = 28; bool wet = !double.IsNaN(Water); var map = new int[(B + 1) * (B + 1)];
+            foreach (var l in Levels) for (int bj = 0; bj < l.NZ - 1; bj += B) for (int bi = 0; bi < l.NX - 1; bi += B)
             {
-                int ei = Math.Min(nx - 1, bi + B), ej = Math.Min(nz - 1, bj + B); MeshPart m = null;
+                int nx = l.NX, ei = Math.Min(nx - 1, bi + B), ej = Math.Min(l.NZ - 1, bj + B); MeshPart m = null; bool solid = l == Levels[0] && col != null && Spec.Collide;
                 for (int k = 0; k < map.Length; k++) map[k] = -1;
                 for (int j = bj; j < ej; j++) for (int i = bi; i < ei; i++)
                 {
-                    float a = H[j * nx + i], b = H[(j + 1) * nx + i], c = H[(j + 1) * nx + i + 1], d = H[j * nx + i + 1];
-                    if (wet && Math.Max(Math.Max(a, b), Math.Max(c, d)) < Water - 9) continue;
-                    if (m == null) { set.At(new V3((X[bi] + X[ei]) * 0.5, 0, (Z[bj] + Z[ej]) * 0.5)); m = set.Fresh(Spec.Material); }
-                    int q0 = Vert(m, map, B, bi, bj, i, j), q1 = Vert(m, map, B, bi, bj, i, j + 1), q2 = Vert(m, map, B, bi, bj, i + 1, j + 1), q3 = Vert(m, map, B, bi, bj, i + 1, j);
-                    MeshSet.T(m, q0, q1, q2); MeshSet.T(m, q0, q2, q3);
-                    if (col != null && Spec.Collide)
-                    {
-                        float near = Math.Min(Math.Min(D[j * nx + i], D[(j + 1) * nx + i]), Math.Min(D[(j + 1) * nx + i + 1], D[j * nx + i + 1]));
-                        if (near < Spec.Solid && !(wet && Math.Max(Math.Max(a, b), Math.Max(c, d)) < Water - 1))
-                        {
-                            V3 p0 = new V3(X[i], a, Z[j]), p1 = new V3(X[i], b, Z[j + 1]), p2 = new V3(X[i + 1], c, Z[j + 1]), p3 = new V3(X[i + 1], d, Z[j]);
-                            V3 n0 = NormalOf(i, j), n1 = NormalOf(i, j + 1), n2 = NormalOf(i + 1, j + 1), n3 = NormalOf(i + 1, j);
-                            col.Tri(p0, p1, p2, n0, n1, n2, Surf.Wild); col.Tri(p0, p2, p3, n0, n2, n3, Surf.Wild);
-                        }
-                    }
+                    if (l.Hole(i, j) || !l.Dry(i, j)) continue; int q = j * nx + i; float a = l.H[q], b = l.H[q + nx], c = l.H[q + nx + 1], d = l.H[q + 1], hi = Math.Max(Math.Max(a, b), Math.Max(c, d)); if (wet && hi < Water - 9) continue;
+                    if (m == null) { set.At(new V3(l.X0 + (bi + ei) * 0.5 * l.Cell, 0, l.Z0 + (bj + ej) * 0.5 * l.Cell)); m = set.Fresh(Spec.Material); }
+                    int q0 = Vert(l, m, map, B, bi, bj, i, j), q1 = Vert(l, m, map, B, bi, bj, i, j + 1), q2 = Vert(l, m, map, B, bi, bj, i + 1, j + 1), q3 = Vert(l, m, map, B, bi, bj, i + 1, j); bool flip = Math.Abs(a - c) > Math.Abs(b - d); // cut each cell along its flatter diagonal
+                    if (flip) { MeshSet.T(m, q0, q1, q3); MeshSet.T(m, q1, q2, q3); } else { MeshSet.T(m, q0, q1, q2); MeshSet.T(m, q0, q2, q3); }
+                    if (!solid || wet && hi < Water - 1) continue; float near = Math.Min(Math.Min(l.D[q], l.D[q + nx]), Math.Min(l.D[q + nx + 1], l.D[q + 1])); if (near >= Spec.Solid) continue;
+                    double x0 = l.X0 + i * l.Cell, z0 = l.Z0 + j * l.Cell; V3 p0 = new V3(x0, a, z0), p1 = new V3(x0, b, z0 + l.Cell), p2 = new V3(x0 + l.Cell, c, z0 + l.Cell), p3 = new V3(x0 + l.Cell, d, z0);
+                    V3 n0 = NormalOf(l, i, j), n1 = NormalOf(l, i, j + 1), n2 = NormalOf(l, i + 1, j + 1), n3 = NormalOf(l, i + 1, j); if (flip) { col.Tri(p0, p1, p3, n0, n1, n3, Surf.Wild); col.Tri(p1, p2, p3, n1, n2, n3, Surf.Wild); } else { col.Tri(p0, p1, p2, n0, n1, n2, Surf.Wild); col.Tri(p0, p2, p3, n0, n2, n3, Surf.Wild); }
                 }
             }
             if (wet) WaterMesh(set);
         }
 
-        private int Vert(MeshPart m, int[] map, int B, int bi, int bj, int i, int j)
+        private int Vert(Level l, MeshPart m, int[] map, int B, int bi, int bj, int i, int j)
         {
             int k = (j - bj) * (B + 1) + i - bi; if (map[k] >= 0) return map[k];
-            int nx = X.Length; double x = X[i], z = Z[j], h = H[j * nx + i]; V3 n = NormalOf(i, j);
-            F4 w = Spec.Paint != null ? Spec.Paint(x, z, h, 1 - n.y, D[j * nx + i]) : new F4(0, 0, 0, 0);
+            double x = l.X0 + i * l.Cell, z = l.Z0 + j * l.Cell, h = l.H[j * l.NX + i]; V3 n = NormalOf(l, i, j);
+            F4 w = Spec.Paint != null ? Spec.Paint(x, z, h, 1 - n.y, l.D[j * l.NX + i]) : new F4(0, 0, 0, 0);
             return map[k] = MeshSet.V(m, new V3(x, h, z), n, new V3(1, 0, 0), -1f, x, z, new F4((float)(double.IsNaN(Water) ? 50 : h - Water), 0, 0, 0), C32.From(w.x, w.y, w.z, w.w));
         }
 
         /// <summary>Water surface. aux.x carries the depth, from which the shader makes colour, transparency and surf.</summary>
         private void WaterMesh(MeshSet set)
         {
-            int nx = X.Length, nz = Z.Length; const int B = 56, S = 2; var map = new int[(B / S + 1) * (B / S + 1)];
-            for (int bj = 0; bj < nz - 1; bj += B) for (int bi = 0; bi < nx - 1; bi += B)
+            const int B = 56; var map = new int[(B + 1) * (B + 1)];
+            foreach (var l in Levels) for (int bj = 0; bj < l.NZ - 1; bj += B) for (int bi = 0; bi < l.NX - 1; bi += B)
             {
-                MeshPart m = null; for (int k = 0; k < map.Length; k++) map[k] = -1;
-                for (int j = bj; j < bj + B && j < nz - 1; j += S) for (int i = bi; i < bi + B && i < nx - 1; i += S)
+                int S = l == Levels[0] ? 2 : 1, nx = l.NX; MeshPart m = null; for (int k = 0; k < map.Length; k++) map[k] = -1;
+                for (int j = bj; j < bj + B && j < l.NZ - 1; j += S) for (int i = bi; i < bi + B && i < nx - 1; i += S)
                 {
-                    int i2 = Math.Min(nx - 1, i + S), j2 = Math.Min(nz - 1, j + S); float low = 1e9f;
-                    for (int b = j; b <= j2; b++) for (int a = i; a <= i2; a++) low = Math.Min(low, H[b * nx + a]);
+                    if (l.Hole(i, j)) continue; int i2 = Math.Min(nx - 1, i + S), j2 = Math.Min(l.NZ - 1, j + S); float low = 1e9f; if (l.Land != null) { bool dry = true; for (int b = j; b < j2; b++) for (int a = i; a < i2; a++) dry &= l.Land[b * nx + a]; if (dry) continue; low = -9; } else for (int b = j; b <= j2; b++) for (int a = i; a <= i2; a++) low = Math.Min(low, l.H[b * nx + a]);
                     if (low > Water + 0.4) continue;
-                    if (m == null) { set.At(new V3((X[bi] + X[Math.Min(nx - 1, bi + B)]) * 0.5, 0, (Z[bj] + Z[Math.Min(nz - 1, bj + B)]) * 0.5)); m = set.Fresh(Mat.Water); }
+                    if (m == null) { set.At(new V3(l.X0 + (bi + Math.Min(nx - 1, bi + B)) * 0.5 * l.Cell, 0, l.Z0 + (bj + Math.Min(l.NZ - 1, bj + B)) * 0.5 * l.Cell)); m = set.Fresh(Mat.Water); }
                     int W(int a, int b)
                     {
-                        int k = ((b - bj + S - 1) / S) * (B / S + 1) + (a - bi + S - 1) / S; if (map[k] >= 0) return map[k];
-                        return map[k] = MeshSet.V(m, new V3(X[a], Water, Z[b]), V3.Up, new V3(1, 0, 0), -1f, X[a], Z[b], new F4((float)(Water - H[b * nx + a]), 0, 0, 0), MeshSet.White);
+                        int k = (b - bj) * (B + 1) + a - bi; if (map[k] >= 0) return map[k];
+                        return map[k] = MeshSet.V(m, new V3(l.X0 + a * l.Cell, Water, l.Z0 + b * l.Cell), V3.Up, new V3(1, 0, 0), -1f, l.X0 + a * l.Cell, l.Z0 + b * l.Cell, new F4((float)(l.Land != null ? 12 : Water - l.H[b * nx + a]), 0, 0, 0), MeshSet.White);
                     }
                     int q0 = W(i, j), q1 = W(i, j2), q2 = W(i2, j2), q3 = W(i2, j); MeshSet.T(m, q0, q1, q2); MeshSet.T(m, q0, q2, q3);
                 }

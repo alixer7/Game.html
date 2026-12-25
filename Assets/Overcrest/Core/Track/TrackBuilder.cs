@@ -41,6 +41,10 @@ namespace Overcrest.Core
         /// <summary>Lights that only the bake sees.</summary>
         public readonly List<Lamp> Lamps = new List<Lamp>();
         public Terrain Terrain;
+        /// <summary>Things that move but never touch the car: rotors, boats, gondolas.</summary>
+        public readonly List<Prop> Props = new List<Prop>();
+        /// <summary>Tree crowns for the bake: centre, radii and how much light they swallow.</summary>
+        public readonly List<Crown> Crowns = new List<Crown>();
         public V3 Min, Max;
 
         public CollisionWorld NewWorld() { return new CollisionWorld(Collision, Movers); }
@@ -54,6 +58,36 @@ namespace Overcrest.Core
         /// <summary>Half angle in degrees and the distance at which nothing is left.</summary>
         public double Cone, Range;
     }
+
+    /// <summary>A mesh on a simple loop: it spins about an axis, swings along a line, or travels between two points.</summary>
+    public sealed class Prop
+    {
+        public MeshSet Mesh;
+        public Pose Base = Pose.Identity;
+        public V3 Axis = V3.Up, Swing;
+        /// <summary>Radians per second about Axis; seconds per swing; seconds per trip along Path.</summary>
+        public double Spin, Period = 6, Phase, Trip;
+        /// <summary>Points to travel through at constant speed and back to the first one.</summary>
+        public V3[] Path;
+        /// <summary>Points forward along the path.</summary>
+        public bool Turns;
+
+        public Pose At(double t)
+        {
+            Pose p = Base;
+            if (Path != null && Path.Length > 1)
+            {
+                double len = 0; for (int i = 0; i < Path.Length; i++) len += V3.Distance(Path[i], Path[(i + 1) % Path.Length]);
+                double d = (t / Trip + Phase) % 1.0; if (d < 0) d += 1; d *= len;
+                for (int i = 0; i < Path.Length; i++) { V3 a = Path[i], b = Path[(i + 1) % Path.Length]; double l = V3.Distance(a, b); if (d <= l || i == Path.Length - 1) { double u = l > 0 ? DM.Clamp01(d / l) : 0; p.p = V3.Lerp(a, b, u); if (Turns) { V3 c = Path[(i + 2) % Path.Length], z = Path[(i + Path.Length - 1) % Path.Length]; V3 f0 = ((a - z).Normalized + (b - a).Normalized).Normalized, f1 = ((b - a).Normalized + (c - b).Normalized).Normalized; p.q = Qd.Look(V3.Lerp(f0, f1, DM.Smooth(u)).Normalized, V3.Up); } break; } d -= l; }
+            }
+            double w = (t / Period + Phase) * DM.TAU; p.p += Swing * DM.Sin(w);
+            if (Spin != 0) p.q = p.q * Qd.AxisAngle(Axis, (t * Spin + Phase * DM.TAU) % DM.TAU);
+            return p;
+        }
+    }
+
+    public struct Crown { public V3 P, R; public double Density; }
 
     /// <summary>Entry point for track design code: owns roads, obstacles and markers and turns them into a TrackData.</summary>
     public sealed class TrackBuilder

@@ -17,7 +17,7 @@ namespace Overcrest.Lab
         public readonly List<(string name, int unit, bool cube)> Samplers = new List<(string, int, bool)>();
         public readonly Dictionary<string, int> Attr = new Dictionary<string, int>();
         // render state
-        public int Cull = 1; public bool ZWrite = true; public int ZFunc = 0x203; public bool Blend; public int Src = 1, Dst = 0, SrcA = 1, DstA = 0; public int Queue = 2000; public float OffsetF, OffsetU;
+        public int Cull = 1; public bool ZWrite = true; public int ZFunc = 0x203; public bool Blend; public int Src = 1, Dst = 0, SrcA = 1, DstA = 0; public int Queue = 2000; public float OffsetF, OffsetU; public bool A2C;
     }
 
     /// <summary>Reads the project's .shader files, translates their HLSL with glslang and SPIRV-Cross and links it for GLES.</summary>
@@ -79,6 +79,8 @@ namespace Overcrest.Lab
             string code = string.Join("", keywords.Select(k => "#define " + k + " 1\n")) + "#define SHADER_API_GLES3 1\n" + Regex.Replace(inc + "\n" + hl, "^\\s*#pragma\\s+(vertex|fragment|target|multi_compile|shader_feature|exclude|only|prefer|skip|require|instancing).*$", "", RegexOptions.Multiline);
             string id = Hash(code + _incHash + ve + fe);
             string vs = Translate(code, id, "vert", ve, file), fs = Translate(code, id, "frag", fe, file);
+            // Each stage numbers its uniform blocks on its own, so drop the numbers and let the linker match them by name.
+            vs = Regex.Replace(vs, "layout\\(binding = \\d+, std140", "layout(std140"); fs = Regex.Replace(fs, "layout\\(binding = \\d+, std140", "layout(std140");
             var p = new Prog { Name = shader + "/" + pass };
             p.Id = Gl.Link(Gl.Compile(0x8B31, vs, file + " vertex"), Gl.Compile(0x8B30, fs, file + " fragment"), file);
             State(p, outer); State(p, state);
@@ -91,6 +93,7 @@ namespace Overcrest.Lab
             s = Regex.Replace(s, "//.*", ""); s = Regex.Replace(s, "Properties\\s*\\{.*?\\n\\s*\\}", "", RegexOptions.Singleline);
             var q = Regex.Match(s, "\"Queue\"\\s*=\\s*\"(\\w+)([+-]\\d+)?\""); if (q.Success) p.Queue = (q.Groups[1].Value switch { "Background" => 1000, "Geometry" => 2000, "AlphaTest" => 2450, "Transparent" => 3000, "Overlay" => 4000, _ => 2000 }) + (q.Groups[2].Success ? int.Parse(q.Groups[2].Value) : 0);
             var m = Regex.Match(s, "\\bCull\\s+(\\w+)"); if (m.Success) p.Cull = m.Groups[1].Value switch { "Off" => 0, "Back" => 1, "Front" => 2, _ => 1 };
+            m = Regex.Match(s, "\\bAlphaToMask\\s+(\\w+)"); if (m.Success) p.A2C = m.Groups[1].Value == "On";
             m = Regex.Match(s, "\\bZWrite\\s+(\\w+)"); if (m.Success) p.ZWrite = m.Groups[1].Value == "On";
             m = Regex.Match(s, "\\bZTest\\s+(\\w+)"); if (m.Success) p.ZFunc = m.Groups[1].Value switch { "Always" => 0x207, "Less" => 0x201, "Equal" => 0x202, _ => 0x203 };
             m = Regex.Match(s, "\\bOffset\\s+(-?[\\d.]+)\\s*,\\s*(-?[\\d.]+)"); if (m.Success) { p.OffsetF = float.Parse(m.Groups[1].Value); p.OffsetU = float.Parse(m.Groups[2].Value); }

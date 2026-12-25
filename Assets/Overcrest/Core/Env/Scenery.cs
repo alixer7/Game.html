@@ -21,7 +21,8 @@ namespace Overcrest.Core
             var spec = Land();
             _land = new Terrain(spec, _field, d.Min, d.Max); d.Terrain = _land; d.Water = spec.Water;
             _land.Mesh(_m, b.Collision);
-            Pads(); Gates(); CornerBoards(); ObstacleFrames(); Supports(30, Pier);
+            if (_theme.Id == 5) CityBlocks();
+            Pads(); Gates(); CornerBoards(); ObstacleFrames(); if (_theme.Id == 4) Supports(84, SkyMast); else Supports(30, Pier);
             Places();
             if (!double.IsNaN(spec.Water)) d.KillY = spec.Water - 1.2; else d.KillY = d.Min.y - 40;
         }
@@ -29,6 +30,15 @@ namespace Overcrest.Core
         /// <summary>Everything that belongs to one location only.</summary>
         private void Places()
         {
+            switch (_theme.Id)
+            {
+                case 0: Coast(); break;
+                case 1: Desert(); break;
+                case 2: Alpine(); break;
+                case 3: Harbor(); break;
+                case 4: HighAir(); break;
+                case 5: City(); break;
+            }
         }
 
         // ---------------------------------------------------------------- land
@@ -83,7 +93,7 @@ namespace Overcrest.Core
             int sd = _seed;
             return new LandSpec
             {
-                Cutting = 1.7,
+                Cutting = 1.7, Cell = 7.5,
                 Height = (x, z, g, d) =>
                 {
                     double follow = g - 3 - 13 * N01(x, z, 110, sd) * DM.Smooth((d - 2) / 24);
@@ -104,12 +114,12 @@ namespace Overcrest.Core
             int sd = _seed;
             return new LandSpec
             {
-                Cutting = 1.3,
+                Cutting = 1.3, Cell = 8,
                 Height = (x, z, g, d) =>
                 {
                     double follow = g - 3.5 - 12 * N01(x, z, 100, sd) * DM.Smooth((d - 2) / 26);
                     double walls = DM.Smooth((d - 24) / 150) * (18 + 70 * N01(x, z, 240, sd + 5, 4));
-                    double peaks = DM.Smooth((d - 90) / 900) * 640 * Noise.Ridged(x / 1150, z / 1150, 6, sd + 9) + DM.Smooth((d - 60) / 260) * 60 * Noise.Ridged(x / 240, z / 240, 4, sd + 11);
+                    double peaks = DM.Smooth((d - 90) / 900) * 640 * Noise.Ridged(x / 1150, z / 1150, 6, sd + 9) + DM.Smooth((d - 60) / 260) * (1 - DM.Smooth((d - 380) / 420)) * 60 * Noise.Ridged(x / 240, z / 240, 4, sd + 11);
                     return follow + walls + peaks + 1.6 * Noise.Fbm(x / 26, z / 26, 2, sd + 1);
                 },
                 Paint = (x, z, h, s, d) => new F4((float)DM.Clamp01(DM.Smooth((s - 0.12) / 0.12) * 0.7 + Noise.Fbm(x / 60, z / 60, 2, sd + 7) * 0.5 - 0.1), 0, 0, 0)
@@ -127,15 +137,10 @@ namespace Overcrest.Core
             };
         }
 
-        private LandSpec HarborLand()
-        {
-            return new LandSpec { Water = 1.0, Cell = 12, Height = (x, z, g, d) => -14, Collide = false };
-        }
-
         private LandSpec CityLand()
         {
             double y = _d.Min.y - 12;
-            return new LandSpec { Cell = 20, Height = (x, z, g, d) => y, Paint = (x, z, h, s, d) => new F4(1, 0, 0, 0) };
+            return new LandSpec { Material = Mat.Street, Cell = 42, Margin = 420, Height = (x, z, g, d) => y, Collide = false, Paint = (x, z, h, s, d) => new F4(1, 1, 1, 1) };
         }
     }
 }

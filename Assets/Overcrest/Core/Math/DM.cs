@@ -204,7 +204,7 @@ namespace Overcrest.Core
     }
 
     /// <summary>Small deterministic PRNG (xorshift*). Used for scenery and effects, never for the simulation.</summary>
-    public struct Rng
+    public sealed class Rng
     {
         private ulong _s;
         public Rng(int seed)

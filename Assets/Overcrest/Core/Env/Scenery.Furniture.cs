@@ -188,7 +188,7 @@ namespace Overcrest.Core
 
         // ---------------------------------------------------------------- supports
 
-        private double Ground(double x, double z) { return _land.At(x, z); }
+        private double Ground(double x, double z) { return _lots == null ? _land.At(x, z) : Math.Max(_land.At(x, z), RoofAt(x, z)); }
 
         private void Supports(double spacing, Action<V3, double, double, double, double> pier)
         {

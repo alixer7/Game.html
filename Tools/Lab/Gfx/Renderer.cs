@@ -142,6 +142,7 @@ namespace Overcrest.Lab
             if (p.Cull == 0) glDisable(CULL_FACE); else { glEnable(CULL_FACE); glCullFace(p.Cull == 1 ? 0x405 : 0x404); }
             glDepthMask((byte)(p.ZWrite ? 1 : 0)); glDepthFunc(p.ZFunc);
             if (p.Blend) { glEnable(BLEND); glBlendFuncSeparate(p.Src, p.Dst, p.SrcA, p.DstA); } else glDisable(BLEND);
+            if (p.A2C) glEnable(0x809E); else glDisable(0x809E);
             if (p.OffsetF != 0 || p.OffsetU != 0) { glEnable(POLYGON_OFFSET_FILL); glPolygonOffset(p.OffsetF, p.OffsetU); } else glDisable(POLYGON_OFFSET_FILL);
             float[] world = null, inv = null; var pose = d.World ? Pose.Identity : d.Pose;
             foreach (var m in p.Members)
@@ -275,6 +276,15 @@ void main(){ vec3 c = texture(a, uv).rgb + texture(b, uv).rgb*k.x; vec2 d = abs(
         }
 
         public void Save(string path, Cam cam, List<Draw> draws, int w, int h, List<Draw> overlay = null) => Images.SavePng(path, w, h, Frame(cam, draws, w, h, overlay), true);
+
+        readonly Dictionary<MeshPart, GpuMesh> _parts = new Dictionary<MeshPart, GpuMesh>();
+        public IEnumerable<Draw> Object(MeshSet m, Pose pose, Theme th) { foreach (var p in m.Parts) { if (!_parts.TryGetValue(p, out var g)) _parts[p] = g = GpuMesh.From(p); yield return new Draw { Mesh = g, Mat = th.Material(p.Material), Pose = pose, World = false }; } }
+        /// <summary>Everything that moves, at a moment in time.</summary>
+        public List<Draw> Moving(TrackData t, Theme th, double time)
+        {
+            var l = new List<Draw>(); foreach (var p in t.Props) l.AddRange(Object(p.Mesh, p.At(time), th));
+            for (int i = 0; i < t.Movers.Count; i++) if (t.MoverMeshes[i] != null) l.AddRange(Object(t.MoverMeshes[i], t.Movers[i].PoseAt(time), th)); return l;
+        }
 
         public List<Draw> Track(TrackData t, Theme th) => t.Mesh.Parts.Where(p => p.Idx.Count > 0).Select(p => new Draw { Mesh = GpuMesh.From(p), Mat = th.Material(p.Material), Range = p.Detail ? 260 : 1e9f }).ToList();
     }

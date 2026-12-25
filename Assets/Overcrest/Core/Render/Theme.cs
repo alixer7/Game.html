@@ -66,11 +66,15 @@ namespace Overcrest.Core
             Add(Mat.Rubber, S, "_PAT_PLAIN").Set("_Color", 0.022f, 0.022f, 0.024f).Tex("_DetailMap", "Asphalt_n").Set("_Scale", 1.2f, 0.8f, 0.75f, 1).Set("_Look", 0, 3, 0.2f, 0);
             Add(Mat.Hazard, S, "_PAT_HAZARD").Set("_Color", 0.85f, 0.50f, 0.03f).Set("_Color2", 0.03f, 0.03f, 0.035f).Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.6f, 0.3f, 0.4f, 0.7f).Set("_Look", 0, 3, 0.4f, 0);
             Add(Mat.Facade, S, "_PAT_FACADE").Set("_Color", 0.30f, 0.31f, 0.33f).Set("_Color2", 0.02f, 0.03f, 0.04f).Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.3f, 0.3f, 0.5f, 0.8f).Set("_Look", 0, 3, 0.4f, 0);
+            Add(Mat.Corrugated, S, "_PAT_CORR").Set("_Color", 0.75f, 0.75f, 0.75f).Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.5f, 0.35f, 0.42f, 0.7f).Set("_Look", 0, 0.29f, 0.6f, 0);
+            Add(Mat.Street, S, "_PAT_STREET").Set("_Color", 0.055f, 0.055f, 0.06f).Set("_Color2", 0.13f, 0.12f, 0.12f).Tex("_DetailMap", "Asphalt_n").Set("_Scale", 0.2f, 0.4f, 0.6f, 0.9f).Set("_Look", 0, 84, 0.4f, 20);
             Add(Mat.Fabric, S, "_PAT_PLAIN").Set("_Color", 0.8f, 0.8f, 0.8f).Tex("_DetailMap", "Asphalt_n").Set("_Scale", 1.0f, 0.2f, 0.75f, 0.95f).Set("_Look", 0, 3, 0.15f, 0);
             Add(Mat.Bark, S, "_PAT_PLAIN").Set("_Color", 0.13f, 0.095f, 0.065f).Tex("_DetailMap", "Basalt_n").Set("_Scale", 0.7f, 1.2f, 0.85f, 1).Set("_Look", 0, 3, 0.4f, 0);
 
             Add(Mat.Sign, S, "_PAT_PRINT").Set("_Color", 0.9f, 0.9f, 0.9f).Tex("_MainTex", "Signs").Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.5f, 0, 0.6f, 0.7f).Set("_Look", 0, 3, 0, 0);
             Add(Mat.Rock, "Overcrest/Structure", "_PAT_PLAIN").Set("_Color", 0.30f, 0.28f, 0.26f).Tex("_DetailMap", "Basalt_n").Set("_Scale", 0.3f, 1.2f, 0.8f, 1).Set("_Look", 0, 3, 0.4f, 0);
+
+            Add(Mat.Foliage, "Overcrest/Foliage", null).Tex("_MainTex", "Foliage").Set("_Color", 1, 1, 1).Set("_Look", 0.42f, 0.8f, 0.10f, Env.Snow);
 
             Add(Mat.LightAccent, G, "_GLOW_STRIP").Hex("_Color", Accent).Set("_Power", 2.2f, 0.35f, 5, 1.2f).NoShadow();
             Add(Mat.LightWhite, G, "_GLOW_STRIP").Set("_Color", 1, 0.96f, 0.9f).Set("_Power", 2.4f, 0, 0, 1.2f).NoShadow();
@@ -130,10 +134,10 @@ namespace Overcrest.Core
         {
             var t = new Theme(1, Names[1], 0xFF7A1A, 0x18C7B4) { Ground = Surf.Sand };
             var e = t.Env;
-            e.Sky = "Mesa"; e.SkyScale = 1.9f; e.SunDir = Dir(60, 15); e.Sun = Rgb(4.6f, 2.75f, 1.45f); e.SunDisc = new F4(1, 0.72f, 0.42f, 0.00008f); e.AmbSky = Rgb(0.243f, 0.306f, 0.410f); e.AmbGround = Rgb(0.20f, 0.13f, 0.09f); e.Bounce = Rgb(0.34f, 0.17f, 0.09f);
+            e.Sky = "Mesa"; e.SkyScale = 1.9f; e.SunDir = Dir(60, 15); e.Sun = Rgb(4.6f, 2.75f, 1.45f); e.SunDisc = new F4(1, 0.72f, 0.42f, 0.00008f); e.AmbSky = Rgb(0.36f, 0.40f, 0.50f); e.AmbGround = Rgb(0.26f, 0.17f, 0.12f); e.Bounce = Rgb(0.42f, 0.22f, 0.12f);
             e.Fog = new F4(0.00030f, 0.0045f, 0, 0.92f); e.FogTint = Rgb(0.62f, 0.42f, 0.33f, 0.35f); e.FogSun = new F4(0.75f, 0.42f, 0.18f, 7); e.GroundTint = Rgb(0.40f, 0.25f, 0.17f);
-            e.Exposure = 1.12f; e.Filter = Rgb(1.03f, 1.0f, 0.96f);
-            t.Material(Mat.Dirt).Set("_Color", 0.55f, 0.44f, 0.38f).Tex("_ColorMap", "Laterite_c").Tex("_DetailMap", "Laterite_n").Set("_Color2", 0.34f, 0.17f, 0.09f);
+            e.Exposure = 1.22f; e.Filter = Rgb(1.03f, 1.0f, 0.96f);
+            t.Material(Mat.Dirt).Set("_Color", 0.78f, 0.58f, 0.46f).Tex("_ColorMap", "Laterite_c").Tex("_DetailMap", "Laterite_n").Set("_Color2", 0.46f, 0.24f, 0.13f);
             t.Material(Mat.Sand).Set("_Color", 0.56f, 0.50f, 0.45f).Tex("_ColorMap", "Sand_c").Tex("_DetailMap", "Sand_n").Set("_Color2", 0.45f, 0.26f, 0.16f);
             t.Land("Sand", "RedGround", "Laterite", "Sandstone").Set("_TintA", 1.05f, 0.80f, 0.62f).Set("_TintB", 1.0f, 0.82f, 0.70f).Set("_TintC", 0.95f, 0.78f, 0.66f).Set("_TintR", 1.15f, 0.72f, 0.50f).Set("_Slope", 0.22f, 0.36f, 1.2f, 1).Set("_Strata", 0.62f, 0.44f, 0.36f, 0.045f).Set("_Tile", 0.10f, 0.12f, 0.12f, 0.05f);
             return t;
@@ -145,7 +149,7 @@ namespace Overcrest.Core
             var e = t.Env;
             e.Sky = "Glacier"; e.SkyScale = 1.774f; e.SunDir = Dir(-40, 24); e.Sun = Rgb(3.3f, 2.85f, 2.35f); e.AmbSky = Rgb(0.367f, 0.420f, 0.573f); e.AmbGround = Rgb(0.30f, 0.34f, 0.40f); e.Bounce = Rgb(0.55f, 0.58f, 0.64f);
             e.Fog = new F4(0.00026f, 0.004f, 0, 0.92f); e.FogTint = Rgb(0.66f, 0.76f, 0.90f, 0.4f); e.FogSun = new F4(0.35f, 0.30f, 0.22f, 6); e.GroundTint = Rgb(0.62f, 0.70f, 0.80f); e.Snow = 1; e.Exposure = 0.88f;
-            t.Land("Snow", "Scree", "Ice3", "DarkRock", true).Set("_TintA", 1.0f, 1.03f, 1.08f).Set("_TintB", 0.8f, 0.82f, 0.88f).Set("_TintC", 0.8f, 0.95f, 1.0f).Set("_TintR", 0.95f, 0.98f, 1.05f).Set("_Slope", 0.24f, 0.36f, 1.0f, 0.25f).Set("_Tile", 0.09f, 0.12f, 0.07f, 0.05f);
+            t.Land("Snow", "Scree", "Ice3", "DarkRock", true).Set("_TintA", 1.0f, 1.03f, 1.08f).Set("_TintB", 0.8f, 0.82f, 0.88f).Set("_TintC", 0.8f, 0.95f, 1.0f).Set("_TintR", 0.95f, 0.98f, 1.05f).Set("_Slope", 0.22f, 0.40f, 1.0f, 0.25f).Set("_Tile", 0.09f, 0.12f, 0.07f, 0.05f);
             return t;
         }
 
@@ -168,7 +172,7 @@ namespace Overcrest.Core
             e.Sky = "Cloud"; e.SkyScale = 3.416f; e.SunDir = Dir(-35, 13); e.Sun = Rgb(4.3f, 3.0f, 1.85f); e.SunDisc = new F4(1, 0.82f, 0.55f, 0.00008f); e.AmbSky = Rgb(0.414f, 0.514f, 0.612f); e.AmbGround = Rgb(0.42f, 0.40f, 0.40f); e.Bounce = Rgb(0.62f, 0.56f, 0.50f);
             e.Fog = new F4(0.00075f, 0.022f, -8, 0.94f); e.FogTint = Rgb(0.86f, 0.80f, 0.76f, 0.55f); e.FogSun = new F4(0.75f, 0.50f, 0.26f, 6); e.GroundTint = Rgb(0.75f, 0.70f, 0.68f); e.Exposure = 0.95f; e.BloomIntensity = 0.42f;
             Add(t, Mat.Cloud, "Overcrest/Cloud").Set("_Color", 0.70f, 0.69f, 0.70f).Set("_Shade", 0.62f, 0.74f, 0.95f).Set("_Look", 0.55f, 0.85f, 3, 0.7f).NoShadow();
-            t.Land("Concrete", "Concrete", "Scree", "Limestone").Set("_TintA", 0.9f, 0.9f, 0.9f);
+            t.Land("Grass", "Meadow", "Beach", "Limestone").Set("_TintA", 0.80f, 0.92f, 0.62f).Set("_TintB", 0.95f, 0.95f, 0.78f).Set("_TintR", 1.2f, 1.18f, 1.1f);
             return t;
         }
 
