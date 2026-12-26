@@ -28,6 +28,8 @@ It is not finished because it runs. It is finished when it feels and looks like 
 - **Phone player on an emulated Android phone:** installs, starts, shows menu and track, drives with touch steering, pauses when
   the app is left, continues after returning, installs over an older version, no graphics errors in the log. The emulator has no
   graphics chip, so it says nothing about speed.
+- **Random play:** the phone player survives hours of game time with random taps, drags, many fingers, hitches, leaving and
+  new starts (`monkey`). This found and fixed a crash after a finger that touched and lifted within one frame.
 - **Unity layer:** all scripts compile for editor, Android and iOS; every shader variant compiles with the real pipeline
   includes; `lab stage` runs the layer against a stand-in for the engine.
 - **Tracks:** every track is finished by 36 imperfect artificial drivers and by the reference driver, results repeat exactly.
