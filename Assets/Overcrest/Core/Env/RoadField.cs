@@ -77,7 +77,7 @@ namespace Overcrest.Core
             if (sp.Tunnel > 0) return 1.3;
             switch (e.Kind)
             {
-                case EdgeKind.Quarter: { DM.SinCos(e.Angle * DM.DEG, out double s, out double c); return e.Size * s + e.Extend * c + 0.6; }
+                case EdgeKind.Quarter: return e.SlopeReach + 0.6;
                 case EdgeKind.Shoulder: return e.Size + Math.Max(1, e.Extend) + 1.2;
                 case EdgeKind.None: return 0;
                 default: return 0.8;

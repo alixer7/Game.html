@@ -6,7 +6,10 @@ namespace Overcrest.Core
     /// <summary>Render material identifiers. The Unity layer and the offline renderer map these to real materials.</summary>
     public enum Mat : byte
     {
-        Asphalt, Wet, Dirt, Grass, Sand, Snow, Ice, Polymer, Mag, Curb,
+        Asphalt, Wet, Dirt, Grass, Sand, Snow, Ice, Polymer, Mag,
+        /// <summary>Painted slope beside a road, and the big tiles of a platform. The last two that use the road shader.</summary>
+        Bank, Plate,
+        Curb,
         Concrete, PanelLight, PanelDark, PanelAccent, Steel, Glass,
         LightAccent, LightWhite, Decal, Sign, Screen, Rubber, Pad, Hazard,
         Rock, Terrain, Foliage, Bark, Facade, Fabric, FoliageCard, Holo, Water, Cloud, Street, Corrugated, CarPaint, CarTrim, CarGlass, CarLight, CarDecal,
@@ -27,13 +30,22 @@ namespace Overcrest.Core
         Rail,
         /// <summary>Tall transparent panels.</summary>
         Glass,
-        /// <summary>The road surface curls up into a rideable wall.</summary>
+        /// <summary>The road surface curls up into a slope or a rideable wall, with or without something on its rim.</summary>
         Quarter,
         /// <summary>Road laid on terrain: a strip of ground falls away from the edge.</summary>
         Shoulder
     }
 
-    public enum BodyKind : byte { Slab, Ground, Thin }
+    public enum BodyKind : byte
+    {
+        /// <summary>Road with a girder underneath.</summary>
+        Slab,
+        /// <summary>Road that lies on the land.</summary>
+        Ground,
+        Thin,
+        /// <summary>Flat plate, equally tidy from below. The only body that may have holes.</summary>
+        Deck
+    }
 
     [Serializable]
     public struct EdgeDef
@@ -46,6 +58,11 @@ namespace Overcrest.Core
         /// <summary>Straight extension above the quarter pipe (m), or shoulder width.</summary>
         public double Extend;
         public Surf Surface;
+        /// <summary>What stands on the rim of a quarter pipe (Open = nothing) and how high it is.</summary>
+        public EdgeKind Rim;
+        public double RimSize;
+        /// <summary>Shown in the colour of the track instead of the look of its surface.</summary>
+        public bool Painted;
 
         public static readonly EdgeDef Open = new EdgeDef { Kind = EdgeKind.Open };
         public static readonly EdgeDef None = new EdgeDef { Kind = EdgeKind.None };
@@ -54,11 +71,46 @@ namespace Overcrest.Core
         public static readonly EdgeDef Glass = new EdgeDef { Kind = EdgeKind.Glass, Size = 2.4 };
         public static EdgeDef Wall(double h = 1.1) { return new EdgeDef { Kind = EdgeKind.Wall, Size = h }; }
         public static EdgeDef Quarter(double radius, double angle, double extend, Surf s) { return new EdgeDef { Kind = EdgeKind.Quarter, Size = radius, Angle = angle, Extend = extend, Surface = s }; }
+        /// <summary>
+        /// Painted slope that climbs from the lane edge to a border: outside of a bend it carries whoever trusts it, inside it
+        /// upsets whoever cuts too far. Width is measured along the slope.
+        /// </summary>
+        public static EdgeDef Bank(double angle = 30, double width = 3.4, EdgeKind rim = EdgeKind.Curb, double rimSize = 0, Surf s = Surf.Asphalt, double radius = 5)
+        {
+            double arc = Math.Min(radius * angle * DM.DEG, width);
+            return new EdgeDef { Kind = EdgeKind.Quarter, Size = arc / (angle * DM.DEG), Angle = angle, Extend = width - arc, Surface = s, Rim = rim, RimSize = rimSize, Painted = s == Surf.Asphalt };
+        }
+        public EdgeDef Look(bool painted) { var e = this; e.Painted = painted; return e; }
+        public EdgeDef With(EdgeKind rim, double size = 0) { var e = this; e.Rim = rim; e.RimSize = size; return e; }
         public static EdgeDef Shoulder(Surf s, double width = 3.0) { return new EdgeDef { Kind = EdgeKind.Shoulder, Extend = width, Surface = s }; }
         /// <summary>A flat kerb with open ground behind it: the inside of a corner that may be cut a little.</summary>
         public static EdgeDef Verge(Surf s, double width = 3.0, double kerb = 0.9) { return new EdgeDef { Kind = EdgeKind.Shoulder, Size = kerb, Extend = width, Surface = s }; }
 
-        public bool Same(in EdgeDef o) { return Kind == o.Kind && Size == o.Size && Angle == o.Angle && Extend == o.Extend && Surface == o.Surface; }
+        public bool Same(in EdgeDef o)
+        {
+            return Kind == o.Kind && Size == o.Size && Angle == o.Angle && Extend == o.Extend && Surface == o.Surface && Rim == o.Rim && RimSize == o.RimSize && Painted == o.Painted;
+        }
+
+        /// <summary>Length of the slope from the lane edge to the rim.</summary>
+        public double Slope { get { return Kind == EdgeKind.Quarter ? Size * Angle * DM.DEG + Extend : 0; } }
+
+        /// <summary>
+        /// Point and normal of a quarter pipe in the plane of the cross-section, a metres up the slope. x counts from the lane
+        /// edge outward. deploy folds it flat.
+        /// </summary>
+        /// <summary>How far a fully raised slope reaches sideways beyond the lane, with whatever stands on its rim.</summary>
+        public double SlopeReach { get { DM.SinCos(Angle * DM.DEG, out double s, out double c); return Size * s + Extend * c + (Rim == EdgeKind.Open ? 0.1 : Rim == EdgeKind.Curb ? 0.82 : 0.6); } }
+        /// <summary>The barrier that stands beside the road, on the lane edge or on the rim of a slope.</summary>
+        public EdgeKind Fence { get { return Kind == EdgeKind.Quarter ? Rim : Kind; } }
+        public double FenceSize { get { return Kind == EdgeKind.Quarter ? (RimSize > 0 ? RimSize : 1.0) : Size; } }
+        public void OnSlope(double a, double deploy, out double x, out double y, out double nx, out double ny)
+        {
+            double q = Math.Max(deploy, 0.0005), arc = Size * Angle * DM.DEG, l = Math.Min(a, arc), ph = l / Size * q, r = Size / q;
+            DM.SinCos(ph, out double sn, out double cs);
+            x = r * sn; y = r * (1 - cs);
+            if (a > arc) { x += (a - arc) * cs; y += (a - arc) * sn; }
+            nx = -sn; ny = cs;
+        }
     }
 
     /// <summary>One strip of road surface, sized relative to the other lanes.</summary>
@@ -67,7 +119,9 @@ namespace Overcrest.Core
     {
         public Surf Surface;
         public double Share;
-        public LaneDef(Surf s, double share) { Surface = s; Share = share; }
+        /// <summary>Shown as the tiles of a platform. Only the look changes.</summary>
+        public bool Tiles;
+        public LaneDef(Surf s, double share, bool tiles = false) { Surface = s; Share = share; Tiles = tiles; }
     }
 
     /// <summary>A sample along a road: frame plus interpolated cross-section parameters.</summary>
@@ -87,6 +141,76 @@ namespace Overcrest.Core
 
         public Qd Rotation { get { return Qd.FromAxes(R, U, T); } }
         public V3 Point(double x, double y) { return P + R * x + U * y; }
+    }
+
+    public enum ReliefKind : byte
+    {
+        /// <summary>Waves across the road.</summary>
+        Rollers,
+        /// <summary>Humps set like a chessboard, with a winding valley between them.</summary>
+        Moguls,
+        /// <summary>The road tilts to one side, then to the other.</summary>
+        Twist,
+        /// <summary>A long hump that runs along the road.</summary>
+        Ridge,
+        /// <summary>Short ramps, each ending in a drop.</summary>
+        Teeth
+    }
+
+    /// <summary>Unevenness laid over a stretch of road.</summary>
+    public sealed class Relief
+    {
+        public ReliefKind Kind;
+        public double S0, S1;
+        /// <summary>Height in metres, negative for dips; length of one wave.</summary>
+        public double H, Wave;
+        /// <summary>Sideways range, NaN = the whole road including its edges.</summary>
+        public double X0 = double.NaN, X1 = double.NaN;
+        /// <summary>Moguls: distance between neighbouring rows of humps.</summary>
+        public double Pitch = 4;
+
+        /// <summary>Longest step between two rows of the mesh that still shows the shape.</summary>
+        public double Step { get { return Kind == ReliefKind.Ridge ? 2.4 : DM.Clamp(Wave / 16, 0.22, 1.6); } }
+
+        public double At(double s, double x, double wl, double wr)
+        {
+            if (s <= S0 || s >= S1) return 0;
+            double u = (s - S0) / Wave, n = (S1 - S0) / Wave, h;
+            switch (Kind)
+            {
+                case ReliefKind.Rollers: h = 0.5 - 0.5 * DM.Cos(u * DM.TAU); break;
+                case ReliefKind.Moguls: h = (0.5 - 0.5 * DM.Cos(u * DM.TAU) * DM.Cos(DM.PI * x / Pitch)) * Ends(u, n, 0.5); break;
+                case ReliefKind.Twist: h = DM.Sin(u * DM.TAU) * (x < 0 ? x / Math.Max(1, wl) : x / Math.Max(1, wr)) * Ends(u, n, 0.5); break;
+                case ReliefKind.Teeth:
+                {
+                    double t = u - Math.Floor(u); const double k = 0.45;
+                    h = (t < k ? t * t / (2 * k) : t - k * 0.5) / (1 - k * 0.5);
+                    break;
+                }
+                default:
+                {
+                    double c = (X0 + X1) * 0.5, d = DM.Clamp((x - c) / Math.Max(0.1, (X1 - X0) * 0.5), -1, 1);
+                    return H * (0.5 + 0.5 * DM.Cos(d * DM.PI)) * Ends(s - S0, S1 - S0, 9);
+                }
+            }
+            if (!double.IsNaN(X0))
+            {
+                double m = Math.Min(1.4, (X1 - X0) * 0.3);
+                h *= DM.Smooth(DM.Clamp01((x - X0) / m)) * DM.Smooth(DM.Clamp01((X1 - x) / m));
+            }
+            return H * h;
+        }
+
+        private static double Ends(double u, double n, double over) { return DM.Smooth(DM.Clamp01(u / over)) * DM.Smooth(DM.Clamp01((n - u) / over)); }
+    }
+
+    /// <summary>A rectangle in the road that is missing or has another surface.</summary>
+    public sealed class Zone
+    {
+        public bool Hole;
+        public double S0, S1, X0, X1;
+        public Surf Surface;
+        public bool Tiles;
     }
 
     public sealed class Span

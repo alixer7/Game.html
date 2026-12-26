@@ -23,10 +23,12 @@ namespace Overcrest.Core
             /// <summary>Render only when false, e.g. the invisible part of a rail.</summary>
             public bool Visible;
             public double V0;
+            /// <summary>Total length of the slope this segment is part of, for paint along its edges.</summary>
+            public double Slope;
         }
 
         private const double PieceLength = 36;
-        private const double SideDrop = 0.85, Bottom = 1.35;
+        private const double SideDrop = 0.85, Bottom = 1.35, DeckThick = 0.70;
 
         private readonly MeshSet _mesh;
         private readonly CollisionMesh.Builder _col;
@@ -69,8 +71,8 @@ namespace Overcrest.Core
                 if (road.SpanGap[i]) continue;
                 var sp = road.Spans[i];
                 if (sp.I1 <= sp.I0) continue;
-                bool openStart = i == 0 || road.SpanGap[i - 1] || !SameBody(road.Spans[i - 1], sp);
-                bool openEnd = i == road.Spans.Count - 1 || road.SpanGap[i + 1] || !SameBody(sp, road.Spans[i + 1]);
+                bool openStart = i == 0 || road.SpanGap[i - 1] || !SameBody(road, road.Spans[i - 1], sp);
+                bool openEnd = i == road.Spans.Count - 1 || road.SpanGap[i + 1] || !SameBody(road, sp, road.Spans[i + 1]);
                 Ends(road, i);
                 BuildSpan(road, sp, openStart, openEnd, ground);
             }
@@ -119,26 +121,17 @@ namespace Overcrest.Core
             if (_freeEnd[side]) height = Math.Min(height, DM.Lerp(0.30, 1, DM.Smooth(DM.Clamp((_s1 - s) / 7.0, 0, 1))));
         }
 
-        private static bool SameBody(Span a, Span b)
+        private static bool SameBody(Road road, Span a, Span b)
         {
+            var x = road.Nodes[a.I1]; var y = road.Nodes[b.I0];
+            if (Math.Abs(x.WL - y.WL) > 0.05 || Math.Abs(x.WR - y.WR) > 0.05 || (x.P - y.P).LengthSq > 0.01) return false;
             return a.Body == b.Body && a.Left.Same(b.Left) && a.Right.Same(b.Right) && (a.Tunnel > 0) == (b.Tunnel > 0);
         }
 
         private void BuildSpan(Road road, Span sp, bool capStart, bool capEnd, Surf ground)
         {
             var nodes = road.Nodes;
-            // ------------------------------------------------ lanes
-            double maxW = 0;
-            for (int i = sp.I0; i <= sp.I1; i++) maxW = Math.Max(maxW, nodes[i].WL + nodes[i].WR);
-            double total = 0;
-            foreach (var l in sp.Lanes) total += l.Share;
-            double acc = 0;
-            for (int li = 0; li < sp.Lanes.Length; li++)
-            {
-                double f0 = acc / total; acc += sp.Lanes[li].Share; double f1 = acc / total;
-                int cells = Math.Max(1, (int)Math.Round((f1 - f0) * maxW / 2.3));
-                BuildLane(road, sp, sp.Lanes[li].Surface, f0, f1, cells);
-            }
+            Surface(road, sp);
 
             // ------------------------------------------------ edges, sides, underside
             int count = sp.I1 - sp.I0 + 1;
@@ -149,7 +142,7 @@ namespace Overcrest.Core
             {
                 _segs.Clear();
                 End(0, nodes[i].S, out _flL, out _hsL); End(1, nodes[i].S, out _flR, out _hsR);
-                Outline(nodes[i], sp, ground);
+                Outline(road, nodes[i], sp, ground);
                 sections.Add(_segs.ToArray());
             }
             int strips = sections[0].Length;
@@ -159,11 +152,11 @@ namespace Overcrest.Core
                 int b = a + 1;
                 while (b < count - 1 && nodes[sp.I0 + b].S - nodes[sp.I0 + a].S < PieceLength) b++;
                 V3 mid = nodes[sp.I0 + (a + b) / 2].P;
-                for (int k = 0; k < strips; k++) Sweep(nodes, sp.I0, sections, k, a, b, mid);
+                for (int k = 0; k < strips; k++) Sweep(road, nodes, sp.I0, sections, k, a, b, mid);
                 a = b;
             }
-            if (capStart) Cap(nodes[sp.I0], sp, sections[0], true);
-            if (capEnd) Cap(nodes[sp.I1], sp, sections[count - 1], false);
+            if (capStart) Cap(road, nodes[sp.I0], sp, sections[0], true);
+            if (capEnd) Cap(road, nodes[sp.I1], sp, sections[count - 1], false);
             Posts(road, sp);
         }
 
@@ -171,81 +164,220 @@ namespace Overcrest.Core
 
         private static double LaneX(in RNode n, double f) { return -n.WL + (n.WL + n.WR) * f; }
 
-        private void BuildLane(Road road, Span sp, Surf surf, double f0, double f1, int cells)
-        {
-            var nodes = road.Nodes;
-            int count = sp.I1 - sp.I0 + 1, w = cells + 1;
-            var pos = new V3[count * w]; var nrm = new V3[count * w];
-            for (int i = 0; i < count; i++)
-            {
-                var n = nodes[sp.I0 + i];
-                for (int j = 0; j < w; j++)
-                {
-                    double x = LaneX(n, f0 + (f1 - f0) * j / cells);
-                    pos[i * w + j] = n.P + n.R * x + n.U * Road.DishAt(n, x);
-                }
-            }
-            for (int i = 0; i < count; i++)
-            {
-                var n = nodes[sp.I0 + i];
-                // Use neighbours outside the span too, so normals match across material changes.
-                int ip = sp.I0 + i - 1, iq = sp.I0 + i + 1;
-                bool hasP = ip >= 0 && n.S - nodes[ip].S > 1e-4 && n.S - nodes[ip].S < 8 && V3.Dot(nodes[ip].T, n.T) > 0.9;
-                bool hasQ = iq < nodes.Count && nodes[iq].S - n.S > 1e-4 && nodes[iq].S - n.S < 8 && V3.Dot(nodes[iq].T, n.T) > 0.9;
-                for (int j = 0; j < w; j++)
-                {
-                    double f = f0 + (f1 - f0) * j / cells, x = LaneX(n, f), e = 0.05;
-                    V3 dx = (n.P + n.R * (x + e) + n.U * Road.DishAt(n, x + e)) - (n.P + n.R * (x - e) + n.U * Road.DishAt(n, x - e));
-                    var a = hasP ? nodes[ip] : n; var b = hasQ ? nodes[iq] : n;
-                    double xa = LaneX(a, f), xb = LaneX(b, f);
-                    V3 ds = (b.P + b.R * xb + b.U * Road.DishAt(b, xb)) - (a.P + a.R * xa + a.U * Road.DishAt(a, xa));
-                    if (ds.LengthSq < 1e-8) ds = n.T;
-                    // Remove the sideways part caused by width changes; it does not tilt the surface.
-                    V3 nn = V3.Cross(ds, dx).Normalized;
-                    nrm[i * w + j] = V3.Dot(nn, n.U) > 0 ? nn : -nn;
-                }
-            }
+        /// <summary>
+        /// One row of the surface mesh. Rails are the lines that neighbouring rows have in common and that a change of surface
+        /// may follow: lane boundaries and the sides of zones. Everything between two rails is alike.
+        /// </summary>
+        private struct Knot { public double X, F; public int Rail; }
+        private sealed class Row { public Knot[] K; public V3[] P, N; }
 
-            Mat mat = SurfaceMat(surf);
-            int s0 = 0;
+        /// <summary>A strip of one surface, for paint along its edges.</summary>
+        private struct Strip { public double XL, XR; public Mat Mat; public Surf Surf; public bool Hole; }
+
+        private void Surface(Road road, Span sp)
+        {
+            var nodes = road.Nodes; int count = sp.I1 - sp.I0 + 1;
+            double maxW = 0; for (int i = sp.I0; i <= sp.I1; i++) maxW = Math.Max(maxW, nodes[i].WL + nodes[i].WR);
+            double total = 0; foreach (var l in sp.Lanes) total += l.Share;
+            // Lines that every row has: lane boundaries, and cells in between that follow the width.
+            var fixedF = new List<Knot>(); double acc = 0;
+            for (int li = 0; li < sp.Lanes.Length; li++)
+            {
+                double f0 = acc / total; acc += sp.Lanes[li].Share; double f1 = acc / total; int cells = Math.Max(1, (int)Math.Round((f1 - f0) * maxW / 2.3));
+                fixedF.Add(new Knot { F = f0, Rail = li }); for (int j = 1; j < cells; j++) fixedF.Add(new Knot { F = f0 + (f1 - f0) * j / cells, Rail = -1 });
+            }
+            fixedF.Add(new Knot { F = 1, Rail = sp.Lanes.Length });
+            double sa = nodes[sp.I0].S, sb = nodes[sp.I1].S;
+            var zones = road.Zones.FindAll(z => z.S0 < sb - 0.01 && z.S1 > sa + 0.01); var reliefs = road.Reliefs.FindAll(r => r.S0 < sb && r.S1 > sa);
+
+            var rows = new Row[count];
+            for (int i = 0; i < count; i++)
+            {
+                var n = nodes[sp.I0 + i]; double w = n.WL + n.WR; var k = new List<Knot>(24);
+                foreach (var q in fixedF) k.Add(new Knot { F = q.F, X = -n.WL + w * q.F, Rail = q.Rail });
+                for (int z = 0; z < zones.Count; z++)
+                {
+                    var o = zones[z]; if (n.S < o.S0 - 0.01 || n.S > o.S1 + 0.01) continue;
+                    Insert(k, n, o.X0, 100 + z * 2); Insert(k, n, o.X1, 101 + z * 2);
+                }
+                foreach (var r in reliefs)
+                {
+                    if (n.S < r.S0 - 0.01 || n.S > r.S1 + 0.01) continue;
+                    if (r.Kind == ReliefKind.Moguls) { double d = r.Pitch / 6; for (double x = Math.Ceiling(-n.WL / d) * d; x < n.WR; x += d) Insert(k, n, x, -1); }
+                    else if (!double.IsNaN(r.X0)) { double d = r.X1 - r.X0, m = r.Kind == ReliefKind.Ridge ? d / 8 : Math.Min(1.4, d * 0.3) / 3; for (int j = 0; j <= (r.Kind == ReliefKind.Ridge ? 8 : 3); j++) { Insert(k, n, r.X0 + m * j, -1); if (r.Kind != ReliefKind.Ridge) Insert(k, n, r.X1 - m * j, -1); } }
+                }
+                int edge = sp.Lanes.Length; k.Sort((p, q) => p.X != q.X ? p.X.CompareTo(q.X) : (p.Rail == edge ? 1 << 20 : p.Rail).CompareTo(q.Rail == edge ? 1 << 20 : q.Rail));
+                // Soft lines give way to rails that run close to them.
+                for (int j = k.Count - 2; j > 0; j--) if (k[j].Rail < 0 && (k[j].X - k[j - 1].X < 0.18 || k[j + 1].X - k[j].X < 0.18 && k[j + 1].Rail >= 0)) k.RemoveAt(j);
+                rows[i] = new Row { K = k.ToArray() };
+            }
+            for (int i = 0; i < count; i++) Place(road, sp.I0 + i, rows[i]);
+
+            int s0 = 0; var index = new Dictionary<long, int>();
             while (s0 < count - 1)
             {
-                int s1 = s0 + 1;
-                while (s1 < count - 1 && nodes[sp.I0 + s1].S - nodes[sp.I0 + s0].S < PieceLength) s1++;
-                _mesh.At(nodes[sp.I0 + (s0 + s1) / 2].P);
-                var m = _mesh.Part(mat);
-                int first = m.Pos.Count;
-                for (int i = s0; i <= s1; i++)
-                {
-                    var n = nodes[sp.I0 + i];
-                    double xl = LaneX(n, f0), xr = LaneX(n, f1);
-                    for (int j = 0; j < w; j++)
-                    {
-                        double x = LaneX(n, f0 + (f1 - f0) * j / cells);
-                        double half = Math.Max(1, (n.WL + n.WR) * 0.5);
-                        // Rubbered line: where cars actually run, biased to the inside of the bend.
-                        double line = DM.Clamp(n.Kh * 95, -0.62, 0.62) * half;
-                        double wear = DM.Exp(-DM.Sq((x - line) / 2.6));
-                        MeshSet.V(m, pos[i * w + j], nrm[i * w + j], n.R, -1f, x, n.S,
-                            new F4((float)(x - xl), (float)(xr - x), (float)(xr - xl), (float)wear), MeshSet.White);
-                    }
-                }
-                int rows = s1 - s0;
-                for (int i = 0; i < rows; i++)
-                    for (int j = 0; j < cells; j++)
-                    {
-                        int q = first + i * w + j;
-                        MeshSet.T(m, q, q + w, q + w + 1); MeshSet.T(m, q, q + w + 1, q + 1);
-                    }
+                int s1 = s0 + 1; while (s1 < count - 1 && nodes[sp.I0 + s1].S - nodes[sp.I0 + s0].S < PieceLength) s1++;
+                _mesh.At(nodes[sp.I0 + (s0 + s1) / 2].P); index.Clear();
+                for (int i = s0; i < s1; i++) Strips(road, sp, rows, i, zones, index);
                 s0 = s1;
             }
-            for (int i = 0; i < count - 1; i++)
-                for (int j = 0; j < cells; j++)
+            foreach (var z in zones) if (z.Hole) Walls(road, sp, z);
+        }
+
+        private static void Insert(List<Knot> k, in RNode n, double x, int rail)
+        {
+            double w = n.WL + n.WR; x = DM.Clamp(x, -n.WL, n.WR);
+            if (rail < 0 && (x < -n.WL + 0.05 || x > n.WR - 0.05)) return;
+            k.Add(new Knot { X = x, F = (x + n.WL) / w, Rail = rail });
+        }
+
+        /// <summary>Points and smooth normals of one row.</summary>
+        private static void Place(Road road, int i, Row row)
+        {
+            var nodes = road.Nodes; var n = nodes[i]; int c = row.K.Length; row.P = new V3[c]; row.N = new V3[c];
+            // Use neighbours outside the span too, so normals match across material changes.
+            int ip = i - 1, iq = i + 1;
+            bool hasP = ip >= 0 && n.S - nodes[ip].S > 1e-4 && n.S - nodes[ip].S < 8 && V3.Dot(nodes[ip].T, n.T) > 0.9;
+            bool hasQ = iq < nodes.Count && nodes[iq].S - n.S > 1e-4 && nodes[iq].S - n.S < 8 && V3.Dot(nodes[iq].T, n.T) > 0.9;
+            for (int j = 0; j < c; j++)
+            {
+                double x = row.K[j].X, f = row.K[j].F, e = 0.05; row.P[j] = n.P + n.R * x + n.U * road.HeightAt(n, x);
+                double xl = Math.Max(-n.WL, x - e), xr = Math.Min(n.WR, x + e);
+                V3 dx = n.R * (xr - xl) + n.U * (road.HeightAt(n, xr) - road.HeightAt(n, xl));
+                var a = hasP ? nodes[ip] : n; var b = hasQ ? nodes[iq] : n; double xa = LaneX(a, f), xb = LaneX(b, f);
+                V3 pa = a.P + a.R * xa + a.U * road.HeightAt(a, xa), pb = b.P + b.R * xb + b.U * road.HeightAt(b, xb), ds = pb - pa;
+                // At the lip of a ramp only the side that can be driven counts.
+                if (hasP && hasQ) { bool down = Steep(row.P[j] - pa, n), up = Steep(pb - row.P[j], n); if (down != up) ds = down ? pb - row.P[j] : row.P[j] - pa; }
+                if (ds.LengthSq < 1e-8) ds = n.T;
+                V3 nn = V3.Cross(ds, dx).Normalized; row.N[j] = V3.Dot(nn, n.U) > 0 ? nn : -nn;
+            }
+        }
+        private static bool Steep(in V3 d, in RNode n) { return Math.Abs(V3.Dot(d, n.U)) > Math.Abs(V3.Dot(d, n.T)) * 1.2; }
+
+        /// <summary>What the surface is between two neighbouring rails.</summary>
+        private static Strip Kind(Span sp, in RNode n, double f, double x, double s, List<Zone> zones)
+        {
+            for (int z = zones.Count - 1; z >= 0; z--)
+            {
+                var o = zones[z]; if (s < o.S0 || s > o.S1 || x < o.X0 || x > o.X1) continue;
+                return new Strip { Hole = o.Hole, XL = Math.Max(-n.WL, o.X0), XR = Math.Min(n.WR, o.X1), Surf = o.Surface, Mat = o.Tiles ? Mat.Plate : SurfaceMat(o.Surface) };
+            }
+            double total = 0, acc = 0; foreach (var l in sp.Lanes) total += l.Share;
+            for (int i = 0; ; i++)
+            {
+                double f0 = acc / total; acc += sp.Lanes[i].Share; double f1 = acc / total;
+                if (f <= f1 || i == sp.Lanes.Length - 1) return new Strip { XL = LaneX(n, f0), XR = LaneX(n, f1), Surf = sp.Lanes[i].Surface, Mat = sp.Lanes[i].Tiles ? Mat.Plate : SurfaceMat(sp.Lanes[i].Surface) };
+            }
+        }
+
+        private void Strips(Road road, Span sp, Row[] rows, int i, List<Zone> zones, Dictionary<long, int> index)
+        {
+            var nodes = road.Nodes; var n0 = nodes[sp.I0 + i]; var n1 = nodes[sp.I0 + i + 1]; if (n1.S - n0.S < 1e-6) return;
+            Row A = rows[i], B = rows[i + 1]; int a = 0, b = 0; double sm = (n0.S + n1.S) * 0.5;
+            while (a < A.K.Length - 1)
+            {
+                // next rail that both rows have
+                int a1 = a + 1, b1 = b + 1;
+                for (; a1 < A.K.Length; a1++) if (A.K[a1].Rail >= 0) { int r = A.K[a1].Rail; b1 = b + 1; while (b1 < B.K.Length && B.K[b1].Rail != r) b1++; if (b1 < B.K.Length) break; }
+                double f = 0.25 * (A.K[a].F + A.K[a1].F + B.K[b].F + B.K[b1].F), x = 0.25 * (A.K[a].X + A.K[a1].X + B.K[b].X + B.K[b1].X);
+                bool open = A.K[a1].X - A.K[a].X > 1e-4 || B.K[b1].X - B.K[b].X > 1e-4;
+                if (open)
                 {
-                    int q = i * w + j;
-                    _col.Tri(pos[q], pos[q + w], pos[q + w + 1], nrm[q], nrm[q + w], nrm[q + w + 1], surf);
-                    _col.Tri(pos[q], pos[q + w + 1], pos[q + 1], nrm[q], nrm[q + w + 1], nrm[q + 1], surf);
+                    var k = Kind(sp, n0, f, x, sm, zones);
+                    if (sp.Body == BodyKind.Deck && !k.Hole) Below(road, n0, n1, A, B, a, a1, b, b1);
+                    if (!k.Hole)
+                    {
+                        var m = _mesh.Part(k.Mat); int p = a, q = b;
+                        while (p < a1 || q < b1)
+                        {
+                            bool stepA = q >= b1 || p < a1 && A.K[p + 1].F <= B.K[q + 1].F + 1e-9;
+                            if (stepA) { Face(m, k, road, n0, n1, i, A, B, p, p + 1, q, true, index); p++; }
+                            else { Face(m, k, road, n0, n1, i, A, B, q, q + 1, p, false, index); q++; }
+                        }
+                    }
                 }
+                a = a1; b = b1;
+            }
+        }
+
+        /// <summary>One triangle: two knots of one row and one of the other.</summary>
+        private void Face(MeshPart m, in Strip k, Road road, in RNode n0, in RNode n1, int i, Row A, Row B, int u, int v, int w, bool near, Dictionary<long, int> index)
+        {
+            Row R = near ? A : B, O = near ? B : A; int r = near ? i : i + 1, o = near ? i + 1 : i;
+            var nr = near ? n0 : n1; var no = near ? n1 : n0;
+            if ((R.P[u] - R.P[v]).LengthSq < 1e-9) return;
+            int iu = Corner(m, k, road, nr, R, r, u, index), iv = Corner(m, k, road, nr, R, r, v, index), iw = Corner(m, k, road, no, O, o, w, index);
+            if (near) { MeshSet.T(m, iu, iw, iv); _col.Tri(R.P[u], O.P[w], R.P[v], R.N[u], O.N[w], R.N[v], k.Surf); }
+            else { MeshSet.T(m, iw, iu, iv); _col.Tri(O.P[w], R.P[u], R.P[v], O.N[w], R.N[u], R.N[v], k.Surf); }
+        }
+
+        private static int Corner(MeshPart m, in Strip k, Road road, in RNode n, Row row, int r, int j, Dictionary<long, int> index)
+        {
+            // The same point has other distances to the edges in a neighbouring strip, so the strip is part of its name.
+            long key = ((long)r << 40) | ((long)(uint)(int)(k.XL * 64 + 8192) & 0xffff) << 24 | (long)j << 8 | (long)k.Mat;
+            if (index.TryGetValue(key, out int at)) return at;
+            double x = row.K[j].X, half = Math.Max(1, (n.WL + n.WR) * 0.5);
+            // Rubbered line: where cars actually run, biased to the inside of the bend.
+            double line = DM.Clamp(n.Kh * 95, -0.62, 0.62) * half, wear = DM.Exp(-DM.Sq((x - line) / 2.6));
+            at = MeshSet.V(m, row.P[j], row.N[j], n.R, -1f, x, n.S, new F4((float)Math.Max(0, x - k.XL), (float)Math.Max(0, k.XR - x), (float)(k.XR - k.XL), (float)wear), Contour(road, n, x));
+            index[key] = at; return at;
+        }
+
+        /// <summary>Vertex colour from which the shader paints lines of equal height: height, up or down, steepness.</summary>
+        private static C32 Contour(Road road, in RNode n, double x)
+        {
+            double h = road.Lift(n, x); if (h == 0) return MeshSet.White;
+            var a = n; var b = n; a.S -= 0.2; b.S += 0.2; double ds = (road.Lift(b, x) - road.Lift(a, x)) / 0.4, dx = (road.Lift(n, x + 0.2) - road.Lift(n, x - 0.2)) / 0.4;
+            return new C32((byte)(255 - Math.Abs(h) * 255), (byte)(h > 0 ? 255 : 0), (byte)DM.Clamp(Math.Sqrt(ds * ds + dx * dx) * 510, 1, 254), 255);
+        }
+
+        /// <summary>Underside of a deck between two rails. It follows dips but not humps.</summary>
+        private void Below(Road road, in RNode n0, in RNode n1, Row A, Row B, int a0, int a1, int b0, int b1)
+        {
+            V3 P(in RNode n, double x) { double d = Road.DishAt(n, x); return n.P + n.R * x + n.U * (Math.Min(d, road.HeightAt(n, x)) - DeckThick); }
+            int c = Math.Abs(n0.Dish) > 0.05 || Math.Abs(n1.Dish) > 0.05 ? 4 : 1;
+            for (int j = 0; j < c; j++)
+            {
+                double u = j / (double)c, v = (j + 1) / (double)c;
+                double x0 = DM.Lerp(A.K[a0].X, A.K[a1].X, u), x1 = DM.Lerp(A.K[a0].X, A.K[a1].X, v), y0 = DM.Lerp(B.K[b0].X, B.K[b1].X, u), y1 = DM.Lerp(B.K[b0].X, B.K[b1].X, v);
+                V3 p = P(n0, x0), q = P(n0, x1), r = P(n1, y1), t = P(n1, y0);
+                _mesh.Quad(Mat.PanelDark, q, r, t, p, MeshSet.White, n0.S, x0); _col.Quad(q, r, t, p, Surf.Wall);
+            }
+        }
+
+        /// <summary>The four sides of a hole, with a raised rim that shows it early.</summary>
+        private void Walls(Road road, Span sp, Zone z)
+        {
+            const double Rise = 0.05, Band = 0.24; double sa = Math.Max(z.S0, road.Nodes[sp.I0].S), sb = Math.Min(z.S1, road.Nodes[sp.I1].S);
+            int steps = Math.Max(1, (int)Math.Ceiling((sb - sa) / 2.4 - 1e-6)); _mesh.At(road.Sample((sa + sb) * 0.5).P);
+            void Panel(in V3 a, in V3 b, in V3 ua, in V3 ub, in V3 outA, in V3 outB, bool rim)
+            {
+                // a to b runs so that the hole is on the right hand side
+                V3 da = ua * DeckThick, db = ub * DeckThick; double light = 0.10;
+                _mesh.Quad(Mat.PanelAccent, a - ua * light, a, b, b - ub * light, MeshSet.White); _mesh.Quad(Mat.LightAccent, a - ua * (light + 0.09), a - ua * light, b - ub * light, b - ub * (light + 0.09), MeshSet.White);
+                _mesh.Quad(Mat.PanelDark, a - da, a - ua * (light + 0.09), b - ub * (light + 0.09), b - db, MeshSet.White); _col.Quad(a - da, a, b, b - db, Surf.Wall);
+                if (!rim) return;
+                V3 a1 = a + ua * Rise, b1 = b + ub * Rise, a2 = a - outA * Band, b2 = b - outB * Band, a3 = a - outA * (Band - 0.06) + ua * Rise, b3 = b - outB * (Band - 0.06) + ub * Rise;
+                _mesh.Quad(Mat.PanelAccent, a, a1, b1, b, MeshSet.White); _mesh.Quad(Mat.PanelAccent, a1, a3, b3, b1, MeshSet.White); _mesh.Quad(Mat.PanelAccent, a3, a2, b2, b3, MeshSet.White);
+                _col.Quad(a, a1, b1, b, Surf.Curb); _col.Quad(a1, a3, b3, b1, Surf.Curb); _col.Quad(a3, a2, b2, b3, Surf.Curb);
+            }
+            for (int i = 0; i < steps; i++)
+            {
+                double s0 = sa + (sb - sa) * i / steps, s1 = sa + (sb - sa) * (i + 1) / steps; var n = road.Sample(s0); var m = road.Sample(s1);
+                V3 Q(in RNode k, double x) => k.P + k.R * x + k.U * road.HeightAt(k, x);
+                double l0 = Math.Max(-n.WL, z.X0), l1 = Math.Max(-m.WL, z.X0), r0 = Math.Min(n.WR, z.X1), r1 = Math.Min(m.WR, z.X1);
+                Panel(Q(n, l0), Q(m, l1), n.U, m.U, n.R, m.R, l0 > -n.WL + 0.1); Panel(Q(m, r1), Q(n, r0), m.U, n.U, -m.R, -n.R, r0 < n.WR - 0.1);
+            }
+            foreach (bool first in new[] { true, false })
+            {
+                double s = first ? z.S0 : z.S1; if (s < sa - 0.01 || s > sb + 0.01) continue;
+                var n = road.Sample(s); double x0 = Math.Max(-n.WL, z.X0), x1 = Math.Min(n.WR, z.X1); int c = Math.Max(1, (int)Math.Round((x1 - x0) / 2.3));
+                for (int j = 0; j < c; j++)
+                {
+                    double u = DM.Lerp(x0, x1, j / (double)c), v = DM.Lerp(x0, x1, (j + 1) / (double)c); V3 a = n.P + n.R * u + n.U * road.HeightAt(n, u), b = n.P + n.R * v + n.U * road.HeightAt(n, v);
+                    if (first) Panel(b, a, n.U, n.U, n.T, n.T, true); else Panel(a, b, n.U, n.U, -n.T, -n.T, true);
+                }
+            }
         }
 
         // ---------------------------------------------------------------- outline
@@ -259,21 +391,19 @@ namespace Overcrest.Core
         /// Emits everything except the lanes. Each side is described once, outward from the lane edge, then mirrored for
         /// the left.
         /// </summary>
-        private void Outline(in RNode n, Span sp, Surf ground)
+        private void Outline(Road road, in RNode n, Span sp, Surf ground)
         {
             double oxR, oyR, oxL, oyL;
             _chain.Clear();
             if (sp.Tunnel > 0) TunnelSide(sp, n.WR, out oxR, out oyR); else Side(sp.Right, sp, n.WR, n.QR, n.HR * _hsR, _flR, 1, ground, out oxR, out oyR);
-            double slopeR = n.WR > 0.01 ? DM.Atan(2 * n.Dish / n.WR) : 0;
-            AddChain(n.WR, n.Dish, slopeR, false, ref oxR, ref oyR);
+            AddChain(n.WR, road.HeightAt(n, n.WR), road.EdgeTilt(n, 1), false, ref oxR, ref oyR);
             _chain.Clear();
             if (sp.Tunnel > 0) TunnelSide(sp, n.WL, out oxL, out oyL); else Side(sp.Left, sp, n.WL, n.QL, n.HL * _hsL, _flL, 0, ground, out oxL, out oyL);
             int leftStart = _segs.Count;
-            double slopeL = n.WL > 0.01 ? DM.Atan(2 * n.Dish / n.WL) : 0;
-            // Underside first so the outline stays in order.
+                        // Underside first so the outline stays in order.
             var left = new List<Seg>(_segs.Count);
-            AddChain(n.WL, n.Dish, slopeL, true, ref oxL, ref oyL);
-            if (sp.Body != BodyKind.Ground) Underside(sp, n, oxR, oyR, -oxL, oyL, n.WL + n.WR);
+            AddChain(n.WL, road.HeightAt(n, -n.WL), road.EdgeTilt(n, -1), true, ref oxL, ref oyL);
+            if (sp.Body != BodyKind.Ground && sp.Body != BodyKind.Deck) Underside(sp, n, oxR, oyR, -oxL, oyL, n.WL + n.WR);
             if (sp.Tunnel > 0) TunnelRoof(sp, n);
         }
 
@@ -303,6 +433,57 @@ namespace Overcrest.Core
             ox = rx; oy = ry;
         }
 
+        /// <summary>A barrier standing at x, y in the cross-section. Returns its width.</summary>
+        private double Barrier(EdgeKind kind, double x, double y, double h)
+        {
+            switch (kind)
+            {
+                case EdgeKind.Wall:
+                    Line(x + 0.10, y, x + 0.10, y + h * 0.30, Mat.PanelDark, Surf.Barrier, true);
+                    Line(x + 0.10, y + h * 0.30, x + 0.10, y + h - 0.05, Mat.PanelLight, Surf.Barrier, true, 0.3);
+                    Line(x + 0.10, y + h - 0.05, x + 0.15, y + h, Mat.PanelAccent, Surf.Barrier, true);
+                    Line(x + 0.15, y + h, x + 0.45, y + h, Mat.PanelAccent, Surf.Barrier, true, 0.07);
+                    Line(x + 0.45, y + h, x + 0.50, y + h - 0.05, Mat.PanelAccent, Surf.Barrier, true, 0.4);
+                    Line(x + 0.50, y + h - 0.05, x + 0.50, y, Mat.PanelLight, Surf.Barrier, true);
+                    return 0.50;
+                case EdgeKind.Rail:
+                    Line(x + 0.10, y, x + 0.55, y, Mat.PanelDark, Surf.Curb, true);
+                    // collision sheet, both ways
+                    Line(x + 0.22, y, x + 0.22, y + h, Mat.Steel, Surf.Barrier, true, 0, false);
+                    Line(x + 0.24, y + h, x + 0.24, y, Mat.Steel, Surf.Barrier, true, 0, false);
+                    // two beams
+                    Line(x + 0.16, y + 0.42 * h, x + 0.12, y + 0.50 * h, Mat.Steel);
+                    Line(x + 0.12, y + 0.50 * h, x + 0.12, y + 0.60 * h, Mat.Steel);
+                    Line(x + 0.12, y + 0.60 * h, x + 0.16, y + 0.68 * h, Mat.Steel);
+                    Line(x + 0.24, y + 0.68 * h, x + 0.24, y + 0.42 * h, Mat.Steel);
+                    Line(x + 0.16, y + 0.68 * h, x + 0.24, y + 0.68 * h, Mat.Steel);
+                    Line(x + 0.14, y + 0.88 * h, x + 0.14, y + 0.98 * h, Mat.PanelAccent);
+                    Line(x + 0.14, y + 0.98 * h, x + 0.26, y + 0.98 * h, Mat.PanelAccent);
+                    Line(x + 0.26, y + 0.98 * h, x + 0.26, y + 0.88 * h, Mat.PanelAccent);
+                    Line(x + 0.55, y, x + 0.62, y - 0.07, Mat.PanelLight, Surf.Curb, true);
+                    return 0.62;
+                case EdgeKind.Glass:
+                {
+                    double f = Math.Min(0.55, h * 0.4);
+                    Line(x + 0.10, y, x + 0.10, y + f, Mat.PanelLight, Surf.Barrier, true);
+                    Line(x + 0.10, y + f, x + 0.20, y + f, Mat.PanelLight, Surf.Barrier, false);
+                    Line(x + 0.22, y + f, x + 0.22, y + h, Mat.Glass, Surf.Barrier, true);
+                    Line(x + 0.24, y + h, x + 0.24, y + f, Mat.Glass, Surf.Barrier, true);
+                    Line(x + 0.18, y + h, x + 0.18, y + h + 0.08, Mat.PanelAccent);
+                    Line(x + 0.18, y + h + 0.08, x + 0.28, y + h + 0.08, Mat.PanelAccent);
+                    Line(x + 0.28, y + h + 0.08, x + 0.28, y + h, Mat.PanelAccent);
+                    Line(x + 0.26, y + f, x + 0.42, y + f, Mat.PanelLight);
+                    Line(x + 0.42, y + f, x + 0.42, y, Mat.PanelLight, Surf.Barrier, true);
+                    return 0.42;
+                }
+                default: // a soft lip with a light in it
+                    Line(x, y, x + 0.10, y + 0.10, Mat.PanelLight, Surf.Curb, true);
+                    Line(x + 0.10, y + 0.10, x + 0.26, y + 0.12, Mat.LightAccent, Surf.Curb, true, 0.1);
+                    Line(x + 0.26, y + 0.12, x + 0.36, y, Mat.PanelLight, Surf.Curb, true, 0.3);
+                    return 0.36;
+            }
+        }
+
         /// <summary>One side of the road from the lane edge outward and down. ox, oy: where the underside starts.</summary>
         private void Side(in EdgeDef e, Span sp, double w, double deploy, double hScale, double flare, int side, Surf ground, out double ox, out double oy)
         {
@@ -330,87 +511,46 @@ namespace Overcrest.Core
                     o = 0.82; top = -0.02;
                     break;
                 case EdgeKind.Wall:
-                {
-                    double h = Math.Max(0.02, e.Size * hScale);
-                    Line(lane, 0, w + 0.10, 0, mouthMat, mouthSurf, true);
-                    Line(w + 0.10, 0, w + 0.10, h * 0.30, Mat.PanelDark, Surf.Barrier, true);
-                    Line(w + 0.10, h * 0.30, w + 0.10, h - 0.05, Mat.PanelLight, Surf.Barrier, true, 0.3);
-                    Line(w + 0.10, h - 0.05, w + 0.15, h, Mat.PanelAccent, Surf.Barrier, true);
-                    Line(w + 0.15, h, w + 0.45, h, Mat.PanelAccent, Surf.Barrier, true, 0.07);
-                    Line(w + 0.45, h, w + 0.50, h - 0.05, Mat.PanelAccent, Surf.Barrier, true, 0.4);
-                    Line(w + 0.50, h - 0.05, w + 0.50, 0, Mat.PanelLight, Surf.Barrier, true);
-                    o = 0.50; top = 0;
-                    break;
-                }
                 case EdgeKind.Rail:
-                {
-                    double h = Math.Max(0.02, e.Size * hScale);
-                    Line(lane, 0, w + 0.55, 0, mouthMat, mouthSurf, true);
-                    // collision sheet, both ways
-                    Line(w + 0.22, 0, w + 0.22, h, Mat.Steel, Surf.Barrier, true, 0, false);
-                    Line(w + 0.24, h, w + 0.24, 0, Mat.Steel, Surf.Barrier, true, 0, false);
-                    // two beams
-                    Line(w + 0.16, 0.42 * h, w + 0.12, 0.50 * h, Mat.Steel);
-                    Line(w + 0.12, 0.50 * h, w + 0.12, 0.60 * h, Mat.Steel);
-                    Line(w + 0.12, 0.60 * h, w + 0.16, 0.68 * h, Mat.Steel);
-                    Line(w + 0.24, 0.68 * h, w + 0.24, 0.42 * h, Mat.Steel);
-                    Line(w + 0.16, 0.68 * h, w + 0.24, 0.68 * h, Mat.Steel);
-                    Line(w + 0.14, 0.88 * h, w + 0.14, 0.98 * h, Mat.PanelAccent);
-                    Line(w + 0.14, 0.98 * h, w + 0.26, 0.98 * h, Mat.PanelAccent);
-                    Line(w + 0.26, 0.98 * h, w + 0.26, 0.88 * h, Mat.PanelAccent);
-                    Line(w + 0.55, 0, w + 0.62, -0.07, Mat.PanelLight, Surf.Curb, true);
-                    o = 0.62; top = -0.07;
-                    break;
-                }
                 case EdgeKind.Glass:
-                {
-                    double h = Math.Max(0.02, e.Size * hScale), f = Math.Min(0.55, h * 0.4);
                     Line(lane, 0, w + 0.10, 0, mouthMat, mouthSurf, true);
-                    Line(w + 0.10, 0, w + 0.10, f, Mat.PanelLight, Surf.Barrier, true);
-                    Line(w + 0.10, f, w + 0.20, f, Mat.PanelLight, Surf.Barrier, false);
-                    Line(w + 0.22, f, w + 0.22, h, Mat.Glass, Surf.Barrier, true);
-                    Line(w + 0.24, h, w + 0.24, f, Mat.Glass, Surf.Barrier, true);
-                    Line(w + 0.18, h, w + 0.18, h + 0.08, Mat.PanelAccent);
-                    Line(w + 0.18, h + 0.08, w + 0.28, h + 0.08, Mat.PanelAccent);
-                    Line(w + 0.28, h + 0.08, w + 0.28, h, Mat.PanelAccent);
-                    Line(w + 0.26, f, w + 0.42, f, Mat.PanelLight);
-                    Line(w + 0.42, f, w + 0.42, 0, Mat.PanelLight, Surf.Barrier, true);
-                    o = 0.42; top = 0;
+                    o = Barrier(e.Kind, w, 0, Math.Max(0.02, e.Size * hScale)); top = e.Kind == EdgeKind.Rail ? -0.07 : 0;
                     break;
-                }
                 case EdgeKind.Quarter:
                 {
-                    double A = e.Angle * DM.DEG, r = e.Size, arc = r * A, ext = e.Extend, q = Math.Max(deploy, 0.0005);
-                    int cells = Math.Max(6, (int)Math.Ceiling(A / (7.5 * DM.DEG) - 1e-6));
-                    int extCells = ext > 0.1 ? Math.Max(1, (int)Math.Round(ext / 2.0)) : 0;
-                    double thick = 0.38;
+                    double arc = e.Size * e.Angle * DM.DEG, ext = e.Extend, len = arc + ext, q = Math.Max(deploy, 0.0005);
+                    int cells = Math.Max(e.Angle < 50 ? 3 : 6, (int)Math.Ceiling(e.Angle / 7.5 - 1e-6)), extCells = ext > 0.1 ? Math.Max(1, (int)Math.Round(ext / 2.0)) : 0;
+                    const double thick = 0.38;
                     var P = new List<V3>(); var Nn = new List<V3>();
                     for (int i = 0; i <= cells + extCells; i++)
                     {
                         double l = i <= cells ? arc * i / cells : arc + ext * (i - cells) / extCells;
-                        double lc = Math.Min(l, arc), ph = lc / r * q, R = r / q;
-                        DM.SinCos(ph, out double sn, out double cs);
-                        double px = w + R * sn, py = R * (1 - cs);
-                        if (l > arc) { px += (l - arc) * cs; py += (l - arc) * sn; }
-                        P.Add(new V3(px, py, 0)); Nn.Add(new V3(-sn, cs, 0));
+                        e.OnSlope(l, deploy, out double px, out double py, out double nx, out double ny);
+                        P.Add(new V3(w + px, py, 0)); Nn.Add(new V3(nx, ny, 0));
                     }
-                    Mat sm = SurfaceMat(e.Surface);
+                    Mat sm = e.Painted ? Mat.Bank : SurfaceMat(e.Surface);
                     double run = 0;
                     for (int i = 0; i + 1 < P.Count; i++)
                     {
                         _chain.Add(new Seg { x0 = P[i].x, y0 = P[i].y, x1 = P[i + 1].x, y1 = P[i + 1].y, nx0 = Nn[i].x, ny0 = Nn[i].y, nx1 = Nn[i + 1].x, ny1 = Nn[i + 1].y,
-                            Mat = sm, Surf = e.Surface, Collide = true, V0 = run, Visible = true });
+                            Mat = sm, Surf = e.Surface, Collide = true, V0 = run, Visible = true, Slope = len });
                         run += (P[i + 1] - P[i]).Length;
                     }
                     int last = P.Count - 1;
-                    V3 lip = P[last] - Nn[last] * thick;
-                    Line(P[last].x, P[last].y, lip.x, lip.y, Mat.PanelAccent, Surf.Curb, true);
+                    V3 rim = P[last], lip = rim - Nn[last] * thick;
+                    if (e.Rim != EdgeKind.Open)
+                    {
+                        double h = e.RimSize > 0 ? e.RimSize : 1.0, out1 = Barrier(e.Rim, rim.x, rim.y, Math.Max(0.02, h * hScale)); if (e.Rim != EdgeKind.Curb) Line(rim.x, rim.y, rim.x + 0.10, rim.y, Mat.PanelLight, Surf.Curb, true);
+                        rim = new V3(rim.x + out1, rim.y - (e.Rim == EdgeKind.Rail ? 0.07 : 0), 0);
+                    }
+                    Line(rim.x, rim.y, lip.x, lip.y, Mat.PanelAccent, Surf.Curb, true);
                     for (int i = last; i > 0; i--)
                     {
                         V3 a = P[i] - Nn[i] * thick, b = P[i - 1] - Nn[i - 1] * thick;
                         _chain.Add(new Seg { x0 = a.x, y0 = a.y, x1 = b.x, y1 = b.y, nx0 = -Nn[i].x, ny0 = -Nn[i].y, nx1 = -Nn[i - 1].x, ny1 = -Nn[i - 1].y,
                             Mat = Mat.PanelLight, Surf = Surf.Wall, Collide = true, V0 = 0, Visible = true });
                     }
+                    if (sp.Body == BodyKind.Deck) Line(w, -thick, w, -DeckThick, Mat.PanelDark, Surf.Wall, true);
                     ox = w; oy = -thick;
                     return;
                 }
@@ -443,6 +583,18 @@ namespace Overcrest.Core
                 return;
             }
             double sx = w + o;
+            if (sp.Body == BodyKind.Deck)
+            {
+                Line(sx, top, sx, -0.26, Mat.PanelAccent, Surf.Wall, true);
+                Line(sx, -0.26, sx - 0.03, -0.29, Mat.PanelDark, Surf.Wall);
+                Line(sx - 0.03, -0.29, sx - 0.03, -0.37, Mat.LightAccent, Surf.Wall);
+                Line(sx - 0.03, -0.37, sx, -0.40, Mat.PanelDark, Surf.Wall);
+                Line(sx, -0.40, sx, -DeckThick + 0.08, Mat.PanelLight, Surf.Wall, true, 0.4);
+                Line(sx, -DeckThick + 0.08, sx - 0.10, -DeckThick, Mat.PanelLight, Surf.Wall, true);
+                Line(sx - 0.10, -DeckThick, lane, -DeckThick, Mat.PanelDark, Surf.Wall, true);
+                ox = lane; oy = -DeckThick;
+                return;
+            }
             if (sp.Body == BodyKind.Thin)
             {
                 Line(sx, top, sx, -0.30, Mat.PanelLight, Surf.Wall, true);
@@ -516,7 +668,7 @@ namespace Overcrest.Core
 
         // ---------------------------------------------------------------- sweeping
 
-        private void Sweep(List<RNode> nodes, int i0, List<Seg[]> sec, int k, int a, int b, in V3 mid)
+        private void Sweep(Road road, List<RNode> nodes, int i0, List<Seg[]> sec, int k, int a, int b, in V3 mid)
         {
             Seg first = sec[a][k];
             if (first.Visible)
@@ -537,10 +689,18 @@ namespace Overcrest.Core
                     double v0 = rev ? -(g.V0 + 1000) + l : g.V0, v1 = rev ? v0 - l : v0 + l;
                     float w = rev ? -1f : 1f;
                     var aux = new F4((float)g.y0, (float)g.y1, (float)l, 0);
-                    bool lane = g.Mat <= Mat.Mag;
-                    if (lane)
+                    bool lane = g.Mat <= Mat.Plate;
+                    if (lane && g.Slope > 0)
                     {
-                        // Ground and rideable walls reuse the road shaders: U across, V along.
+                        // Measured along the slope, so that the paint does not stretch where it gets steep. The last value tells
+                        // the outside of a bend, where the arrows are.
+                        double side = rev ? -1 : 1, half = rev ? n.WL : n.WR, turn = DM.Clamp(-n.Kh * side * 160, -1, 1); C32 tint = Contour(road, n, side * half);
+                        MeshSet.V(m, p0, n0, n.R, -1f, side * (half + v0), n.S, new F4((float)v0, (float)(g.Slope - v0), (float)g.Slope, (float)turn), tint);
+                        MeshSet.V(m, p1, n1, n.R, -1f, side * (half + v1), n.S, new F4((float)v1, (float)(g.Slope - v1), (float)g.Slope, (float)turn), tint);
+                    }
+                    else if (lane)
+                    {
+                        // Ground reuses the road shaders: U across, V along.
                         double wid = 100;
                         MeshSet.V(m, p0, n0, n.R, -1f, g.x0, n.S, new F4((float)wid, (float)wid, (float)(wid * 2), 0), MeshSet.White);
                         MeshSet.V(m, p1, n1, n.R, -1f, g.x1, n.S, new F4((float)wid, (float)wid, (float)(wid * 2), 0), MeshSet.White);
@@ -575,17 +735,17 @@ namespace Overcrest.Core
         }
 
         /// <summary>Closes the end of a slab, including the ends of barriers, so an undershot jump hits something real.</summary>
-        private void Cap(in RNode n, Span sp, Seg[] seg, bool start)
+        private void Cap(Road road, in RNode n, Span sp, Seg[] seg, bool start)
         {
-            if (sp.Body == BodyKind.Ground && sp.Tunnel <= 0) { WallCaps(n, sp, start); return; }
+            if (sp.Body == BodyKind.Ground && sp.Tunnel <= 0) { WallCaps(road, n, sp, start); return; }
             _pts.Clear();
             const int Cells = 8;
             for (int j = 0; j <= Cells; j++) { double x = LaneX(n, j / (double)Cells); _pts.Add(new V3(x, Road.DishAt(n, x), 0)); }
             End(0, n.S, out double fl, out _); End(1, n.S, out double fr, out _);
             double wr = n.WR + SideWidth(sp.Right) + fr, wl = n.WL + SideWidth(sp.Left) + fl;
             if (sp.Tunnel > 0) { wr = n.WR + 1.2; wl = n.WL + 1.2; }
-            bool thin = sp.Body == BodyKind.Thin;
-            double drop = thin ? 0.30 : SideDrop, bottom = thin ? 0.30 : Bottom;
+            bool thin = sp.Body == BodyKind.Thin || sp.Body == BodyKind.Deck;
+            double plate = sp.Body == BodyKind.Deck ? DeckThick : 0.30, drop = thin ? plate : SideDrop, bottom = thin ? plate : Bottom;
             double g = Math.Min(2.4, (n.WL + n.WR) * 0.16);
             _pts.Add(new V3(wr, n.Dish, 0)); _pts.Add(new V3(wr, n.Dish - drop, 0));
             if (!thin)
@@ -594,7 +754,7 @@ namespace Overcrest.Core
                 _pts.Add(new V3(-g * 0.78, -bottom - 1.15, 0)); _pts.Add(new V3(-g, -bottom, 0)); if (Math.Abs(n.Dish) > 0.05) _pts.Add(new V3(-n.WL * 0.5, Road.DishAt(n, -n.WL * 0.5) - bottom, 0)); _pts.Add(new V3(-wl + 0.95, n.Dish - bottom, 0));
             }
             _pts.Add(new V3(-wl, n.Dish - drop, 0)); _pts.Add(new V3(-wl, n.Dish, 0));
-            V3 c = n.P + n.U * (thin ? -0.15 : -0.7);
+            V3 c = n.P + n.U * (thin ? -0.5 * plate : -0.7);
             _mesh.At(n.P);
             for (int i = 0; i < _pts.Count; i++)
             {
@@ -603,7 +763,7 @@ namespace Overcrest.Core
                 if (start) { _mesh.Tri(Mat.PanelAccent, c, a, b, MeshSet.White); _col.Tri(c, a, b, Surf.Wall); }
                 else { _mesh.Tri(Mat.PanelAccent, c, b, a, MeshSet.White); _col.Tri(c, b, a, Surf.Wall); }
             }
-            WallCaps(n, sp, start);
+            WallCaps(road, n, sp, start);
         }
 
         private static double SideWidth(in EdgeDef e)
@@ -619,21 +779,28 @@ namespace Overcrest.Core
             }
         }
 
-        private void WallCaps(in RNode n, Span sp, bool start)
+        /// <summary>Where the barrier of an edge stands: at the lane edge, or on the rim of the slope beside it.</summary>
+        private static void Foot(Road road, in RNode n, int side, in EdgeDef e, ref double w, out double y)
+        {
+            y = road.HeightAt(n, side == 0 ? -n.WL : n.WR); if (e.Kind != EdgeKind.Quarter) return;
+            e.OnSlope(e.Slope, Math.Max(side == 0 ? n.QL : n.QR, 0.0005), out double x, out double up, out _, out _); w += x; y += up;
+        }
+
+        private void WallCaps(Road road, in RNode n, Span sp, bool start)
         {
             for (int side = 0; side < 2; side++)
             {
                 var e = side == 0 ? sp.Left : sp.Right;
                 double hs = side == 0 ? n.HL : n.HR, w = side == 0 ? n.WL : n.WR, sg = side == 0 ? -1 : 1;
-                End(side, n.S, out double flare, out double share); w += flare; hs *= share;
-                double x0, x1, h;
+                End(side, n.S, out double flare, out double share); w += flare; hs *= share; Foot(road, n, side, e, ref w, out double y);
+                double x0, x1, h, size = e.FenceSize; var kind = e.Fence;
                 if (sp.Tunnel > 0) { x0 = w + 0.5; x1 = w + 1.2; h = sp.Tunnel * 0.62; }
-                else if (e.Kind == EdgeKind.Wall) { x0 = w + 0.10; x1 = w + 0.50; h = e.Size * hs; }
-                else if (e.Kind == EdgeKind.Glass) { x0 = w + 0.10; x1 = w + 0.42; h = Math.Min(0.55, e.Size * hs * 0.4); }
-                else if (e.Kind == EdgeKind.Rail) { x0 = w + 0.10; x1 = w + 0.28; h = e.Size * hs; }
+                else if (kind == EdgeKind.Wall) { x0 = w + 0.10; x1 = w + 0.50; h = size * hs; }
+                else if (kind == EdgeKind.Glass) { x0 = w + 0.10; x1 = w + 0.42; h = Math.Min(0.55, size * hs * 0.4); }
+                else if (kind == EdgeKind.Rail) { x0 = w + 0.10; x1 = w + 0.28; h = size * hs; }
                 else continue;
                 if (h < 0.05) continue;
-                V3 a = n.Point(sg * x0, n.Dish), b = n.Point(sg * x0, n.Dish + h), c = n.Point(sg * x1, n.Dish + h), d = n.Point(sg * x1, n.Dish);
+                V3 a = n.Point(sg * x0, y), b = n.Point(sg * x0, y + h), c = n.Point(sg * x1, y + h), d = n.Point(sg * x1, y);
                 bool flip = (side == 1) == start;
                 _mesh.At(n.P);
                 if (flip) { _mesh.Quad(Mat.Hazard, a, b, c, d, MeshSet.White); _col.Quad(a, b, c, d, Surf.Barrier); }
@@ -648,7 +815,7 @@ namespace Overcrest.Core
             for (int side = 0; side < 2; side++)
             {
                 var e = side == 0 ? sp.Left : sp.Right;
-                if (sp.Tunnel > 0 || (e.Kind != EdgeKind.Rail && e.Kind != EdgeKind.Glass)) continue;
+                if (sp.Tunnel > 0 || (e.Fence != EdgeKind.Rail && e.Fence != EdgeKind.Glass)) continue;
                 double step = 4.0; double sg = side == 0 ? -1 : 1;
                 int cnt = Math.Max(1, (int)Math.Round((s1 - s0) / step));
                 for (int i = 0; i <= cnt; i++)
@@ -656,12 +823,13 @@ namespace Overcrest.Core
                     double s = s0 + (s1 - s0) * i / cnt;
                     var n = road.Sample(s);
                     double hs = side == 0 ? n.HL : n.HR, w = side == 0 ? n.WL : n.WR;
-                    End(side, n.S, out double flare, out double share); w += flare; hs *= share; double h = e.Size * hs;
+                    End(side, n.S, out double flare, out double share); w += flare; hs *= share; double h = e.FenceSize * hs;
                     if (h < 0.2) continue;
-                    V3 basePt = n.Point(sg * (w + 0.30), n.Dish);
+                    Foot(road, n, side, e, ref w, out double y);
+                    V3 basePt = n.Point(sg * (w + 0.30), y);
                     _mesh.At(basePt, true);
                     var pose = new Pose(basePt + n.U * (h * 0.5), n.Rotation);
-                    _mesh.Box(e.Kind == EdgeKind.Rail ? Mat.Steel : Mat.PanelDark, pose, new V3(0.05, h * 0.5 + 0.04, 0.05), MeshSet.White, false);
+                    _mesh.Box(e.Fence == EdgeKind.Rail ? Mat.Steel : Mat.PanelDark, pose, new V3(0.05, h * 0.5 + 0.04, 0.05), MeshSet.White, false);
                 }
             }
         }

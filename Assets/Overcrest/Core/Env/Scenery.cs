@@ -14,6 +14,7 @@ namespace Overcrest.Core
 
         public Scenery(Theme theme) { _theme = theme; }
         public Surf GroundSurface { get { return _theme.Ground; } }
+        public C32 SignColour { get { return Accent; } }
 
         public void Dress(TrackBuilder b, TrackData d)
         {

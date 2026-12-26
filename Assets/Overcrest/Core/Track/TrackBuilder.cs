@@ -30,6 +30,7 @@ namespace Overcrest.Core
         public List<Route> Routes;
         public List<Road> Roads;
         public List<KeyValuePair<V3, double>> Posts;
+        public List<Obstacle> Obstacles;
         public Pose Start;
         /// <summary>Below this height the car is out, no matter where.</summary>
         public double KillY;
@@ -87,7 +88,7 @@ namespace Overcrest.Core
     public struct Crown { public V3 P, R; public double Density; }
 
     /// <summary>Entry point for track design code: owns roads, obstacles and markers and turns them into a TrackData.</summary>
-    public sealed class TrackBuilder
+    public sealed partial class TrackBuilder
     {
         public double MaxStep = 2.4;
         public readonly TrackInfo Info;
@@ -329,7 +330,7 @@ namespace Overcrest.Core
 
             var data = new TrackData
             {
-                Info = Info, Mesh = Mesh, Gates = Gates, Pads = Pads, Winds = Winds, Routes = Routes, Roads = Roads, Posts = Posts
+                Info = Info, Mesh = Mesh, Gates = Gates, Pads = Pads, Winds = Winds, Routes = Routes, Roads = Roads, Posts = Posts, Obstacles = Obstacles
             };
 
             foreach (var q in _pads)
@@ -346,6 +347,7 @@ namespace Overcrest.Core
             Surf ground = dresser != null ? dresser.GroundSurface : Surf.Grass;
             var mesher = new RoadMesher(Mesh, Collision);
             foreach (var r in Roads) mesher.Build(r, ground);
+            if (dresser != null) Accent = dresser.SignColour;
             foreach (var a in Late) a();
             Step?.Invoke("roads");
 
@@ -418,6 +420,8 @@ namespace Overcrest.Core
     public interface ITrackDresser
     {
         Surf GroundSurface { get; }
+        /// <summary>Colour of arrows on obstacles.</summary>
+        C32 SignColour { get; }
         void Dress(TrackBuilder b, TrackData d);
     }
 }

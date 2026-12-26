@@ -1,0 +1,140 @@
+using System;
+using System.Collections.Generic;
+
+namespace Overcrest.Core
+{
+    /// <summary>
+    /// Something solid that stands on a road, described the way a driver sees it: a strip from one point of the road to
+    /// another with a half width. None of them ever moves.
+    /// </summary>
+    public sealed class Obstacle
+    {
+        public Road Road;
+        public double S0, X0, S1, X1, R;
+        /// <summary>Side to pass it on as the design intends: -1 left, 1 right, 0 either.</summary>
+        public int Side;
+    }
+
+    public sealed partial class TrackBuilder
+    {
+        public readonly List<Obstacle> Obstacles = new List<Obstacle>();
+        private static readonly C32 Pale = C32.From(0.92, 0.93, 0.95, 1);
+
+        /// <summary>
+        /// Round pillar. Its padded foot is what the car meets; arrows on it say where to pass. Side: -1 left, 1 right, 0 both.
+        /// </summary>
+        public void Pillar(Road r, double s, double x, double radius = 0.9, double height = 5, int side = 0)
+        {
+            Obstacles.Add(new Obstacle { Road = r, S0 = s, X0 = x, S1 = s, X1 = x, R = radius, Side = side });
+            Late.Add(() =>
+            {
+                Pose p = r.At(s, x); double k = radius; Mesh.At(p.p); const int N = 24;
+                Mesh.Lathe(Mat.PanelDark, p, new[] { k * 1.02, -0.4, k * 1.02, 0.10, k, 0.16 }, N, MeshSet.White);
+                Mesh.Lathe(Mat.PanelAccent, p, new[] { k, 0.16, k, 1.00 }, N, MeshSet.White);
+                Mesh.Lathe(Mat.LightAccent, p, new[] { k * 1.015, 1.00, k * 1.03, 1.03, k * 1.03, 1.15, k * 1.015, 1.18 }, N, MeshSet.White);
+                Mesh.Lathe(Mat.PanelLight, p, new[] { k * 0.94, 1.18, k * 0.90, height - 0.5, k * 0.96, height - 0.42, k * 0.96, height - 0.10, k * 0.86, height, 0, height }, N, MeshSet.White);
+                Mesh.Lathe(Mat.LightAccent, p, new[] { k * 0.965, height - 0.36, k * 0.985, height - 0.34, k * 0.985, height - 0.22, k * 0.965, height - 0.20 }, N, MeshSet.White);
+                Round(p, k, -0.4, 1.18, height, Surf.Barrier);
+                double w = Math.Max(1.1, k * 1.5); Arrow(new Pose(p.p + p.q.Up * (1.42 + w * 0.5) - p.q.Forward * (k * 0.92 + 0.16), p.q), w, side);
+            });
+        }
+
+        /// <summary>Block with arrows on it. Yaw in degrees turns it on its foot.</summary>
+        public void Cube(Road r, double s, double x, double size = 2.4, double yaw = 0, int side = 0, double height = double.NaN)
+        {
+            double h = double.IsNaN(height) ? size : height, a = Math.Abs(DM.Sin(yaw * DM.DEG)) + Math.Abs(DM.Cos(yaw * DM.DEG));
+            Obstacles.Add(new Obstacle { Road = r, S0 = s - size * 0.4, X0 = x, S1 = s + size * 0.4, X1 = x, R = size * 0.5 * a, Side = side });
+            Late.Add(() =>
+            {
+                Pose p = r.At(s, x); p.q = p.q * Qd.AxisAngle(V3.Up, yaw * DM.DEG); double k = size * 0.5; Mesh.At(p.p);
+                Mesh.Bevel(Mat.PanelLight, new Pose(p.p + p.q.Up * (h * 0.5), p.q), new V3(k, h * 0.5, k), 0.16, MeshSet.White);
+                Mesh.Box(Mat.PanelDark, new Pose(p.p + p.q.Up * 0.12, p.q), new V3(k + 0.03, 0.14, k + 0.03), MeshSet.White, false);
+                foreach (double y in new[] { 0.34, h - 0.30 }) Mesh.Box(Mat.LightAccent, new Pose(p.p + p.q.Up * y, p.q), new V3(k + 0.02, 0.05, k + 0.02), MeshSet.White, false);
+                Collision.Box(new Pose(p.p + p.q.Up * (h * 0.5 - 0.2), p.q), new V3(k, h * 0.5 + 0.2, k), Surf.Barrier);
+                double w = Math.Min(size, h) * 0.74;
+                for (int i = 0; i < 2; i++) Arrow(new Pose(p.p + p.q.Up * (h * 0.5 + 0.02) + p.q.Forward * ((i == 0 ? -1 : 1) * (k + 0.05)), i == 0 ? p.q : p.q * Qd.AxisAngle(V3.Up, DM.PI)), w, i == 0 ? side : -side);
+            });
+        }
+
+        /// <summary>
+        /// Low wall across part of the road, from one point to another, with rounded ends. At an angle it turns a mistake into a
+        /// glancing hit; along the road it splits two lines.
+        /// </summary>
+        public void Fin(Road r, double s0, double x0, double s1, double x1, double height = 1.15, double thick = 0.6, int side = 0, bool register = true)
+        {
+            if (register) Obstacles.Add(new Obstacle { Road = r, S0 = Math.Min(s0, s1), X0 = s0 <= s1 ? x0 : x1, S1 = Math.Max(s0, s1), X1 = s0 <= s1 ? x1 : x0, R = thick * 0.5, Side = side });
+            Late.Add(() =>
+            {
+                double len = Math.Sqrt((s1 - s0) * (s1 - s0) + (x1 - x0) * (x1 - x0)); int n = Math.Max(1, (int)Math.Ceiling(len / 2.4 - 1e-6)); double k = thick * 0.5;
+                var P = new V3[n + 1]; var U = new V3[n + 1]; for (int i = 0; i <= n; i++) { Pose q = r.At(DM.Lerp(s0, s1, i / (double)n), DM.Lerp(x0, x1, i / (double)n)); P[i] = q.p; U[i] = q.q.Up; }
+                var Rt = new V3[n + 1]; for (int i = 0; i <= n; i++) Rt[i] = V3.Cross(U[i], P[Math.Min(n, i + 1)] - P[Math.Max(0, i - 1)]).Normalized;
+                Mesh.At(P[n / 2]); double run = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    V3 a = P[i], b = P[i + 1], ua = U[i], ub = U[i + 1]; double l = (b - a).Length;
+                    for (int g = -1; g <= 1; g += 2)
+                    {
+                        V3 ra = Rt[i] * (g * k), rb = Rt[i + 1] * (g * k);
+                        void Face(Mat m, double y0, double y1, double e) { V3 p = a + ra * e + ua * y0, q = a + ra * e + ua * y1, s = b + rb * e + ub * y1, t = b + rb * e + ub * y0; if (g > 0) Mesh.Quad(m, p, q, s, t, MeshSet.White, run); else Mesh.Quad(m, t, s, q, p, MeshSet.White, run); }
+                        Face(Mat.PanelDark, -0.2, 0.18, 1); Face(Mat.Hazard, 0.18, height * 0.62, 1); Face(Mat.LightAccent, height * 0.62, height * 0.62 + 0.09, 1.03); Face(Mat.PanelLight, height * 0.62 + 0.09, height, 1);
+                        V3 c0 = a + ra - ua * 0.2, c1 = a + ra + ua * height, c2 = b + rb + ub * height, c3 = b + rb - ub * 0.2; if (g > 0) Collision.Quad(c0, c1, c2, c3, Surf.Barrier); else Collision.Quad(c3, c2, c1, c0, Surf.Barrier);
+                    }
+                    V3 la = a - Rt[i] * k + ua * height, lb = b - Rt[i + 1] * k + ub * height, qa = a + Rt[i] * k + ua * height, qb = b + Rt[i + 1] * k + ub * height;
+                    Mesh.Quad(Mat.PanelAccent, la, lb, qb, qa, MeshSet.White, run); Collision.Quad(la, lb, qb, qa, Surf.Barrier); run += l;
+                }
+                foreach (int e in new[] { 0, n })
+                {
+                    Pose p = new Pose(P[e], Qd.Look(V3.Cross(Rt[e], U[e]), U[e]));
+                    Mesh.Lathe(Mat.PanelDark, p, new[] { k, -0.2, k, 0.18 }, 12, MeshSet.White); Mesh.Lathe(Mat.PanelAccent, p, new[] { k, 0.18, k, height * 0.62 }, 12, MeshSet.White); Mesh.Lathe(Mat.LightAccent, p, new[] { k * 1.03, height * 0.62, k * 1.03, height * 0.62 + 0.09 }, 12, MeshSet.White);
+                    Mesh.Lathe(Mat.PanelLight, p, new[] { k, height * 0.62 + 0.09, k, height }, 12, MeshSet.White); Mesh.Lathe(Mat.PanelAccent, p, new[] { k, height, 0, height }, 12, MeshSet.White);
+                    Round(p, k, -0.2, height, height, Surf.Barrier);
+                }
+            });
+        }
+
+        /// <summary>
+        /// Narrow gate: wedges reach in from both edges and leave a gap. Their fronts are slanted, so aiming badly costs speed
+        /// instead of ending the run.
+        /// </summary>
+        public void Narrow(Road r, double s, double gap, double x = 0, double lead = 9, double hold = 5, double height = 1.3)
+        {
+            var n = r.Sample(s);
+            foreach (int g in new[] { -1, 1 })
+            {
+                double edge = g < 0 ? -n.WL : n.WR, inner = x + g * (gap * 0.5 + 0.3); if (g * (edge - inner) < 0.4) continue;
+                Fin(r, s - lead, edge, s, inner, height, 0.6, -g); Fin(r, s, inner, s + hold, inner, height, 0.6, -g); Fin(r, s + hold, inner, s + hold + lead * 0.5, edge, height, 0.6, -g);
+            }
+            Late.Add(() =>
+            {
+                // Posts on both sides of the gap carry an arch, so that the opening can be seen from far away.
+                Pose l = r.At(s + hold * 0.5, x - gap * 0.5 - 0.3), q = r.At(s + hold * 0.5, x + gap * 0.5 + 0.3); double h = 4.6; Mesh.At(l.p);
+                foreach (var p in new[] { l, q }) { Mesh.Beam(Mat.PanelLight, p.p + p.q.Up * height, p.p + p.q.Up * h, p.q.Forward, 0.42, 0.42, MeshSet.White, 0.08); Mesh.Box(Mat.LightAccent, new Pose(p.p + p.q.Up * (h * 0.5 + 0.5) - p.q.Forward * 0.22, p.q), new V3(0.08, h * 0.5 - 1.1, 0.03), MeshSet.White, false); }
+                Mesh.Beam(Mat.PanelDark, l.p + l.q.Up * h - l.q.Right * 0.4, q.p + q.q.Up * h + q.q.Right * 0.4, l.q.Up, 0.5, 0.42, MeshSet.White, 0.08); Mesh.Box(Mat.LightAccent, new Pose((l.p + q.p) * 0.5 + l.q.Up * h - l.q.Forward * 0.27, l.q), new V3(gap * 0.5, 0.07, 0.03), MeshSet.White, false);
+            });
+        }
+
+        /// <summary>Panel with arrows. The pose looks along the road; the panel faces the coming car.</summary>
+        private void Arrow(in Pose p, double w, int side)
+        {
+            var face = new Pose(p.p, p.q * Qd.AxisAngle(V3.Up, DM.PI)); // boards show their forward side
+            if (side != 0) { Kit.Board(Mesh, Mat.Screen, face, w, w * 0.86, side > 0 ? Signs.Chevron : Signs.Chevron.Mirrored, Accent, 0.12); return; }
+            for (int g = -1; g <= 1; g += 2) Kit.Board(Mesh, Mat.Screen, new Pose(p.p + p.q.Right * (g * w * 0.29), face.q), w * 0.52, w * 0.52, g > 0 ? Signs.Chevron : Signs.Chevron.Mirrored, Accent, 0.12, false, 0.05);
+        }
+        /// <summary>Colour of glowing signs, set from the theme before the scenery is built.</summary>
+        public C32 Accent = Pale;
+
+        /// <summary>Collision for a round post: smooth sides, and a flat top when it is low.</summary>
+        private void Round(in Pose p, double radius, double y0, double waist, double height, Surf surf)
+        {
+            const int N = 16; V3 lo = p.p + p.q.Up * y0, hi = p.p + p.q.Up * height;
+            for (int i = 0; i < N; i++)
+            {
+                DM.SinCos(i * DM.TAU / N, out double s0, out double c0); DM.SinCos((i + 1) * DM.TAU / N, out double s1, out double c1);
+                V3 n0 = p.q * new V3(c0, 0, s0), n1 = p.q * new V3(c1, 0, s1), a = lo + n0 * radius, b = lo + n1 * radius, c = hi + n1 * radius, d = hi + n0 * radius;
+                // the order that makes the front face outward
+                if (V3.Dot(V3.Cross(d - a, c - a), n0) > 0) { Collision.Tri(a, d, c, n0, n0, n1, surf); Collision.Tri(a, c, b, n0, n1, n1, surf); Collision.Tri(hi, c, d, surf); }
+                else { Collision.Tri(a, c, d, n0, n1, n0, surf); Collision.Tri(a, b, c, n0, n1, n1, surf); Collision.Tri(hi, d, c, surf); }
+            }
+        }
+    }
+}

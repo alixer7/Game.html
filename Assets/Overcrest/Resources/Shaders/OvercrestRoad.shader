@@ -33,13 +33,13 @@ Shader "Overcrest/Road"
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
-            #pragma multi_compile_local _SURF_ASPHALT _SURF_WET _SURF_LOOSE _SURF_ICE _SURF_POLYMER _SURF_MAG
+            #pragma multi_compile_local _SURF_ASPHALT _SURF_WET _SURF_LOOSE _SURF_ICE _SURF_POLYMER _SURF_MAG _SURF_BANK _SURF_PLATE
 
             TEXTURE2D(_ColorMap); SAMPLER(sampler_ColorMap);
             TEXTURE2D(_DetailMap); SAMPLER(sampler_DetailMap);
 
             struct Attributes { float3 positionOS : POSITION; float3 normalOS : NORMAL; float4 tangentOS : TANGENT; float2 uv : TEXCOORD0; float4 aux : TEXCOORD1; float4 light : TEXCOORD2; float4 color : COLOR; };
-            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half3 normalWS : TEXCOORD1; half4 tangentWS : TEXCOORD2; float2 uv : TEXCOORD3; float4 aux : TEXCOORD4; half4 light : TEXCOORD5; half4 fog : TEXCOORD6; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half3 normalWS : TEXCOORD1; half4 tangentWS : TEXCOORD2; float2 uv : TEXCOORD3; float4 aux : TEXCOORD4; half4 light : TEXCOORD5; half4 fog : TEXCOORD6; half4 color : TEXCOORD7; };
 
             Varyings Vert(Attributes i)
             {
@@ -48,7 +48,7 @@ Shader "Overcrest/Road"
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.normalWS = TransformObjectToWorldNormal(i.normalOS);
                 o.tangentWS = half4(TransformObjectToWorldDir(i.tangentOS.xyz), i.tangentOS.w);
-                o.uv = i.uv; o.aux = i.aux;
+                o.uv = i.uv; o.aux = i.aux; o.color = i.color;
                 OcVertexLight(i.light, o.normalWS, o.light);
                 o.fog = OcFog(o.positionWS);
                 return o;
@@ -56,7 +56,7 @@ Shader "Overcrest/Road"
 
             half4 Frag(Varyings i) : SV_Target
             {
-                half4 none = 0; OcTame(i.light, i.fog, none);
+                OcTame(i.light, i.fog, i.color);
                 half3 n = normalize(i.normalWS), v = normalize(_WorldSpaceCameraPos - i.positionWS);
                 float2 uv = i.uv * _Scale.x;
                 half4 col = SAMPLE_TEXTURE2D(_ColorMap, sampler_ColorMap, uv);
@@ -139,6 +139,31 @@ Shader "Overcrest/Road"
                 s.rough = 0.24 + det.b * 0.16 + 0.12 * wear; nts = half3(nts.xy * 0.35, 1);
                 s.albedo = base; s.specular = 1.3; s.occlusion = 1 - gap * 0.4;
 
+            #elif defined(_SURF_BANK)
+                // painted slope: aux = metres from the lane, metres to the rim, length, and how much this is the outside of a bend
+                half grain = OcLuma(col.rgb);
+                half3 base = _Color.rgb * (0.50 + grain * 0.95) * (1 + var * 0.5);
+                float js = abs(frac(i.uv.y / 12.0) - 0.5) * 12.0; half seam = OcLine(js, 0.02);
+                half t = i.aux.x / max(i.aux.z, 0.5);
+                base = lerp(base, _Color2.rgb * (0.5 + grain * 0.95), OcStep(0.45 - i.aux.y));            // darker band below the rim
+                base = lerp(base, _Paint.rgb * (0.7 + 0.35 * grain), OcLine(i.aux.y - 0.55, 0.05));
+                // arrows along the outside of a bend, pointing where the road goes
+                float run = (i.uv.y + abs(t * 2 - 1) * i.aux.z * 0.55) / 7.0; half arrow = OcStep((abs(frac(run) - 0.5) - 0.32) * 7.0);
+                arrow *= OcStep(i.aux.x - 0.35) * OcStep(i.aux.y - 0.75) * smoothstep(0.16, 0.30, i.aux.w);
+                base = lerp(base, _Paint.rgb * (0.7 + 0.35 * grain), arrow * 0.92);
+                half scuff = saturate(streak.g * 1.6 - 0.75) * _Mix.z; base = lerp(base, half3(0.05, 0.05, 0.055), scuff * 0.45);
+                base *= 1 - 0.5 * seam; s.rough = lerp(_Scale.z, _Scale.w, det.b) + 0.15 * scuff; s.albedo = base;
+
+            #elif defined(_SURF_PLATE)
+                // platform tiles, four metres square, framed in the colour of the track
+                float2 g = i.uv / 4.0, id = floor(g), c = (abs(frac(g) - 0.5) - 0.5) * 4.0; half h0 = OcHash(id + 0.37);
+                half grain = OcLuma(col.rgb), seam = max(OcLine(c.x, 0.016), OcLine(c.y, 0.016)), blur = saturate(max(fwidth(g.x), fwidth(g.y)) * 1.5 - 0.4);
+                half3 base = _Color.rgb * (0.62 + grain * 0.75) * (1 + var * 0.5) * lerp(0.86 + 0.28 * h0, 1, blur);
+                // rubber on the racing line, bolts in the corners of every tile
+                base *= 1 - 0.35 * wear; float2 q = c + 0.22; half bolt = saturate((0.05 - length(q)) / max(fwidth(i.uv.x) + fwidth(i.uv.y), 0.004) + 0.5) * saturate(1.5 - pix * 18.0); base *= 1 - 0.55 * bolt;
+                half frame = OcStep(0.62 - edge); base = lerp(base, _Color2.rgb * (0.6 + grain * 0.7), frame); base = lerp(base, _Paint.rgb, OcLine(edge - 0.74, 0.06) * 0.9);
+                base *= 1 - 0.6 * seam; s.occlusion = 1 - 0.3 * seam; s.rough = lerp(_Scale.z, _Scale.w, det.b) - 0.10 * wear + (h0 - 0.5) * 0.10 * (1 - blur); s.albedo = base;
+
             #else // _SURF_MAG
                 // field plates: dark metal with light running along the coils
                 float2 g = i.uv / float2(2.0, 3.0); float2 c = abs(frac(g) - 0.5);
@@ -151,6 +176,13 @@ Shader "Overcrest/Road"
                 s.albedo = base * (1 - 0.6 * plate); s.occlusion = 1 - 0.4 * plate;
                 s.emission = _Color2.rgb * coil * (0.35 + 1.4 * run);
             #endif
+
+                // Uneven road shows its shape like a map: lines of equal height and a light cap on every crest. color.r counts down
+                // from 1 at road level to 0 at the full height, color.g is 1 for humps and 0 for dips, color.b the steepness, which
+                // turns a difference in height into a distance on the road.
+                float lift = 1 - i.color.r, near = (abs(frac(lift * 4.0 + 0.5) - 0.5) * 0.25) / max(i.color.b * 0.5, 0.004);
+                half level = OcLine(near, 0.055) * step(0.12, lift) * step(lift, 0.88) * saturate(1.3 - fwidth(lift) * 9.0), cap = OcStep(lift - 0.93);
+                s.albedo = lerp(s.albedo, lerp(_OcAccent.rgb * 0.8, half3(0.72, 0.73, 0.74), i.color.g), max(level, cap * 0.7) * 0.8);
 
                 s.normal = OcToWorld(nts, n, i.tangentWS);
                 s.rough = clamp(s.rough, 0.04, 1);

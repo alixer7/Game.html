@@ -27,7 +27,7 @@ namespace Overcrest.Lab
 
         public static Cam Look(V3 eye, V3 tgt, double fov = 55) => new Cam { Pose = new Pose(eye, Qd.Look((tgt - eye).Normalized, V3.Up)), Fov = fov };
 
-        /// <summary>shot track theme out.png WxH view... where view is s:DIST[:back:up:look:x:fov] or e:x,y,z:x,y,z[:fov]</summary>
+        /// <summary>shot track theme out.png WxH view... where view is s:DIST[:back:up:look:x:fov], r:ROAD:S or MARK+D:right,up,forward:AHEAD[:fov] or e:x,y,z:x,y,z[:fov]</summary>
         public static int Run(string[] a)
         {
             var info = Report.Find(a[0]); int theme = int.Parse(a[1]); string outp = a[2]; var wh = a[3].Split('x').Select(int.Parse).ToArray();
@@ -39,6 +39,12 @@ namespace Overcrest.Lab
                 if (v == "x") continue;
                 var f = v.Split(':'); Cam c;
                 if (f[0] == "s") { double N(int i, double d) => f.Length > i && f[i] != "" ? double.Parse(f[i]) : d; c = Chase(t.Roads[0], N(1, 0), N(2, 6.5), N(3, 2.3), N(4, 12), N(5, 0), N(6, 66)); }
+                else if (f[0] == "r")
+                {
+                    // r:ROAD:S:dx,dy,dz:AHEAD[:fov]  beside the road at S (right, up, forward), looking at the point AHEAD metres further on
+                    var rd = f[1] == "" ? t.Roads[0] : t.Roads.First(q => q.Name == f[1]); double s0 = rd.Marks.TryGetValue(f[2].Split('+')[0], out double mk) ? mk + (f[2].Contains('+') ? double.Parse(f[2].Split('+')[1]) : 0) : double.Parse(f[2]);
+                    var o = f[3].Split(',').Select(double.Parse).ToArray(); var n0 = rd.Sample(s0); V3 h = new V3(n0.T.x, 0, n0.T.z).Normalized, sd = V3.Cross(V3.Up, h); c = Look(n0.P + sd * o[0] + V3.Up * o[1] + h * o[2], rd.Sample(Math.Min(rd.Length, s0 + double.Parse(f[4]))).P, f.Length > 5 ? double.Parse(f[5]) : 60);
+                }
                 else { V3 P(string s) { var q = s.Split(',').Select(double.Parse).ToArray(); return new V3(q[0], q[1], q[2]); } c = Look(P(f[1]), P(f[2]), f.Length > 3 ? double.Parse(f[3]) : 55); }
                 sw.Restart(); string path = a.Length > 5 ? outp.Replace(".png", $"_{k}.png") : outp; rend.Save(path, c, draws, wh[0], wh[1]); Console.WriteLine($"{path} {sw.ElapsedMilliseconds} ms, {rend.Triangles} triangles, {rend.Calls} calls"); k++;
             }

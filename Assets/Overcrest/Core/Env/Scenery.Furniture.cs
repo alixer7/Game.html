@@ -17,7 +17,7 @@ namespace Overcrest.Core
         private static double Reach(in EdgeDef e, Span sp)
         {
             if (sp != null && sp.Tunnel > 0) return 1.3;
-            switch (e.Kind) { case EdgeKind.Quarter: { DM.SinCos(e.Angle * DM.DEG, out double s, out double c); return e.Size * s + e.Extend * c + 0.5; } case EdgeKind.Shoulder: return e.Size + Math.Max(1, e.Extend) + 0.6; case EdgeKind.None: return 0; default: return 0.85; }
+            switch (e.Kind) { case EdgeKind.Quarter: return e.SlopeReach + 0.45; case EdgeKind.Shoulder: return e.Size + Math.Max(1, e.Extend) + 0.6; case EdgeKind.None: return 0; default: return 0.85; }
         }
 
         // ---------------------------------------------------------------- pads and paint
@@ -150,12 +150,12 @@ namespace Overcrest.Core
         {
             var e = EdgeAt(r, s, side > 0, out Span sp); if (sp == null || sp.Tunnel > 0 || e.Kind == EdgeKind.None) return false;
             var n = r.Sample(s); if (n.U.y < 0.55 && face == Mat.Screen && lift < 6) return false;
-            if (e.Kind == EdgeKind.Glass) lift += 1.6;
+            if (e.Fence == EdgeKind.Glass) lift += 1.6; double rise = 0; if (e.Kind == EdgeKind.Quarter) e.OnSlope(e.Slope, side > 0 ? n.QR : n.QL, out _, out rise, out _, out _); if (rise > 6) return false;
             double x = (side > 0 ? n.WR : -n.WL) + side * (Reach(e, sp) + extra + w * 0.25); V3 up = V3.Lerp(V3.Up, n.U, 0.35).Normalized;
-            V3 basePt = n.Point(x, n.Dish + (e.Kind == EdgeKind.Quarter ? 3.0 : 0)), p = basePt + up * (lift + h * 0.5), look = (-n.T - n.R * (side * turnIn)).Normalized;
+            V3 basePt = n.Point(x, n.Dish + Math.Max(0, rise - 0.4)), p = basePt + up * (lift + h * 0.5), look = (-n.T - n.R * (side * turnIn)).Normalized;
             if (!_field.Clear(p.x, p.z, w * 0.5, p.y - 1, p.y + h, 0.2, r, s - 30, s + 30)) return false;
             var pose = new Pose(p, Qd.Look(look, up)); _m.At(p); Kit.Board(_m, face, pose, w, h, sign, tint, 0.18);
-            V3 inner = n.Point((side > 0 ? n.WR : -n.WL) + side * (Reach(e, sp) - 0.35), n.Dish - 0.7);
+            V3 inner = n.Point((side > 0 ? n.WR : -n.WL) + side * (Reach(e, sp) - 0.35), n.Dish - 0.7 + Math.Max(0, rise - 0.4));
             for (int k = -1; k <= 1; k += 2) { V3 q = p + pose.q.Right * (k * w * 0.32) - up * (h * 0.5); _m.Beam(Mat.PanelDark, q + up * 0.2, basePt + pose.q.Right * (k * w * 0.32) - up * 0.8, pose.q.Forward, 0.11, 0.11, Kit.W); }
             _m.Beam(Mat.PanelDark, basePt - up * 0.75, inner, up, 0.5, 0.16, Kit.W);
             return true;

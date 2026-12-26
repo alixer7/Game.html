@@ -16,7 +16,7 @@ namespace Overcrest.Lab
         public Road[] R; public double[] S, D, X, Lo, Hi, V, K, VG, VD, Bias; public V3[] P, T, U, Rt; public bool[] Gap; public Surf[] Sf; public int[] CornerAt;
         public List<Corner> Corners = new List<Corner>(); public List<(int i0, int i1, int lanes)> Multi = new List<(int, int, int)>(); public int[] Pick; public int N; public VehicleTuning Tune; public SurfaceParams[] Surf;
 
-        public static Line Create(TrackData t, Route route, int[] pick = null)
+        public static Line Create(TrackData t, Route route, int[] pick = null, int[] sides = null)
         {
             var l = new Line { Route = route, T0 = t, Tune = new VehicleTuning(), Surf = SurfaceTable.Default() };
             var rr = new List<Road>(); var ss = new List<double>(); var gp = new List<bool>(); var lo = new List<double>(); var hi = new List<double>();
@@ -28,12 +28,14 @@ namespace Overcrest.Lab
                     double s = leg.S0 + (leg.S1 - leg.S0) * i / n; var node = leg.Road.Sample(s); leg.Road.SpanAt(s, out bool gap);
                     rr.Add(leg.Road); ss.Add(s); gp.Add(gap); var sp = leg.Road.SpanAt(s, out _);
                     double Keep(in EdgeDef e, double up) => e.Kind == EdgeKind.Wall || e.Kind == EdgeKind.Rail || e.Kind == EdgeKind.Glass ? DM.Lerp(1.3, 2.1, DM.Clamp01(up)) : e.Kind == EdgeKind.Open ? 1.6 : 1.3;
-                    lo.Add(-Math.Max(0.2, node.WL - Keep(sp.Left, node.HL))); hi.Add(Math.Max(0.2, node.WR - Keep(sp.Right, node.HR)));
+                    // A slope beside the lane may be driven on, almost up to its rim.
+                    double Reach(in EdgeDef e, double w, double q, double up) => e.Kind == EdgeKind.Quarter && sp.Tunnel <= 0 ? w + Math.Max(-1.3, q * e.Slope - (e.Rim == EdgeKind.Wall || e.Rim == EdgeKind.Rail || e.Rim == EdgeKind.Glass ? 1.9 : 1.5)) : Math.Max(0.2, w - Keep(e, up));
+                    lo.Add(-Reach(sp.Left, node.WL, node.QL, node.HL)); hi.Add(Reach(sp.Right, node.WR, node.QR, node.HR));
                 }
             }
             l.N = rr.Count; l.R = rr.ToArray(); l.S = ss.ToArray(); l.Gap = gp.ToArray(); l.Lo = lo.ToArray(); l.Hi = hi.ToArray(); int m = l.N;
             l.X = new double[m]; l.P = new V3[m]; l.T = new V3[m]; l.U = new V3[m]; l.Rt = new V3[m]; l.V = new double[m]; l.K = new double[m]; l.D = new double[m]; l.VG = new double[m]; l.VD = new double[m]; l.Sf = new Surf[m]; l.CornerAt = new int[m]; l.Bias = new double[m / Ctl + 2];
-            l.FindGates(); l.PickLanes(pick); l.Bowls(); l.Place(); l.Pads(); l.Steady(); l.Smooth(); l.Flights(); l.Dodge(); l.Smooth(); l.FindCorners(); l.Speeds(1); return l;
+            l.FindGates(); l.PickLanes(pick); l.Bowls(); l.Place(); l.Pads(); l.Steady(); l.Smooth(); l.Flights(); l.Dodge(sides); l.Smooth(); l.FindCorners(); l.Speeds(1); return l;
         }
 
         /// <summary>Station and group of every checkpoint on this route, so that a run that misses one is recognised at once.</summary>
@@ -67,9 +69,9 @@ namespace Overcrest.Lab
         }
 
         /// <summary>The same drive with other lane choices: everything learnt outside the changed stretch is kept.</summary>
-        public Line WithPick(int[] pick)
+        public Line WithPick(int[] pick, int[] sides = null)
         {
-            var l = Create(T0, Route, pick); l.Bias = (double[])Bias.Clone(); for (int m = 0; m < Multi.Count; m++) if (pick[m] != Pick[m]) for (int i = Multi[m].i0 / Ctl; i <= Multi[m].i1 / Ctl + 1 && i < l.Bias.Length; i++) l.Bias[i] = 0;
+            var l = Create(T0, Route, pick, sides ?? Sides); l.Bias = (double[])Bias.Clone(); for (int m = 0; m < Multi.Count; m++) if (pick[m] != Pick[m]) for (int i = Multi[m].i0 / Ctl; i <= Multi[m].i1 / Ctl + 1 && i < l.Bias.Length; i++) l.Bias[i] = 0;
             foreach (var c in l.Corners) { Corner b = null; foreach (var q in Corners) if (q.Sign == c.Sign && Math.Abs(q.Apex - c.Apex) < 12 && (b == null || Math.Abs(q.Apex - c.Apex) < Math.Abs(b.Apex - c.Apex))) b = q; if (b != null) { c.Scale = b.Scale; c.Drift = b.Drift; c.Lead = b.Lead; } }
             l.Place(); l.Speeds(1); return l;
         }
@@ -93,7 +95,10 @@ namespace Overcrest.Lab
 
         Surf SurfAt(int i, double x)
         {
-            var node = R[i].Sample(S[i]); var sp = R[i].SpanAt(S[i], out _); double tot = 0, acc = 0, f = (x + node.WL) / Math.Max(0.1, node.WL + node.WR); foreach (var la in sp.Lanes) tot += la.Share;
+            var node = R[i].Sample(S[i]); var sp = R[i].SpanAt(S[i], out _);
+            foreach (var z in R[i].Zones) if (!z.Hole && S[i] >= z.S0 && S[i] <= z.S1 && x >= z.X0 && x <= z.X1) return z.Surface;
+            if (x > node.WR + 0.3 && sp.Right.Kind == EdgeKind.Quarter) return sp.Right.Surface; if (x < -node.WL - 0.3 && sp.Left.Kind == EdgeKind.Quarter) return sp.Left.Surface;
+            double tot = 0, acc = 0, f = (x + node.WL) / Math.Max(0.1, node.WL + node.WR); foreach (var la in sp.Lanes) tot += la.Share;
             foreach (var la in sp.Lanes) { acc += la.Share; if (f * tot <= acc) return la.Surface; } return sp.Lanes[sp.Lanes.Length - 1].Surface;
         }
 
@@ -151,9 +156,35 @@ namespace Overcrest.Lab
             Place();
         }
 
-        /// <summary>Goes around posts on whichever side is closer to the line.</summary>
-        void Dodge()
+        /// <summary>Holes and obstacles on this route, first to last station, and the side on which this line passes each of them.</summary>
+        public List<(int i0, int i1, Road road, Obstacle o, Zone z)> Blocks = new List<(int, int, Road, Obstacle, Zone)>(); public int[] Sides;
+
+        void FindBlocks()
         {
+            void Take(Road r, double s0, double s1, Obstacle o, Zone z) { int a = -1, b = -1; for (int i = 0; i < N; i++) if (R[i] == r && S[i] > s0 && S[i] < s1) { if (a < 0) a = i; b = i; } if (a >= 0) Blocks.Add((a, b, r, o, z)); }
+            foreach (var o in T0.Obstacles) Take(o.Road, o.S0 - 3.2, o.S1 + 3.2, o, null); foreach (var r in T0.Roads) foreach (var z in r.Zones) if (z.Hole) Take(r, z.S0 - 3.5, z.S1 + 3.0, null, z);
+            Blocks.Sort((p, q) => p.i0.CompareTo(q.i0));
+        }
+
+        /// <summary>Goes around posts, obstacles and holes, on the side that is closer to the line unless told otherwise.</summary>
+        void Dodge(int[] sides)
+        {
+            FindBlocks(); Sides = sides ?? new int[Blocks.Count];
+            for (int k = 0; k < Blocks.Count; k++)
+            {
+                var q = Blocks[k]; double At(int i, int g)
+                {
+                    const double Car = 1.35; if (q.z != null) return g < 0 ? q.z.X0 - Car : q.z.X1 + Car;
+                    double u = q.o.S1 > q.o.S0 ? DM.Clamp01((S[i] - q.o.S0) / (q.o.S1 - q.o.S0)) : 0; return DM.Lerp(q.o.X0, q.o.X1, u) + g * (q.o.R + Car);
+                }
+                if (Sides[k] == 0)
+                {
+                    // room on each side, and how far the line would have to move
+                    double cl = 0, cr = 0; for (int i = q.i0; i <= q.i1; i++) { double a = At(i, -1), b = At(i, 1); cl += Math.Max(0, X[i] - a) + (a < Lo[i] ? 60 : 0); cr += Math.Max(0, b - X[i]) + (b > Hi[i] ? 60 : 0); }
+                    Sides[k] = q.o != null && q.o.Side != 0 && Math.Min(cl, cr) < 60 && Math.Abs(cl - cr) < 60 * (q.i1 - q.i0 + 1) * 0.5 ? q.o.Side : cl < cr ? -1 : 1;
+                }
+                for (int i = q.i0; i <= q.i1; i++) { double x = At(i, Sides[k]); if (Sides[k] > 0) Lo[i] = Math.Min(Hi[i], Math.Max(Lo[i], x)); else Hi[i] = Math.Max(Lo[i], Math.Min(Hi[i], x)); X[i] = DM.Clamp(X[i], Lo[i], Hi[i]); }
+            }
             foreach (var q in T0.Posts)
             {
                 int bi = -1; double bd = 1e9; for (int i = 0; i < N; i++) { double d = (P[i] - q.Key).LengthSq; if (d < bd) { bd = d; bi = i; } }
@@ -374,6 +405,17 @@ namespace Overcrest.Lab
             }
             log?.Invoke($"start: {(cur.Ok ? cur.Time.ToString("0.000") : "does not finish, reached station " + cur.Reach + "/" + best.N)}"); if (!cur.Ok) return best;
             var sw = System.Diagnostics.Stopwatch.StartNew(); int tries = 0, wins = 0;
+            // The other side of every obstacle deserves one try.
+            for (int m = 0; m < best.Blocks.Count; m++)
+            {
+                var sd = (int[])best.Sides.Clone(); sd[m] = -sd[m]; var from = best; int i0 = best.Blocks[m].i0 - 40, i1 = best.Blocks[m].i1 + 25; var set = new (Line l, Attempt a)[3];
+                Parallel.For(0, 3, new ParallelOptions { MaxDegreeOfParallelism = th }, i =>
+                {
+                    var l = from.WithPick(from.Pick, sd); for (int c = Math.Max(0, i0 / Line.Ctl); c <= i1 / Line.Ctl + 1 && c < l.Bias.Length; c++) l.Bias[c] = 0; l.Place(); foreach (var c in l.Corners) if (c.I1 >= i0 && c.I0 <= i1) c.Scale *= 1 - 0.08 * i; l.Speeds(1);
+                    set[i] = (l, Simulate(new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()), l, null, 0, cur.At, 1.5));
+                });
+                foreach (var q in set) if (q.a.Ok && q.a.Time < cur.Time) { best = q.l; cur = q.a; }
+            }
             for (int m = 0; m < best.Multi.Count; m++) for (int p = -1; p < best.Multi[m].lanes; p++)
             {
                 if (p == best.Pick[m]) continue; var pk = (int[])best.Pick.Clone(); pk[m] = p; var set = new (Line l, Attempt a)[4]; var from = best;

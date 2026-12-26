@@ -41,6 +41,8 @@ namespace Overcrest.Core
         public readonly List<bool> SpanGap = new List<bool>();
         public readonly List<JumpInfo> Jumps = new List<JumpInfo>();
         public readonly Dictionary<string, double> Marks = new Dictionary<string, double>();
+        public readonly List<Relief> Reliefs = new List<Relief>();
+        public readonly List<Zone> Zones = new List<Zone>();
 
         private V3 _p;
         private double _yaw, _pitch, _roll, _s;
@@ -142,6 +144,54 @@ namespace Overcrest.Core
         public Road Super(double ahead = 0, double x = 0, double width = 5, double length = 9) { B.AddPad(this, PadKind.Super, _s + ahead, x, width, length); return this; }
         public Road Coast(double ahead = 0, double x = 0, double width = 8, double length = 6) { B.AddPad(this, PadKind.Coast, _s + ahead, x, width, length); return this; }
         public Road Reset(double ahead = 0, double x = 0, double width = 8, double length = 6) { B.AddPad(this, PadKind.Reset, _s + ahead, x, width, length); return this; }
+
+        // ---------------------------------------------------------------- texture of the road: uneven stretches, holes, patches
+        // All of these describe road that is still to come, 'ahead' metres from the cursor, so that the mesh can follow them.
+
+        private Road Add(Relief r) { Reliefs.Add(r); return this; }
+        /// <summary>Waves across the road, all of them rising from the road level. A negative height makes dips.</summary>
+        public Road Rollers(double ahead, int count, double height, double wave, double x0 = double.NaN, double x1 = double.NaN)
+        {
+            return Add(new Relief { Kind = ReliefKind.Rollers, S0 = _s + ahead, S1 = _s + ahead + count * wave, H = height, Wave = wave, X0 = x0, X1 = x1 });
+        }
+        /// <summary>A single hump or, with a negative height, a dip.</summary>
+        public Road Hump(double ahead, double height, double length, double x0 = double.NaN, double x1 = double.NaN) { return Rollers(ahead, 1, height, length, x0, x1); }
+        public Road Moguls(double ahead, int count, double height, double wave, double pitch) { return Add(new Relief { Kind = ReliefKind.Moguls, S0 = _s + ahead, S1 = _s + ahead + count * wave, H = height, Wave = wave, Pitch = pitch }); }
+        /// <summary>Tilts the road to the right and back to the left, count times. Height is that of the raised edge.</summary>
+        public Road Twist(double ahead, int count, double height, double wave) { return Add(new Relief { Kind = ReliefKind.Twist, S0 = _s + ahead, S1 = _s + ahead + count * wave, H = height, Wave = wave }); }
+        /// <summary>A long hump that follows the road at offset x and splits it into two lines.</summary>
+        public Road Ridge(double ahead, double length, double x, double width, double height) { return Add(new Relief { Kind = ReliefKind.Ridge, S0 = _s + ahead, S1 = _s + ahead + length, H = height, Wave = length, X0 = x - width * 0.5, X1 = x + width * 0.5 }); }
+        /// <summary>Ramps in a row, each ending in a drop.</summary>
+        public Road Teeth(double ahead, int count, double height, double wave) { return Add(new Relief { Kind = ReliefKind.Teeth, S0 = _s + ahead, S1 = _s + ahead + count * wave, H = height, Wave = wave }); }
+
+        /// <summary>Missing road between the offsets x0 and x1. Needs BodyKind.Deck.</summary>
+        public Road Hole(double ahead, double length, double x0, double x1) { Zones.Add(new Zone { Hole = true, S0 = _s + ahead, S1 = _s + ahead + length, X0 = x0, X1 = x1 }); return this; }
+        /// <summary>Another surface between the offsets x0 and x1.</summary>
+        public Road Patch(double ahead, double length, double x0, double x1, Surf surf, bool tiles = false) { Zones.Add(new Zone { S0 = _s + ahead, S1 = _s + ahead + length, X0 = x0, X1 = x1, Surface = surf, Tiles = tiles }); return this; }
+
+        /// <summary>Rows of the mesh for a segment that starts at s0: evenly spaced, denser on uneven road, exact where a zone begins or ends.</summary>
+        private List<double> Rows(double s0, double len, int n)
+        {
+            var hard = new List<double>(); double end = s0 + len;
+            foreach (var z in Zones) { if (z.S0 > s0 + 0.02 && z.S0 < end - 0.02) hard.Add(z.S0); if (z.S1 > s0 + 0.02 && z.S1 < end - 0.02) hard.Add(z.S1); }
+            foreach (var r in Reliefs)
+            {
+                if (r.S1 <= s0 || r.S0 >= end) continue;
+                if (r.S0 > s0 + 0.02 && r.S0 < end - 0.02) hard.Add(r.S0); if (r.S1 > s0 + 0.02 && r.S1 < end - 0.02) hard.Add(r.S1);
+                if (r.Kind == ReliefKind.Teeth) for (double q = r.S0 + r.Wave; q < r.S1 + 0.01; q += r.Wave) foreach (double o in new[] { -0.02, 0.05 }) if (q + o > s0 + 0.02 && q + o < end - 0.02) hard.Add(q + o);
+            }
+            var u = new List<double>(n);
+            if (hard.Count == 0 && !Reliefs.Exists(r => r.S0 < end && r.S1 > s0)) { for (int i = 1; i <= n; i++) u.Add(i / (double)n); return u; }
+            hard.Sort(); hard.Add(end); double a = s0, ds = len / n;
+            foreach (double b in hard)
+            {
+                if (b - a < 0.015) continue;
+                double h = ds, mid = (a + b) * 0.5; foreach (var r in Reliefs) if (r.S0 < mid && r.S1 > mid) h = Math.Min(h, r.Step);
+                int k = Math.Max(1, (int)Math.Ceiling((b - a) / h - 1e-6)); for (int i = 1; i <= k; i++) u.Add((a + (b - a) * i / k - s0) / len);
+                a = b;
+            }
+            u[u.Count - 1] = 1; return u;
+        }
 
         // ---------------------------------------------------------------- segments
 
@@ -523,17 +573,17 @@ namespace Overcrest.Core
             double ds = Math.Min(B.MaxStep, Math.Min(Math.Sqrt(8 * 0.0015 / kv), Math.Sqrt(8 * 0.010 / kh)));
             ds = DM.Clamp(Math.Min(ds, 0.035 / tw), 0.4, B.MaxStep);
             int n = Math.Max(1, (int)Math.Ceiling(len / ds - 1e-6));
-            const int Sub = 8; V3 p = _p; double s0 = _s;
-            for (int i = 1; i <= n; i++)
+            const int Sub = 8; V3 p = _p; double s0 = _s, done = 0;
+            foreach (double u in Rows(s0, len, n))
             {
-                double u0 = (i - 1) / (double)n;
+                double du = (u - done) / Sub;
                 for (int k = 0; k < Sub; k++)
                 {
-                    double um = u0 + (k + 0.5) / (Sub * (double)n);
+                    double um = done + (k + 0.5) * du;
                     DM.SinCos(yaw(um), out double sy, out double cy); DM.SinCos(pitch(um), out double sp, out double cp);
-                    p += new V3(sy * cp, sp, cy * cp) * (len / (n * (double)Sub));
+                    p += new V3(sy * cp, sp, cy * cp) * (len * du);
                 }
-                double u = i / (double)n;
+                done = u;
                 _yaw = yaw(u); _pitch = pitch(u); _roll = roll(u); _p = p; _s = s0 + len * u;
                 Qd q = Qd.FromYawPitchRoll(_yaw, _pitch, _roll);
                 _raw.Add(new Raw { P = _p, Yaw = _yaw, Pitch = _pitch, Roll = _roll, Pivot = _pivot, Sigma = _sigma });
@@ -605,10 +655,10 @@ namespace Overcrest.Core
         {
             Settle();
             Begin();
-            V3 prev = _p;
-            for (int i = 1; i <= n; i++)
+            V3 prev = _p; double e = 0.25 / n, whole = 0;
+            { V3 a = _p; for (int i = 1; i <= n; i++) { V3 b = pos(i / (double)n); whole += (b - a).Length; a = b; } }
+            foreach (double u in Rows(_s, whole, n))
             {
-                double u = i / (double)n, e = 0.25 / n;
                 V3 p = pos(u);
                 V3 t = (pos(Math.Min(1, u + e)) - pos(u - e)).Normalized;
                 _s += (p - prev).Length; prev = p;
@@ -621,7 +671,7 @@ namespace Overcrest.Core
         /// <summary>Computes curvature after all segments exist.</summary>
         public void Finalise()
         {
-            Settle();
+            Settle(); Check();
             for (int i = 0; i < Nodes.Count; i++)
             {
                 int a = i, b = i;
@@ -636,6 +686,24 @@ namespace Overcrest.Core
                 }
                 Nodes[i] = n;
             }
+        }
+
+        /// <summary>Design mistakes are cheaper to find here than on the track.</summary>
+        private void Check()
+        {
+            foreach (var r in Reliefs) Within(r.S0, r.S1, r.Kind.ToString());
+            foreach (var z in Zones)
+            {
+                Within(z.S0, z.S1, z.Hole ? "hole" : "patch");
+                if (!z.Hole) continue;
+                var sp = SpanAt((z.S0 + z.S1) * 0.5, out _);
+                if (sp.Body != BodyKind.Deck || Math.Abs(Sample((z.S0 + z.S1) * 0.5).Dish) > 0.01) throw new InvalidOperationException($"{B.Info.Id}/{Name}: a hole at {z.S0:0} needs a flat deck");
+            }
+        }
+        private void Within(double s0, double s1, string what)
+        {
+            if (s0 < 0 || s1 > _s + 0.01) throw new InvalidOperationException($"{B.Info.Id}/{Name}: {what} at {s0:0} to {s1:0} does not lie on the road (length {_s:0})");
+            for (int i = 0; i < Spans.Count; i++) if (SpanGap[i] && Nodes[Spans[i].I0].S < s1 - 0.01 && Nodes[Spans[i].I1].S > s0 + 0.01) throw new InvalidOperationException($"{B.Info.Id}/{Name}: {what} at {s0:0} to {s1:0} runs into a jump");
         }
 
         // ---------------------------------------------------------------- queries
@@ -679,17 +747,64 @@ namespace Overcrest.Core
             return n.Dish * k * k;
         }
 
-        /// <summary>Pose on the road surface at lateral offset x, optionally lifted along the normal.</summary>
+        /// <summary>Height of the surface above the centre line including everything uneven.</summary>
+        public double HeightAt(in RNode n, double x)
+        {
+            double h = DishAt(n, x);
+            for (int i = 0; i < Reliefs.Count; i++) { var r = Reliefs[i]; if (n.S > r.S0 && n.S < r.S1) h += r.At(n.S, x, n.WL, n.WR); }
+            return h;
+        }
+
+        /// <summary>How far a point is up a hump (or down a dip, negative) as a share of its height, for the lines painted there.</summary>
+        public double Lift(in RNode n, double x)
+        {
+            double best = 0;
+            for (int i = 0; i < Reliefs.Count; i++) { var r = Reliefs[i]; if (n.S <= r.S0 || n.S >= r.S1) continue; double h = r.At(n.S, x, n.WL, n.WR), v = h / Math.Abs(r.H); if (Math.Abs(v) > Math.Abs(best)) best = v; }
+            return DM.Clamp(best, -1, 1);
+        }
+
+        private bool Uneven(double s) { for (int i = 0; i < Reliefs.Count; i++) if (s > Reliefs[i].S0 && s < Reliefs[i].S1) return true; return false; }
+
+        /// <summary>
+        /// Pose on the road surface at lateral offset x, optionally lifted along the normal. Beyond the lane edge x runs on up
+        /// the slope of a bank or quarter pipe, measured along its surface.
+        /// </summary>
         public Pose At(double s, double x = 0, double lift = 0)
         {
             Settle();
             var n = Sample(s);
-            double w = x < 0 ? n.WL : n.WR;
-            double slope = w > 0.01 ? 2 * n.Dish * x / (w * w) : 0;
-            V3 up = (n.U - n.R * slope).Normalized;
-            V3 p = n.P + n.R * x + n.U * DishAt(n, x) + up * lift;
-            return new Pose(p, Qd.Look(n.T, up));
+            double w = x < 0 ? n.WL : n.WR, sg = x < 0 ? -1 : 1, over = Math.Abs(x) - w;
+            if (over > 0)
+            {
+                var sp = SpanAt(s, out bool gap); var e = sp == null ? EdgeDef.Open : x < 0 ? sp.Left : sp.Right;
+                if (!gap && e.Kind == EdgeKind.Quarter && sp.Tunnel <= 0)
+                {
+                    e.OnSlope(Math.Min(over, e.Slope), x < 0 ? n.QL : n.QR, out double ex, out double ey, out double nx, out double ny);
+                    double b = EdgeTilt(n, sg), h = HeightAt(n, sg * w); DM.SinCos(b, out double sb, out double cb);
+                    double px = w + ex * cb - ey * sb, py = h + ex * sb + ey * cb, mx = nx * cb - ny * sb, my = nx * sb + ny * cb;
+                    V3 u1 = (n.R * (sg * mx) + n.U * my).Normalized;
+                    return new Pose(n.P + n.R * (sg * px) + n.U * py + u1 * lift, Qd.Look(n.T, u1));
+                }
+            }
+            double slope = w > 0.01 ? 2 * n.Dish * x / (w * w) : 0, climb = 0;
+            if (Uneven(s))
+            {
+                slope = Math.Abs(x) < w - 0.1 ? (HeightAt(n, x + 0.1) - HeightAt(n, x - 0.1)) / 0.2 : sg * EdgeSlope(n, sg);
+                var a = n; var b = n; a.S -= 0.1; b.S += 0.1; climb = (HeightAt(b, x) - HeightAt(a, x)) / 0.2;
+            }
+            V3 up = (n.U - n.R * slope - n.T * climb).Normalized;
+            V3 p = n.P + n.R * x + n.U * HeightAt(n, x) + up * lift;
+            return new Pose(p, Qd.Look((n.T + n.U * climb).Normalized, up));
         }
+
+        /// <summary>Slope of the surface at the lane edge, positive where it rises outward.</summary>
+        private double EdgeSlope(in RNode n, double side)
+        {
+            double w = side < 0 ? n.WL : n.WR; if (w < 0.3) return 0;
+            return (HeightAt(n, side * w) - HeightAt(n, side * (w - 0.2))) / 0.2;
+        }
+        /// <summary>The same as an angle; everything beside the lane is built in this tilted frame.</summary>
+        public double EdgeTilt(in RNode n, double side) { double w = side < 0 ? n.WL : n.WR; return DM.Atan(Uneven(n.S) ? EdgeSlope(n, side) : w > 0.01 ? 2 * n.Dish / w : 0); }
 
         /// <summary>
         /// Starts a new road at the end of this one, shifted sideways. Two of these side by side make a fork; give the

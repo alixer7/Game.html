@@ -12,7 +12,7 @@ namespace Overcrest.Lab
     /// <summary>Builds a track, drives it, and writes down what the design actually does: speeds, corners, jumps, routes.</summary>
     public static class Report
     {
-        public static TrackInfo Find(string id) => id == "proving" ? Proving.Ground() : Campaign.Tracks.First(t => t.Id == id || t.Id.StartsWith(id));
+        public static TrackInfo Find(string id) => id == "proving" ? Proving.Ground() : id == "parts" ? Parts.Ground() : Campaign.Tracks.First(t => t.Id == id || t.Id.StartsWith(id));
         /// <summary>The track as the player gets it, scenery and its collision included.</summary>
         public static TrackData Dress(TrackInfo info) => new TrackBuilder(info).Build(new Scenery(Theme.Get(info.Theme)));
         public static string OutDir = Environment.GetEnvironmentVariable("OC_OUT") ?? Path.Combine(Path.GetTempPath(), "overcrest-out");
@@ -58,7 +58,7 @@ namespace Overcrest.Lab
                     var n = r.Sample(s); var sp = r.SpanAt(s, out bool gap); string hit = null;
                     foreach (double fx in new[] { -0.92, -0.6, -0.3, 0, 0.3, 0.6, 0.92 })
                     {
-                        double x = fx < 0 ? -fx * -n.WL : fx * n.WR; V3 a = n.P + n.R * x + n.U * (Road.DishAt(n, x)); var m = r.Sample(Math.Min(r.Length, s + 2)); V3 b = m.P + m.R * (fx < 0 ? fx * m.WL : fx * m.WR) + m.U * Road.DishAt(m, x);
+                        double x = fx < 0 ? -fx * -n.WL : fx * n.WR; V3 a = n.P + n.R * x + n.U * r.HeightAt(n, x); var m = r.Sample(Math.Min(r.Length, s + 2)); V3 b = m.P + m.R * (fx < 0 ? fx * m.WL : fx * m.WR) + m.U * r.HeightAt(m, x);
                         if (!gap && w.Raycast(a + n.U * 3.4, -n.U, 3.2, out RayHit h) && h.Surface != 0 && (h.Surface == Surf.Wild || h.Surface == Surf.Barrier || h.T < 2.9)) hit = $"{h.Surface} {3.4 - h.T:0.0} m above the road at x {x:0.0}";
                         foreach (double up in new[] { 0.7, 1.8, 3.0 }) { V3 o = a + n.U * up, d = b + m.U * up - o; double l = d.Length; if (w.Raycast(o, d / l, l, out RayHit k) && (k.Surface == Surf.Wild || k.Surface == Surf.Barrier)) hit = $"{k.Surface} at x {x:0.0}, {up} m up"; }
                     }
