@@ -360,7 +360,7 @@ namespace Overcrest.Core
             FinishRoutes(data);
 
             Surf ground = dresser != null ? dresser.GroundSurface : Surf.Grass;
-            var mesher = new RoadMesher(Mesh, Collision);
+            var mesher = new RoadMesher(Mesh, Collision) { Rugged = Info.Theme == 0 ? 1.3 : 0 };
             foreach (var r in Roads) mesher.Build(r, ground);
             if (dresser != null) Accent = dresser.SignColour;
             foreach (var a in Late) a();

@@ -101,6 +101,49 @@ namespace Overcrest.Core
             if (flip) { MeshSet.T(m, q, q + 2, q + 1); MeshSet.T(m, q, q + 3, q + 2); } else { MeshSet.T(m, q, q + 1, q + 2); MeshSet.T(m, q, q + 2, q + 3); }
         }
 
+        /// <summary>
+        /// Fishing boat left on the beach, bow towards the coming car: a bad aim slides off the hull instead of ending the run. Yaw in
+        /// degrees turns it on its keel.
+        /// </summary>
+        public void Dinghy(Road r, double s, double x, double yaw = 0, uint paint = 0x1F78C8, int side = 0)
+        {
+            const double L = 3.3, W = 1.25; double sn = DM.Sin(yaw * DM.DEG);
+            Obstacles.Add(new Obstacle { Road = r, S0 = s - L * 0.72, X0 = x - sn * L * 0.72, S1 = s + L * 0.72, X1 = x + sn * L * 0.72, R = W * 0.92, Side = side });
+            Late.Add(() =>
+            {
+                Pose p = r.At(s, x); p.q = p.q * Qd.AxisAngle(V3.Up, yaw * DM.DEG); Mesh.At(p.p); C32 hull = Kit.Paint(paint, 1.25), white = Kit.Paint(0xF6F4EC, 1.3), keel = Kit.Paint(0x7A2B20, 1.1), wood = Kit.Paint(0xC79A63, 1.2);
+                const int N = 12; var K = new V3[N + 1]; var C = new V3[2, N + 1]; var B = new V3[2, N + 1]; var G = new V3[2, N + 1]; var I = new V3[2, N + 1];
+                V3 At(double px, double py, double pz) { return p.TransformPoint(new V3(px, py, pz)); }
+                for (int i = 0; i <= N; i++)
+                {
+                    // from the bow, which points at the coming car, to the flat stern
+                    double t = i / (double)N, z = DM.Lerp(-L, L, t), w = W * DM.Pow(DM.Sin(DM.HALF_PI * Math.Min(1, 0.03 + t * 1.9)), 0.8) * (1 - 0.16 * DM.Sq(Math.Max(0, t - 0.5) * 2)), rake = -0.62 * DM.Sq(1 - t) * (1 - t), rim = 1.12 + 0.62 * DM.Sq(1 - t);
+                    K[i] = At(0, -0.06 + 0.35 * DM.Sq(DM.Sq(1 - t)), z);
+                    for (int g = 0; g < 2; g++) { double k = g == 0 ? -1 : 1; C[g, i] = At(k * w * 0.66, 0.24 + 0.22 * (1 - t), z + rake * 0.3); B[g, i] = At(k * w * 0.95, rim - 0.24, z + rake * 0.8); G[g, i] = At(k * w, rim, z + rake); I[g, i] = At(k * Math.Max(0, w - 0.14), rim, z + rake + 0.10 * (1 - t)); }
+                }
+                void Strip(Mat m, V3 a, V3 b, V3 c, V3 d, V3 away, C32 col) { if (V3.Dot(V3.Cross(b - a, c - a), away) > 0) Mesh.Quad(m, a, b, c, d, col); else Mesh.Quad(m, d, c, b, a, col); }
+                V3 up = p.q.Up;
+                for (int i = 0; i < N; i++) for (int g = 0; g < 2; g++)
+                {
+                    V3 away = p.q.Right * (g == 0 ? -1 : 1);
+                    Strip(Mat.PanelLight, K[i], C[g, i], C[g, i + 1], K[i + 1], away - up, keel); Strip(Mat.PanelLight, C[g, i], B[g, i], B[g, i + 1], C[g, i + 1], away, hull); Strip(Mat.PanelLight, B[g, i], G[g, i], G[g, i + 1], B[g, i + 1], away, white);
+                    Strip(Mat.Fabric, G[g, i], I[g, i], I[g, i + 1], G[g, i + 1], up, wood); V3 f0 = V3.Lerp(I[g, i], K[i], 0.62), f1 = V3.Lerp(I[g, i + 1], K[i + 1], 0.62); Strip(Mat.Fabric, I[g, i], f0, f1, I[g, i + 1], up - away, wood);
+                    if (g == 0) Strip(Mat.Fabric, f0, V3.Lerp(I[1, i], K[i], 0.62), V3.Lerp(I[1, i + 1], K[i + 1], 0.62), f1, up, wood);
+                }
+                Strip(Mat.PanelLight, C[0, N], B[0, N], B[1, N], C[1, N], p.q.Forward, hull); Strip(Mat.PanelLight, B[0, N], G[0, N], G[1, N], B[1, N], p.q.Forward, white); Mesh.Tri(Mat.PanelLight, C[1, N], C[0, N], K[N], keel); Strip(Mat.Fabric, G[0, N], I[0, N], I[1, N], G[1, N], up, wood); Strip(Mat.Fabric, V3.Lerp(I[0, N], K[N], 0.62), I[0, N], I[1, N], V3.Lerp(I[1, N], K[N], 0.62), -p.q.Forward, wood);
+                foreach (double z in new[] { -0.7, 0.7, 2.0 }) Mesh.Box(Mat.Fabric, new Pose(At(0, 0.86, z), p.q), new V3(W * 0.86, 0.04, 0.15), wood, true);
+                Mesh.Lathe(Mat.PanelLight, new Pose(At(0, 0.5, -L * 0.62), p.q), new[] { 0.07, 0, 0.06, 2.0 }, 8, white); Arrow(new Pose(At(0, 2.15, -L * 0.62 - 0.12), p.q), 1.5, side);
+                // what the car meets: the outline of the gunwale, straight down
+                V3[] o = { At(0, 0, -L - 0.55), At(W * 0.74, 0, -L * 0.5), At(W, 0, 0), At(W * 0.86, 0, L), At(-W * 0.86, 0, L), At(-W, 0, 0), At(-W * 0.74, 0, -L * 0.5) };
+                for (int i = 0; i < o.Length; i++)
+                {
+                    V3 a = o[i], q = o[(i + 1) % o.Length], a1 = a + up * 1.3, q1 = q + up * 1.3, mid = (a + q) * 0.5 - p.p; a -= up * 0.3; q -= up * 0.3;
+                    if (V3.Dot(V3.Cross(a1 - a, q1 - a), mid) > 0) Collision.Quad(a, a1, q1, q, Surf.Barrier); else Collision.Quad(q, q1, a1, a, Surf.Barrier);
+                    if (i > 0 && i + 1 < o.Length) { V3 t0 = o[0] + up * 1.3; if (V3.Dot(V3.Cross(a1 - t0, q1 - t0), up) > 0) Collision.Tri(t0, a1, q1, Surf.Barrier); else Collision.Tri(t0, q1, a1, Surf.Barrier); }
+                }
+            });
+        }
+
         /// <summary>Vertex colour of boulders, set from the landscape before the scenery is built.</summary>
         public C32 Stone = C32.From(0.2, 0, 1, 0);
 

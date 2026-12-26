@@ -14,7 +14,7 @@ namespace Overcrest.Core
             for (double x = -240; x < 60; x += 4) if (_land.At(x, 262) > 13) { V3 p = new V3(x + 12, 0, 262); p.y = _land.At(p.x, p.z); if (_field.Distance(p.x, p.z, 40) > 16) Lighthouse(p, 27); break; }
             var r = new Rng(_seed + 77); for (int i = 0; i < 8; i++) { double z = -150 + i * 150 + r.Range(-40, 40), x = _d.Max.x + 620 + r.Range(0, 420) + 180 * DM.Sin(i * 1.7); Turbine(new V3(x, _land.At(x, z), z), r.Range(58, 74), -2.2 + r.Range(-0.25, 0.25)); }
             for (int i = 0, n = 0; i < 60 && n < 9; i++) { double x = r.Range(-620, -110), z = r.Range(-200, 900); if (_land.At(x, z) > -5) continue; Boat(new V3(x, 0.05, z), r.Range(0, DM.TAU)); n++; }
-            Village(new V3(980, 0, 640), 150, 46, 5); Village(new V3(-20, 0, 820), 70, 16, 9);
+            Village(new V3(120, 0, 440), 105, 44, 5); Village(new V3(860, 0, 560), 150, 40, 9);
         }
 
         private void Lighthouse(in V3 p, double h)

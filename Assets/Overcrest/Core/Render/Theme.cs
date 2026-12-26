@@ -160,6 +160,9 @@ namespace Overcrest.Core
             e.Fog = new F4(0.00016f, 0.0045f, 0, 0.9f); e.FogTint = Rgb(0.55f, 0.70f, 0.90f, 0.35f); e.FogSun = new F4(0.22f, 0.20f, 0.15f, 6); e.GroundTint = Rgb(0.20f, 0.33f, 0.44f); e.Exposure = 0.893f; e.Saturation = 1.16f; e.Contrast = 1.08f;
             t.Land("Grass", "Meadow", "Beach", "Limestone").Set("_TintA", 0.80f, 0.92f, 0.62f).Set("_TintB", 0.95f, 0.95f, 0.78f).Set("_TintC", 1.15f, 1.08f, 0.95f).Set("_TintR", 1.25f, 1.2f, 1.1f);
             t.Sea(0.055f, 0.46f, 0.44f, 0.008f, 0.075f, 0.15f);
+            // Packed, damp sand is what the tide leaves; what stands in its hollows is the sea itself, foam and all.
+            t.Material(Mat.Dirt).Set("_Color", 0.47f, 0.385f, 0.285f).Set("_Color2", 0.33f, 0.265f, 0.19f, 0).Tex("_ColorMap", "Beach_c").Tex("_DetailMap", "Beach_n").Set("_Scale", 0.16f, 1.1f, 0.8f, 1);
+            t.Material(Mat.Pool).Set("_Shallow", 0.10f, 0.40f, 0.39f, 1).Set("_Deep", 0.03f, 0.17f, 0.22f).Set("_Waves", 0.075f, 0.040f, 0.20f, 0.62f).Set("_Foam", 0.85f, 0.90f, 0.92f, 0.62f);
             return t;
         }
 

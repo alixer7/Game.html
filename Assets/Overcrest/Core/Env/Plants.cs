@@ -104,6 +104,13 @@ namespace Overcrest.Core
             for (int i = 0; i < cards; i++) { V3 s = Around(a0 + i * DM.PI / cards), o = V3.Cross(s, V3.Up) * ((i & 1) == 0 ? 1 : -1); Card(f, l, p - V3.Up * (h * 0.06) - o * (h * 0.12), (V3.Up + o * r.Range(0.1, 0.42)).Normalized, s, h * r.Range(0.85, 1.1), h * w, 1, 0, c, 0.85, 0, 0.5, phase, 0.25, 1, tint); }
         }
 
+        /// <summary>One plant of a row of vines: two leaves in a flat zigzag, so that the row looks closed from the side and has depth from its end.</summary>
+        public static void Vine(MeshSet m, in V3 p, in V3 along, double h, Rng r)
+        {
+            var f = m.Part(Mat.Foliage); double phase = r.Next(); var tint = Tint(r, 0.60, 0.13); V3 c = p + V3.Up * (h * 0.1);
+            for (int i = 0; i < 2; i++) { V3 s = Qd.AxisAngle(V3.Up, (i == 0 ? 1 : -1) * r.Range(0.22, 0.42)) * along; Card(f, BushWide, p + V3.Up * (h * 0.16) + along * ((i - 0.5) * 0.5), V3.Up, s, h * r.Range(0.9, 1.1), 3.1, 1, 0, c, 0.8, 0, 0.35, phase, 0.3, 1, tint); }
+        }
+
         /// <summary>Clump of grass, two crossed cards.</summary>
         public static void Tuft(MeshSet m, in V3 p, double h, Rng r, bool wide, C32 col, in V3 up)
         {

@@ -30,7 +30,7 @@ namespace Overcrest.Core
                     r.Mark("stairs").Surface(Surf.Grass).Speed(200).Width(22).Straight(30); for (int i = 0; i < 3; i++) r.Gap(1, -2, 0, 0).Turn(i < 2 ? -37 : -36, 104, 0, -1.2); r.CP().Launch(170);
                     // Second loop: half of its roof is missing.
                     r.Mark("second loop").Body(BodyKind.Deck).Lanes(tech).Speed(280).Width(14).Straight(14).Super(4).Straight(82); { double a = Road.LoopAt(18, 38, 105), e = Road.LoopAt(18, 38, 255); r.Hole(a, e - a, -7, -0.4); } r.Loop(18, 38, -18).CP().Launch(210);
-                    r.Mark("barrel").Speed(280).Width(13).Straight(24).Boost(0).Straight(30).Dish(1).Barrel(140, 9, 1).Dish(0).Width(16).Straight(36).CP().Launch(210);
+                    r.Mark("barrel").Speed(280).Width(13).Straight(24).Boost(0).Straight(30).Dish(1).Barrel(140, 7.6, 1).Dish(0).Width(16).Straight(36).CP().Launch(210);
                     // Velodrome: pillars low, high, low on a steep bank.
                     r.Mark("velodrome").Pivot(0).Lanes(road).Speed(290).Width(22); double ve = r.Length; r.Turn(-90, 96, 46, -1); b.Pillar(r, ve + 58, -2.2, 0.9, 5, 1); b.Pillar(r, ve + 104, 2.2, 0.9, 5, -1); b.Pillar(r, ve + 150, -2.2, 0.9, 5, 1);
                     // Up to the ceiling. The magnet road holds at any speed, the pillars hang.

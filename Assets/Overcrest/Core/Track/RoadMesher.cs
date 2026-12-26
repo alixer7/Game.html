@@ -75,6 +75,7 @@ namespace Overcrest.Core
                 bool openEnd = i == road.Spans.Count - 1 || road.SpanGap[i + 1] || !SameBody(road, sp, road.Spans[i + 1]);
                 Ends(road, i);
                 BuildSpan(road, sp, openStart, openEnd, ground);
+                if (i + 1 < road.Spans.Count && road.SpanGap[i + 1]) Lip(road, sp);
             }
         }
 
@@ -125,6 +126,18 @@ namespace Overcrest.Core
                 flare = _mouth[side] * (1 - t) * (1 - t) * (1 + 0.5 * t); height = DM.Lerp(0.30, 1, DM.Smooth(DM.Clamp((s - _s0) / 9.0, 0, 1)));
             }
             if (_freeEnd[side]) height = Math.Min(height, DM.Lerp(0.30, 1, DM.Smooth(DM.Clamp((_s1 - s) / 7.0, 0, 1))));
+        }
+
+        /// <summary>Painted edge where the road stops and goes on further ahead or lower down. From inside a car a drop cannot be seen.</summary>
+        private void Lip(Road road, Span sp)
+        {
+            const double Wide = 1.3; var b = road.Nodes[sp.I1]; if (b.S - road.Nodes[sp.I0].S < 4) return; var a = road.Sample(b.S - Wide); const int C = 10; _mesh.At(b.P); var m = _mesh.Part(Mat.Curb); int q = m.Pos.Count;
+            for (int j = 0; j <= C; j++)
+            {
+                double t = j / (double)C, xa = DM.Lerp(-a.WL, a.WR, t), xb = DM.Lerp(-b.WL, b.WR, t); V3 p0 = a.P + a.R * xa + a.U * (road.HeightAt(a, xa) + 0.018), p1 = b.P + b.R * xb + b.U * (road.HeightAt(b, xb) + 0.018);
+                MeshSet.V(m, p0, a.U, a.R, -1f, xa, 0, new F4(0, 0, (float)Wide, 0), MeshSet.White); MeshSet.V(m, p1, b.U, b.R, -1f, xb, Wide, new F4(0, 0, (float)Wide, 0), MeshSet.White);
+            }
+            for (int j = 0; j < C; j++) { int k = q + j * 2; MeshSet.T(m, k, k + 1, k + 3); MeshSet.T(m, k, k + 3, k + 2); }
         }
 
         private static bool SameBody(Road road, Span a, Span b)
@@ -236,6 +249,9 @@ namespace Overcrest.Core
             foreach (var r in reliefs) if (r.Kind == ReliefKind.Basin) Sheet(road, sp, r);
         }
 
+        /// <summary>How far the shore of a pool wanders, in metres. Zero for the built basins of the arena.</summary>
+        public double Rugged;
+
         /// <summary>The water in a basin. It runs in under its shores, so its edge is where the road comes out of it. aux.x is the depth, made larger for the shader, which was written for the sea.</summary>
         private void Sheet(Road road, Span sp, Relief r)
         {
@@ -244,6 +260,8 @@ namespace Overcrest.Core
             {
                 var n = nodes[i]; if (n.S < r.S0 - 0.01 || n.S > r.S1 + 0.01) continue; bool end = i == sp.I1 || nodes[i + 1].S > r.S1 + 0.01; if (last != null && !end && n.S - at < 2.2) continue;
                 bool all = double.IsNaN(r.X0); double x0 = all ? -n.WL - Beach(sp.Left, n.QL, -r.H) : Math.Max(-n.WL, r.X0), x1 = all ? n.WR + Beach(sp.Right, n.QR, -r.H) : Math.Min(n.WR, r.X1); if (x1 - x0 < 0.5) { last = null; continue; }
+                // out in the country water has no straight shore
+                if (!all && Rugged > 0) { double k = Rugged * DM.Clamp01(Math.Min(n.S - r.S0, r.S1 - n.S) / 4); if (x0 > -n.WL + 0.01) x0 += k * (Noise.Fbm(n.S / 9, 3.7 + r.S0, 2, 5) + 0.25); if (x1 < n.WR - 0.01) x1 -= k * (Noise.Fbm(n.S / 9, 8.1 + r.S0, 2, 6) + 0.25); }
                 const int C = 8; var row = new int[C + 1]; m = m ?? _mesh.Part(Mat.Pool);
                 for (int j = 0; j <= C; j++)
                 {
@@ -294,18 +312,20 @@ namespace Overcrest.Core
         private static bool Steep(in V3 d, in RNode n) { return Math.Abs(V3.Dot(d, n.U)) > Math.Abs(V3.Dot(d, n.T)) * 1.2; }
 
         /// <summary>What the surface is between two neighbouring rails.</summary>
-        private static Strip Kind(Span sp, double f, double x, double s, List<Zone> zones)
+        private Strip Kind(Span sp, double f, double x, double s, List<Zone> zones)
         {
+            bool tide = false;
             for (int z = zones.Count - 1; z >= 0; z--)
             {
                 var o = zones[z]; if (s < o.S0 || s > o.S1 || x < o.X0 || x > o.X1) continue;
+                if (Rugged > 0 && o.Surface == Surf.Water) { tide = true; continue; } // the floor of a tidal pool is the ground around it
                 return new Strip { Zone = true, Hole = o.Hole, A = o.X0, B = o.X1, Surf = o.Surface, Mat = o.Tiles ? Mat.Plate : SurfaceMat(o.Surface) };
             }
             double total = 0, acc = 0; foreach (var l in sp.Lanes) total += l.Share;
             for (int i = 0; ; i++)
             {
                 double f0 = acc / total; acc += sp.Lanes[i].Share; double f1 = acc / total;
-                if (f <= f1 || i == sp.Lanes.Length - 1) return new Strip { A = f0, B = f1, Surf = sp.Lanes[i].Surface, Mat = sp.Lanes[i].Tiles ? Mat.Plate : SurfaceMat(sp.Lanes[i].Surface) };
+                if (f <= f1 || i == sp.Lanes.Length - 1) return new Strip { A = f0, B = f1, Surf = tide ? Surf.Water : sp.Lanes[i].Surface, Mat = sp.Lanes[i].Tiles ? Mat.Plate : SurfaceMat(sp.Lanes[i].Surface) };
             }
         }
 

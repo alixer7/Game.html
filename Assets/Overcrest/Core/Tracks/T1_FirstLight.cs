@@ -3,51 +3,52 @@ namespace Overcrest.Core
     public static partial class Campaign
     {
         /// <summary>
-        /// Opening track. Everything can be driven on the first try, nothing can be driven perfectly: the lines get better
-        /// for as long as the player keeps looking.
+        /// The coast road, from the headland down to the surf. Its idea: the ground decides when the car can turn. In a dip it is
+        /// pressed down and bites, on a crest it is light and runs wide, in the air it does not turn at all. Whoever steers where
+        /// the car is heavy never has to brake up here.
         /// </summary>
         private static TrackInfo FirstLight()
         {
             return new TrackInfo
             {
-                Id = "first-light", Name = "First Light", Tagline = "Find the line above the bay", Difficulty = 1, Theme = 0, Seed = 11,
-                Surfaces = new[] { "Asphalt", "Dirt" },
+                Id = "first-light", Name = "First Light", Tagline = "Turn where the car is heavy", Difficulty = 1, Theme = 0, Seed = 11,
+                Surfaces = new[] { "Asphalt", "Dirt", "Grass", "Water" },
                 Design = b =>
                 {
-                    var r = b.Road("a", new V3(0, 74, 0), 0);
-                    // Solid ground next to the road on the inside of every bend, a rail on the outside: a mistake costs time, not the run.
-                    EdgeDef rail = EdgeDef.Rail, grass = EdgeDef.Verge(Surf.Grass, 3.4), sand = EdgeDef.Shoulder(Surf.Dirt, 3.0);
-                    // Launch. The pad sits left of centre, where the first bend wants the car anyway.
-                    r.Speed(230).Width(17).Now().Body(BodyKind.Ground).Edges(rail).Straight(24).Start().Straight(78).Boost(-22, -3.2);
-                    // Headland: flat out if the car is placed early; bank and slope pull it towards the apex.
-                    r.Mark("headland").Edges(rail, grass).Turn(70, 112, 12, -4.5);
-                    // Tightening left: the first real question. Late apex and full throttle, or lift and lose the drop.
-                    r.Mark("tightening").Speed(270).Edges(grass, rail).Compound(17, -6, 34, -46, 135, -62, 80).Edges(rail).Straight(24).CP();
-                    // The drop feeds the hairpin with more speed than it can take.
-                    r.Mark("drop").Body(BodyKind.Slab).Slope(-13, 260).Straight(30).Width(21).Slope(1, 190);
-                    // Bay hairpin, climbing as it turns: brake deep, throw it sideways, be back on the power at the exit.
-                    r.Mark("hairpin").Speed(150).Turn(-222, 29, 14, 8, 0, 0.16).Width(17);
-                    // Climb: the pad waits on the outside, so a tidy exit is worth more than a tight one.
-                    r.Mark("climb").Speed(200).Slope(13, 170).Boost(2, 3.2, 7).Straight(8).Slope(4, 190).CP().Launch(230);
-                    // Leap across the road just driven.
-                    r.Mark("leap").Jump(240, 172, 0.76, 2.5, 0.45, -12).Straight(74).Slope(-1, 240);
-                    // Terraces: three bends that only link up at full throttle if the first apex is given away.
-                    r.Mark("terraces").Speed(290).Body(BodyKind.Ground).Edges(rail, grass).Turn(38, 130, 9, 0).Edges(grass, rail).Turn(-74, 105, 14, 1.5).Edges(rail, grass).Turn(44, 120, 10, -1).Edges(rail).Straight(20).CP();
-                    // Point: a long left around the rock. The dirt cut goes through the middle: shorter, slower, and it has to be set up early.
-                    r.Mark("point").Speed(220).Edges(EdgeDef.Curb, rail).Width(17.5, 8.5).Straight(46).Mark("fork").Width(8.5, 8.5).Now().Straight(46);
-                    r.Edges(grass, rail).Turn(-172, 58, 15, 2, 0, 0.22).Edges(EdgeDef.Curb, rail).Straight(46).Mark("merge").Edges(grass, rail).Width(17.5, 8.5).Now().Straight(16).Width(8.5, 8.5).Straight(48).CP();
-                    // Ridge: a crest hides the way right. Then the bowl, flat out from the high line.
-                    r.Mark("ridge").Speed(270).Edges(rail, grass).Slope(5, 300).Turn(58, 120, 12, -1);
-                    r.Mark("bowl").Width(20).Edges(grass, rail).Turn(-104, 92, 28, -2, 0, 0.3).Edges(rail).Width(16).Straight(16).Boost(-4, -3);
-                    // Run to the beach.
-                    r.Mark("beach").Speed(320).Slope(-5, 420).Straight(20).Edges(rail, grass).Turn(20, 280, 6).Edges(rail).Slope(0, 420).Mark("finish").Straight(20).Finish().Straight(140);
+                    EdgeDef rail = EdgeDef.Rail, glass = EdgeDef.Glass, grass = EdgeDef.Verge(Surf.Grass, 3.4), beach = EdgeDef.Shoulder(Surf.Sand, 5), low = Low(), wall = Wall(), dune = Berm(Surf.Dirt);
+                    LaneDef road = new LaneDef(Surf.Asphalt, 1);
+                    var r = b.Road("a", new V3(0, 104, 0), 0);
+                    r.Speed(200).Width(16).Now().Body(BodyKind.Ground).Edges(rail).Straight(24).Start().Straight(18).Slope(-9, 180).Straight(26).Boost(-20, 0);
 
-                    var cut = b.Road("cut", r.Attach(r.MarkS("fork"), -13));
-                    cut.Speed(110).Width(9).Now().Body(BodyKind.Ground).Edges(EdgeDef.Curb).Surface(Surf.Dirt).Turn(-82, 31, 9, 2, 0, 0.3).Straight(4);
-                    cut.To(r.Attach(r.MarkS("merge"), -13), 0.9, -6).Fence(14, 100, sand, EdgeDef.Wall(0.9));
-                    b.Fork(r, r.MarkS("fork"), -1, cut, Surf.Asphalt); b.Merge(r, r.MarkS("merge"), -1, cut, Surf.Asphalt);
+                    // Swell: every bend lies in a dip, every change of direction on a crest. Turned over the top, the car slides wide.
+                    r.Mark("swell").Speed(205).Edges(rail, grass).Turn(76, 60, 5, 6).Slope(-8, 150).Edges(grass, rail).Turn(-62, 56, 5, 6).CP().Slope(-8, 150).Edges(rail, grass).Turn(50, 62, 5, 2).Slope(-3, 200);
+
+                    // Terraces: old vineyard steps that fan out round the hill. The turn belongs on the ground before each edge.
+                    r.Mark("terraces").Speed(215).Width(22).Edges(glass, glass).Straight(46);
+                    LaneDef vine = new LaneDef(Surf.Grass, 0.24); r.Lanes(vine, new LaneDef(Surf.Asphalt, 0.52), vine);
+                    for (int i = 0; i < 5; i++) { r.Turn(-12, 92, 0, -3).Gap(1, -2.4, 0, -3).Straight(26); if (i == 2) r.CP().Launch(190); }
+
+                    // Cove: the first great wall. It carries the speed of the hill round the bay.
+                    r.Mark("cove").Speed(255).Lanes(road).Width(14).Edges(low).Slope(-5, 220).Straight(20).Boost(-4, 0).Edges(low, wall).Straight(24).Turn(-135, 56, 4, -2).Fold(low, low).CP().Launch(210);
+
+                    // Gate: it stands on the inside, so the wall has to be left early.
+                    r.Mark("gate").Speed(235).Slope(5, 200).Straight(34); b.Narrow(r, r.Length - 4, 7.5, -2.4); r.Straight(20).Slope(-3, 190);
+
+                    // Shelf: no slope to lean on, only a pane of glass and the sea. It closes: brake late, turn late.
+                    r.Mark("shelf").Speed(215).Edges(glass, EdgeDef.Curb).Compound(7, -4, 34, 26, 120, 42, 54).Edges(rail);
+
+                    // Down to the beach over the edge of the dunes.
+                    r.Mark("dune").Speed(250).Slope(-9, 200).Straight(30).CP().Jump(240, 170, 0.62, 1.5, 0.45, -13).Surface(Surf.Dirt).Width(20).Slope(-13, 300).Straight(46).Slope(0, 200);
+                    r.Speed(215).Edges(beach, dune).Turn(-110, 68, 5, 0).Fold(beach, beach);
+
+                    // Surf: water, boats and soft sand. A dry line exists, and it is not much wider than the car.
+                    r.Mark("surf").Speed(230).Width(26).Lanes(new LaneDef(Surf.Sand, 0.2), new LaneDef(Surf.Dirt, 0.6), new LaneDef(Surf.Sand, 0.2)).Edges(beach).Straight(14).CP(); double k = r.Length;
+                    r.Pool(6, 26, -1.8, 13).Pool(92, 26, -13, 1.4).Pool(178, 24, -13, 13).Straight(176).Edges(beach, rail).Straight(36);
+                    b.Dinghy(r, k + 66, -4.4, 8, 0x1F78C8); b.Dinghy(r, k + 152, 5.0, -10, 0xD8432B); b.Dinghy(r, k + 158, -7.5, 24, 0x2E9E6B);
+
+                    // Promenade: back on asphalt, but the tyres are still wet.
+                    r.Mark("promenade").Speed(195).Lanes(road).Width(16).Edges(EdgeDef.Curb, low).Straight(26).Turn(-104, 62, 4, 0).Edges(rail).Straight(44).Mark("finish").Finish().Straight(120);
                     b.Route("main", (r, 24, -1));
-                    b.Route("dirt cut", (r, 24, r.MarkS("fork")), (cut, 0, -1), (r, r.MarkS("merge"), -1));
                 }
             };
         }

@@ -18,7 +18,7 @@ namespace Overcrest.Core
                     // A street circuit: walls close by, kerbs on the inside of the bends, and water under everything that has no walls.
                     EdgeDef wall = EdgeDef.Wall(1.1), rail = EdgeDef.Rail, kerb = EdgeDef.Curb, glass = EdgeDef.Glass;
                     // Dock lane and a street corner each way: brake in a straight line, wet asphalt punishes both at once.
-                    r.Speed(150).Width(15).Now().Surface(Surf.Wet).Edges(rail).Body(BodyKind.Ground).Straight(24).Start().Width(18).Straight(102).Boost(-46, 0);
+                    r.Speed(150).Width(15).Now().Surface(Surf.Wet).Edges(rail).Body(BodyKind.Ground).Straight(24).Start().Width(18).Straight(92).Boost(-40, 0);
                     r.Mark("grid").Edges(wall).Turn(94, 25, 5, 0, 0, 0.2).Straight(30).Turn(-86, 30, 5, 0, 0, 0.2).Straight(14).CP();
                     // Crane wall: the road stands up on magnetic steel. Low is short, high keeps the speed; two bollards stand between.
                     r.Mark("crane wall").Speed(330).Body(BodyKind.Slab).Width(16).Boost(6, 0).Slope(4, 200).Straight(24).Surface(Surf.Mag).Edges(rail); double crane = r.Length;
@@ -45,7 +45,7 @@ namespace Overcrest.Core
                     // High road: narrow, dry and straight, with three gaps from box to box.
                     var top = b.Road("top", r.Attach(r.MarkS("fork"), -11.5));
                     top.Speed(200).Width(7).Now().Edges(rail).Surface(Surf.Asphalt).Straight(12).Slope(5, 150).Straight(8).Slope(0, 150).Straight(6);
-                    top.Edges(EdgeDef.Open).Straight(22).Boost(-14, 0).Gap(15, -1.5).Straight(27).Gap(18, -2.4).Straight(29).Gap(18, -3.0).Straight(16);
+                    top.Edges(EdgeDef.Open).Straight(22).Gap(15, -1.5).Straight(27).Gap(18, -2.4).Straight(29).Gap(18, -3.0).Straight(16);
                     top.Edges(rail).To(r.Attach(r.MarkS("merge"), 12), 0.95);
                     b.Fork(r, r.MarkS("fork"), -1, top, Surf.Wet); b.Merge(r, r.MarkS("merge"), 1, top, Surf.Wet);
                     b.Route("low road", (r, 24, -1));

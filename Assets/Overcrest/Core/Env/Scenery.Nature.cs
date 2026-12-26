@@ -52,22 +52,35 @@ namespace Overcrest.Core
             }
         }
 
+        /// <summary>Rows of vines that follow a stretch of road on both sides, as far as the ground allows.</summary>
+        private void Vineyard(Road road, double s0, double s1, int rows, int seed)
+        {
+            var r = new Rng(_seed * 31 + seed); const double Step = 2.6;
+            for (int side = -1; side <= 1; side += 2) for (int k = 0; k < rows; k++) for (double s = s0 + r.Range(0, Step); s < s1; s += Step)
+            {
+                var n = road.Sample(s); double x = side * ((side < 0 ? n.WL : n.WR) + 6.8 + k * 3.2); V3 p = n.P + n.R * x, along = new V3(n.T.x, 0, n.T.z).Normalized; if (_field.Distance(p.x, p.z, 12) < 5.5 || _land.NormalAt(p.x, p.z).y < 0.79) continue;
+                p.y = _land.At(p.x, p.z); _m.At(p); Plants.Vine(_m, p, along, r.Range(1.15, 1.5), r);
+            }
+        }
+
         private void CoastNature()
         {
-            int sd = _seed;
+            int sd = _seed; var road = _d.Roads[0]; double v0 = road.MarkS("terraces") + 30, v1 = road.MarkS("cove") + 10; const int Rows = 10; var vines = new System.Collections.Generic.List<V3>(); for (double s = v0; s <= v1; s += 9) vines.Add(road.Sample(s).P);
+            Func<double, double, bool> tilled = (x, z) => { foreach (var q in vines) if (DM.Sq(q.x - x) + DM.Sq(q.z - z) < DM.Sq(25 + Rows * 3.2)) return true; return false; };
             Func<double, double, double> grove = (x, z) => DM.Smooth((Noise.Fbm(x / 130, z / 130, 3, sd + 41) - 0.02) / 0.22);
             // umbrella pines in groves, spilling onto the slopes
-            Scatter(11, 190, 7, 1, (x, z, h, s, d) => h < 3 || s > 0.3 ? 0 : grove(x, z) * (d < 60 ? 0.42 : 0.5), (p, d, r) =>
+            Scatter(11, 190, 7, 1, (x, z, h, s, d) => h < 3 || s > 0.3 || tilled(x, z) ? 0 : grove(x, z) * (d < 60 ? 0.42 : 0.5), (p, d, r) =>
             {
                 double h = r.Range(7.5, 14.0); if (!Room(p, h * 0.34, h)) { h = r.Range(4.5, 6.5); if (!Room(p, h * 0.34, h)) return; } _m.At(p);
                 Plants.StonePine(_m, p, h, r, Quality(d)); Trunk(p, 0.3, d); Crowned(p + V3.Up * (h * 0.86), h * 0.4, h * 0.17, 0.55);
             });
             // cypress rows near the start, single ones elsewhere
-            Scatter(26, 150, 8, 2, (x, z, h, s, d) => h < 6 || s > 0.25 ? 0 : 0.10 + 0.14 * (1 - grove(x, z)), (p, d, r) => { double h = r.Range(8, 14); if (!Room(p, 1.6, h)) return; _m.At(p); Plants.Cypress(_m, p, h, r, Quality(d)); Trunk(p, 0.35, d); Crowned(p + V3.Up * (h * 0.5), h * 0.09, h * 0.48, 1.2); });
-            Scatter(8, 70, 3.2, 3, (x, z, h, s, d) => h < 2 || s > 0.42 ? 0 : 0.16 + 0.34 * DM.Smooth((Noise.Fbm(x / 45, z / 45, 2, sd + 43) - 0.05) / 0.2), (p, d, r) => { double h = r.Range(0.8, 2.3); if (!Room(p, h * 0.6, h)) return; _m.At(p); Plants.Bush(_m, p, h, r, r.Chance(0.72) ? 0 : 1, r.Range(0.42, 0.68), d < 40 ? 4 : 3); Crowned(p + V3.Up * (h * 0.45), h * 0.6, h * 0.5, 0.9); });
+            Scatter(26, 150, 8, 2, (x, z, h, s, d) => h < 6 || s > 0.25 || tilled(x, z) ? 0 : 0.10 + 0.14 * (1 - grove(x, z)), (p, d, r) => { double h = r.Range(8, 14); if (!Room(p, 1.6, h)) return; _m.At(p); Plants.Cypress(_m, p, h, r, Quality(d)); Trunk(p, 0.35, d); Crowned(p + V3.Up * (h * 0.5), h * 0.09, h * 0.48, 1.2); });
+            Scatter(8, 70, 3.2, 3, (x, z, h, s, d) => h < 2 || s > 0.42 || tilled(x, z) ? 0 : 0.16 + 0.34 * DM.Smooth((Noise.Fbm(x / 45, z / 45, 2, sd + 43) - 0.05) / 0.2), (p, d, r) => { double h = r.Range(0.8, 2.3); if (!Room(p, h * 0.6, h)) return; _m.At(p); Plants.Bush(_m, p, h, r, r.Chance(0.72) ? 0 : 1, r.Range(0.42, 0.68), d < 40 ? 4 : 3); Crowned(p + V3.Up * (h * 0.45), h * 0.6, h * 0.5, 0.9); });
             // broken limestone on slopes and along the shore
-            Scatter(15, 150, 5, 4, (x, z, h, s, d) => h < 5 ? 0.5 : DM.Smooth((s - 0.10) / 0.25) * 0.45, (p, d, r) => { double s = r.Range(0.5, 2.6) * (r.Chance(0.12) ? 2 : 1); if (!Room(p, s, s * 1.5)) return; _m.At(p); Kit.Rock(_m, p, new V3(s, s * r.Range(0.55, 0.95), s * r.Range(0.7, 1.2)), r.Range(1, 99999), C32.From(r.Range(0, 0.4), 0, 1, 0)); });
+            Scatter(15, 150, 5, 4, (x, z, h, s, d) => tilled(x, z) ? 0 : h < 5 ? 0.5 : DM.Smooth((s - 0.10) / 0.25) * 0.45, (p, d, r) => { double s = r.Range(0.5, 2.6) * (r.Chance(0.12) ? 2 : 1); if (!Room(p, s, s * 1.5)) return; _m.At(p); Kit.Rock(_m, p, new V3(s, s * r.Range(0.55, 0.95), s * r.Range(0.7, 1.2)), r.Range(1, 99999), C32.From(r.Range(0, 0.4), 0, 1, 0)); });
             Verge(0.85, 5.5, 0.55, C32.From(0.72, 0.78, 0.42, 1), C32.From(0.95, 0.86, 0.52, 1), 0.45, 11, -0.02);
+            Vineyard(road, v0, v1, Rows, 15);
         }
     }
 }
