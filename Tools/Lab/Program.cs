@@ -26,6 +26,7 @@ namespace Overcrest.Lab
                 case "phonepack": return PhonePack.Run(rest);
                 case "phone": return PhoneRun.Run(rest);
                 case "shaders": return ShaderCheck.Run(rest);
+                case "load": return Load.Run(rest);
                 case "layout": return LayoutReport.Run(rest);
                 case "best": return Best.Run(rest);
                 case "medals": return Best.Medals(rest);

@@ -19,11 +19,11 @@ namespace Overcrest.Core
         {
             _b = b; _d = d; _m = b.Mesh; _seed = d.Info.Seed; _rng = new Rng(_seed); _field = new RoadField(b.Roads);
             var spec = Land();
-            _land = new Terrain(spec, _field, d.Min, d.Max); d.Terrain = _land; d.Water = spec.Water;
-            _land.Mesh(_m, b.Collision);
+            _land = new Terrain(spec, _field, d.Min, d.Max); d.Terrain = _land; d.Water = spec.Water; TrackBuilder.Step?.Invoke("land");
+            _land.Mesh(_m, b.Collision); TrackBuilder.Step?.Invoke("land mesh");
             if (_theme.Id == 5) CityBlocks();
             Pads(); Gates(); CornerBoards(); ObstacleFrames(); if (_theme.Id == 4) Supports(84, SkyMast); else Supports(30, Pier);
-            Places();
+            TrackBuilder.Step?.Invoke("furniture"); Places(); TrackBuilder.Step?.Invoke("place");
             if (!double.IsNaN(spec.Water)) d.KillY = spec.Water - 1.2; else d.KillY = d.Min.y - 40;
         }
 
@@ -65,7 +65,7 @@ namespace Overcrest.Core
             Func<double, double> shore = z => min.x - 46 + 60 * Noise.Fbm(z / 260, 3.3, 3, sd) + 90 * DM.Exp(-DM.Sq((z - (min.z + (max.z - min.z) * 0.55)) / 150));
             return new LandSpec
             {
-                Water = 0,
+                Water = 0, Soft = 9,
                 Height = (x, z, g, d) =>
                 {
                     double follow = g - 4 - 15 * N01(x, z, 120, sd) * DM.Smooth((d - 2) / 30);
@@ -93,7 +93,7 @@ namespace Overcrest.Core
             int sd = _seed;
             return new LandSpec
             {
-                Cutting = 1.7, Cell = 7.5,
+                Cutting = 1.7, Cell = 7.5, Soft = 10,
                 Height = (x, z, g, d) =>
                 {
                     double follow = g - 3 - 13 * N01(x, z, 110, sd) * DM.Smooth((d - 2) / 24);
@@ -114,7 +114,7 @@ namespace Overcrest.Core
             int sd = _seed;
             return new LandSpec
             {
-                Cutting = 1.3, Cell = 8,
+                Cutting = 1.3, Cell = 8, Soft = 10,
                 Height = (x, z, g, d) =>
                 {
                     double follow = g - 3.5 - 12 * N01(x, z, 100, sd) * DM.Smooth((d - 2) / 26);

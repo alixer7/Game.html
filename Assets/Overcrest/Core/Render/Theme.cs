@@ -102,6 +102,19 @@ namespace Overcrest.Core
 
         public static Theme Get(int id)
         {
+            var t = Make(id);
+
+            // Land beside a road borrows the look of the verge, whose texture is one of its own first two.
+            var verge = t.Material(RoadMesher.SurfaceMat(t.Ground));
+            var land = t.Material(Mat.Terrain);
+            bool second = land.Textures["_LayerB"] == verge.Textures["_ColorMap"];
+            F4 colour = verge.Vectors["_Color"];
+            land.Set("_Verge", colour.x, colour.y, colour.z, second ? 1 : 0).Set("_Verge2", verge.Vectors["_Color2"]).Set("_VergeMix", verge.Vectors["_Mix"]);
+            return t;
+        }
+
+        private static Theme Make(int id)
+        {
             switch (id)
             {
                 case 1: return Mesa();

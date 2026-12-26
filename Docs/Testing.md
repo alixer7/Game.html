@@ -24,7 +24,19 @@ dotnet bin/Release/net8.0/lab.dll <command>
 | `audio` | synthesises all sounds and music |
 | `phonepack`, `phone` | packs data for the phone player and runs it without a phone |
 | `phonepack half <file>`, then `phone` with `OC_SHADERS=<file>` | shows the picture with the 16 bit arithmetic of phone chips |
+| `phone … cost:SECONDS` | what a frame costs the processor: game, scene, sound |
+| `load [track…]` | how long a track takes to build, step by step, its memory, and a checksum of the finished world |
 | `phone … scan:SECONDS` | drives on and searches the unfinished picture for impossible values (not a number, infinite, negative), then names the object that drew them |
 
 `Tools/Unity/ApiCheck` compiles the Unity scripts against Unity's published assemblies, for the editor, Android and iOS.
 `Tools/Unity/check_files.py` compares the generated settings with files written by Unity itself.
+
+## The runtime of phones
+
+The Android player runs on Mono, which is several times slower than the desktop runtime. To measure with it on a computer:
+
+    dotnet publish -c Release -r linux-x64 --self-contained -p:UseMonoRuntime=true -o bin/Mono/net8.0
+    bin/Mono/net8.0/lab load
+    bin/Mono/net8.0/lab phone out.png 320x144 1 track:crown go bot wait:4 cost:20
+
+The checksums of `load` must be the same on both runtimes: every phone has to build exactly the same track.

@@ -18,6 +18,8 @@ namespace Overcrest.Core
         public Func<double, double, double, double, double> Height;
         /// <summary>(x, z, height, slope 0..1, distance to road) to layer weights: second ground, third ground, rock, special.</summary>
         public Func<double, double, double, double, double, F4> Paint;
+        /// <summary>Over how many metres the land beside a road changes from the look of the verge to its own; 0 for a hard edge.</summary>
+        public double Soft;
         /// <summary>Distance from a road inside which the ground can be driven on.</summary>
         public double Solid = 46;
         /// <summary>When set, only cells for which it returns true are land; everything else is open water down to Floor.</summary>
@@ -76,12 +78,16 @@ namespace Overcrest.Core
             double pad = Spec.Margin + 120; _gx = min.x - pad; _gz = min.z - pad; _gnx = (int)((max.x - min.x + pad * 2) / GC) + 2; _gnz = (int)((max.z - min.z + pad * 2) / GC) + 2; _g = new float[_gnx * _gnz];
             var pts = new List<double>(); int step = 0; double low = min.y;
             foreach (var s in Field.All) { if (s.Flight || step++ % 4 != 0) continue; pts.Add(s.P.x); pts.Add(s.P.z); pts.Add(s.P.y); pts.Add(DM.Exp(-(s.P.y - low) / 30.0)); }
-            for (int j = 0; j < _gnz; j++) for (int i = 0; i < _gnx; i++)
+            var points = pts.ToArray();
+            Rows.Run(_gnz, j =>
             {
-                double x = _gx + i * GC, z = _gz + j * GC, sw = 0, sh = 0;
-                for (int k = 0; k < pts.Count; k += 4) { double dx = pts[k] - x, dz = pts[k + 1] - z, q = dx * dx + dz * dz + 1200; double w = pts[k + 3] / (q * q); sw += w; sh += w * pts[k + 2]; }
-                _g[j * _gnx + i] = (float)(sw > 0 ? sh / sw : low);
-            }
+                for (int i = 0; i < _gnx; i++)
+                {
+                    double x = _gx + i * GC, z = _gz + j * GC, sw = 0, sh = 0;
+                    for (int k = 0; k < points.Length; k += 4) { double dx = points[k] - x, dz = points[k + 1] - z, q = dx * dx + dz * dz + 1200; double w = points[k + 3] / (q * q); sw += w; sh += w * points[k + 2]; }
+                    _g[j * _gnx + i] = (float)(sw > 0 ? sh / sw : low);
+                }
+            });
         }
 
         private double GuideAt(double x, double z)
@@ -94,13 +100,13 @@ namespace Overcrest.Core
 
         private void Solve()
         {
-            Level l = Levels[0]; int nx = l.NX, nz = l.NZ; l.H = new float[nx * nz]; l.D = new float[nx * nz]; var near = new List<int>();
-            for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++)
+            Level l = Levels[0]; int nx = l.NX, nz = l.NZ; l.H = new float[nx * nz]; l.D = new float[nx * nz]; var all = Field.All.ToArray();
+            Rows.Run(nz, j => { var near = new List<int>(); for (int i = 0; i < nx; i++)
             {
                 double x = l.X0 + i * l.Cell, z = l.Z0 + j * l.Cell, dist = Reach, top = 1e9, floor = -1e9; Field.Gather(x, z, Reach + 14, near);
                 foreach (int k in near)
                 {
-                    var s = Field.All[k]; double dx = x - s.P.x, dz = z - s.P.z, flat = Math.Sqrt(s.R.x * s.R.x + s.R.z * s.R.z);
+                    ref readonly var s = ref all[k]; double dx = x - s.P.x, dz = z - s.P.z, flat = Math.Sqrt(s.R.x * s.R.x + s.R.z * s.R.z);
                     double lat = flat > 0.05 ? (dx * s.R.x + dz * s.R.z) / flat : 0, cl = DM.Clamp(lat, -s.WL * flat, s.WR * flat);
                     double px = dx - (flat > 0.05 ? s.R.x / flat * cl : 0), pz = dz - (flat > 0.05 ? s.R.z / flat * cl : 0), e = Math.Sqrt(px * px + pz * pz);
                     if (e < dist) dist = e;
@@ -118,18 +124,18 @@ namespace Overcrest.Core
                 // A soft minimum keeps the edge of a cutting from looking like a fold.
                 if (top < 1e8) { double q = h - top; h = q > 3 ? top : q > -3 ? h - (q + 3) * (q + 3) / 12 : h; if (h > top) h = top; }
                 l.H[j * nx + i] = (float)h; l.D[j * nx + i] = (float)dist;
-            }
+            } });
             Relax(l);
             if (Spec.Quay != null) foreach (var q in Levels) { q.Land = new bool[q.NX * q.NZ]; if (q == l) for (int j = 0; j < nz - 1; j++) for (int i = 0; i < nx - 1; i++) q.Land[j * nx + i] = Spec.Quay(l.X0 + (i + 0.5) * l.Cell, l.Z0 + (j + 0.5) * l.Cell); }
             for (int k = 1; k < Levels.Count; k++)
             {
                 Level o = Levels[k], f = Levels[k - 1]; o.H = new float[o.NX * o.NZ]; o.D = new float[o.NX * o.NZ];
-                for (int j = 0; j < o.NZ; j++) for (int i = 0; i < o.NX; i++)
+                Rows.Run(o.NZ, j => { for (int i = 0; i < o.NX; i++)
                 {
                     int q = j * o.NX + i; double x = o.X0 + i * o.Cell, z = o.Z0 + j * o.Cell;
                     if (i >= o.HI0 && i <= o.HI1 && j >= o.HJ0 && j <= o.HJ1) { int a = (i - o.HI0) * 2, b = (j - o.HJ0) * 2; o.H[q] = f.H[b * f.NX + a]; o.D[q] = f.D[b * f.NX + a]; continue; }
                     double ox = Math.Max(0, Math.Max(l.X0 - x, x - l.X1)), oz = Math.Max(0, Math.Max(l.Z0 - z, z - l.Z1)), dist = Reach + Math.Sqrt(ox * ox + oz * oz); o.D[q] = (float)dist; o.H[q] = (float)Spec.Height(x, z, GuideAt(x, z), dist);
-                }
+                } });
                 // Points on the rim of the finer grid that the coarser one lacks sit on the coarser edge, so no crack opens.
                 for (int i = 1; i < f.NX; i += 2) { f.H[i] = (f.H[i - 1] + f.H[i + 1]) * 0.5f; int q = (f.NZ - 1) * f.NX + i; f.H[q] = (f.H[q - 1] + f.H[q + 1]) * 0.5f; }
                 for (int j = 1; j < f.NZ; j += 2) { int q = j * f.NX; f.H[q] = (f.H[q - f.NX] + f.H[q + f.NX]) * 0.5f; q += f.NX - 1; f.H[q] = (f.H[q - f.NX] + f.H[q + f.NX]) * 0.5f; }
@@ -201,6 +207,7 @@ namespace Overcrest.Core
             int k = (j - bj) * (B + 1) + i - bi; if (map[k] >= 0) return map[k];
             double x = l.X0 + i * l.Cell, z = l.Z0 + j * l.Cell, h = l.H[j * l.NX + i]; V3 n = NormalOf(l, i, j);
             F4 w = Spec.Paint != null ? Spec.Paint(x, z, h, 1 - n.y, l.D[j * l.NX + i]) : new F4(0, 0, 0, 0);
+            if (Spec.Soft > 0) w.w = (float)(1 - DM.Smooth((l.D[j * l.NX + i] - 1) / Spec.Soft));
             return map[k] = MeshSet.V(m, new V3(x, h, z), n, new V3(1, 0, 0), -1f, x, z, new F4((float)(double.IsNaN(Water) ? 50 : h - Water), 0, 0, 0), C32.From(w.x, w.y, w.z, w.w));
         }
 

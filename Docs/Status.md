@@ -55,6 +55,8 @@ These need a Unity editor or a real phone, which the development environment doe
   trigonometry, no random numbers.
 - **Ghosts store positions, not inputs.** Twenty positions a second with smooth interpolation: small files that stay valid when
   the driving model changes.
+- **Loading uses all cores.** Ground heights and the choice of plant positions are independent questions and run in parallel
+  (`Rows`); everything that throws dice keeps its order, so the world stays identical bit by bit.
 - **Tracks are code.** A short vocabulary of road pieces builds surface, walls, supports, signs, scenery and collision from one
   description. The scene file only holds camera, sun and one component.
 - **Settings files are generated** by `lab unity`, with stable identifiers. After adding or removing a file under `Assets`, run it

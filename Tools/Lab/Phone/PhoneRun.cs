@@ -24,7 +24,7 @@ namespace Overcrest.Lab
     /// <summary>Runs the phone player's game loop and renderer off screen, exactly as the app does.</summary>
     public static unsafe class PhoneRun
     {
-        /// <summary>phone out.png WxH cols command... : track:ID go wait:S bot[:skill] until:T finish tap:X,Y page:NAME set:key=value shot noise</summary>
+        /// <summary>phone out.png WxH cols command... : track:ID go wait:S bot[:skill] until:T finish tap:X,Y page:NAME set:key=value shot scan:S cost:S</summary>
         public static int Run(string[] a)
         {
             var wh = a[1].Split('x').Select(int.Parse).ToArray(); int w = wh[0], h = wh[1], cols = int.Parse(a[2]); string data = Path.Combine(Path.GetTempPath(), "overcrest-phone-" + Environment.ProcessId); var shots = new List<string>(); var clock = Stopwatch.StartNew(); Gl.Init();
@@ -51,6 +51,17 @@ namespace Overcrest.Lab
                         case "until": while (app.Race.Clock < D(v) && app.Race.Sim.Phase != RacePhase.Finished) Step(); break; case "finish": while (app.Race.Sim.Phase != RacePhase.Finished) Step(); break;
                         case "tap": { var q = v.Split(','); Tap(D(q[0]), D(q[1])); break; } case "page": app.Go(Enum.Parse<Page>(v, true)); Step(); break; case "back": input.Back = true; Step(); break; case "set": { var q = v.Split('='); app.Profile.Read(app.Profile.Write() + q[0] + " " + q[1] + "\n"); view.ApplySettings(); break; }
                         case "shot": Shot(v != "plain"); break;
+                        case "cost":
+                        {
+                            // What one frame costs the processor without drawing. Run it on Mono to know what a phone has to do.
+                            double game = 0, scene = 0, sound = 0, worst = 0; int n = 0; var buffer = new short[1600]; var t0 = new Stopwatch();
+                            for (; n < D(v) * 60 && app.Race.Sim.Phase != RacePhase.Finished; n++)
+                            {
+                                t0.Restart(); app.Frame(1 / 60.0, input); double g = t0.Elapsed.TotalMilliseconds; view.Update(); double e = t0.Elapsed.TotalMilliseconds; mixer.Play(app.Sound, 1 / 60.0); mixer.Fill(buffer, 400); mixer.Fill(buffer, 400); double m = t0.Elapsed.TotalMilliseconds;
+                                game += g; scene += e - g; sound += m - e; worst = Math.Max(worst, e);
+                            }
+                            Console.WriteLine($"{app.Track.Info.Id}: game {game / n:0.000} ms, scene {scene / n:0.000} ms, sound {sound / n:0.000} ms per frame; slowest frame without sound {worst:0.0} ms"); break;
+                        }
                         case "scan":
                         {
                             // Looks at the raw picture every quarter of a second for values that are not numbers, infinite or absurd.

@@ -17,6 +17,12 @@ namespace Overcrest.Core
 
         private const double Cell = 40;
         public readonly List<Smp> All = new List<Smp>();
+
+        /// <summary>What the distance search needs of a sample: place, direction across the road, half widths seen from above.</summary>
+        private struct Edge { public double X, Z, RX, RZ, WL, WR; }
+
+        // The same samples cell by cell in one array, for searches from several threads.
+        private Edge[] _edges = new Edge[0]; private int[] _start = new int[1]; private int _cx0, _cz0, _cnx, _cnz; private double _widest;
         private readonly Dictionary<long, List<int>> _map = new Dictionary<long, List<int>>();
 
         private static long Key(int x, int z) { return ((long)(x + 100000) << 24) | (long)(z + 100000); }
@@ -49,6 +55,21 @@ namespace Overcrest.Core
                     }
                 }
             }
+            Sort();
+        }
+
+        private void Sort()
+        {
+            if (All.Count == 0) return;
+            int x1 = int.MinValue, z1 = int.MinValue; _cx0 = _cz0 = int.MaxValue;
+            foreach (var s in All) { int x = (int)Math.Floor(s.P.x / Cell), z = (int)Math.Floor(s.P.z / Cell); _cx0 = Math.Min(_cx0, x); _cz0 = Math.Min(_cz0, z); x1 = Math.Max(x1, x); z1 = Math.Max(z1, z); }
+            _cnx = x1 - _cx0 + 1; _cnz = z1 - _cz0 + 1; _start = new int[_cnx * _cnz + 1]; _edges = new Edge[All.Count]; int n = 0;
+            for (int j = 0; j < _cnz; j++) for (int i = 0; i < _cnx; i++)
+            {
+                _start[j * _cnx + i] = n; if (!_map.TryGetValue(Key(_cx0 + i, _cz0 + j), out var l)) continue;
+                foreach (int k in l) { var s = All[k]; double flat = Math.Sqrt(s.R.x * s.R.x + s.R.z * s.R.z); _edges[n++] = new Edge { X = s.P.x, Z = s.P.z, RX = s.R.x, RZ = s.R.z, WL = s.WL * flat, WR = s.WR * flat }; _widest = Math.Max(_widest, Math.Max(s.WL, s.WR) * flat); }
+            }
+            _start[_cnx * _cnz] = n;
         }
 
         private static double Side(in EdgeDef e, Span sp)
@@ -80,15 +101,27 @@ namespace Overcrest.Core
 
         private readonly List<int> _tmp = new List<int>();
 
-        /// <summary>Horizontal distance to the closest road edge, up to limit.</summary>
+        /// <summary>Horizontal distance to the closest road edge, up to limit. Several threads may ask at the same time.</summary>
         public double Distance(double x, double z, double limit)
         {
-            Gather(x, z, limit + 24, _tmp); double best = limit;
-            foreach (int k in _tmp)
-            {
-                var s = All[k]; double dx = x - s.P.x, dz = z - s.P.z; double d = Math.Sqrt(dx * dx + dz * dz);
-                double lat = dx * s.R.x + dz * s.R.z; double w = lat < 0 ? s.WL : s.WR; d = Math.Max(0, d - w * Math.Sqrt(s.R.x * s.R.x + s.R.z * s.R.z)); if (d < best) best = d;
-            }
+            double best = limit, reach = (limit + 24) * (limit + 24);
+            int cx = (int)Math.Floor(x / Cell), cz = (int)Math.Floor(z / Cell), rings = (int)Math.Ceiling((limit + 24) / Cell);
+
+            // Ring by ring from the inside. A ring that begins further away than the best answer cannot hold a better one.
+            for (int ring = 0; ring <= rings && (ring - 1) * Cell - _widest < best; ring++)
+                for (int j = Math.Max(cz - ring, _cz0); j <= Math.Min(cz + ring, _cz0 + _cnz - 1); j++)
+                {
+                    bool side = j == cz - ring || j == cz + ring; int step = side || ring == 0 ? 1 : 2 * ring;
+                    for (int i = cx - ring; i <= cx + ring; i += step)
+                    {
+                        if (i < _cx0 || i >= _cx0 + _cnx) continue; int cell = (j - _cz0) * _cnx + i - _cx0, end = _start[cell + 1];
+                        for (int k = _start[cell]; k < end; k++)
+                        {
+                            ref Edge s = ref _edges[k]; double dx = x - s.X, dz = z - s.Z, dd = dx * dx + dz * dz; if (dd > reach) continue;
+                            double d = Math.Max(0, Math.Sqrt(dd) - (dx * s.RX + dz * s.RZ < 0 ? s.WL : s.WR)); if (d < best) best = d;
+                        }
+                    }
+                }
             return best;
         }
 

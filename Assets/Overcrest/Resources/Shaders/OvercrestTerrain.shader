@@ -1,7 +1,8 @@
 Shader "Overcrest/Terrain"
 {
-    // Land and loose rock. Vertex colour chooses the ground: r and g fade in the second and third layer, b forces rock, a is
-    // free for the theme. Steep faces turn to rock by themselves. uv = world xz in metres, aux.x = height above the water.
+    // Land and loose rock. Vertex colour chooses the ground: r and g fade in the second and third layer, b forces rock, a makes
+    // the ground look like the verge of the road. Steep faces turn to rock by themselves. uv = world xz in metres, aux.x =
+    // height above the water.
     Properties
     {
         _LayerA ("Ground", 2D) = "white" {}
@@ -17,6 +18,9 @@ Shader "Overcrest/Terrain"
         _Tile ("Tiling (1/m): A, B, C, rock", Vector) = (0.12, 0.12, 0.12, 0.06)
         _Slope ("Rock from slope, to slope, normal strength, strata", Vector) = (0.25, 0.42, 1, 0)
         _Strata ("Strata colour, height scale", Vector) = (0.6, 0.4, 0.3, 0.06)
+        _Verge ("Verge colour, which layer has its texture", Vector) = (0.6, 0.6, 0.5, 0)
+        _Verge2 ("Verge second colour", Vector) = (0.2, 0.2, 0.1, 1)
+        _VergeMix ("Verge texture colour share, variation", Vector) = (1, 0.3, 0, 0)
     }
     SubShader
     {
@@ -24,7 +28,7 @@ Shader "Overcrest/Terrain"
         HLSLINCLUDE
         #include "OvercrestCore.hlsl"
         CBUFFER_START(UnityPerMaterial)
-        float4 _TintA, _TintB, _TintC, _TintR, _Tile, _Slope, _Strata;
+        float4 _TintA, _TintB, _TintC, _TintR, _Tile, _Slope, _Strata, _Verge, _Verge2, _VergeMix;
         float4 _LayerA_ST, _LayerB_ST, _LayerC_ST, _Rock_ST, _NormalA_ST, _NormalR_ST;
         CBUFFER_END
         ENDHLSL
@@ -71,15 +75,19 @@ Shader "Overcrest/Terrain"
                 macro = lerp(macro, SAMPLE_TEXTURE2D(_OcNoise, sampler_OcNoise, wall * 0.0053 + 0.27), steep);
                 fray = 0.5 + (fray - 0.5) * (1 - 0.7 * far) + (macro - 0.5) * (0.8 * far);
 
-                half3 a = SAMPLE_TEXTURE2D(_LayerA, sampler_LayerA, p.xz * _Tile.x).rgb;
+                half3 a = SAMPLE_TEXTURE2D(_LayerA, sampler_LayerA, p.xz * _Tile.x).rgb, raw = a;
                 half3 aw = SAMPLE_TEXTURE2D(_LayerA, sampler_LayerA, (p.zx * 0.83 + p.xz * float2(0.55, -0.55)) * _Tile.x * 0.19).rgb;
                 a = lerp(a, aw, 0.3 + 0.35 * far) * _TintA.rgb; a = lerp(a, OcLuma(a) * _TintA.rgb * half3(1.04, 1.03, 0.9), 0.3 * far);
-                half3 b = SAMPLE_TEXTURE2D(_LayerB, sampler_LayerB, (p.xz * 0.9 + p.zx * float2(0.44, -0.44)) * _Tile.y).rgb; b = lerp(b, aw * 0.5 + b * 0.5, far * 0.7) * _TintB.rgb;
+                half3 b = SAMPLE_TEXTURE2D(_LayerB, sampler_LayerB, (p.xz * 0.9 + p.zx * float2(0.44, -0.44)) * _Tile.y).rgb; raw = lerp(raw, b, _Verge.w); b = lerp(b, aw * 0.5 + b * 0.5, far * 0.7) * _TintB.rgb;
                 half3 c = SAMPLE_TEXTURE2D(_LayerC, sampler_LayerC, p.xz * _Tile.z).rgb * _TintC.rgb;
                 // Height of each texture pushes the border around, so grounds interlock instead of cross fading.
                 half wb = saturate((i.color.r * 1.5 + (fray.g - 0.5) * 0.9 + (OcLuma(b) - OcLuma(a)) * 1.2 - 0.38) * 2.6 + 0.1) * step(0.02, i.color.r);
                 half wc = saturate((i.color.g * 1.5 + (fray.r - 0.5) * 0.7 + (OcLuma(c) - OcLuma(a)) * 0.8 - 0.38) * 2.6 + 0.1) * step(0.02, i.color.g);
                 half3 ground = lerp(lerp(a, b, wb), c, wc);
+                // The road shader draws the verge itself. Beside it the land wears the same colours and turns wild over a few metres.
+                half3 verge = lerp(_Verge.rgb * (0.5 + OcLuma(raw) * 1.2), raw * _Verge.rgb * 2.0, _VergeMix.x); verge = lerp(verge, verge * (raw * 1.6 + 0.35), 0.45);
+                verge = lerp(verge, _Verge2.rgb * (0.5 + OcLuma(raw)), saturate(macro.g * 1.1 - 0.15) * _VergeMix.y * 0.8) * (1.12 + (macro.r - 0.5) * _VergeMix.y);
+                ground = lerp(ground, verge, smoothstep(0.25, 0.75, i.color.a + (fray.r - 0.5) * 0.5));
                 half4 na = SAMPLE_TEXTURE2D(_NormalA, sampler_NormalA, p.xz * _Tile.x);
                 half2 gn = (na.xy * 2 - 1) * _Slope.z;
 

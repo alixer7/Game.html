@@ -114,6 +114,9 @@ namespace Overcrest.Core
         private readonly VehicleTuning _tune = new VehicleTuning();
         private int _group;
 
+        /// <summary>Told the name of every finished step of building, for measurements.</summary>
+        public static Action<string> Step;
+
         public TrackBuilder(TrackInfo info) { Info = info; }
 
         // ---------------------------------------------------------------- roads
@@ -382,6 +385,7 @@ namespace Overcrest.Core
         {
             Info.Design(this);
             foreach (var r in Roads) r.Finalise();
+            Step?.Invoke("design");
 
             var data = new TrackData
             {
@@ -403,6 +407,7 @@ namespace Overcrest.Core
             var mesher = new RoadMesher(Mesh, Collision);
             foreach (var r in Roads) mesher.Build(r, ground);
             foreach (var a in Late) a();
+            Step?.Invoke("roads");
 
             V3 min = new V3(1e9, 1e9, 1e9), max = new V3(-1e9, -1e9, -1e9);
             foreach (var r in Roads) foreach (var n in r.Nodes) { min = V3.Min(min, n.P); max = V3.Max(max, n.P); }
@@ -411,6 +416,7 @@ namespace Overcrest.Core
 
             if (dresser != null) dresser.Dress(this, data);
             data.Collision = Collision.Build();
+            Step?.Invoke("collision");
             return data;
         }
 

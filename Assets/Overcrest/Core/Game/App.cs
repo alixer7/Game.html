@@ -54,7 +54,7 @@ namespace Overcrest.Core
                 if (!_task.IsCompleted) return; if (_task.IsFaulted) { var e = _task.Exception; _task = null; throw e; } var done = _task.Result; _task = null; if (done.Info.Id == Wanted) Pending = done; else GC.Collect(); return;
             }
             if (Pending != null || Wanted == null || Track != null && Track.Info.Id == Wanted) return; var info = FindTrack(Wanted); var medals = Host.Asset("Ghosts/" + info.Id); _loading = info.Id;
-            if (Threads) _task = Task.Factory.StartNew(() => LoadedTrack.Build(info, medals), TaskCreationOptions.LongRunning); else Pending = LoadedTrack.Build(info, medals);
+            Rows.Threads = Threads; if (Threads) _task = Task.Factory.StartNew(() => LoadedTrack.Build(info, medals), TaskCreationOptions.LongRunning); else Pending = LoadedTrack.Build(info, medals);
         }
 
         /// <summary>The engine layer has uploaded the pending track: from now on it is the one on screen.</summary>

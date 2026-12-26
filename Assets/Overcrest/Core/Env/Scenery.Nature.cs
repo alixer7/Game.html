@@ -7,20 +7,29 @@ namespace Overcrest.Core
     {
         /// <summary>
         /// Walks a jittered grid over the area around the track and offers every point to the caller. want returns the
-        /// chance (0..1) for a point from x, z, height, slope and distance to the road.
+        /// chance (0..1) for a point from x, z, height, slope and distance to the road. It is asked from several threads.
         /// </summary>
         private void Scatter(double gap, double margin, double nearest, int seed, Func<double, double, double, double, double, double> want, Action<V3, double, Rng> place)
         {
-            var r = new Rng(_seed * 7919 + seed); V3 a = _d.Min, b = _d.Max; int nx = (int)((b.x - a.x + margin * 2) / gap), nz = (int)((b.z - a.z + margin * 2) / gap);
-            for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++)
+            var r = new Rng(_seed * 7919 + seed); V3 a = _d.Min, b = _d.Max; int nx = (int)((b.x - a.x + margin * 2) / gap), nz = (int)((b.z - a.z + margin * 2) / gap); if (nx < 1 || nz < 1) return;
+
+            // The dice are thrown one after the other, the questions to the land are answered in parallel, the planting keeps the order.
+            var spots = new Spot[nx * nz];
+            for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) spots[j * nx + i] = new Spot { X = a.x - margin + (i + r.Next()) * gap, Z = a.z - margin + (j + r.Next()) * gap, Roll = r.Next(), Seed = r.Range(0, 1 << 28) };
+            Rows.Run(nz, j =>
             {
-                double x = a.x - margin + (i + r.Next()) * gap, z = a.z - margin + (j + r.Next()) * gap, roll = r.Next(); int sub = r.Range(0, 1 << 28);
-                double d = _field.Distance(x, z, 200); if (d < nearest) continue;
-                double h = _land.At(x, z); if (!double.IsNaN(_land.Water) && h < _land.Water + 0.6) continue;
-                double s = 1 - _land.NormalAt(x, z).y; if (roll >= want(x, z, h, s, d)) continue;
-                place(new V3(x, h, z), d, new Rng(sub));
-            }
+                for (int i = 0; i < nx; i++)
+                {
+                    ref Spot p = ref spots[j * nx + i];
+                    p.D = _field.Distance(p.X, p.Z, 200); if (p.D < nearest) continue;
+                    p.H = _land.At(p.X, p.Z); if (!double.IsNaN(_land.Water) && p.H < _land.Water + 0.6) continue;
+                    p.Taken = p.Roll < want(p.X, p.Z, p.H, 1 - _land.NormalAt(p.X, p.Z).y, p.D);
+                }
+            });
+            foreach (var p in spots) if (p.Taken) place(new V3(p.X, p.H, p.Z), p.D, new Rng(p.Seed));
         }
+
+        private struct Spot { public double X, Z, Roll, D, H; public int Seed; public bool Taken; }
 
         private static double Quality(double d) { return d < 42 ? 1 : d < 110 ? 0.6 : 0.3; }
 
