@@ -61,6 +61,8 @@ Shader "Overcrest/Water"
                 half band = saturate(1 - depth * 0.75); half run = frac(depth * 0.55 + _OcWorld.x * 0.11 + w2.z * 0.35);
                 half lace = SAMPLE_TEXTURE2D(_OcNoise, sampler_OcNoise, p.xz * 0.11 + slope * 0.05).g;
                 half foam = saturate((saturate(1 - abs(run - 0.5) * 5.0) * 0.75 + band * band * 1.1 + lace - 1.0) * 2.6) * saturate(1.5 - depth * 0.42) * _Foam.a;
+                // Far away the surf is narrower than a pixel: there it fades to its average instead of breaking into dots.
+                foam *= saturate(0.6 / max(fwidth(i.depth), 0.01));
                 foam += saturate(crest * 2.0 + lace * 1.2 - 1.85) * 0.55 * saturate(depth * 0.2) * calm * calm * _Foam.a;
                 half3 fc = _Foam.rgb * (i.light.rgb + _MainLightColor.rgb * sun * saturate(l.y + 0.1));
                 half3 c = body * a * (1 - f) + sky * f * saturate(a * 1.6 + 0.2) + glint;

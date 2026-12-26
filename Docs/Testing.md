@@ -28,6 +28,9 @@ dotnet bin/Release/net8.0/lab.dll <command>
 | `load [track…]` | how long a track takes to build, step by step, its memory, and a checksum of the finished world |
 | `phone … scan:SECONDS` | drives on and searches the unfinished picture for impossible values (not a number, infinite, negative), then names the object that drew them |
 
+`python3 Tools/Lab/sparkle.py picture...` counts single pixels that are much brighter than everything around them, and says where
+they gather. Such dots flicker while driving: usually a bright line or surf that has become thinner than a pixel.
+
 `Tools/Unity/ApiCheck` compiles the Unity scripts against Unity's published assemblies, for the editor, Android and iOS.
 `Tools/Unity/check_files.py` compares the generated settings with files written by Unity itself.
 

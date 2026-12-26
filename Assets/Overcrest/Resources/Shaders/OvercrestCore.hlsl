@@ -39,8 +39,9 @@ struct OcSurface
 float OcHash(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
 half OcLuma(half3 c) { return dot(c, half3(0.2126, 0.7152, 0.0722)); }
 
-// Line of half width w around 0 for a signed distance d, antialiased by the pixel footprint.
-half OcLine(float d, float w) { float f = max(fwidth(d), 1e-4); return saturate((w - abs(d)) / f + 0.5) * saturate(w * 2 / f); }
+// Line of half width w around 0 for a signed distance d, antialiased by the pixel footprint. Where it is thinner than a pixel
+// it is spread over two of them with less strength, or it would break into dashes.
+half OcLine(float d, float w) { float f = max(fwidth(d), 1e-4); return saturate((max(w, 0.5 * f) - abs(d)) / f + 0.5) * saturate(w * 2 / f); }
 half OcStep(float d) { float f = max(fwidth(d), 1e-4); return saturate(d / f + 0.5); }
 // Square wave with period 1 and duty 0.5 that fades to its average before it can shimmer.
 half OcStripes(float x) { float f = max(fwidth(x), 1e-4); float t = abs(frac(x) - 0.5) - 0.25; return lerp(saturate(t / f + 0.5), 0.5, saturate(f * 2.0 - 0.4)); }

@@ -146,6 +146,7 @@ Shader "Overcrest/Road"
                 half3 base = _Color.rgb * (0.8 + OcLuma(col.rgb) * 0.5) * (1 + var);
                 half coil = OcLine((abs(frac(i.uv.x / 2.0) - 0.5) - 0.5) * 2.0, 0.045);
                 half run = saturate(sin(i.uv.y * 0.42 - _OcWorld.x * 7.0) * 1.4 - 0.2);
+                run = lerp(run, 0.36, saturate(fwidth(i.uv.y) * 0.5 - 0.3)); // an even glow where the pulses get shorter than a few pixels
                 s.metallic = 0.85; s.rough = 0.3 + det.b * 0.25; base = lerp(base, _Paint.rgb * 0.5, OcLine(edge - 0.3, 0.1));
                 s.albedo = base * (1 - 0.6 * plate); s.occlusion = 1 - 0.4 * plate;
                 s.emission = _Color2.rgb * coil * (0.35 + 1.4 * run);
