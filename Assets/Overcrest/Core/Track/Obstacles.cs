@@ -57,6 +57,36 @@ namespace Overcrest.Core
         }
 
         /// <summary>
+        /// Block with a pointed front, like the nose where two roads part. Whoever aims badly slides off it to the side; only a hit
+        /// on the tip stops a car. Half is half of its width.
+        /// </summary>
+        public void Wedge(Road r, double s, double x, double half = 1.2, double length = 6, double height = 1.7)
+        {
+            Obstacles.Add(new Obstacle { Road = r, S0 = s - length * 0.3, X0 = x, S1 = s + length * 0.3, X1 = x, R = half * 0.9 });
+            Late.Add(() =>
+            {
+                Pose p = r.At(s, x); Mesh.At(p.p); V3 up = p.q.Up, f = p.q.Forward * (length * 0.5), w = p.q.Right * half; V3[] c = { p.p - f, p.p - w, p.p + f, p.p + w }; // front, left, back, right
+                for (int i = 0; i < 4; i++)
+                {
+                    V3 a = c[i], q = c[(i + 1) % 4], nrm = V3.Cross(up, q - a).Normalized; if (V3.Dot(nrm, (a + q) * 0.5 - p.p) < 0) nrm = -nrm; V3 along = (q - a).Normalized; double len = (q - a).Length;
+                    void Face(Mat m, double y0, double y1, double o) { V3 d = nrm * o, a0 = a + d + up * y0, a1 = a + d + up * y1, b1 = q + d + up * y1, b0 = q + d + up * y0; if (V3.Dot(V3.Cross(a1 - a0, b1 - a0), nrm) > 0) Mesh.Quad(m, a0, a1, b1, b0, MeshSet.White); else Mesh.Quad(m, b0, b1, a1, a0, MeshSet.White); }
+                    Face(Mat.PanelDark, -0.3, 0.2, 0.05); Face(Mat.PanelAccent, 0.2, height - 0.16, 0); Face(Mat.LightAccent, height - 0.16, height - 0.06, 0.03); Face(Mat.PanelLight, height - 0.06, height, 0);
+                    V3 k0 = a - up * 0.3, k1 = a + up * height, k2 = q + up * height, k3 = q - up * 0.3; if (V3.Dot(V3.Cross(k1 - k0, k2 - k0), nrm) > 0) Collision.Quad(k0, k1, k2, k3, Surf.Barrier); else Collision.Quad(k3, k2, k1, k0, Surf.Barrier);
+                    if (i == 0 || i == 3) { double h = height * 0.5; Kit.Board(Mesh, Mat.Screen, new Pose((a + q) * 0.5 + up * (height * 0.5 + 0.02) + nrm * 0.05 + along * 0, Qd.Look(nrm, up)), Math.Min(len * 0.62, 2.2), h, i == 3 ? Signs.Chevron : Signs.Chevron.Mirrored, Accent, 0.08, false, 0.05); }
+                }
+                V3 t = up * height; if (V3.Dot(V3.Cross(c[1] - c[0], c[2] - c[0]), up) > 0) { Mesh.Quad(Mat.PanelLight, c[0] + t, c[1] + t, c[2] + t, c[3] + t, MeshSet.White); Collision.Quad(c[0] + t, c[1] + t, c[2] + t, c[3] + t, Surf.Barrier); }
+                else { Mesh.Quad(Mat.PanelLight, c[3] + t, c[2] + t, c[1] + t, c[0] + t, MeshSet.White); Collision.Quad(c[3] + t, c[2] + t, c[1] + t, c[0] + t, Surf.Barrier); }
+                Beacon(p, height);
+            });
+        }
+
+        /// <summary>Thin mast with a light, so that a low block can be seen over a crest.</summary>
+        private void Beacon(in Pose p, double y)
+        {
+            Mesh.Lathe(Mat.PanelDark, p, new[] { 0.10, y, 0.07, y + 2.1 }, 8, MeshSet.White); Mesh.Lathe(Mat.LightAccent, p, new[] { 0.13, y + 2.1, 0.13, y + 2.75, 0, y + 2.8 }, 8, MeshSet.White);
+        }
+
+        /// <summary>
         /// Low wall across part of the road, from one point to another, with rounded ends. At an angle it turns a mistake into a
         /// glancing hit; along the road it splits two lines.
         /// </summary>
@@ -98,11 +128,14 @@ namespace Overcrest.Core
         /// </summary>
         public void Narrow(Road r, double s, double gap, double x = 0, double lead = 9, double hold = 5, double height = 1.3)
         {
-            var n = r.Sample(s);
+            var n = r.Sample(s); var sp = r.SpanAt(s, out bool _);
             foreach (int g in new[] { -1, 1 })
             {
-                double edge = g < 0 ? -n.WL : n.WR, inner = x + g * (gap * 0.5 + 0.3); if (g * (edge - inner) < 0.4) continue;
-                Fin(r, s - lead, edge, s, inner, height, 0.6, -g); Fin(r, s, inner, s + hold, inner, height, 0.6, -g); Fin(r, s + hold, inner, s + hold + lead * 0.5, edge, height, 0.6, -g);
+                // Close to the edge the border itself is the side of the gate. Otherwise the wedge starts at the outer end of the slope, so that nobody passes behind it.
+                double edge = g < 0 ? -n.WL : n.WR, inner = x + g * (gap * 0.5 + 0.3); if (g * (edge - inner) < 1.7) continue;
+                EdgeDef e = sp == null ? EdgeDef.Open : g < 0 ? sp.Left : sp.Right; if (e.Kind == EdgeKind.Quarter) edge += g * e.Slope * (g < 0 ? n.KL : n.KR) * 0.98;
+                // A wedge that has far to reach begins earlier, so that it always meets a car at a flat angle.
+                double run = Math.Max(lead, Math.Abs(edge - inner) * 2.1); Fin(r, s - run, edge, s, inner, height, 0.6, -g); Fin(r, s, inner, s + hold, inner, height, 0.6, -g); Fin(r, s + hold, inner, s + hold + run * 0.5, edge, height, 0.6, -g);
             }
             Late.Add(() =>
             {

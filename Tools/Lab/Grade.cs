@@ -109,6 +109,17 @@ namespace Overcrest.Lab
                 var l = line.Clone(); l.RideWall(i0, i1, v); foreach (var k in l.Corners) if (k.I1 >= i0 - 8 && k.I0 <= i1) { k.Drift = false; k.Scale = scale; } l.Speeds(1); var r = Driver.Run(Fresh(t), l, new Driver(l), 150, true);
                 Console.WriteLine($"  wall of {From(i0):0} to {From(i1):0} m for {v * 3.6:0} km/h, scale {scale:0.0}: {(r.Finished ? r.Time.ToString("0.000") : r.Why + " at " + r.Dist.ToString("0")),-16} section {T(r, d1) - T(r, d0):0.00} s, x " + string.Join(" ", Enumerable.Range(0, 14).Select(j => l.Off(Math.Min(l.N - 1, i0 - 30 + j * 14)).ToString("0"))) + "  km/h " + string.Join(" ", Enumerable.Range(0, 9).Select(k => { int i = r.TraceDist.FindIndex(x => x >= d0 + (d1 - d0) * k / 8); return i < 0 ? "-" : r.Trace[i].Kmh.ToString("0"); })));
             }
+            // The other sides of the obstacles and holes near D, with everything else kept.
+            for (int m = 0; m < line.Blocks.Count; m++)
+            {
+                var u = line.Blocks[m]; if (From(u.i1) < at - 30 || From(u.i0) > at + 30) continue;
+                foreach (int side in new[] { -1, 1 }) foreach (double scale in new[] { 1.0, 0.85 })
+                {
+                    var sd = (int[])line.Sides.Clone(); sd[m] = side; var l = Line.Create(t, line.Route, line.Pick, sd); for (int k = 0; k < l.Bias.Length; k++) if (k * Line.Ctl < u.i0 - 50 || k * Line.Ctl > u.i1 + 50) l.Bias[k] = line.Bias[k]; foreach (var k in l.Corners) if (k.I1 >= u.i0 - 40 && k.I0 <= u.i1 + 20) k.Scale = scale; l.Speeds(1); var r = Driver.Run(Fresh(t), l, new Driver(l), 150, true); int i0 = Math.Max(0, u.i0 - 20);
+                    double e0 = From(u.i0) - 60, e1 = Math.Min(len - 5, From(u.i1) + 120);
+                    Console.WriteLine($"  block {m} from {From(u.i0):0} to {From(u.i1):0} m, side {side,2}{(side == line.Sides[m] ? "*" : " ")} scale {scale:0.00}: {(r.Finished ? r.Time.ToString("0.000") : r.Why + " at " + r.Dist.ToString("0")),-16} from {e0:0} to {e1:0}: {T(r, e1) - T(r, e0):0.00} s (best {T(b, e1) - T(b, e0):0.00}), x " + string.Join(" ", Enumerable.Range(0, 10).Select(j => l.Off(Math.Min(l.N - 1, i0 + j * 8)).ToString("0"))) + "  km/h " + string.Join(" ", Enumerable.Range(0, 9).Select(k => { int i = r.TraceDist.FindIndex(x => x >= e0 + (e1 - e0) * k / 8); return i < 0 ? "-" : r.Trace[i].Kmh.ToString("0"); })));
+                }
+            }
             for (int m = 0; m < line.Multi.Count; m++)
             {
                 var u = line.Multi[m]; if (From(u.i1) < at - 40 || From(u.i0) > at + 40) continue;

@@ -236,7 +236,7 @@ namespace Overcrest.Lab
                     for (double x = -n.WL + 0.4; x < n.WR; x += 0.8)
                     {
                         if (road.Zones.Exists(z => z.Hole && s > z.S0 - 0.3 && s < z.S1 + 0.3 && x > z.X0 - 0.3 && x < z.X1 + 0.3)) continue;
-                        V3 p = n.P + n.R * x + n.U * (road.HeightAt(n, x) + 0.04); if (!world.Raycast(p, n.U, need, out RayHit hit)) continue;
+                        V3 p = n.P + n.R * x + n.U * (road.HeightAt(n, x) + 0.04); if (!world.Raycast(p, n.U, need, out RayHit hit) || Math.Abs(V3.Dot(hit.FaceN, n.U)) < 0.3 || hit.Surface == Surf.Barrier && V3.Dot(hit.FaceN, n.U) > 0) continue; // the side or the top of something that stands there
                         if (s - last > 25) { bad++; log($"  LOW {road.Name}@{s:0} x {x:0.0}: {hit.Surface} {hit.T:0.00} m above the road"); } last = s; break;
                     }
                 }

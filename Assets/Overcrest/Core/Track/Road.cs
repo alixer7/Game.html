@@ -172,7 +172,7 @@ namespace Overcrest.Core
         /// <summary>A long hump that follows the road at offset x and splits it into two lines.</summary>
         public Road Ridge(double ahead, double length, double x, double width, double height) { return Add(new Relief { Kind = ReliefKind.Ridge, S0 = _s + ahead, S1 = _s + ahead + length, H = height, Wave = length, X0 = x - width * 0.5, X1 = x + width * 0.5 }); }
         /// <summary>Ramps in a row, each ending in a drop.</summary>
-        public Road Teeth(double ahead, int count, double height, double wave) { return Add(new Relief { Kind = ReliefKind.Teeth, S0 = _s + ahead, S1 = _s + ahead + count * wave, H = height, Wave = wave }); }
+        public Road Teeth(double ahead, int count, double height, double wave, double x0 = double.NaN, double x1 = double.NaN) { return Add(new Relief { Kind = ReliefKind.Teeth, S0 = _s + ahead, S1 = _s + ahead + count * wave, H = height, Wave = wave, X0 = x0, X1 = x1 }); }
 
         /// <summary>Missing road between the offsets x0 and x1. Needs BodyKind.Deck.</summary>
         public Road Hole(double ahead, double length, double x0, double x1) { Zones.Add(new Zone { Hole = true, S0 = _s + ahead, S1 = _s + ahead + length, X0 = x0, X1 = x1 }); return this; }
