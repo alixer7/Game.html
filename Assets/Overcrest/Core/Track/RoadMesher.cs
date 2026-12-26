@@ -561,9 +561,14 @@ namespace Overcrest.Core
                     Line(rim.x, rim.y, lip.x, lip.y, Mat.PanelAccent, Surf.Curb, true);
                     for (int i = last; i > 0; i--)
                     {
-                        V3 a = P[i] - Nn[i] * thick, b = P[i - 1] - Nn[i - 1] * thick;
-                        _chain.Add(new Seg { x0 = a.x, y0 = a.y, x1 = b.x, y1 = b.y, nx0 = -Nn[i].x, ny0 = -Nn[i].y, nx1 = -Nn[i - 1].x, ny1 = -Nn[i - 1].y,
-                            Mat = Mat.PanelLight, Surf = Surf.Wall, Collide = true, V0 = 0, Visible = true });
+                        V3 a = P[i] - Nn[i] * thick, b = P[i - 1] - Nn[i - 1] * thick, na = -Nn[i], nb = -Nn[i - 1]; bool trim = i == last && e.Angle >= 60;
+                        _chain.Add(new Seg { x0 = a.x, y0 = a.y, x1 = b.x, y1 = b.y, nx0 = na.x, ny0 = na.y, nx1 = nb.x, ny1 = nb.y, Mat = Mat.PanelLight, Surf = Surf.Wall, Collide = true, V0 = 0, Visible = !trim });
+                        if (!trim) continue;
+                        // The back of a tall wall is seen from the stands and from the roads below: a painted band and a line of light under the rim.
+                        V3 p1 = V3.Lerp(a, b, 0.20), p2 = V3.Lerp(a, b, 0.27);
+                        _chain.Add(new Seg { x0 = a.x, y0 = a.y, x1 = p1.x, y1 = p1.y, nx0 = na.x, ny0 = na.y, nx1 = na.x, ny1 = na.y, Mat = Mat.PanelAccent, Surf = Surf.Wall, Visible = true });
+                        _chain.Add(new Seg { x0 = p1.x, y0 = p1.y, x1 = p2.x, y1 = p2.y, nx0 = na.x, ny0 = na.y, nx1 = na.x, ny1 = na.y, Mat = Mat.LightAccent, Surf = Surf.Wall, Visible = true });
+                        _chain.Add(new Seg { x0 = p2.x, y0 = p2.y, x1 = b.x, y1 = b.y, nx0 = na.x, ny0 = na.y, nx1 = nb.x, ny1 = nb.y, Mat = Mat.PanelLight, Surf = Surf.Wall, V0 = 0.5, Visible = true });
                     }
                     if (sp.Body == BodyKind.Deck) Line(w, -thick, w, -DeckThick, Mat.PanelDark, Surf.Wall, true);
                     ox = w; oy = -thick;

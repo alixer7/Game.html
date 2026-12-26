@@ -305,6 +305,25 @@ namespace Overcrest.Core
         }
 
         /// <summary>Little lamps set along both edges.</summary>
+        /// <summary>Ribs behind tall walls. Without them the shell looks like a toy from the stands and from the roads below.</summary>
+        private void WallRibs(double step, Mat m)
+        {
+            const int N = 8;
+            foreach (var r in _d.Roads) for (double s = step * 0.5; s < r.Length; s += step) for (int side = -1; side <= 1; side += 2)
+            {
+                var e = EdgeAt(r, s, side > 0, out Span sp); if (sp == null || e.Kind != EdgeKind.Quarter || e.Angle < 60) continue;
+                var n = r.Sample(s); double w = side > 0 ? n.WR : n.WL, q = side > 0 ? n.QR : n.QL, k = side > 0 ? n.KR : n.KL; if (q < 0.7 || k < 0.5 || Math.Abs(r.EdgeTilt(n, side)) > 0.02) continue;
+                double len = e.Slope * k, y0 = r.HeightAt(n, side * w); var c = new V3[N + 1]; var size = new double[(N + 1) * 2];
+                for (int i = 0; i <= N; i++)
+                {
+                    e.OnSlope(len * (0.05 + 0.93 * i / N), q, out double x, out double y, out double nx, out double ny);
+                    double depth = DM.Lerp(0.95, 0.32, i / (double)N), off = 0.34 + depth * 0.5;
+                    c[i] = n.Point(side * (w + x - nx * off), y0 + y - ny * off); size[i * 2] = 0.32; size[i * 2 + 1] = depth;
+                }
+                _m.At(c[N / 2]); Kit.Loft(_m, m, c, n.T, size, Kit.W);
+            }
+        }
+
         private void EdgeStuds(double step, Mat m)
         {
             foreach (var r in _d.Roads) for (double s = 6; s < r.Length - 2; s += step) for (int side = -1; side <= 1; side += 2)
