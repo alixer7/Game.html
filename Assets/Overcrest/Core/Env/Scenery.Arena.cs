@@ -91,7 +91,7 @@ namespace Overcrest.Core
             Sweep(Mat.Crowd, Line(TierB0, TierBY0, TierB1, TierBY1, 4), i => fans(i, 1), us); Sweep(Mat.PanelDark, new[] { TierB1, TierBY1, TierB1, 55.6 }); Sweep(Mat.LightWhite, new[] { 59.9, 54.2, 59.9, 54.7 }); Sweep(Mat.PanelLight, new[] { TierB1, 55.6, RoofBack, 58.2 });
             for (int i = 1; i < w.K; i += 3) { Portal(i + 0.5, TierA0, TierAY0, TierA1, TierAY1, 0.52); if ((i / 3 & 1) == 0) Portal(i + 0.5, TierB0, TierBY0, TierB1, TierBY1, 0.40); }
 
-            Roof(); Pylons(); Hangings(); Park();
+            Roof(); Pylons(); Hangings(); Infield(); Park();
         }
 
         /// <summary>Mouth of a stairway in the slope of a stand.</summary>
@@ -192,17 +192,14 @@ namespace Overcrest.Core
         private LandSpec ArenaLand()
         {
             var w = _bowl = MakeBowl(); int sd = _seed; double floor = w.Floor, spare = Math.Max(w.A - (_d.Max.x - _d.Min.x) * 0.5, w.B - (_d.Max.z - _d.Min.z) * 0.5) + 14; bool snow = _theme.Env.Snow > 0;
-            Func<double, double, double> pond = (x, z) => Noise.Fbm(x / 95, z / 95, 2, sd + 60);
             return new LandSpec
             {
-                Material = snow ? Mat.Terrain : Mat.Lawn, Water = floor - 1.0, Cell = 7, Margin = spare, Far = 1, Clear = 0.6, Cutting = 0.9, Soft = 7, Solid = 60,
+                Material = snow ? Mat.Terrain : Mat.Lawn, Cell = 7, Margin = spare, Far = 1, Clear = 0.6, Cutting = 0.9, Soft = 7, Solid = 60,
                 Height = (x, z, g, d) =>
                 {
-                    double r = w.Reach(x, z); if (r > 0.995) return floor; double edge = DM.Smooth((1 - r) * w.A / 26 - 0.75), away = DM.Smooth((d - 7) / 20);
-                    double mound = 5.0 * DM.Smooth((Noise.Fbm(x / 70, z / 70, 2, sd + 61) - 0.05) / 0.35), basin = DM.Smooth((-pond(x, z) - 0.13) / 0.10) * DM.Smooth((d - 12) / 14);
-                    return floor + (mound * away - 4.2 * basin) * edge;
+                    return floor;
                 },
-                Paint = (x, z, h, s, d) => new F4((float)DM.Clamp01(DM.Smooth((floor + 0.35 - h) / 0.9) + DM.Smooth((9 - d) / 6) * 0.35), (float)DM.Clamp01(Noise.Fbm(x / 36, z / 36, 2, sd + 63) + 0.4), 0, 0)
+                Paint = (x, z, h, s, d) => new F4(0, (float)DM.Clamp01(Noise.Fbm(x / 36, z / 36, 2, sd + 63) + 0.4), 0, 0), Rings = (x, z) => (1 - w.Reach(x, z)) * Math.Min(w.A, w.B)
             };
         }
 
@@ -210,12 +207,12 @@ namespace Overcrest.Core
         {
             var w = _bowl; int sd = _seed; double floor = w.Floor; bool snow = _theme.Env.Snow > 0; Func<double, double, bool> inside = (x, z) => w.Reach(x, z) < 1 - 17 / Math.Min(w.A, w.B);
             Func<double, double, double> grove = (x, z) => DM.Smooth((Noise.Fbm(x / 60, z / 60, 2, sd + 41) - 0.05) / 0.25);
-            Scatter(12, 40, 8, 1, (x, z, h, s, d) => !inside(x, z) || h < floor - 0.3 ? 0 : 0.05 + 0.5 * grove(x, z), (p, d, r) =>
+            Scatter(12, 40, 8, 1, (x, z, h, s, d) => !inside(x, z) || Taken(x, z) ? 0 : 0.03 + 0.5 * grove(x, z), (p, d, r) =>
             {
                 double h = r.Range(7.0, 12.5); if (!Room(p, h * 0.34, h)) { h = r.Range(4.2, 6.0); if (!Room(p, h * 0.34, h)) return; } _m.At(p);
                 if (snow) Plants.Fir(_m, p, h, r, Quality(d)); else if (r.Chance(0.62)) Plants.StonePine(_m, p, h, r, Quality(d)); else Plants.Cypress(_m, p, h, r, Quality(d)); Trunk(p, 0.3, d);
             });
-            if (!snow) Scatter(9, 30, 4, 3, (x, z, h, s, d) => !inside(x, z) || h < floor - 0.4 ? 0 : 0.05 + 0.22 * grove(x, z), (p, d, r) => { double h = r.Range(0.8, 1.9); if (!Room(p, h * 0.6, h)) return; _m.At(p); Plants.Bush(_m, p, h, r, r.Chance(0.75) ? 0 : 1, r.Range(0.5, 0.75)); });
+            if (!snow) Scatter(9, 30, 4, 3, (x, z, h, s, d) => !inside(x, z) || Taken(x, z) ? 0 : 0.03 + 0.22 * grove(x, z), (p, d, r) => { double h = r.Range(0.8, 1.9); if (!Room(p, h * 0.6, h)) return; _m.At(p); Plants.Bush(_m, p, h, r, r.Chance(0.75) ? 0 : 1, r.Range(0.5, 0.75)); });
             // low lamps along the service road
             for (int i = 0; i < w.K; i += 3) { V3 p = w.At(i, -13.6, 0); _m.At(p, true); Kit.Prism(_m, Mat.PanelDark, new Pose(p, Qd.Look(w.O[i], V3.Up)), 0.16, 0.16, 0.12, 0.12, 1.0, 0.03, Kit.W); _m.Box(Mat.LightWhite, new Pose(p + V3.Up * 1.05, Qd.Look(w.O[i], V3.Up)), new V3(0.13, 0.07, 0.13), Kit.W); }
         }

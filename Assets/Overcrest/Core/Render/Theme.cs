@@ -54,11 +54,11 @@ namespace Overcrest.Core
             Add(Mat.Sand, R, "_SURF_LOOSE").Set("_Color", 0.62f, 0.56f, 0.46f).Set("_Color2", 0.50f, 0.42f, 0.30f, 0).Set("_Paint", 0.8f, 0.8f, 0.8f, 0).Tex("_ColorMap", "Beach_c").Tex("_DetailMap", "Beach_n").Set("_Scale", 0.2f, 1.3f, 0.8f, 1).Set("_Mix", 0.9f, 0.35f, 0.6f, 0.3f);
             Add(Mat.Snow, R, "_SURF_LOOSE").Set("_Color", 0.50f, 0.51f, 0.53f).Set("_Color2", 0.62f, 0.70f, 0.80f, 0).Set("_Paint", 0.05f, 0.22f, 0.62f, 0).Tex("_ColorMap", "Snow_c").Tex("_DetailMap", "Snow_n").Set("_Scale", 0.14f, 1.1f, 0.55f, 0.95f).Set("_Mix", 0.55f, 0.3f, 0.75f, 1);
             Add(Mat.Ice, R, "_SURF_ICE").Set("_Color", 0.045f, 0.16f, 0.23f).Set("_Color2", 0.20f, 0.40f, 0.48f).Tex("_ColorMap", "Ice3_c").Tex("_DetailMap", "Ice3_n").Set("_Scale", 0.12f, 0.6f, 0.05f, 0.4f).Set("_Mix", 1, 0.3f, 0.8f, 0);
-            Add(Mat.Polymer, R, "_SURF_POLYMER").Hex("_Color", Accent, 0.8f).Hex("_Color2", Accent, 0.55f).Set("_Paint", 0.85f, 0.86f, 0.88f).Tex("_ColorMap", "Concrete_c").Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.4f, 0.4f, 0.3f, 0.5f).Set("_Mix", 1, 0.25f, 0.6f, 0);
+            Add(Mat.Polymer, R, "_SURF_POLYMER").Hex("_Color", Accent, 0.62f).Hex("_Color2", Accent, 0.34f).Set("_Paint", 0.85f, 0.86f, 0.88f).Tex("_ColorMap", "Concrete_c").Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.4f, 0.4f, 0.3f, 0.5f).Set("_Mix", 1, 0.25f, 0.6f, 0);
             Add(Mat.Mag, R, "_SURF_MAG").Set("_Color", 0.16f, 0.165f, 0.18f).Hex("_Color2", Accent2, 5).Set("_Paint", 0.7f, 0.72f, 0.75f).Tex("_ColorMap", "Concrete_c").Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.5f, 0.3f, 0.3f, 0.5f).Set("_Mix", 1, 0.3f, 0.5f, 0);
 
             Add(Mat.Bank, R, "_SURF_BANK").Hex("_Color", Accent, 0.72f).Hex("_Color2", Accent, 0.30f).Set("_Paint", 0.80f, 0.81f, 0.82f).Tex("_ColorMap", "Asphalt_c").Tex("_DetailMap", "Asphalt_n").Set("_Scale", 0.36f, 0.55f, 0.42f, 0.72f).Set("_Mix", 1, 0.35f, 0.9f, 0);
-            Add(Mat.Plate, R, "_SURF_PLATE").Set("_Color", 0.105f, 0.11f, 0.122f).Hex("_Color2", Accent, 0.9f).Set("_Paint", 0.80f, 0.81f, 0.82f).Tex("_ColorMap", "Concrete_c").Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.5f, 0.35f, 0.40f, 0.62f).Set("_Mix", 1, 0.3f, 0.8f, 0);
+            Add(Mat.Plate, R, "_SURF_PLATE").Set("_Color", 0.092f, 0.097f, 0.110f).Hex("_Color2", Accent, 0.9f).Set("_Paint", 0.80f, 0.81f, 0.82f).Tex("_ColorMap", "Concrete_c").Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.5f, 0.35f, 0.40f, 0.62f).Set("_Mix", 1, 0.3f, 0.8f, 0);
             Add(Mat.Curb, S, "_PAT_CURB").Hex("_Color", Accent, 0.85f).Set("_Color2", 0.78f, 0.79f, 0.80f).Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.6f, 0.5f, 0.5f, 0.8f).Set("_Look", 0, 3, 0.35f, 0);
             Add(Mat.Concrete, S, "_PAT_PANEL").Set("_Color", 0.36f, 0.355f, 0.345f).Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.35f, 0.9f, 0.7f, 0.95f).Set("_Look", 0, 6, 0.6f, 0);
             Add(Mat.PanelLight, S, "_PAT_PANEL").Set("_Color", 0.66f, 0.67f, 0.685f).Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.5f, 0.25f, 0.38f, 0.6f).Set("_Look", 0, 3, 0.42f, 0);
@@ -226,6 +226,7 @@ namespace Overcrest.Core
         /// <summary>Turf on the track is as well kept as the lawn around it: mown in bands, chalk at the edges. Clay and snow get edge lines too.</summary>
         private void Turf(float r, float g, float b)
         {
+            var shallow = Material(Mat.Water).Vectors["_Shallow"]; Material(Mat.Water).Set("_Shallow", shallow.x, shallow.y, shallow.z, 0);
             Material(Mat.Grass).Set("_Color", r, g, b).Set("_Color2", r * 0.27f, g * 0.29f, b * 0.14f, 1).Set("_Paint", 0.80f, 0.82f, 0.78f, 1).Tex("_ColorMap", "Grass_c").Tex("_DetailMap", "Grass_n").Set("_Scale", 0.26f, 1.0f, 0.8f, 1);
             Material(Mat.Dirt).Set("_Paint", 0.80f, 0.78f, 0.74f, 1);
         }

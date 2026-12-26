@@ -18,6 +18,8 @@ namespace Overcrest.Core
         public Func<double, double, double, double, double> Height;
         /// <summary>(x, z, height, slope 0..1, distance to road) to layer weights: second ground, third ground, rock, special.</summary>
         public Func<double, double, double, double, double, F4> Paint;
+        /// <summary>For lawns: the distance in metres that the mowing pattern counts, for example from the wall of a stadium.</summary>
+        public Func<double, double, double> Rings;
         /// <summary>Over how many metres the land beside a road changes from the look of the verge to its own; 0 for a hard edge.</summary>
         public double Soft;
         /// <summary>Distance from a road inside which the ground can be driven on.</summary>
@@ -208,7 +210,7 @@ namespace Overcrest.Core
             double x = l.X0 + i * l.Cell, z = l.Z0 + j * l.Cell, h = l.H[j * l.NX + i]; V3 n = NormalOf(l, i, j);
             F4 w = Spec.Paint != null ? Spec.Paint(x, z, h, 1 - n.y, l.D[j * l.NX + i]) : new F4(0, 0, 0, 0);
             if (Spec.Soft > 0) w.w = (float)(1 - DM.Smooth((l.D[j * l.NX + i] - 1) / Spec.Soft));
-            return map[k] = MeshSet.V(m, new V3(x, h, z), n, new V3(1, 0, 0), -1f, x, z, new F4((float)(double.IsNaN(Water) ? 50 : h - Water), 0, 0, 0), C32.From(w.x, w.y, w.z, w.w));
+            return map[k] = MeshSet.V(m, new V3(x, h, z), n, new V3(1, 0, 0), -1f, x, z, new F4((float)(double.IsNaN(Water) ? 50 : h - Water), Spec.Rings != null ? (float)Spec.Rings(x, z) : 0, 0, 0), C32.From(w.x, w.y, w.z, w.w));
         }
 
         /// <summary>Water surface. aux.x carries the depth, from which the shader makes colour, transparency and surf.</summary>

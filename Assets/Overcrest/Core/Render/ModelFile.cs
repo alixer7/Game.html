@@ -7,7 +7,7 @@ namespace Overcrest.Core
     /// <summary>Compact container for finished meshes: a list of named mesh sets, each a list of parts by material.</summary>
     public static class ModelFile
     {
-        private const int Magic = 0x314D434F; // OCM1
+        private const int Magic = 0x324D434F; // OCM2: materials by name, so the list of materials can grow
 
         public static byte[] Write(IList<KeyValuePair<string, MeshSet>> sets)
         {
@@ -19,7 +19,7 @@ namespace Overcrest.Core
                     w.Write(s.Key); w.Write(s.Value.Parts.Count);
                     foreach (var p in s.Value.Parts)
                     {
-                        w.Write((byte)p.Material); int n = p.Pos.Count; w.Write(n); w.Write(p.Idx.Count);
+                        w.Write(p.Material.ToString()); int n = p.Pos.Count; w.Write(n); w.Write(p.Idx.Count);
                         foreach (var v in p.Pos) { w.Write(v.x); w.Write(v.y); w.Write(v.z); }
                         foreach (var v in p.Nrm) { w.Write(S16(v.x)); w.Write(S16(v.y)); w.Write(S16(v.z)); }
                         foreach (var v in p.Tan) { w.Write(S16(v.x)); w.Write(S16(v.y)); w.Write(S16(v.z)); w.Write((sbyte)(v.w < 0 ? -1 : 1)); }
@@ -46,7 +46,7 @@ namespace Overcrest.Core
                     string name = r.ReadString(); var m = new MeshSet(); int parts = r.ReadInt32(); d[name] = m;
                     for (int k = 0; k < parts; k++)
                     {
-                        var p = m.Fresh((Mat)r.ReadByte()); int n = r.ReadInt32(), ni = r.ReadInt32(); F3 mn = p.Min, mx = p.Max;
+                        var p = m.Fresh((Mat)Enum.Parse(typeof(Mat), r.ReadString())); int n = r.ReadInt32(), ni = r.ReadInt32(); F3 mn = p.Min, mx = p.Max;
                         for (int i = 0; i < n; i++) { var v = new F3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()); p.Pos.Add(v); mn = new F3(Math.Min(mn.x, v.x), Math.Min(mn.y, v.y), Math.Min(mn.z, v.z)); mx = new F3(Math.Max(mx.x, v.x), Math.Max(mx.y, v.y), Math.Max(mx.z, v.z)); }
                         p.Min = mn; p.Max = mx;
                         for (int i = 0; i < n; i++) p.Nrm.Add(new F3(r.ReadInt16() / 32767f, r.ReadInt16() / 32767f, r.ReadInt16() / 32767f));

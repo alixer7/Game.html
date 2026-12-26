@@ -116,9 +116,9 @@ Shader "Overcrest/Structure"
                 float2 seat = q * float2(40, 16), fs = max(fwidth(seat.x), fwidth(seat.y)); float big = exp2(max(0, ceil(log2(fs.x * 1.4)))); float2 id = floor(seat / big); float beat = floor(_OcWorld.x * 7 + OcHash(id + 3.7) * 9);
                 half flash = step(1 - 0.00016 * _Look.w * min(big * big, 60), OcHash(id * 0.37 + frac(beat * 0.0713) * 41.0)); s.emission = flash * half3(5.0, 5.2, 5.6);
             #elif defined(_PAT_LAWN)
-                // mown lawn: two crossing sets of stripes, dry patches, worn ground beside water and roads. uv = world position in metres.
+                // mown lawn: rings that follow the bowl (aux.y counts metres from its wall), dry patches. uv = world position in metres.
                 half4 t = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv * 0.21), far = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv * 0.034); half v0 = OcLuma(t.rgb), v1 = OcLuma(far.rgb);
-                half mow = (OcStripes(i.uv.x / 18.0) - 0.5) * 0.30 + (OcStripes(i.uv.y / 18.0) - 0.5) * 0.18;
+                half mow = (OcStripes(i.aux.y / 22.0) - 0.5) * 0.36;
                 base = lerp(_Color.rgb, _Color2.rgb, saturate(i.color.g * 0.8 + (v1 - 0.2) * 1.2 - 0.3)) * (0.35 + v0 * 2.6) * (0.75 + v1 * 1.1) * (1 + mow * (1 - i.color.r));
                 base = lerp(base, half3(0.17, 0.145, 0.105) * (0.4 + v0 * 2.6), saturate(i.color.r * 1.7 - 0.55 + (v0 - 0.25))); s.rough = 0.92; s.specular = 0.5; dirt = 0;
             #elif defined(_PAT_PRINT)
