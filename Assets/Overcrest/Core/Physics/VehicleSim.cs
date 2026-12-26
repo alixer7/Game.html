@@ -268,6 +268,7 @@ namespace Overcrest.Core
                 }
 
                 // ---------------------------------------------------- slide state
+                double swift = sdGain > 0 ? (1.0 - loose) * DM.InvLerp(sdFrom * 0.9, sdFrom * 1.1, vl) : 0;
                 double speedGate = DM.InvLerp(T.DriftMinSpeed, T.DriftFullSpeed, vl);
                 double demand = Math.Abs(vt) * stiff;
                 double want = 0;
@@ -282,12 +283,16 @@ namespace Overcrest.Core
                     // A driver who keeps asking for angle keeps the slide alive.
                     double hold = DM.InvLerp(0.12, 0.45, Math.Abs(st)) * (st * vt < 0 ? 1.0 : 0.0);
                     S.Slide = Math.Max(0, S.Slide - regR * regrip * (1.0 - 0.92 * hold) * H);
+                    // At very high speed on firm ground a slide that has begun lives on for as long as it is steered.
+                    if (S.Slide > 0.35 && st * vt < 0) S.Slide += (1.0 - S.Slide) * swift * DM.InvLerp(0.20, 0.32, Math.Abs(st)) * T.SwiftHold * H;
                 }
                 if (sp < 7) S.Slide = Math.Max(0, S.Slide - 6 * H);
                 double sl = S.Slide;
                 double asking = DM.InvLerp(0.10, 0.40, Math.Abs(st)) * (st * vt <= 0 ? 1.0 : 0.0);
 
                 // ---------------------------------------------------- lateral force
+                // How tight a fast slide runs is a question of lock: less of it lets the car run wide and saves speed.
+                if (swift > 0) slideLat *= 1.0 - swift * asking * (1.0 - T.SwiftWide) * (1.0 - DM.InvLerp(0.30, 0.85, Math.Abs(st)));
                 double limit = DM.Lerp(grip, slideLat, sl);
                 double k = DM.Lerp(stiff, sStiff, sl);
                 if (sp < 6) k = Math.Max(k, 30);
@@ -308,7 +313,7 @@ namespace Overcrest.Core
                     double deg = absBeta * DM.RAD2DEG;
                     double window = deg < T.SlipdrivePeakA ? DM.InvLerp(T.SlipdriveMin, T.SlipdrivePeakA, deg)
                                                          : 1.0 - DM.InvLerp(T.SlipdrivePeakB, T.SlipdriveMax, deg);
-                    double sd = sdGain > 0 ? window * DM.InvLerp(sdFrom, sdFrom * 1.2, vl) * DM.InvLerp(0.15, 0.6, sl) : 0;
+                    double sd = sdGain > 0 ? window * DM.InvLerp(sdFrom, sdFrom * 1.2, vl) * DM.InvLerp(0.15, 0.6, sl) * DM.Lerp(1.0, DM.InvLerp(0.12, 0.66, Math.Abs(st)), swift) : 0;
                     S.Slipdrive += (sd - S.Slipdrive) * 0.04;
                     eng *= 1.0 + sdGain * S.Slipdrive;
                     eng *= 1.0 - T.ShockDrive * S.Shock;

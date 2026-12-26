@@ -26,6 +26,19 @@ namespace Overcrest.Lab
 
         public static int Run(string[] a)
         {
+            if (a.Length > 0 && a[0] == "hold")
+            {
+                // bench hold SURFACE KMH: how a slide lives on after the throw, for several steering angles.
+                var g = Plane(a.Length > 1 ? Enum.Parse<Surf>(a[1], true) : Surf.Asphalt); double v = a.Length > 2 ? double.Parse(a[2]) : 420;
+                foreach (double st in new[] { 0.3, 0.4, 0.5, 0.55, 0.6, 0.7, 0.85, 1.0 })
+                {
+                    var c = Car(g, v / 3.6); for (int i = 0; i < 12; i++) c.Step(new VehicleInput(0.7, true, false)); for (int i = 0; i < 9; i++) c.Step(new VehicleInput(0.7, true, true)); Console.Write($"  {st:0.00}: ");
+                    for (int k = 0; k < 12; k++) { V3 d0 = c.S.V.Normalized; for (int i = 0; i < 20; i++) c.Step(new VehicleInput(st, true, false)); double ang = DM.Acos(DM.Clamp(V3.Dot(d0, c.S.V.Normalized), -1, 1)); Console.Write($"{c.S.Slide:0.0}/{-c.S.Slip * 57.3:0.0}/R{(ang > 1e-4 ? c.S.Speed * 0.2 / ang : 9999):0}/{c.S.Kmh:0} "); }
+                    Console.WriteLine();
+                }
+                return 0;
+            }
+            if (a.Length > 0 && a[0] == "slide") return Slides(a.Length > 1 ? Enum.Parse<Surf>(a[1], true) : Surf.Asphalt);
             foreach (Surf s in new[] { Surf.Asphalt, Surf.Wet, Surf.Dirt, Surf.Grass, Surf.Snow, Surf.Ice, Surf.Polymer, Surf.Mag, Surf.Sand })
             {
                 var w = Plane(s);
@@ -99,6 +112,32 @@ namespace Overcrest.Lab
                 Console.Write($"{v}:R{L / turned:0}/b{maxB:0}/{sp0 * 3.6:0}>{sp1 * 3.6:0}>{c.S.Kmh:0}/{n * 0.01:0.0}s+{rec * 0.01:0.00}  ");
             }
             Console.WriteLine();
+        }
+
+        /// <summary>bench slide SURFACE: does a held slide pay? For every speed: the slide (thrown with a tap of the brake, then held with this much steering) against the grip bend of the same radius.</summary>
+        static int Slides(Surf surf)
+        {
+            var w = Plane(surf);
+            (double r, double acc, double slip, double drive) Hold(double v, double st, bool thrown)
+            {
+                var c = Car(w, v / 3.6); if (thrown) { for (int i = 0; i < 12; i++) c.Step(new VehicleInput(Math.Max(st, 0.6), true, false)); for (int i = 0; i < 10; i++) c.Step(new VehicleInput(Math.Max(st, 0.6), true, true)); }
+                for (int i = 0; i < 60; i++) c.Step(new VehicleInput(st, true, false));
+                double L = 0, turned = 0, sd = 0, slip = 0, v0 = c.S.Speed; V3 pd = c.S.V.Normalized; const int N = 150;
+                for (int i = 0; i < N; i++) { V3 p = c.S.P; c.Step(new VehicleInput(st, true, false)); L += (c.S.P - p).Length; V3 d = c.S.V.Normalized; turned += DM.Acos(DM.Clamp(V3.Dot(pd, d), -1, 1)); pd = d; sd += c.S.Slipdrive / N; slip += -c.S.Slip * 57.3 / N; }
+                return (turned > 1e-4 ? L / turned : 1e9, (c.S.Speed - v0) / (N * 0.01), slip, sd);
+            }
+            Console.WriteLine($"=== {surf}: slide held with this much steering: radius, slip, m/s2 | grip in the same radius: m/s2");
+            foreach (double v in new[] { 160, 200, 250, 300, 340, 380, 420, 460, 500, 540, 580 })
+            {
+                Console.Write($"  {v}: ");
+                foreach (double st in new[] { 0.2, 0.35, 0.5, 0.7, 1.0 })
+                {
+                    var a = Hold(v, st, true); double lo = 0.02, hi = 1; for (int i = 0; i < 14; i++) { double m = (lo + hi) / 2; if (Hold(v, m, false).r > a.r) lo = m; else hi = m; } var g = Hold(v, (lo + hi) / 2, false);
+                    Console.Write($"{st:0.00}: R{a.r:0} {a.slip:0.0} deg d{a.drive:0.00} {a.acc:+0.0;-0.0} | {(g.r > a.r * 1.05 ? "no grip" : g.acc.ToString("+0.0;-0.0"))}   ");
+                }
+                Console.WriteLine();
+            }
+            return 0;
         }
 
         static void Perf()

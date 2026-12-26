@@ -70,7 +70,7 @@ namespace Overcrest.Core
         /// <summary>True when sliding starts from steering alone rather than from braking.</summary>
         public bool Loose = false;
         /// <summary>Slipdrive: speed (m/s) from which a small held slip angle adds thrust, and how much it adds. 0 = never.</summary>
-        public double SlipFrom = 90, SlipGain = 0.75;
+        public double SlipFrom = 90, SlipGain = 0.6;
         /// <summary>High frequency roughness amplitude (m), felt by the suspension and the camera.</summary>
         public double Rough = 0.0;
         /// <summary>Water: speed (m/s) at which the car begins to rise onto the surface and at which it skims across it, and the share of Roll and Drag that is left then. SkimTo 0 = never.</summary>

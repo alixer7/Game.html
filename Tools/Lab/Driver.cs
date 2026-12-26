@@ -329,7 +329,7 @@ namespace Overcrest.Lab
                 {
                     double load = Tune.Gravity * U[i].y + v * v * kn + Math.Min(Tune.DownBase + Tune.DownSpeed * v * v, Tune.DownMax) + sp.Adhesion * 0.6, lf = DM.Clamp(Math.Sqrt(Math.Max(0.5, load) / Tune.Gravity) * 0.9, 0.25, 1.35);
                     double lat = Math.Max(3, (sp.Loose ? sp.SlideLat.Eval(v) * Math.Min(lf, 1.05) : sp.GripLat.Eval(v) * lf) * m + bank), vg = Math.Sqrt(lat / kk); if (vg < v) v = 0.5 * (v + vg);
-                    double ls = Math.Max(3, sp.SlideLat.Eval(w) * m * 0.92 * Math.Min(lf, 1.08) + bank), vd = Math.Sqrt(ls / kk); w = 0.5 * (w + Math.Min(vd, 110));
+                    double fast = sp.SlipGain > 0 && !sp.Loose ? DM.InvLerp(sp.SlipFrom * 0.92, sp.SlipFrom * 1.04, w) : 0, ls = Math.Max(3, sp.SlideLat.Eval(w) * m * DM.Lerp(0.92 * Math.Min(lf, 1.08), Math.Min(lf / 0.9, 1.2), fast) + bank), vd = Math.Sqrt(ls / kk); w = 0.5 * (w + Math.Min(vd, 170));
                 }
                 VG[i] = Math.Max(v, 8); VD[i] = Math.Max(w, 8);
             }
@@ -382,7 +382,12 @@ namespace Overcrest.Lab
             {
                 double cap = 1.2 * sp.SlideLat.Eval(v) * (sp.Loose ? 1 : 1.25), need = DM.Clamp(k * v * v, -cap, cap), vt = DM.Clamp(need / Math.Max(1, sp.SlideStiffness), -v * 0.95, v * 0.95), beta = DM.Asin(vt / v), maxB = sp.SlideAngle * DM.DEG * _l.Tune.DriftAngleScale.Eval(v); steer = beta / maxB;
                 // damp towards the requested angle
-                steer += (beta + s.Slip) * 0.25; if (v > target * 1.06 + 1) brake = true; else if (v > target * 1.03 + 0.5 && !sp.Loose) gas = false;
+                steer += (beta + s.Slip) * 0.25;
+                // A fast slide on firm ground is steered with the lock: little of it runs wide, more of it runs tight.
+                if (sp.SlipGain > 0 && !sp.Loose && v > sp.SlipFrom)
+                {
+                    double wide = _l.Tune.SwiftWide, tyres = k * v * v + _l.Tune.Gravity * _l.Rt[_i].y, share = Math.Abs(tyres) / (1.2 * sp.SlideLat.Eval(v)); if (share > 0.42) steer = Math.Sign(tyres) * DM.Clamp(share < 1 ? 0.30 + 0.55 * (share - wide) / (1 - wide) : 0.85 + (share - 1), 0.38, 1);
+                } if (v > target * 1.06 + 1) brake = true; else if (v > target * 1.03 + 0.5 && !sp.Loose) gas = false;
                 // Far too fast with no real bend here: let the tyres bite again, sliding wastes the brakes.
                 if (sp.Loose && v > target * 1.10 + 2 && Math.Abs(k * v * v) < 0.45 * sp.SlideLat.Eval(v)) { gas = false; steer = DM.Clamp(steer, -0.2, 0.2); }
             }
@@ -579,6 +584,18 @@ namespace Overcrest.Lab
                 foreach (var q in set) if (q.a.Ok && q.a.Time < cur.Time) { best = q.l; cur = q.a; }
             }
             // Grip or slide is a yes/no question per corner, so ask it once for every corner before fine tuning.
+            // Fast bends have a third answer: a shallow slide that is held all the way round and pays with thrust. It needs its own speed.
+            for (int c = 0; drift && probe && c < best.Corners.Count; c++)
+            {
+                var q = best.Corners[c]; var sp = best.Surf[(int)best.Sf[q.Apex]]; int e = best.SameBend(c); if (c % parts != part || sp.Loose || sp.SlipGain <= 0 || best.VD[q.Apex] < sp.SlipFrom * 0.96 || q.I1 - q.I0 < 40 / Line.Step) continue;
+                var from = best; var set = new (Line l, Attempt a)[e > c ? 8 : 4];
+                Parallel.For(0, set.Length, new ParallelOptions { MaxDegreeOfParallelism = th }, w =>
+                {
+                    int to = w < 4 ? c : e; var l = from.Clone(); for (int k = c; k <= to; k++) { l.Corners[k].Drift = true; l.Corners[k].Scale = new[] { 0.9, 1.0, 1.12, 1.25 }[w % 4]; } l.Speeds(1); var sim = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); var r = Simulate(sim, l, null, 0, cur.At, 1.5);
+                    set[w] = r.Ok || !Ahead(r, cur, from.Corners[to].I1) ? (l, r) : Repair(sim, l, r, cur, from.Corners[to].I1, 9);
+                });
+                foreach (var (l, a) in set) { tries++; if (a.Ok && a.Time < cur.Time - 0.0005) { best = l; cur = a; wins++; } }
+            }
             if (drift && probe) for (int c0 = 0; c0 < best.Corners.Count; c0 += th)
             {
                 var cand = new (Line l, Attempt a)[Math.Min(th, best.Corners.Count - c0)]; var bb = best; var cc = cur;

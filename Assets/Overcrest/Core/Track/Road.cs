@@ -246,6 +246,19 @@ namespace Overcrest.Core
         }
 
         /// <summary>
+        /// One bend whose slope swings on the way: over crests and through dips without straightening, so that the tyres get light
+        /// and heavy in turn while the car is cornering. The slopes (degrees) are reached one after the other at even distances.
+        /// </summary>
+        public Road Swell(double deg, double radius, double bank, double ease, params double[] slopes)
+        {
+            double a = deg * DM.DEG, len = Math.Abs(a) * radius / (1 - ease), y0 = _yaw, p0 = _pitch, r0 = _roll, rb = bank * DM.DEG * (deg < 0 ? -1 : 1); int n = slopes.Length;
+            Emit(len, u => y0 + a * Ease(u, ease),
+                 u => { double q = DM.Clamp01(u) * n; int i = Math.Min(n - 1, (int)q); return DM.Lerp(i == 0 ? p0 : slopes[i - 1] * DM.DEG, slopes[i] * DM.DEG, DM.Smooth(q - i)); },
+                 u => u < 0.25 ? DM.Lerp(r0, rb, DM.Smooth(u / 0.25)) : u > 0.75 ? DM.Lerp(0, rb, DM.Smooth((1 - u) / 0.25)) : rb);
+            return this;
+        }
+
+        /// <summary>
         /// One corner made of several radii without straightening in between, e.g. a bend that tightens. pairs are degrees
         /// and radius; the sign of the first angle sets the direction for all.
         /// </summary>

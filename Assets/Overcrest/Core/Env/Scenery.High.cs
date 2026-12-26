@@ -19,16 +19,25 @@ namespace Overcrest.Core
         private void HighAir()
         {
             var r = new Rng(_seed + 3); Venue(); Road a = _d.Roads[0]; var put = new List<V3>();
+            // The long bends turn round something: a tower with a garden at its waist, seen from the first to the last metre of the slide.
+            Heart(a, a.MarkS("first slide") + 235, -176, 26, -20, r, put); Heart(a, a.MarkS("wall") + 285, 140, 40, -34, r, put); Heart(a, a.MarkS("needle") + 376, 232, 46, -16, r, put); Heart(a, a.MarkS("hook") + 190, 205, 30, -22, r, put);
             // hanging gardens beside the road
-            for (int i = 0; i < 900 && put.Count < 17; i++)
+            for (int i = 0; i < 900 && put.Count < 20; i++)
             {
                 double s = r.Range(30, a.Length - 30), R = r.Range(13, 27), d = r.Range(24, 110), ang = r.Range(0, DM.TAU); var n = a.Sample(s); DM.SinCos(ang, out double sn, out double cs); V3 p = n.P + new V3(sn * (d + R), r.Range(-26, 14), cs * (d + R)); if (p.y < _land.At(p.x, p.z) + 12) continue; bool ok = true;
                 foreach (var q in put) if ((q - p).Length < 120) { ok = false; break; } if (!ok || !_field.Clear(p.x, p.z, R + 5, p.y - 18, p.y + 16, 3)) continue; put.Add(p); Garden(p, R, r);
             }
             // towers that break through the clouds
             for (int i = 0, k = 0; i < 400 && k < 13; i++) { double x = r.Range(_d.Min.x - 520, _d.Max.x + 520), z = r.Range(_d.Min.z - 350, _d.Max.z + 350); if (_field.Distance(x, z, 200) < 90) continue; bool ok = true; foreach (var q in put) if (DM.Sq(q.x - x) + DM.Sq(q.z - z) < 160 * 160) { ok = false; break; } if (!ok) continue; put.Add(new V3(x, 0, z)); SkyTower(new V3(x, _land.At(x, z) - 40, z), r.Range(130, 330), r.Range(9, 17), r); k++; }
-            foreach (double s in new double[] { 330, 1880, 2330, 3560, 4420 }) SkyRing(a, s, s < 1000 ? 30 : s < 2400 ? 38 : 48);
+            SkyRing(a, a.MarkS("first slide") + 6, 32); SkyRing(a, a.Jumps[0].S0 + 62, 42); SkyRing(a, a.MarkS("needle") + 210, 48); SkyRing(a, a.MarkS("needle") + 545, 48); SkyRing(a, a.MarkS("finish") - 96, 34);
             uint[] ca = { 0xFFA51F, 0x16C6E8, 0xF2F4F7, 0xE8432F }; for (int i = 0; i < 4; i++) { double z0 = _d.Min.z + (_d.Max.z - _d.Min.z) * (i + 0.3) / 4, x0 = i % 2 == 0 ? _d.Min.x - 170 : _d.Max.x + 190, y = r.Range(90, 190); Airship(new[] { new V3(x0, y, z0 - 260), new V3(x0 + 40, y + 12, z0 + 260), new V3(x0 + (i % 2 == 0 ? -160 : 160), y + 6, z0 + 300), new V3(x0 + (i % 2 == 0 ? -190 : 190), y, z0 - 240) }, ca[i], i); }
+        }
+
+        /// <summary>The middle of a bend: 'inward' metres to the right of the road at s (negative: left).</summary>
+        private void Heart(Road road, double s, double inward, double R, double lift, Rng r, List<V3> put)
+        {
+            var n = road.Sample(s); V3 right = new V3(n.T.z, 0, -n.T.x).Normalized, p = n.P + right * inward + V3.Up * lift; if (!_field.Clear(p.x, p.z, R + 6, p.y - 20, p.y + 30, 3)) return; double g = _land.At(p.x, p.z) - 40;
+            Garden(p, R, r); SkyTower(new V3(p.x, g, p.z), p.y - g + R * 1.9, R * 0.30, r); put.Add(p);
         }
 
         /// <summary>Floating platform with a lawn, trees and a glowing rim.</summary>

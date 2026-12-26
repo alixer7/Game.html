@@ -97,6 +97,8 @@ namespace Overcrest.Core
 
         // ------------------------------------------------------------------ slipdrive: controlled slip at speed adds thrust
         // The speed from which it pays and how much it adds belong to the surface.
+        /// <summary>Fast slides on firm ground: how surely they live on while they are steered (1/s), and the share of the cornering force that is left with little lock.</summary>
+        public double SwiftHold = 5.0, SwiftWide = 0.62;
         public double SlipdriveMin = 3.2, SlipdrivePeakA = 5.5, SlipdrivePeakB = 11.0, SlipdriveMax = 16.0;
 
         // ------------------------------------------------------------------ aero grip
