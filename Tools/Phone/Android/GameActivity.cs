@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using Android.App;
 using Android.Content;
 using Android.Content.PM;
@@ -49,12 +50,14 @@ namespace Overcrest.Phone
         {
             base.OnResume();
             _surface.OnResume();
+            _surface.Beat(true);
             HideBars();
         }
 
         protected override void OnPause()
         {
             // The drawing thread finishes the frame it is in, then saves; after that nothing runs until the player returns.
+            _surface.Beat(false);
             _surface.Suspend();
             _surface.OnPause();
             _device.Finish();
@@ -160,9 +163,10 @@ namespace Overcrest.Phone
         private readonly object _keys = new object();
         private Session _session;
         private Mixer _mixer;
-        private int _w, _h, _interval, _fps, _frames, _nextReport;
-        private double _last, _nextLook, _refresh = 1 / 60.0;
-        private bool _srgb, _broken, _new;
+        private int _w, _h, _fps, _frames, _nextReport;
+        private long _last, _gap, _beat;
+        private double _nextLook, _refresh = 1 / 60.0;
+        private bool _srgb, _broken, _new, _silent = true;
 
         /// <summary>What a camera hole takes away: left, top, right, bottom. Replaced as a whole by the main thread.</summary>
         private volatile int[] _cutout = new int[4];
@@ -181,8 +185,43 @@ namespace Overcrest.Phone
             SetEGLConfigChooser(8, 8, 8, 0, 0, 0);
             SetEGLWindowSurfaceFactory(new SrgbSurface(on => _srgb = on));
             SetRenderer(this);
-            RenderMode = Rendermode.Continuously;
+            RenderMode = Rendermode.WhenDirty;
             Focusable = true;
+            _metronome = new Metronome(this);
+        }
+
+        // ---------------------------------------------------------------- the beat of the display
+
+        private readonly Metronome _metronome;
+
+        /// <summary>
+        /// Starts every picture together with a refresh of the display. Drawing as soon as there is room would keep finished
+        /// pictures waiting in a queue, and the car would answer the thumb one or two pictures later. If the display is faster
+        /// than the player wants, refreshes are left out evenly; Android itself cannot do that.
+        /// </summary>
+        private sealed class Metronome : Java.Lang.Object, Choreographer.IFrameCallback
+        {
+            private readonly GameSurface _surface;
+            private long _shown;
+
+            public Metronome(GameSurface surface) { _surface = surface; }
+
+            public void DoFrame(long nanoseconds)
+            {
+                Choreographer.Instance.PostFrameCallback(this);
+                if (nanoseconds - _shown < Volatile.Read(ref _surface._gap)) return;
+                _shown = nanoseconds;
+                Volatile.Write(ref _surface._beat, nanoseconds);
+                _surface.RequestRender();
+            }
+        }
+
+        /// <summary>Main thread.</summary>
+        public void Beat(bool on)
+        {
+            Choreographer.Instance.RemoveFrameCallback(_metronome);
+            Volatile.Write(ref _beat, 0);
+            if (on) Choreographer.Instance.PostFrameCallback(_metronome);
         }
 
         public void Suspend()
@@ -192,6 +231,7 @@ namespace Overcrest.Phone
                 _activity.Sound.Stop();
                 if (_session != null) _session.Suspend();
                 _activity.Driving(false, false);
+                _silent = true;
                 _last = 0;
             });
         }
@@ -203,7 +243,6 @@ namespace Overcrest.Phone
             // Called again only if the system has thrown everything away; the game then starts from its saved state.
             _session = null;
             _new = true;
-            _interval = 0;
             Process.SetThreadPriority(Android.OS.ThreadPriority.Display);
         }
 
@@ -211,7 +250,6 @@ namespace Overcrest.Phone
         {
             _w = width;
             _h = height;
-            _interval = 0;
             _nextLook = 0;
         }
 
@@ -245,9 +283,10 @@ namespace Overcrest.Phone
                     Android.Util.Log.Info("Overcrest", Description + ", " + _w + "x" + _h + (_srgb ? " sRGB" : " plain") + ", " + Math.Round(1 / _refresh) + " Hz");
                 }
                 double now = _clock.Elapsed.TotalSeconds;
-                if (_last == 0) { _activity.Sound.Start(_mixer); _last = now - _refresh; }
-                double seconds = now - _last;
-                _last = now;
+                long beat = Volatile.Read(ref _beat);
+                if (_silent) { _silent = false; _activity.Sound.Start(_mixer); }
+                double seconds = _last == 0 || beat <= _last ? _refresh : (beat - _last) * 1e-9;
+                _last = beat;
                 if (now >= _nextLook)
                 {
                     // The system changes the rate of the display on its own, and also because Pace asks for it.
@@ -279,14 +318,16 @@ namespace Overcrest.Phone
             Android.Util.Log.Info("Overcrest", "frame " + _frames + " after " + now.ToString("0.0") + " s, page " + _session.App.Page + (_session.App.Loading ? ", loading" : "") + ", GL error " + GLES30.GlGetError());
         }
 
-        /// <summary>Shows a new picture every second, third... refresh if the display is faster than the player wants.</summary>
+        /// <summary>
+        /// Asks the system for a display rate that suits the player's choice, and works out how much time belongs between two
+        /// pictures in case the system says no.
+        /// </summary>
         private void Pace(int fps)
         {
-            int interval = Math.Max(1, (int)Math.Round(1 / _refresh / Math.Max(24, fps)));
-            if (interval == _interval && fps == _fps) return;
-            _interval = interval;
+            double every = Math.Max(1, Math.Round(1 / _refresh / Math.Max(24, fps)));
+            Volatile.Write(ref _gap, (long)((every - 0.5) * _refresh * 1e9));
+            if (fps == _fps) return;
             _fps = fps;
-            EGL14.EglSwapInterval(EGL14.EglGetCurrentDisplay(), interval);
             _activity.RunOnUiThread(() =>
             {
                 WindowManagerLayoutParams p = _activity.Window.Attributes;

@@ -23,6 +23,18 @@ It is not finished because it runs. It is finished when it feels and looks like 
 | Unity project | complete: scene, editor preview, pipelines for four quality levels, Android and iOS settings, icons |
 | Phone player | Android app without Unity for quick trials, same game code |
 
+## Verified so far
+
+- **Phone player on an emulated Android phone:** installs, starts, shows menu and track, drives with touch steering, pauses when
+  the app is left, continues after returning, installs over an older version, no graphics errors in the log. The emulator has no
+  graphics chip, so it says nothing about speed.
+- **Unity layer:** all scripts compile for editor, Android and iOS; every shader variant compiles with the real pipeline
+  includes; `lab stage` runs the layer against a stand-in for the engine.
+- **Tracks:** every track is finished by 36 imperfect artificial drivers and by the reference driver, results repeat exactly.
+- **Pictures:** no broken pixels while driving through all six tracks (`scan`). With imitated 16 bit arithmetic they look the same.
+- **Computing time on the phone's runtime:** game, scene and sound need less than a millisecond of 16.6 per frame on the
+  development computer, tracks load there in one to two seconds.
+
 ## Not verified yet
 
 These need a Unity editor or a real phone, which the development environment does not have:
@@ -66,4 +78,6 @@ These need a Unity editor or a real phone, which the development environment doe
   Positions, distances and directions made of positions are `float`; `lab phonepack half` imitates a phone chip.
   Values that come from the corners of a triangle are limited again in the pixel stage (`OcTame`): at the edge of a triangle
   multisampling reads them slightly outside of it, where they can be negative or far too large.
+- **Shadow offsets follow the size of a shadow map pixel**, like in the render pipeline of Unity, plus an offset that grows with
+  the slope towards the sun. A fixed distance was too small for the far cascades and drew fine lines on flat surfaces.
 - **On touch screens the throttle is automatic** and braking always wins, so two thumbs are enough: one steers, one brakes.
