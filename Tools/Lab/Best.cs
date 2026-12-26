@@ -21,14 +21,14 @@ namespace Overcrest.Lab
         public static void Save(string track, int route, Line l, double time)
         {
             Directory.CreateDirectory(Dir);
-            File.WriteAllLines(PathOf(track, route), new[] { "time " + F(time), "stations " + l.N, "pick " + string.Join(" ", l.Pick), "bias " + string.Join(" ", l.Bias.Select(b => F(b))) }.Concat(l.Corners.Select(c => $"corner {c.Apex} {c.Sign} {(c.Drift ? 1 : 0)} {F(c.Scale)} {F(c.Lead)}")));
+            File.WriteAllLines(PathOf(track, route), new[] { "time " + F(time), "stations " + l.N, "pick " + string.Join(" ", l.Pick), "sides " + string.Join(" ", l.Sides), "bias " + string.Join(" ", l.Bias.Select(b => F(b))) }.Concat(l.Corners.Select(c => $"corner {c.Apex} {c.Sign} {(c.Drift ? 1 : 0)} {F(c.Scale)} {F(c.Lead)}")));
         }
 
         /// <summary>The stored line laid onto the track as it is now. Corners are matched by place, so small edits of the track do not lose everything.</summary>
         public static Line Load(TrackData t, string track, int route, out double time)
         {
-            time = 0; string p = PathOf(track, route); if (!File.Exists(p)) return null; var rows = File.ReadAllLines(p).Select(x => x.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToArray(); string[] Row(string k) => rows.First(r => r[0] == k);
-            time = D(Row("time")[1]); int n = int.Parse(Row("stations")[1]); var pick = Row("pick").Skip(1).Select(int.Parse).ToArray(); Line l = null; try { l = Line.Create(t, t.Routes[route], pick); } catch (IndexOutOfRangeException) { } if (l == null || l.Multi.Count != pick.Length) l = Line.Create(t, t.Routes[route]);
+            time = 0; string p = PathOf(track, route); if (!File.Exists(p)) return null; var rows = File.ReadAllLines(p).Select(x => x.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToArray(); string[] Row(string k) => rows.FirstOrDefault(r => r[0] == k);
+            time = D(Row("time")[1]); int n = int.Parse(Row("stations")[1]); var pick = Row("pick").Skip(1).Select(int.Parse).ToArray(); var sides = Row("sides")?.Skip(1).Select(int.Parse).ToArray(); Line l = null; try { l = Line.Create(t, t.Routes[route], pick); if (sides != null && sides.Length == l.Sides.Length) l = Line.Create(t, t.Routes[route], pick, sides); } catch (IndexOutOfRangeException) { } if (l == null || l.Multi.Count != pick.Length) l = Line.Create(t, t.Routes[route]);
             var bias = Row("bias").Skip(1).Select(D).ToArray(); for (int i = 0; i < Math.Min(bias.Length, l.Bias.Length); i++) l.Bias[i] = bias[i]; l.Place(); double k = l.N / (double)n;
             foreach (var r in rows.Where(r => r[0] == "corner")) { double at = int.Parse(r[1]) * k; int sg = int.Parse(r[2]); var c = l.Corners.Where(q => q.Sign == sg && Math.Abs(q.Apex - at) < 14).OrderBy(q => Math.Abs(q.Apex - at)).FirstOrDefault(); if (c == null) continue; c.Drift = r[3] == "1"; c.Scale = D(r[4]); c.Lead = D(r[5]); }
             l.VG[0] = 1; l.Speeds(1); return l;

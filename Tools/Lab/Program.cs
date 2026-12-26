@@ -18,6 +18,7 @@ namespace Overcrest.Lab
                 case "proving": return Proving.Run(rest);
                 case "crash": return Crash.Run(rest);
                 case "check": return Checks.Run(rest);
+                case "bumps": return Bumps.Run(rest);
                 case "shot": return Shots.Run(rest);
                 case "car": return CarShots.Run(rest);
                 case "game": return Player.Run(rest);

@@ -79,7 +79,10 @@ namespace Overcrest.Core
         public Road Width(double w) { _next.WL = _next.WR = w * 0.5; return this; }
         public Road Width(double left, double right) { _next.WL = left; _next.WR = right; return this; }
         public Road Dish(double h) { _next.Dish = h; return this; }
-        /// <summary>Unfolds (1) or flattens (0) quarter pipe edges over the next segment.</summary>
+        /// <summary>
+        /// Raises (1) or flattens (0) the slopes beside the road over the next segment. A slope that begins rises by itself; call
+        /// Deploy(0, 0) for the segment on which it should sink again.
+        /// </summary>
         public Road Deploy(double left, double right) { _next.QL = left; _next.QR = right; return this; }
         public Road Barriers(double left, double right) { _next.HL = left; _next.HR = right; return this; }
         /// <summary>
@@ -98,7 +101,12 @@ namespace Overcrest.Core
         // ---------------------------------------------------------------- topology
         public Road Lanes(params LaneDef[] lanes) { _lanes = lanes; _dirty = true; return this; }
         public Road Surface(Surf s) { return Lanes(new LaneDef(s, 1)); }
-        public Road Edges(in EdgeDef left, in EdgeDef right) { _left = left; _right = right; _dirty = true; return this; }
+        public Road Edges(in EdgeDef left, in EdgeDef right)
+        {
+            if (left.Kind != EdgeKind.Quarter) _cur.QL = _next.QL = 0; else if (_left.Kind != EdgeKind.Quarter) _next.QL = 1;
+            if (right.Kind != EdgeKind.Quarter) _cur.QR = _next.QR = 0; else if (_right.Kind != EdgeKind.Quarter) _next.QR = 1;
+            _left = left; _right = right; _dirty = true; return this;
+        }
         public Road Edges(in EdgeDef both) { return Edges(both, both); }
         /// <summary>Changes the edges of a stretch that exists already, regardless of where its segments begin. Null keeps an edge.</summary>
         public Road Fence(double s0, double s1, EdgeDef? left, EdgeDef? right)

@@ -144,12 +144,19 @@ Shader "Overcrest/Road"
                 half grain = OcLuma(col.rgb);
                 half3 base = _Color.rgb * (0.50 + grain * 0.95) * (1 + var * 0.5);
                 float js = abs(frac(i.uv.y / 12.0) - 0.5) * 12.0; half seam = OcLine(js, 0.02);
-                half t = i.aux.x / max(i.aux.z, 0.5);
+                half t = i.aux.x / max(i.aux.z, 0.5), tall = smoothstep(6.5, 9.0, i.aux.z);
+                // Tall walls are dark panels with one painted stripe at riding height; low banks are painted all over.
+                float2 pg = float2(i.aux.x / 2.4, i.uv.y / 6.0), pc = (abs(frac(pg) - 0.5) - 0.5) * float2(2.4, 6.0); half ph = OcHash(floor(pg) + 0.71), pblur = saturate(max(fwidth(pg.x), fwidth(pg.y)) * 1.5 - 0.4);
+                half3 panel = half3(0.080, 0.085, 0.096) * (0.6 + grain * 0.8) * lerp(0.8 + 0.4 * ph, 1, pblur) * (1 - 0.55 * max(OcLine(pc.x, 0.018), OcLine(pc.y, 0.018)));
+                half stripe = OcStep(i.aux.x - i.aux.z * 0.42) * OcStep(i.aux.z * 0.64 - i.aux.x);
+                base = lerp(base, lerp(panel, base, stripe), tall); seam *= 1 - tall;
+                float along = (i.uv.y + abs(i.aux.x - i.aux.z * 0.53) * 1.15) / 14.0; half mark = OcStep((abs(frac(along) - 0.5) - 0.40) * 14.0) * OcStep(i.aux.x - i.aux.z * 0.42 - 0.35) * OcStep(i.aux.z * 0.64 - 0.35 - i.aux.x) * tall;
+                base = lerp(base, _Paint.rgb * (0.7 + 0.35 * grain), mark * 0.9);
                 base = lerp(base, _Color2.rgb * (0.5 + grain * 0.95), OcStep(0.45 - i.aux.y));            // darker band below the rim
                 base = lerp(base, _Paint.rgb * (0.7 + 0.35 * grain), OcLine(i.aux.y - 0.55, 0.05));
                 // arrows along the outside of a bend, pointing where the road goes
                 float run = (i.uv.y + abs(t * 2 - 1) * i.aux.z * 0.55) / 7.0; half arrow = OcStep((abs(frac(run) - 0.5) - 0.32) * 7.0);
-                arrow *= OcStep(i.aux.x - 0.35) * OcStep(i.aux.y - 0.75) * smoothstep(0.16, 0.30, i.aux.w);
+                arrow *= OcStep(i.aux.x - 0.35) * OcStep(i.aux.y - 0.75) * smoothstep(0.16, 0.30, i.aux.w) * (1 - tall);
                 base = lerp(base, _Paint.rgb * (0.7 + 0.35 * grain), arrow * 0.92);
                 half scuff = saturate(streak.g * 1.6 - 0.75) * _Mix.z; base = lerp(base, half3(0.05, 0.05, 0.055), scuff * 0.45);
                 base *= 1 - 0.5 * seam; s.rough = lerp(_Scale.z, _Scale.w, det.b) + 0.15 * scuff; s.albedo = base;
