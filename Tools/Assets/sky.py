@@ -4,7 +4,8 @@
   <out>/Sky/<name>.bytes       prefiltered reflection cube, RGBA half floats, all mips
   prints the ambient colours to paste into Theme.cs
 
-usage: sky.py in.hdr name outdir [sun_azimuth_deg] [target_irradiance] [clamp]
+usage: sky.py in.hdr name outdir [sun_azimuth_deg] [target_irradiance] [clamp] [saturation] [glow]
+glow = r,g,b: the glare around the brightest spot becomes haze of this colour, for skies whose moon the game draws itself
 The panorama is rotated so that its sun sits at the requested azimuth (0 = +Z, 90 = +X).
 """
 import struct, sys
@@ -48,6 +49,7 @@ def main():
     src, name, out = sys.argv[1:4]
     az = float(sys.argv[4]) if len(sys.argv) > 4 else 0.0; target = float(sys.argv[5]) if len(sys.argv) > 5 else 0.42; cl = float(sys.argv[6]) if len(sys.argv) > 6 else 9.0
     a = read(src); h, w, _ = a.shape
+    if len(sys.argv) > 7: g = lum(a)[..., None]; a = np.clip(g + (a - g) * float(sys.argv[7]), 0, None).astype(np.float32)
     # sun position
     small = half_size(half_size(a)); L = lum(small); y, x = np.unravel_index(np.argmax(L), L.shape); sh, sw = L.shape
     el = 90 - (y + 0.5) * 180 / sh; sx = (x + 0.5) / sw
@@ -57,7 +59,10 @@ def main():
     th = (np.arange(h) + 0.5) * np.pi / h; dw = np.sin(th) * (np.pi / h) * (2 * np.pi / w)
     up = np.clip(np.cos(th), 0, None)
     med = np.median(lum(a[:h // 2])); lim = med * cl
-    b = a * np.minimum(1, lim / np.maximum(lum(a), 1e-6))[..., None]
+    if len(sys.argv) > 8:
+        g = np.array([float(v) for v in sys.argv[8].split(',')], np.float32); g /= lum(g); La = np.maximum(lum(a), 1e-6)[..., None]; t = np.clip(La / lim * 1.2 - 0.15, 0, 1)
+        b = lim * (1 - np.exp(-La / lim)) * (a / La * (1 - t) + g * t)
+    else: b = a * np.minimum(1, lim / np.maximum(lum(a), 1e-6))[..., None]
     E = (b * (dw * up)[:, None, None]).sum((0, 1)) / np.pi; k = target / lum(E); b *= k; E *= k
     side = [];
     for d in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)):
@@ -70,7 +75,8 @@ def main():
     # panorama: v 0 at the bottom
     lo, hi = 0.47, 1.0; y0 = int(round((1 - hi) * h)); y1 = int(round((1 - lo) * h)); pan = b[y0:y1]
     top = float(np.quantile(lum(pan), 0.9995)); rng = np.random.default_rng(1)
-    enc = np.sqrt(np.clip(pan / top, 0, 1)) * 255 + rng.random(pan.shape[:2] + (1,)) - 0.5 + 0.0
+    pan = pan / top; pan = pan / np.maximum(1, pan.max(-1, keepdims=True))  # what is too bright keeps its hue
+    enc = np.sqrt(np.clip(pan, 0, 1)) * 255 + rng.random(pan.shape[:2] + (1,)) - 0.5 + 0.0
     H = 1024; im = Image.fromarray(np.clip(enc + 0.5, 0, 255).astype(np.uint8)).resize((4096, H), Image.LANCZOS); im.save(f'{out}/Sky/{name}.jpg', quality=93, subsampling=0)
     # cube
     levels = [b]

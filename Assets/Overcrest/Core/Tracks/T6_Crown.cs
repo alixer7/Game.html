@@ -38,7 +38,7 @@ namespace Overcrest.Core
                     r.Mark("fountain").Speed(280).Reset(14).Super(30, -3.5).Straight(24).Turn(13, 250).Turn(-13, 250).Width(27).Edges(glass, glass).Straight(20).Slope(0, 300).Pool(28, 112, -4.4, 4.2).Turn(170, 44, 0).CP().Launch(150);
                     r.Mark("turnover").Speed(260).Width(15).Straight(30).Pivot(0).Straight(48).Boost(0).Straight(42).Lanes(mag).Rise(20, 36, 8); r.Straight(46).Bank(0, 110).Pivot(1).Lanes(road).Straight(30).CP().Launch(210);
                     // The crown: once and a quarter round the tower, uphill, and the road has teeth on both sides.
-                    r.Mark("crown").Speed(220).Width(18).Slope(4.3, 320).Edges(kerb, low); r.Hole(84, 16, -9, -0.8).Hole(178, 16, 0.8, 9).Hole(272, 16, -9, -0.8).Hole(366, 16, 0.8, 9); r.Turn(-460, 54, 24, 4.3, 0, 0.1).CP().Launch(190);
+                    r.Mark("crown").Speed(220).Width(18).Slope(4.3, 320).Edges(kerb, low); r.Hole(84, 16, -9, -1.6).Hole(178, 16, 1.6, 9).Hole(272, 16, -9, -1.6).Hole(366, 16, 1.6, 9); r.Turn(-460, 54, 24, 4.3, 0, 0.1).CP().Launch(190);
                     // Silence. No engine from here to the finish.
                     r.Mark("descent").Speed(260).Coast(18).Edges(glass).Straight(14).Slope(-13, 220).Straight(20).Slope(-5, 260).Jump(290, 190, 0.8, 2.5, 0.45, -9).Width(22).Now().Straight(66).Slope(-1.8, 300);
                     r.Mark("avenue").Width(20).Edges(glass).Straight(16).Moguls(4, 3, 0.9, 40, 6.6).Straight(124).CP().Launch(200);

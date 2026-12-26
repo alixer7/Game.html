@@ -74,7 +74,7 @@ namespace Overcrest.Core
             Add(Mat.Bark, S, "_PAT_PLAIN").Set("_Color", 0.13f, 0.095f, 0.065f).Tex("_DetailMap", "Basalt_n").Set("_Scale", 0.7f, 1.2f, 0.85f, 1).Set("_Look", 0, 3, 0.4f, 0);
 
             Add(Mat.Sign, S, "_PAT_PRINT").Set("_Color", 0.9f, 0.9f, 0.9f).Tex("_MainTex", "Signs").Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.5f, 0, 0.6f, 0.7f).Set("_Look", 0, 3, 0, 0);
-            Add(Mat.Crowd, S, "_PAT_CROWD").Set("_Color", 1, 1, 1).Tex("_MainTex", "Crowd").Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.5f, 0, 0.85f, 0.95f).Set("_Look", 0, 3, 0, 1);
+            Add(Mat.Crowd, S, "_PAT_CROWD").Set("_Color", 1, 1, 1).Tex("_MainTex", "Crowd").Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.5f, 0, 0.85f, 0.95f).Set("_Look", 0, 3, 0, 0.4f);
             Basin(0.016f, 0.25f, 0.31f, 0.003f, 0.13f, 0.21f);
             Add(Mat.Lawn, S, "_PAT_LAWN").Set("_Color", 0.075f, 0.155f, 0.030f).Set("_Color2", 0.17f, 0.21f, 0.055f).Tex("_MainTex", "Grass_c").Tex("_DetailMap", "Grass_n").Set("_Scale", 0.21f, 0.9f, 0.85f, 1).Set("_Look", 0, 3, 0, 0);
             Add(Mat.Rock, "Overcrest/Structure", "_PAT_PLAIN").Set("_Color", 0.30f, 0.28f, 0.26f).Tex("_DetailMap", "Basalt_n").Set("_Scale", 0.3f, 1.2f, 0.8f, 1).Set("_Look", 0, 3, 0.4f, 0);
@@ -193,7 +193,7 @@ namespace Overcrest.Core
         {
             var t = new Theme(3, Names[3], 0xFF2F86, 0x18D6FF) { Ground = Surf.Asphalt };
             var e = t.Env;
-            e.Sky = "Harbor"; e.SkyScale = 0.209f; e.SunDir = Dir(-60, 38); e.Sun = Rgb(0.26f, 0.33f, 0.50f); e.SunDisc = new F4(0.5f, 0.6f, 0.8f, 0.00003f); e.AmbSky = Rgb(0.050f, 0.082f, 0.128f); e.AmbGround = Rgb(0.05f, 0.046f, 0.062f); e.Bounce = Rgb(0.05f, 0.05f, 0.065f);
+            e.Sky = "Harbor"; e.SkyScale = 0.314f; e.SunDir = Dir(-60, 38); e.Sun = Rgb(0.26f, 0.33f, 0.50f); e.SunDisc = new F4(0.5f, 0.6f, 0.8f, 0.00003f); e.AmbSky = Rgb(0.050f, 0.082f, 0.128f); e.AmbGround = Rgb(0.05f, 0.046f, 0.062f); e.Bounce = Rgb(0.05f, 0.05f, 0.065f);
             e.Fog = new F4(0.00045f, 0.006f, 0, 0.9f); e.FogTint = Rgb(0.10f, 0.075f, 0.15f, 0.65f); e.FogSun = new F4(0.02f, 0.03f, 0.05f, 6); e.GroundTint = Rgb(0.02f, 0.03f, 0.05f); e.Night = 1; e.Wet = 1; e.Exposure = 1.331f; e.BloomIntensity = 0.55f; e.BloomThreshold = 0.95f; e.Contrast = 1.1f;
             t.Land("Asphalt", "Concrete", "Scree", "Concrete").Set("_TintA", 0.115f, 0.12f, 0.135f).Set("_TintB", 0.62f, 0.64f, 0.70f).Set("_TintC", 0.24f, 0.25f, 0.28f).Set("_TintR", 0.50f, 0.51f, 0.56f);
             t.Sea(0.02f, 0.06f, 0.08f, 0.004f, 0.012f, 0.022f).Set("_Waves", 0.045f, 0.022f, 0.16f, 1.6f).Set("_Foam", 0.5f, 0.55f, 0.6f, 0.15f);
@@ -263,9 +263,9 @@ namespace Overcrest.Core
         {
             var t = new Theme(8, Names[8], Or(a, 0x8A3BFF), Or(b, 0x19E0C8)) { Ground = Surf.Grass };
             var e = t.Env;
-            e.Sky = "Harbor"; e.SkyScale = 0.209f; e.SunDir = Dir(-35, 58); e.Sun = Rgb(1.42f, 1.50f, 1.62f); e.SunDisc = new F4(0, 0, 0, 0.00003f); e.AmbSky = Rgb(0.150f, 0.165f, 0.205f); e.AmbGround = Rgb(0.085f, 0.085f, 0.095f); e.Bounce = Rgb(0.09f, 0.095f, 0.10f);
+            e.Sky = "Evening"; e.SkyScale = 0.85f; e.SunDir = Dir(-35, 58); e.Sun = Rgb(1.42f, 1.50f, 1.62f); e.SunDisc = new F4(0, 0, 0, 0.00003f); e.AmbSky = Rgb(0.150f, 0.165f, 0.205f); e.AmbGround = Rgb(0.085f, 0.085f, 0.095f); e.Bounce = Rgb(0.09f, 0.095f, 0.10f);
             e.Fog = new F4(0.00042f, 0.0045f, 0, 0.9f); e.FogTint = Rgb(0.13f, 0.135f, 0.20f, 0.8f); e.FogSun = new F4(0.03f, 0.035f, 0.045f, 4); e.GroundTint = Rgb(0.04f, 0.045f, 0.06f); e.Night = 1; e.Exposure = 1.18f; e.BloomIntensity = 0.55f; e.BloomThreshold = 1.0f; e.Contrast = 1.10f; e.Saturation = 1.12f;
-            t.Material(Mat.Crowd).Set("_Look", 0, 3, 0, 3);
+            t.Material(Mat.Crowd).Set("_Look", 0, 3, 0, 1.5f);
             t.Land("Grass", "Meadow", "Beach", "Limestone").Set("_TintA", 0.80f, 0.92f, 0.62f).Set("_TintB", 0.95f, 0.95f, 0.78f); t.Sea(0.02f, 0.07f, 0.09f, 0.005f, 0.018f, 0.030f).Set("_Waves", 0.045f, 0.022f, 0.16f, 0.9f).Set("_Foam", 0.5f, 0.55f, 0.6f, 0.15f);
             t.Turf(0.50f, 0.78f, 0.42f);
             return t;

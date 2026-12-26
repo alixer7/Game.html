@@ -88,7 +88,8 @@ Shader "Overcrest/Structure"
                 // curtain wall: glass bays with mullions, a few lit at night. Everything fades to its average before it can shimmer.
                 float2 g = i.uv / float2(1.6, 3.4); float2 c = frac(g); float2 id = floor(g); half2 fw = fwidth(g); half blur = saturate(max(fw.x, fw.y) * 1.3 - 0.35);
                 half mull = max(OcLine((c.x - 0.5) * 1.6 - sign(c.x - 0.5) * 0.8, 0.05), OcLine((c.y - 0.5) * 3.4 - sign(c.y - 0.5) * 1.7, 0.32)); mull = lerp(mull, 0.26, blur);
-                half h0 = OcHash(id + i.color.rg * 91.0), wing = OcHash(floor(g / float2(5, 3)) + i.color.rg * 37.0); half far = saturate(max(fw.x / 5, fw.y / 3) * 1.6 - 0.35); wing = lerp(wing * wing, 0.33, far);
+                // Whole numbers only: an interpolated seed differs from pixel to pixel in the last bits, and the windows turn into noise.
+                float2 house = floor(i.color.rg * 255.0 + 0.5); half h0 = OcHash(id + house * 0.31), wing = OcHash(floor(g / float2(5, 3)) + house * 0.17); half far = saturate(max(fw.x / 5, fw.y / 3) * 1.6 - 0.35); wing = lerp(wing * wing, 0.33, far);
                 half lit = step(0.90 - 0.55 * wing, h0); lit = lerp(lit, 0.05 + 0.26 * wing, blur) * _OcWorld.y; h0 = lerp(h0, 0.62, blur);
                 half3 glass = _Color2.rgb * (0.7 + 0.6 * h0);
                 base = lerp(glass, _Color.rgb * i.color.rgb, mull); s.metallic = 0; s.specular = lerp(2.2, 1, mull);
