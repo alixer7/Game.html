@@ -113,6 +113,10 @@ Shader "Overcrest/Road"
                 nts.xy += (streak.rg - 0.5) * half2(1.2, 0.1) * (0.25 + rut) * 0.6; nts.xy *= 1 - 0.35 * rut; nts = normalize(nts);
                 // loose material gathers at the sides
                 half bank = saturate(1 - edge * 0.7); base *= 1 + 0.12 * bank;
+                // Kept ground of an arena: mowing bands across the road (_Color2.a), chalk along its edges (_Paint.a). Both read as speed.
+                half blades = OcLuma(col.rgb), mow = (OcStripes(i.uv.y / 12.0) - 0.5) * _Color2.a; base *= 1 + mow * (0.42 - 0.3 * rut);
+                base = lerp(base, base * half3(1.75, 1.15, 0.95), rut * 0.7 * _Color2.a);
+                half chalk = OcLine(edge - 0.5, 0.075) * saturate(1.5 - macro.b * 1.1 - rut) * _Paint.a; base = lerp(base, _Paint.rgb * (0.72 + 0.5 * blades), chalk * 0.9);
                 s.albedo = base * (1 + var);
                 half sp = step(0.988, OcHash(floor(i.uv * 55.0))) * saturate(1 - pix * 26.0) * _Mix.w;
                 s.emission = sp * _MainLightColor.rgb * i.light.a * pow(saturate(dot(reflect(-v, normalize(n + (OcHash(floor(i.uv * 55.0) + 7.7) - 0.5))), _MainLightPosition.xyz)), 8) * 1.5;

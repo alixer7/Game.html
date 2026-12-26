@@ -49,10 +49,10 @@ namespace Overcrest.Core
             // _Scale: tiling per metre, normal strength, roughness range. _Mix: texture colour share, macro, wear, sparkle.
             Add(Mat.Asphalt, R, "_SURF_ASPHALT").Set("_Color", 0.050f, 0.053f, 0.060f).Set("_Color2", 0.085f, 0.088f, 0.094f).Set("_Paint", 0.72f, 0.74f, 0.76f).Tex("_ColorMap", "Asphalt_c").Tex("_DetailMap", "Asphalt_n").Set("_Scale", 0.36f, 0.85f, 0.58f, 0.95f).Set("_Mix", 1, 0.45f, 0.9f, 0);
             Add(Mat.Wet, R, "_SURF_WET").Set("_Color", 0.050f, 0.053f, 0.060f).Set("_Color2", 0.07f, 0.074f, 0.082f).Set("_Paint", 0.66f, 0.68f, 0.70f).Tex("_ColorMap", "Asphalt_c").Tex("_DetailMap", "Asphalt_n").Set("_Scale", 0.36f, 0.85f, 0.58f, 0.95f).Set("_Mix", 1, 0.45f, 0.6f, 0);
-            Add(Mat.Dirt, R, "_SURF_LOOSE").Set("_Color", 0.50f, 0.42f, 0.34f).Set("_Color2", 0.30f, 0.22f, 0.15f).Tex("_ColorMap", "Dirt_c").Tex("_DetailMap", "Dirt_n").Set("_Scale", 0.22f, 1.2f, 0.75f, 1).Set("_Mix", 0.9f, 0.5f, 0.9f, 0);
-            Add(Mat.Grass, R, "_SURF_LOOSE").Set("_Color", 0.60f, 0.62f, 0.45f).Set("_Color2", 0.16f, 0.19f, 0.06f).Tex("_ColorMap", "Meadow_c").Tex("_DetailMap", "Meadow_n").Set("_Scale", 0.16f, 1.2f, 0.8f, 1).Set("_Mix", 0.9f, 0.5f, 0.55f, 0);
-            Add(Mat.Sand, R, "_SURF_LOOSE").Set("_Color", 0.62f, 0.56f, 0.46f).Set("_Color2", 0.50f, 0.42f, 0.30f).Tex("_ColorMap", "Beach_c").Tex("_DetailMap", "Beach_n").Set("_Scale", 0.2f, 1.3f, 0.8f, 1).Set("_Mix", 0.9f, 0.35f, 0.6f, 0.3f);
-            Add(Mat.Snow, R, "_SURF_LOOSE").Set("_Color", 0.50f, 0.51f, 0.53f).Set("_Color2", 0.62f, 0.70f, 0.80f).Tex("_ColorMap", "Snow_c").Tex("_DetailMap", "Snow_n").Set("_Scale", 0.14f, 1.1f, 0.55f, 0.95f).Set("_Mix", 0.55f, 0.3f, 0.75f, 1);
+            Add(Mat.Dirt, R, "_SURF_LOOSE").Set("_Color", 0.50f, 0.42f, 0.34f).Set("_Color2", 0.30f, 0.22f, 0.15f, 0).Set("_Paint", 0.8f, 0.79f, 0.76f, 0).Tex("_ColorMap", "Dirt_c").Tex("_DetailMap", "Dirt_n").Set("_Scale", 0.22f, 1.2f, 0.75f, 1).Set("_Mix", 0.9f, 0.5f, 0.9f, 0);
+            Add(Mat.Grass, R, "_SURF_LOOSE").Set("_Color", 0.60f, 0.62f, 0.45f).Set("_Color2", 0.16f, 0.19f, 0.06f, 0).Set("_Paint", 0.8f, 0.81f, 0.78f, 0).Tex("_ColorMap", "Meadow_c").Tex("_DetailMap", "Meadow_n").Set("_Scale", 0.16f, 1.2f, 0.8f, 1).Set("_Mix", 0.9f, 0.5f, 0.55f, 0);
+            Add(Mat.Sand, R, "_SURF_LOOSE").Set("_Color", 0.62f, 0.56f, 0.46f).Set("_Color2", 0.50f, 0.42f, 0.30f, 0).Set("_Paint", 0.8f, 0.8f, 0.8f, 0).Tex("_ColorMap", "Beach_c").Tex("_DetailMap", "Beach_n").Set("_Scale", 0.2f, 1.3f, 0.8f, 1).Set("_Mix", 0.9f, 0.35f, 0.6f, 0.3f);
+            Add(Mat.Snow, R, "_SURF_LOOSE").Set("_Color", 0.50f, 0.51f, 0.53f).Set("_Color2", 0.62f, 0.70f, 0.80f, 0).Set("_Paint", 0.05f, 0.22f, 0.62f, 0).Tex("_ColorMap", "Snow_c").Tex("_DetailMap", "Snow_n").Set("_Scale", 0.14f, 1.1f, 0.55f, 0.95f).Set("_Mix", 0.55f, 0.3f, 0.75f, 1);
             Add(Mat.Ice, R, "_SURF_ICE").Set("_Color", 0.045f, 0.16f, 0.23f).Set("_Color2", 0.20f, 0.40f, 0.48f).Tex("_ColorMap", "Ice3_c").Tex("_DetailMap", "Ice3_n").Set("_Scale", 0.12f, 0.6f, 0.05f, 0.4f).Set("_Mix", 1, 0.3f, 0.8f, 0);
             Add(Mat.Polymer, R, "_SURF_POLYMER").Hex("_Color", Accent, 0.8f).Hex("_Color2", Accent, 0.55f).Set("_Paint", 0.85f, 0.86f, 0.88f).Tex("_ColorMap", "Concrete_c").Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.4f, 0.4f, 0.3f, 0.5f).Set("_Mix", 1, 0.25f, 0.6f, 0);
             Add(Mat.Mag, R, "_SURF_MAG").Set("_Color", 0.16f, 0.165f, 0.18f).Hex("_Color2", Accent2, 5).Set("_Paint", 0.7f, 0.72f, 0.75f).Tex("_ColorMap", "Concrete_c").Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.5f, 0.3f, 0.3f, 0.5f).Set("_Mix", 1, 0.3f, 0.5f, 0);
@@ -170,8 +170,8 @@ namespace Overcrest.Core
             e.Sky = "Mesa"; e.SkyScale = 1.9f; e.SunDir = Dir(60, 15); e.Sun = Rgb(4.6f, 2.75f, 1.45f); e.SunDisc = new F4(1, 0.72f, 0.42f, 0.00008f); e.AmbSky = Rgb(0.36f, 0.40f, 0.50f); e.AmbGround = Rgb(0.26f, 0.17f, 0.12f); e.Bounce = Rgb(0.42f, 0.22f, 0.12f);
             e.Fog = new F4(0.00030f, 0.0045f, 0, 0.92f); e.FogTint = Rgb(0.62f, 0.42f, 0.33f, 0.35f); e.FogSun = new F4(0.75f, 0.42f, 0.18f, 7); e.GroundTint = Rgb(0.40f, 0.25f, 0.17f);
             e.Exposure = 0.955f; e.Filter = Rgb(1.03f, 1.0f, 0.96f);
-            t.Material(Mat.Dirt).Set("_Color", 0.78f, 0.58f, 0.46f).Tex("_ColorMap", "Laterite_c").Tex("_DetailMap", "Laterite_n").Set("_Color2", 0.46f, 0.24f, 0.13f);
-            t.Material(Mat.Sand).Set("_Color", 0.56f, 0.50f, 0.45f).Tex("_ColorMap", "Sand_c").Tex("_DetailMap", "Sand_n").Set("_Color2", 0.45f, 0.26f, 0.16f);
+            t.Material(Mat.Dirt).Set("_Color", 0.78f, 0.58f, 0.46f).Tex("_ColorMap", "Laterite_c").Tex("_DetailMap", "Laterite_n").Set("_Color2", 0.46f, 0.24f, 0.13f, 0);
+            t.Material(Mat.Sand).Set("_Color", 0.56f, 0.50f, 0.45f).Tex("_ColorMap", "Sand_c").Tex("_DetailMap", "Sand_n").Set("_Color2", 0.45f, 0.26f, 0.16f, 0);
             t.Land("Sand", "RedGround", "Laterite", "Sandstone").Set("_TintA", 1.05f, 0.80f, 0.62f).Set("_TintB", 1.0f, 0.82f, 0.70f).Set("_TintC", 0.95f, 0.78f, 0.66f).Set("_TintR", 1.15f, 0.72f, 0.50f).Set("_Slope", 0.22f, 0.36f, 1.2f, 1).Set("_Strata", 0.62f, 0.44f, 0.36f, 0.045f).Set("_Tile", 0.10f, 0.12f, 0.12f, 0.05f);
             return t;
         }
@@ -223,8 +223,12 @@ namespace Overcrest.Core
         // ---------------------------------------------------------------- the arena at different hours
 
         private static uint Or(uint a, uint b) { return a != 0 ? a : b; }
-        /// <summary>Turf on the track is as well kept as the lawn around it.</summary>
-        private void Turf(float r, float g, float b) { Material(Mat.Grass).Set("_Color", r, g, b).Set("_Color2", r * 0.27f, g * 0.29f, b * 0.14f); }
+        /// <summary>Turf on the track is as well kept as the lawn around it: mown in bands, chalk at the edges. Clay and snow get edge lines too.</summary>
+        private void Turf(float r, float g, float b)
+        {
+            Material(Mat.Grass).Set("_Color", r, g, b).Set("_Color2", r * 0.27f, g * 0.29f, b * 0.14f, 1).Set("_Paint", 0.80f, 0.82f, 0.78f, 1).Tex("_ColorMap", "Grass_c").Tex("_DetailMap", "Grass_n").Set("_Scale", 0.26f, 1.0f, 0.8f, 1);
+            Material(Mat.Dirt).Set("_Paint", 0.80f, 0.78f, 0.74f, 1);
+        }
 
         private static Theme Midday(uint a, uint b)
         {
@@ -233,7 +237,7 @@ namespace Overcrest.Core
             e.Sky = "Coast"; e.SkyScale = 2.018f; e.SunDir = Dir(38, 52); e.Sun = Rgb(3.05f, 2.84f, 2.50f); e.AmbSky = Rgb(0.354f, 0.419f, 0.590f); e.AmbGround = Rgb(0.19f, 0.19f, 0.18f); e.Bounce = Rgb(0.20f, 0.20f, 0.16f);
             e.Fog = new F4(0.00022f, 0.0040f, 0, 0.9f); e.FogTint = Rgb(0.60f, 0.72f, 0.88f, 0.45f); e.FogSun = new F4(0.20f, 0.18f, 0.14f, 6); e.GroundTint = Rgb(0.22f, 0.28f, 0.30f); e.Exposure = 0.88f; e.Saturation = 1.14f; e.Contrast = 1.08f;
             t.Land("Grass", "Meadow", "Beach", "Limestone").Set("_TintA", 0.80f, 0.92f, 0.62f).Set("_TintB", 0.95f, 0.95f, 0.78f); t.Sea(0.045f, 0.36f, 0.36f, 0.010f, 0.085f, 0.13f).Set("_Waves", 0.045f, 0.040f, 0.16f, 0.6f);
-            t.Turf(0.42f, 0.66f, 0.34f);
+            t.Turf(0.56f, 0.86f, 0.42f);
             return t;
         }
 
@@ -243,10 +247,10 @@ namespace Overcrest.Core
             var e = t.Env;
             e.Sky = "Mesa"; e.SkyScale = 1.9f; e.SunDir = Dir(60, 27); e.Sun = Rgb(4.4f, 2.85f, 1.60f); e.SunDisc = new F4(1, 0.72f, 0.42f, 0.00008f); e.AmbSky = Rgb(0.36f, 0.38f, 0.50f); e.AmbGround = Rgb(0.24f, 0.18f, 0.15f); e.Bounce = Rgb(0.28f, 0.20f, 0.13f);
             e.Fog = new F4(0.00034f, 0.0040f, 0, 0.92f); e.FogTint = Rgb(0.66f, 0.47f, 0.36f, 0.5f); e.FogSun = new F4(0.70f, 0.42f, 0.18f, 6); e.GroundTint = Rgb(0.34f, 0.25f, 0.20f); e.Exposure = 0.93f; e.Filter = Rgb(1.03f, 1.0f, 0.96f); e.BloomIntensity = 0.42f; e.Night = 0.15f;
-            t.Material(Mat.Dirt).Set("_Color", 0.78f, 0.58f, 0.46f).Tex("_ColorMap", "Laterite_c").Tex("_DetailMap", "Laterite_n").Set("_Color2", 0.46f, 0.24f, 0.13f);
+            t.Material(Mat.Dirt).Set("_Color", 0.78f, 0.58f, 0.46f).Tex("_ColorMap", "Laterite_c").Tex("_DetailMap", "Laterite_n").Set("_Color2", 0.46f, 0.24f, 0.13f, 0);
             t.Material(Mat.Lawn).Set("_Color", 0.105f, 0.150f, 0.032f).Set("_Color2", 0.23f, 0.20f, 0.060f);
             t.Land("Grass", "Meadow", "Beach", "Limestone").Set("_TintA", 0.95f, 0.90f, 0.58f).Set("_TintB", 1.05f, 0.95f, 0.72f); t.Sea(0.06f, 0.20f, 0.20f, 0.020f, 0.055f, 0.075f).Set("_Waves", 0.045f, 0.040f, 0.16f, 0.6f);
-            t.Turf(0.50f, 0.64f, 0.34f);
+            t.Turf(1.02f, 1.20f, 0.56f);
             return t;
         }
 
@@ -259,7 +263,7 @@ namespace Overcrest.Core
             e.Fog = new F4(0.00042f, 0.0045f, 0, 0.9f); e.FogTint = Rgb(0.13f, 0.135f, 0.20f, 0.8f); e.FogSun = new F4(0.03f, 0.035f, 0.045f, 4); e.GroundTint = Rgb(0.04f, 0.045f, 0.06f); e.Night = 1; e.Exposure = 1.18f; e.BloomIntensity = 0.55f; e.BloomThreshold = 1.0f; e.Contrast = 1.10f; e.Saturation = 1.12f;
             t.Material(Mat.Crowd).Set("_Look", 0, 3, 0, 3);
             t.Land("Grass", "Meadow", "Beach", "Limestone").Set("_TintA", 0.80f, 0.92f, 0.62f).Set("_TintB", 0.95f, 0.95f, 0.78f); t.Sea(0.02f, 0.07f, 0.09f, 0.005f, 0.018f, 0.030f).Set("_Waves", 0.045f, 0.022f, 0.16f, 0.9f).Set("_Foam", 0.5f, 0.55f, 0.6f, 0.15f);
-            t.Turf(0.42f, 0.64f, 0.36f);
+            t.Turf(0.50f, 0.78f, 0.42f);
             return t;
         }
 
@@ -271,6 +275,7 @@ namespace Overcrest.Core
             e.Fog = new F4(0.00036f, 0.0040f, 0, 0.92f); e.FogTint = Rgb(0.68f, 0.77f, 0.90f, 0.5f); e.FogSun = new F4(0.30f, 0.26f, 0.20f, 6); e.GroundTint = Rgb(0.55f, 0.62f, 0.72f); e.Snow = 1; e.Exposure = 0.72f;
             t.Land("Snow", "Scree", "Ice3", "DarkRock", true).Set("_TintA", 1.0f, 1.03f, 1.08f).Set("_TintB", 0.8f, 0.82f, 0.88f).Set("_TintC", 0.8f, 0.95f, 1.0f).Set("_TintR", 0.95f, 0.98f, 1.05f).Set("_Slope", 0.22f, 0.40f, 1.0f, 0.25f).Set("_Tile", 0.09f, 0.12f, 0.07f, 0.05f);
             t.Sea(0.10f, 0.30f, 0.38f, 0.020f, 0.085f, 0.13f).Set("_Waves", 0.045f, 0.030f, 0.16f, 0.5f);
+            t.Material(Mat.Snow).Set("_Paint", 0.05f, 0.22f, 0.62f, 1); t.Material(Mat.Dirt).Set("_Paint", 0.80f, 0.78f, 0.74f, 1);
             return t;
         }
 

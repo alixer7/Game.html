@@ -163,7 +163,7 @@ namespace Overcrest.Lab
         {
             for (int i = 0; i < N; i++)
             {
-                if (Gap[i]) continue; var n = R[i].Sample(S[i]); var q = R[i].Sample(Math.Min(S[i] + 3, R[i].Length)); if (Math.Abs(V3.Dot(q.U - n.U, n.R)) / 3 < 0.03 || Math.Abs(n.Kv) < 1 / 120.0) continue;
+                if (Gap[i]) continue; var n = R[i].Sample(S[i]); var q = R[i].Sample(Math.Min(S[i] + 3, R[i].Length)); if (Math.Abs(V3.Dot(q.U - n.U, n.R)) / 3 < 0.03 || Math.Abs(n.Kv) < 1 / 120.0 && n.U.y > 0.4) continue;
                 for (int j = Math.Max(0, i - 9); j <= Math.Min(N - 1, i + 9); j++) { double k = Math.Abs(j - i) / 9.0, w = 0.9 + 5 * k * k; Lo[j] = Math.Max(Lo[j], -w); Hi[j] = Math.Min(Hi[j], w); if (Lo[j] > Hi[j]) Lo[j] = Hi[j] = 0; X[j] = DM.Clamp(X[j], Lo[j], Hi[j]); }
             }
         }

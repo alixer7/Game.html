@@ -351,6 +351,34 @@ namespace Overcrest.Core
             return this;
         }
 
+        /// <summary>Length of a loop from its beginning to the point where the road has turned by so many degrees (180 = top).</summary>
+        public static double LoopAt(double top, double bottom, double degrees, double power = 2.2)
+        {
+            double sum = 0, d = DM.DEG * 0.5; int n = (int)Math.Round(degrees * 2);
+            for (int i = 0; i < n; i++) sum += (top + (bottom - top) * DM.Pow((1 + DM.Cos((i + 0.5) * d)) * 0.5, power)) * d;
+            return sum;
+        }
+
+        /// <summary>Half a loop: the road climbs and comes back overhead, upside down. It stays so until Bank turns it.</summary>
+        public Road Rise(double top, double bottom, double shift = 0, double power = 2.2)
+        {
+            Settle();
+            V3 p0 = _p; Qd q = Qd.FromYawPitchRoll(_yaw, _pitch, 0); V3 T0 = q.Forward, U0 = q.Up, R0 = q.Right; const int N = 360;
+            var px = new double[N + 1]; var py = new double[N + 1]; var sl = new double[N + 1];
+            for (int i = 1; i <= N; i++) { double th = (i - 0.5) * DM.PI / N, d = (top + (bottom - top) * DM.Pow((1 + DM.Cos(th)) * 0.5, power)) * DM.PI / N; px[i] = px[i - 1] + DM.Cos(th) * d; py[i] = py[i - 1] + DM.Sin(th) * d; sl[i] = sl[i - 1] + d; }
+            double len = sl[N];
+            void Find(double u, out int lo, out double t) { double s = u * len; lo = 0; int hi = N; while (hi - lo > 1) { int m = (lo + hi) >> 1; if (sl[m] <= s) lo = m; else hi = m; } t = (s - sl[lo]) / (sl[hi] - sl[lo]); }
+            Func<double, V3> pos = u =>
+            {
+                Find(u, out int i, out double t); V3 p = p0 + T0 * (px[i] + (px[i + 1] - px[i]) * t) + U0 * (py[i] + (py[i + 1] - py[i]) * t) + R0 * (shift * DM.Smoother(DM.Clamp01(u)));
+                return u > 1 ? p0 + T0 * (px[N] - (u - 1) * len) + U0 * py[N] + R0 * shift : p;
+            };
+            double y0 = _yaw, pi0 = _pitch;
+            EmitCurve(pos, (u, t) => { Find(u, out int i, out double f); double th = (i + f) * DM.PI / N; return V3.Reject(U0 * DM.Cos(th) - T0 * DM.Sin(th), t).Normalized; }, (int)Math.Ceiling(len / Math.Min(0.7, Math.Sqrt(8 * 0.0025 * top)) - 1e-6));
+            _yaw = y0 + DM.PI; _pitch = -pi0; _roll = DM.PI; Rebase();
+            return this;
+        }
+
         /// <summary>
         /// Vertical loop. The radius shrinks from bottom to top so the load on the car stays even, and the exit is moved
         /// sideways by shift so it clears the entry.

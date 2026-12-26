@@ -15,8 +15,8 @@ namespace Overcrest.Lab
     public static class Grade
     {
         /// <summary>What a stretch of road is made of. When several fit, the most special one counts, which is the first here.</summary>
-        enum Part { Loop, WallRide, Jump, Obstacle, Platform, Pool, Uneven, Trough, Surface, Gate, Strip, Banked, Crest, Bend, Slope, Pad, Idle }
-        static readonly string[] Names = { "loop/roll", "wall ride", "jump", "obstacle", "platform", "water", "uneven", "trough", "surface change", "narrow", "strip", "banked bend", "crest/dip", "bend", "climb/drop", "pad", "idle" };
+        enum Part { Loop, WallRide, Jump, Obstacle, Platform, Pool, Uneven, Trough, Surface, Gate, Strip, Banked, Crest, Bend, Slope, Pad, Brake, Idle }
+        static readonly string[] Names = { "loop/roll", "wall ride", "jump", "obstacle", "platform", "water", "uneven", "trough", "surface change", "narrow", "strip", "banked bend", "crest/dip", "bend", "climb/drop", "pad", "braking", "idle" };
 
         public sealed class Result { public string Id; public double Best, Safe; public int Bad; public string Text; }
 
@@ -160,10 +160,11 @@ namespace Overcrest.Lab
                 bool turned = q.U.y < 0.35, toRight = V3.Dot(r.Sample(Math.Min(s + 2, r.Length)).T, q.R) > 0; var outside = toRight ? sp.Left : sp.Right; bool slopes = outside.Kind == EdgeKind.Quarter && outside.Angle >= 34 && (toRight ? q.QL * q.KL : q.QR * q.KR) > 0.3; if (turned) Tag(i, 6, 6, Part.Loop); if (!turned && line.U[i].y < 0.60) Tag(i, 6, 6, Part.WallRide);
                 foreach (var e in r.Reliefs) if (s >= e.S0 && s <= e.S1) all[i].Add(e.Kind == ReliefKind.Basin ? Part.Pool : Part.Uneven); if (q.Dish > 1) all[i].Add(Part.Trough); if (sp.Body == BodyKind.Deck && (sp.Left.Kind == EdgeKind.Open || sp.Right.Kind == EdgeKind.Open)) all[i].Add(Part.Platform);
                 double kh = Math.Abs(q.Kh), roll = Math.Abs(DM.Asin(DM.Clamp(q.R.y, -1, 1))) * DM.RAD2DEG; if (sp.Left.Angle >= 34 && q.QL > 0.04 && (q.QL < 0.96 || q.KL < 0.96) || sp.Right.Angle >= 34 && q.QR > 0.04 && (q.QR < 0.96 || q.KR < 0.96)) all[i].Add(Part.Banked); if (sp.Lanes.Select(z => z.Surface).Distinct().Count() > 1) all[i].Add(Part.Strip); if (kh > 1 / 260.0) Tag(i, 4, 1, roll > 7 || slopes ? Part.Banked : Part.Bend); if (Math.Abs(q.Kv) > 1 / 260.0) Tag(i, 3, 3, Part.Crest); if (Math.Abs(q.T.y) > 0.10) all[i].Add(Part.Slope);
-                if (i > 0 && line.Sf[i] != line.Sf[i - 1]) Tag(i, 6, 8, Part.Surface); if (q.WL + q.WR < 7) all[i].Add(Part.Gate);
+                if (i > 0 && line.Sf[i] != line.Sf[i - 1]) Tag(i, 6, 8, Part.Surface); if (q.WL + q.WR < 7 || q.WL + q.WR < 10 && sp.Left.Kind == EdgeKind.Open && sp.Right.Kind == EdgeKind.Open) all[i].Add(Part.Gate);
             }
             foreach (var b in line.Blocks) Tag(b.i0, 14, b.i1 - b.i0 + 2, b.z != null ? Part.Platform : Part.Obstacle);
             foreach (var pad in t.Pads) { int bi = 0; double bd = 1e9; for (int i = 0; i < n; i++) { double d = (line.P[i] - pad.Pose.p).LengthSq; if (d < bd) { bd = d; bi = i; } } if (bd < 60) Tag(bi, 8, 6, Part.Pad); }
+            { int at = 0; for (int k = 0; k + 1 < best.Trace.Count && k < best.Inputs.Count; k++) if (best.Inputs[k].Brake && best.Trace[k].Speed > 15 && best.Trace[k].Speed > best.Trace[k + 1].Speed) { at = line.Nearest(best.Trace[k].P, at); if (at < n) all[at].Add(Part.Brake); } }
             var share = new double[Names.Length]; for (int i = 0; i < n; i++) { part[i] = Part.Idle; foreach (Part p in Enum.GetValues<Part>()) if (all[i].Contains(p)) { part[i] = p; break; } share[(int)part[i]] += 1.0 / n; } double road = end;
             int StationAt(double d) { int lo = 0, hi = n - 1; while (lo < hi) { int m = (lo + hi) / 2; if (m / (double)(line.N - 1) * route.Length < d) lo = m + 1; else hi = m; } return lo; }
             var clock = Clock(best, route.Length); var slow = safe == null ? null : Clock(safe, route.Length); double T(double[] c, double d) { int i = (int)DM.Clamp(d, 0, c.Length - 1); while (i > 0 && double.IsNaN(c[i])) i--; return double.IsNaN(c[i]) ? 0 : c[i]; }
