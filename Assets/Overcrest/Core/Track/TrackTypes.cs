@@ -264,6 +264,8 @@ namespace Overcrest.Core
         public double HalfWidth, HalfLength;
         /// <summary>Where it lies, for drawing it along the road surface.</summary>
         public Road Road; public double S, X;
+        /// <summary>Works like a gate: across the whole road, up to the rim of its walls.</summary>
+        public bool Gate; public double Wide, Top;
     }
 
     /// <summary>Volume of moving air. Accelerates the car while it is inside.</summary>

@@ -27,7 +27,7 @@ namespace Overcrest.Core
             foreach (var p in _d.Pads)
             {
                 C32 col = p.Kind == PadKind.Boost ? BoostColour : p.Kind == PadKind.Super ? SuperColour : p.Kind == PadKind.Coast ? CoastColour : ResetColour;
-                double s0 = p.S - p.HalfLength, s1 = p.S + p.HalfLength; int n = Math.Max(2, (int)Math.Ceiling((s1 - s0) / 1.5 - 1e-6)); const int M = 4;
+                if (p.Gate) EngineGate(p); double s0 = p.S - p.HalfLength, s1 = p.S + p.HalfLength; int n = Math.Max(2, (int)Math.Ceiling((s1 - s0) / 1.5 - 1e-6)); const int M = 4;
                 _m.At(p.Pose.p); var part = _m.Part(Mat.Pad); int first = part.Pos.Count;
                 for (int i = 0; i <= n; i++) for (int j = 0; j <= M; j++)
                 {
@@ -63,6 +63,22 @@ namespace Overcrest.Core
                 if (g.Kind == GateKind.Checkpoint) CheckpointGate(g.Pose, l, rr, h, cp++);
                 else BigGate(g, l, rr, n.WL, n.WR);
             }
+        }
+
+        /// <summary>Portal across the whole road. Violet: the engine dies here. White: it works again.</summary>
+        private void EngineGate(Pad p)
+        {
+            var n = p.Road.Sample(p.S); var el = EdgeAt(p.Road, p.S, false, out Span sp); var er = EdgeAt(p.Road, p.S, true, out _); Pose g = p.Road.At(p.S); bool cut = p.Kind == PadKind.Coast; C32 col = cut ? CoastColour : ResetColour; Mat glow = Mat.LightWhite;
+            double l = n.WL + Reach(el, sp) + 0.7, r = n.WR + Reach(er, sp) + 0.7, h = Math.Max(7.4, p.Top + 0.6), mid = (r - l) * 0.5; V3 f = g.q.Forward; _m.At(g.p);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                double x = s < 0 ? -l : r; V3 a = g.TransformPoint(new V3(x, -0.8, 0)), b = g.TransformPoint(new V3(x, h, 0)); _m.Beam(Mat.PanelDark, a, b, f, 0.55, 1.3, Kit.W, 0.1);
+                for (int e = -1; e <= 1; e += 2) _m.Beam(glow, g.TransformPoint(new V3(x - s * 0.31, 0.4, e * 0.38)), g.TransformPoint(new V3(x - s * 0.31, h - 0.3, e * 0.38)), f, 0.05, 0.13, col);
+                Solid(new Pose(g.TransformPoint(new V3(x, h * 0.3, 0)), g.q), new V3(0.3, h * 0.35, 0.65));
+            }
+            V3 u = g.TransformPoint(new V3(-l - 0.28, h + 0.3, 0)), v = g.TransformPoint(new V3(r + 0.28, h + 0.3, 0)); _m.Beam(Mat.PanelDark, u, v, f, 0.7, 1.3, Kit.W, 0.1);
+            for (int e = -1; e <= 1; e += 2) _m.Beam(glow, g.TransformPoint(new V3(-l + 0.3, h - 0.07, e * 0.38)), g.TransformPoint(new V3(r - 0.3, h - 0.07, e * 0.38)), f, 0.05, 0.13, col);
+            var back = g.q * Qd.AxisAngle(V3.Up, DM.PI); for (int i = -1; i <= 1; i++) if (cut) Kit.Board(_m, Mat.Screen, new Pose(g.TransformPoint(new V3(mid + i * 3.4, h + 2.0, -0.1)), back), 2.6, 2.6, Signs.EngineOff, col, 0.22); else Kit.Board(_m, Mat.Screen, new Pose(g.TransformPoint(new V3(mid + i * 3.4, h + 1.7, -0.1)), back), 2.9, 2.0, Signs.Onward, col, 0.22);
         }
 
         private void Solid(in Pose pose, in V3 half) { _b.Collision.Box(pose, half, Surf.Barrier); }

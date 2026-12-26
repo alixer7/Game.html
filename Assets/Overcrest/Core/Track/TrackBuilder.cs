@@ -157,13 +157,13 @@ namespace Overcrest.Core
         }
 
         /// <summary>A gate counts for cars on the slopes and walls beside the lane as well.</summary>
-        private static void Widen(Gate g)
+        private static void Widen(Road road, double s, ref double wide, ref double top)
         {
-            var n = g.Road.Sample(g.S); var sp = g.Road.SpanAt(g.S, out _); g.Wide = g.HalfWidth; g.Top = g.Height; if (sp == null || sp.Tunnel > 0) return;
+            var n = road.Sample(s); var sp = road.SpanAt(s, out _); if (sp == null || sp.Tunnel > 0) return;
             for (int i = 0; i < 2; i++)
             {
                 var e = i == 0 ? sp.Left : sp.Right; double w = i == 0 ? n.WL : n.WR, q = i == 0 ? n.QL : n.QR, k = i == 0 ? n.KL : n.KR; if (e.Kind != EdgeKind.Quarter || q <= 0) continue;
-                for (int j = 1; j <= 6; j++) { e.OnSlope(e.Slope * k * j / 6, q, out double x, out double y, out _, out _); g.Wide = Math.Max(g.Wide, w + x + 2.5); g.Top = Math.Max(g.Top, y + 6); }
+                for (int j = 1; j <= 6; j++) { e.OnSlope(e.Slope * k * j / 6, q, out double x, out double y, out _, out _); wide = Math.Max(wide, w + x + 2.5); top = Math.Max(top, y + 6); }
             }
         }
 
@@ -350,11 +350,13 @@ namespace Overcrest.Core
 
             foreach (var q in _pads)
             {
-                Pads.Add(new Pad { Kind = q.K, Pose = q.R.At(q.S, q.X), HalfWidth = q.W * 0.5, HalfLength = q.L * 0.5, Road = q.R, S = q.S, X = q.X });
+                var p = new Pad { Kind = q.K, HalfWidth = q.W * 0.5, HalfLength = q.L * 0.5, Road = q.R, S = q.S, X = q.X };
+                if (q.W <= 0) { var n = q.R.Sample(q.S); p.Gate = true; p.X = (n.WR - n.WL) * 0.5; p.HalfWidth = p.Wide = (n.WL + n.WR) * 0.5; p.Wide += 1.5; p.Top = 8; Widen(q.R, q.S, ref p.Wide, ref p.Top); }
+                p.Pose = q.R.At(q.S, p.X); Pads.Add(p);
             }
             foreach (var g in Gates)
             {
-                g.Pose = g.Road.At(g.S); Widen(g);
+                g.Pose = g.Road.At(g.S); g.Wide = g.HalfWidth; g.Top = g.Height; Widen(g.Road, g.S, ref g.Wide, ref g.Top);
                 if (g.Kind == GateKind.Start) data.Start = g.Pose;
             }
             FinishRoutes(data);

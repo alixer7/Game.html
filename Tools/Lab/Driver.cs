@@ -138,7 +138,7 @@ namespace Overcrest.Lab
         {
             foreach (var pad in T0.Pads)
             {
-                if (pad.Kind == PadKind.Coast) continue; int bi = -1; double bd = 1e9; for (int i = 0; i < N; i++) { double d = (R[i].Sample(S[i]).P - pad.Pose.p).LengthSq; if (d < bd) { bd = d; bi = i; } }
+                if (pad.Gate) continue; int bi = -1; double bd = 1e9; for (int i = 0; i < N; i++) { double d = (R[i].Sample(S[i]).P - pad.Pose.p).LengthSq; if (d < bd) { bd = d; bi = i; } }
                 if (bd > 400) continue; double x = V3.Dot(pad.Pose.p - R[bi].Sample(S[bi]).P, Rt[bi]); if (x < Lo[bi] - 2 || x > Hi[bi] + 2) continue;
                 double hw = Math.Max(0.3, pad.HalfWidth - 0.4); int w = Math.Max(1, (int)(pad.HalfLength / Step)); for (int i = Math.Max(0, bi - w); i <= Math.Min(N - 1, bi + w); i++) { Lo[i] = DM.Clamp(x - hw, Lo[i], Hi[i]); Hi[i] = DM.Clamp(x + hw, Lo[i], Hi[i]); X[i] = DM.Clamp(X[i], Lo[i], Hi[i]); }
             }
@@ -281,6 +281,28 @@ namespace Overcrest.Lab
                 if (e.Kind == EdgeKind.Quarter) { double side = v * v * Math.Abs(k) + Tune.Gravity * n.R.y * (left ? 1 : -1), down = Math.Max(1, Tune.Gravity * n.U.y); want = w + e.Size * Math.Min(DM.Atan2(side, down), e.Angle * DM.DEG); }
                 want = DM.Clamp(left ? -want : want, Lo[i], Hi[i]); g.Lo[i] = Math.Max(Lo[i], want - 0.8); g.Hi[i] = Math.Min(Hi[i], want + 0.8); g.X[i] = want;
             }
+            g.Place(); g.Smooth(); for (int k = a / Ctl; k <= b / Ctl + 1 && k < Bias.Length; k++) { int i = Math.Min(N - 1, k * Ctl); if (i >= a && i <= b) Bias[k] = g.X[i] - X[i]; }
+            Place();
+        }
+
+        /// <summary>Long bends of the road itself: first and last station.</summary>
+        public List<(int i0, int i1)> LongBends()
+        {
+            var list = new List<(int, int)>(); int i = 0;
+            while (i < N)
+            {
+                double k0 = Gap[i] ? 0 : R[i].Sample(S[i]).Kh; if (Math.Abs(k0) < 1 / 200.0) { i++; continue; } int a = i; double turn = 0;
+                for (; i < N && !Gap[i]; i++) { double k = R[i].Sample(S[i]).Kh; if (k * k0 <= 0 || Math.Abs(k) < 1 / 200.0) break; turn += Math.Abs(k) * Step; }
+                if (turn > 1.0) list.Add((a, i - 1)); if (i == a) i++;
+            }
+            return list;
+        }
+
+        /// <summary>Takes a bend at an even distance from the middle of the road (share of the half width), as far as holes and obstacles let it.</summary>
+        public void Ring(int i0, int i1, double share)
+        {
+            int far = 40, a = Math.Max(0, i0 - far), b = Math.Min(N - 1, i1 + far); var g = Clone(); g.Lo = (double[])Lo.Clone(); g.Hi = (double[])Hi.Clone(); for (int i = 0; i < N; i++) { g.X[i] = Off(i); if (i < a || i > b) g.Lo[i] = g.Hi[i] = g.X[i]; } Array.Clear(g.Bias, 0, g.Bias.Length);
+            for (int i = i0 + 6; i <= i1 - 6; i++) { var n = R[i].Sample(S[i]); double want = DM.Clamp(share * (share < 0 ? n.WL : n.WR), Lo[i], Hi[i]); g.Lo[i] = Math.Max(Lo[i], want - 0.35); g.Hi[i] = Math.Min(Hi[i], want + 0.35); g.X[i] = want; }
             g.Place(); g.Smooth(); for (int k = a / Ctl; k <= b / Ctl + 1 && k < Bias.Length; k++) { int i = Math.Min(N - 1, k * Ctl); if (i >= a && i <= b) Bias[k] = g.X[i] - X[i]; }
             Place();
         }
@@ -573,6 +595,18 @@ namespace Overcrest.Lab
                 Parallel.For(0, set.Length, new ParallelOptions { MaxDegreeOfParallelism = th }, w =>
                 {
                     var l = from.Clone(); l.RideWall(i0, i1, new[] { 46, 56, 66, 78 }[w % 4]); foreach (var c in l.Corners) if (c.I1 >= i0 - 8 && c.I0 <= i1) { c.Drift = false; c.Scale = w < 4 ? 1.5 : 2.4; } l.Speeds(1); var sim = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); var r = Simulate(sim, l, null, 0, cur.At, 1.5);
+                    set[w] = r.Ok || !Ahead(r, cur, i1 + 20) ? (l, r) : Repair(sim, l, r, cur, i1, 9);
+                });
+                foreach (var (l, a) in set) { tries++; if (a.Ok && a.Time < cur.Time - 0.0005) { best = l; cur = a; wins++; } }
+            }
+            // Even circles: where holes or obstacles stand in a long bend, the planner weaves from edge to edge, which costs more than it saves.
+            var rings = best.LongBends();
+            for (int m = 0; probe && m < rings.Count; m++)
+            {
+                if (m % parts != part) continue; var (i0, i1) = rings[m]; var from = best; var set = new (Line l, Attempt a)[12];
+                Parallel.For(0, set.Length, new ParallelOptions { MaxDegreeOfParallelism = th }, w =>
+                {
+                    var l = from.Clone(); l.Ring(i0, i1, new[] { -0.6, -0.35, -0.1, 0.1, 0.35, 0.6 }[w % 6]); foreach (var c in l.Corners) if (c.I1 >= i0 - 8 && c.I0 <= i1) { c.Drift = false; c.Scale = w < 6 ? 1.0 : 1.12; } l.Speeds(1); var sim = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); var r = Simulate(sim, l, null, 0, cur.At, 1.5);
                     set[w] = r.Ok || !Ahead(r, cur, i1 + 20) ? (l, r) : Repair(sim, l, r, cur, i1, 9);
                 });
                 foreach (var (l, a) in set) { tries++; if (a.Ok && a.Time < cur.Time - 0.0005) { best = l; cur = a; wins++; } }

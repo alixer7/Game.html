@@ -25,7 +25,7 @@ namespace Overcrest.Core
                     // Three steps down. Behind each one there is a dry island, never where the last one was.
                     r.Mark("cascade").Lanes(tech).Width(22).Edges(glass).Slope(0, 260).Straight(16).Gap(1, -2.4, 0, 0).Pool(19, 26, -11, 1.8).Straight(56).Gap(1, -2.4, 0, 0).Pool(19, 26, -1.8, 11).Straight(56).Gap(1, -2.4, 0, 0).Pool(19, 26, -11, 1.8).Straight(50).CP().Launch(190);
                     // The engine is off. What the water takes here does not come back, and whoever gets too slow sinks in deeper.
-                    r.Mark("undertow").Body(BodyKind.Slab).Width(20).Coast(4).Slope(-2.5, 300).Pool(14, 28, -2.4, 10).Pool(72, 28, -10, 2.4).Pool(130, 28, -2.4, 10).Straight(182).Reset(-10);
+                    r.Mark("undertow").Body(BodyKind.Slab).Width(20).Coast(15).Slope(-2.5, 300).Pool(27, 28, -2.4, 10).Pool(81, 28, -10, 2.4).Pool(135, 28, -2.4, 10).Straight(182).Reset(-10);
                     // Round the pipe: the floor is under water, the wall is dry. Come in on the left.
                     r.Mark("pipe").Lanes(road).Speed(240).Width(11).Edges(pipe, pipe).Straight(30).Pool(50, 200).Turn(230, 62, 0, -3, 0, 0.32).CP().Launch(200);
                     r.Mark("leap").Edges(low).Width(16).Slope(3, 260).Boost(4).Straight(20).Jump(305, 190, 0.55, 1.5, 0.45, -4).Pool(28, 34, 0, 8).Straight(30).Slope(0, 260);

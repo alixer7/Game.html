@@ -3,49 +3,46 @@ namespace Overcrest.Core
     public static partial class Campaign
     {
         /// <summary>
-        /// The final exam. Every section asks for something an earlier track taught, but never in the same order twice and
-        /// always with the exit of the last one still in the steering.
+        /// The final exam above the city. Three roofs with three surfaces, a building site, a glass front that is driven on the
+        /// wall, and a climb round the crown tower whose road has teeth. At its top the engine dies: from there to the finish
+        /// there is only the height and the speed that the car brought along. The bridge behind the glass front shows early
+        /// what that means.
         /// </summary>
         private static TrackInfo Crown()
         {
             return new TrackInfo
             {
-                Id = "crown", Name = "Crown", Tagline = "Everything at once", Difficulty = 5, Theme = 5, Seed = 67,
-                Surfaces = new[] { "Asphalt", "Dirt", "Ice", "Mag-steel", "Polymer" },
+                Id = "crown", Name = "Crown", Tagline = "Silence is speed", Difficulty = 5, Theme = 5, Seed = 67, Above = 9,
+                Surfaces = new[] { "Asphalt", "Dirt", "Grass", "Magnet", "Water" },
                 Design = b =>
                 {
-                    var r = b.Road("a", new V3(0, 124, 0), 0);
-                    EdgeDef rail = EdgeDef.Rail, wall = EdgeDef.Wall(1.1);
-                    // Rooftop: three corners, each one set up by the last.
-                    r.Speed(170).Width(16).Now().Edges(rail).Straight(24).Start().Straight(50).Boost(-22, 0).Turn(64, 40, 8, -3).Turn(-128, 27, 11, -4, 0, 0.26).Straight(18).Turn(104, 34, 11, -4).Straight(14).CP();
-                    // Quarry: dirt hairpin inside a quarter pipe. Tight and slow below, wide and fast on the wall.
-                    r.Mark("quarry").Speed(230).Surface(Surf.Dirt).Edges(EdgeDef.Quarter(7, 62, 1.5, Surf.Dirt), rail).Deploy(0, 0).Now().Width(19).Deploy(1, 0).Straight(26).Turn(172, 44, 5, -4, 0, 0.24).Deploy(0, 0).Straight(26).CP();
-                    // Jaws: two blocks on opposite sides. The line between them is a quick left-right flick.
-                    r.Mark("jaws").Speed(250).Surface(Surf.Asphalt).Edges(wall).Width(17).Boost(8, 0).Straight(58);
-                    b.Solid(new Pose(r.Cursor.p + r.Cursor.q.Up * 1.45 - r.Cursor.q.Right * 4.7, r.Cursor.q), new V3(3.6, 1.5, 0.7), Mat.Hazard, Surf.Bumper);
-                    r.Straight(56); b.Solid(new Pose(r.Cursor.p + r.Cursor.q.Up * 1.45 + r.Cursor.q.Right * 4.7, r.Cursor.q), new V3(3.6, 1.5, 0.7), Mat.Hazard, Surf.Bumper);
-                    // Leap with a turn in it: take off pointing at the landing, not along the road.
-                    r.Mark("leap").Edges(rail).Straight(24).Turn(-62, 92, 14, 0).Slope(5, 230).Straight(10).CP().Launch(230).Width(21).Jump(275, 175, 0.9, 2.5, 0.45, -5, -9).Width(21).Slope(-14, 420).Straight(20).Slope(-4, 230);
-                    // Silence: the engine is cut. Only the line and the slope carry the car.
-                    r.Mark("silence").Speed(220).Width(16).Straight(12).Coast(-4, 0, 15).Slope(-9, 200).Turn(76, 78, 12, -8).Turn(-104, 66, 15, -6).Surface(Surf.Ice).Straight(28).Surface(Surf.Polymer).Hill(1.3, 22).Hill(-1.3, 22).Hill(1.3, 22).Hill(-1.3, 22).Surface(Surf.Asphalt).Slope(0, 200).Reset(4, 0, 15).Straight(12).CP();
-                    // Magnetic wall, all the way round.
-                    r.Mark("wall").Speed(330).Super(10, 0).Slope(3, 220).Straight(26).Surface(Surf.Mag).Turn(-184, 64, 78, 3, 0, 0.28, 0.42, 0.42).Surface(Surf.Asphalt).Straight(20).CP();
-                    // Pillars on a narrow deck, left, right, left.
-                    r.Mark("pillars").Speed(200).Width(11).Slope(0, 240).Straight(24);
-                    for (int i = 0; i < 3; i++) { b.Bollard(r.At(r.Length, i % 2 == 0 ? -1.9 : 1.9), 0.8, 3.2, Mat.Hazard); r.Straight(34); }
-                    // Plaza with a round pillar in the middle: either side, but decide early.
-                    r.Mark("plaza").Edges(EdgeDef.Glass).Width(30).Straight(30).CP().Straight(26); b.Bollard(r.At(r.Length, 0), 2.4, 4.0, Mat.Hazard);
-                    r.Straight(26).Width(16).Straight(26).Edges(rail);
-                    // Eye of the needle: weave between the posts, or thread the 60 cm that are straight.
-                    r.Mark("needle").Speed(240).Straight(20);
-                    for (int i = 0; i < 4; i++) { b.Bollard(r.At(r.Length, i % 2 == 0 ? 1.78 : -1.78), 0.45, 2.6, Mat.PanelAccent); r.Straight(28); }
-                    r.CP();
-                    // The crown: a climbing spiral, long asphalt outside, short wet inside.
-                    r.Mark("crown").Speed(260).Boost(4, 0).Straight(14).Width(20).Lanes(new LaneDef(Surf.Wet, 0.42), new LaneDef(Surf.Asphalt, 0.58)).Turn(-476, 56, 23, 6, 0, 0.1, 0.12, 0.12).Surface(Surf.Asphalt).Width(17).CP().Launch(200);
-                    // Down the stairs and home.
-                    r.Mark("descent").Speed(320).Super(4, 0, 13).Straight(16).Slope(2, 300).Jump(320, 200, 0.95, 2.5, 0.45, -8).Slope(-19, 520).Straight(20).Slope(0, 420).CP();
-                    // One last hairpin at the end of the fastest straight, with the finish in plain sight across the infield.
-                    r.Mark("last word").Speed(200).Width(20).Straight(64).Edges(rail, wall).Turn(-156, 37, 12, 0, 0, 0.26).Edges(rail).Width(17).Boost(16, -4).Straight(76).Mark("finish").Finish().Straight(130);
+                    EdgeDef rail = EdgeDef.Rail, glass = EdgeDef.Glass, kerb = EdgeDef.Curb, low = Low(), wall = Wall(); LaneDef road = new LaneDef(Surf.Asphalt, 1), tech = new LaneDef(Surf.Asphalt, 1, true), mag = new LaneDef(Surf.Mag, 1);
+                    var r = b.Road("a", new V3(0, 126, 0), 0);
+                    // Rooftops. The bends end at the edge of the roof: a car that has not finished turning there lands sideways on the next surface.
+                    // A skylight and the corner of a garden wall are where the short way would be, and every roof holds less than the one before.
+                    r.Speed(190).Width(18).Now().Body(BodyKind.Deck).Edges(glass).Straight(24).Start().Boost(6, 0).Straight(40);
+                    r.Mark("rooftops").Turn(34, 54, 4).Gap(13, -3.5, 0, -3);
+                    r.Surface(Surf.Dirt).Straight(30).Slope(0, 300).Hole(28, 13, -9, -4.2).Turn(-61, 58, 0).Straight(10).Gap(12, -2.5, 0, -2.5);
+                    r.Surface(Surf.Grass).Straight(30).Slope(0, 300); double ga = r.Length; r.Turn(40, 74, 0); b.Fin(r, ga + 14, 8.9, ga + 31, 5.8, 1.15, 0.6, -1); b.Fin(r, ga + 31, 5.8, ga + 46, 8.9, 1.15, 0.6, 0); r.Straight(16).CP().Launch(150);
+                    // Site: down from the last roof into the clay pit. Pipes lie where the wide exit would lead.
+                    r.Mark("site").Speed(200).Jump(205, 95, 0.55, 2, 0.45, -11).Surface(Surf.Dirt).Width(22).Now().Edges(glass).Straight(26).Slope(0, 130).Edges(glass, EdgeDef.Quarter(8, 70, 2, Surf.Dirt).With(EdgeKind.Glass, 1.6));
+                    double si = r.Length; r.Turn(-165, 48, 0, -1); b.Pillar(r, si + 140, 4.2, 1.1, 5, -1); r.Fold(glass, glass).CP().Launch(130);
+                    // Glass front: the windows stand open, low, high, low.
+                    r.Mark("facade").Surface(Surf.Asphalt).Speed(240).Width(17).Straight(20).Boost(0, 0).Straight(12).Pivot(0).Slope(-3, 400).Straight(46);
+                    r.Lanes(tech).Edges(glass, rail); r.Hole(66, 16, -8, 1.2).Hole(118, 16, -1.2, 8).Hole(170, 16, -8, 1.2); r.Turn(-80, 120, 76, -1, 0, 0.32, 0.34, 0.34).Pivot(1).Straight(30).CP().Launch(190);
+                    // Silence, first lesson: four posts on a bridge. Weaving costs speed, the straight thread between them does not.
+                    r.Mark("silence").Lanes(road).Speed(200).Width(12).Edges(kerb).Coast(16).Slope(-2.4, 300).Straight(34); double po = r.Length;
+                    for (int i = 0; i < 4; i++) b.Pillar(r, po + i * 32, i % 2 == 0 ? 1.95 : -1.95, 0.6, 4, i % 2 == 0 ? -1 : 1);
+                    r.Straight(124).Edges(low, low).Width(16).Turn(-90, 84, 6, -2).Slope(0, 300).CP().Launch(180);
+                    // Fountain: inside round the basin, outside round the basin, or straight through it.
+                    r.Mark("fountain").Speed(280).Reset(14).Super(30, -3.5).Straight(24).Turn(13, 250).Turn(-13, 250).Width(27).Edges(glass, glass).Straight(20).Slope(0, 300).Pool(28, 112, -4.4, 4.2).Turn(170, 44, 0).CP().Launch(150);
+                    r.Mark("turnover").Speed(260).Width(15).Straight(30).Pivot(0).Straight(48).Boost(0).Straight(42).Lanes(mag).Rise(20, 36, 8); r.Straight(46).Bank(0, 110).Pivot(1).Lanes(road).Straight(30).CP().Launch(210);
+                    // The crown: once and a quarter round the tower, uphill, and the road has teeth on both sides.
+                    r.Mark("crown").Speed(220).Width(18).Slope(4.3, 320).Edges(kerb, low); r.Hole(84, 16, -9, -0.8).Hole(178, 16, 0.8, 9).Hole(272, 16, -9, -0.8).Hole(366, 16, 0.8, 9); r.Turn(-460, 54, 24, 4.3, 0, 0.1).CP().Launch(190);
+                    // Silence. No engine from here to the finish.
+                    r.Mark("descent").Speed(260).Coast(18).Edges(glass).Straight(14).Slope(-13, 220).Straight(20).Slope(-5, 260).Jump(290, 190, 0.8, 2.5, 0.45, -9).Width(22).Now().Straight(66).Slope(-1.8, 300);
+                    r.Mark("avenue").Width(20).Edges(glass).Straight(16).Moguls(4, 3, 0.9, 40, 6.6).Straight(124).CP().Launch(200);
+                    r.Mark("last word").Speed(240).Edges(glass, wall).Turn(-150, 58, 0, -1.5).Fold(glass, glass); b.Narrow(r, r.Length + 62, 8, -3.4, 14, 4); r.Straight(110).Mark("finish").Finish().Straight(120);
                     b.Route("main", (r, 24, -1));
                 }
             };

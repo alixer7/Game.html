@@ -8,6 +8,8 @@ namespace Overcrest.Core
 
         public static readonly Signs Name = new Signs(2, 2, 1020, 124), Finish = new Signs(1026, 2, 1020, 124), Checkpoint = new Signs(2, 130, 1020, 124), Motto = new Signs(1026, 130, 1020, 124);
         public static readonly Signs Chevron = Tile(0), Hairpin = Tile(1), Hundred = Tile(2), Fifty = Tile(3), Jump = Tile(4), GapAhead = Tile(5), LoopAhead = Tile(6), EngineOff = Tile(7);
+        /// <summary>The two arrows of the checkpoint sign.</summary>
+        public static readonly Signs Onward = new Signs(78, 134, 152, 116);
         private static Signs Tile(int i) { return new Signs(i * 256 + 2, 258, 252, 252); }
         public const int Banners = 8;
         public static Signs Banner(int i) { i &= 7; return new Signs((i & 3) * 512 + 1, 513 + (i >> 2) * 128, 510, 126); }

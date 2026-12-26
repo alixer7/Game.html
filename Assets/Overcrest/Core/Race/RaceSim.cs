@@ -285,7 +285,7 @@ namespace Overcrest.Core
             {
                 var pad = Track.Pads[i];
                 V3 l = pad.Pose.InverseTransformPoint(p);
-                if (Math.Abs(l.x) > pad.HalfWidth + 0.7 || Math.Abs(l.z) > pad.HalfLength + 0.8 || l.y < -0.6 || l.y > 1.7) continue;
+                if (Math.Abs(l.z) > pad.HalfLength + 0.8 || (pad.Gate ? Math.Abs(l.x) > pad.Wide || l.y < -2 || l.y > pad.Top : Math.Abs(l.x) > pad.HalfWidth + 0.7 || l.y < -0.6 || l.y > 1.7)) continue;
                 switch (pad.Kind)
                 {
                     case PadKind.Boost: Car.Boost(false); break;

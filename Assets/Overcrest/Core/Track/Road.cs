@@ -152,8 +152,10 @@ namespace Overcrest.Core
         public Road Launch(double kmh) { B.Gates[B.Gates.Count - 1].Launch = kmh; return this; }
         public Road Boost(double ahead = 0, double x = 0, double width = 5, double length = 9) { B.AddPad(this, PadKind.Boost, _s + ahead, x, width, length); return this; }
         public Road Super(double ahead = 0, double x = 0, double width = 5, double length = 9) { B.AddPad(this, PadKind.Super, _s + ahead, x, width, length); return this; }
-        public Road Coast(double ahead = 0, double x = 0, double width = 8, double length = 6) { B.AddPad(this, PadKind.Coast, _s + ahead, x, width, length); return this; }
-        public Road Reset(double ahead = 0, double x = 0, double width = 8, double length = 6) { B.AddPad(this, PadKind.Reset, _s + ahead, x, width, length); return this; }
+        /// <summary>Gate across the road: behind it the engine is off, until a Reset gate turns it on again.</summary>
+        public Road Coast(double ahead = 0) { B.AddPad(this, PadKind.Coast, _s + ahead, 0, 0, 6); return this; }
+        /// <summary>Gate across the road: behind it the engine works again.</summary>
+        public Road Reset(double ahead = 0) { B.AddPad(this, PadKind.Reset, _s + ahead, 0, 0, 6); return this; }
 
         // ---------------------------------------------------------------- texture of the road: uneven stretches, holes, patches
         // All of these describe road that is still to come, 'ahead' metres from the cursor, so that the mesh can follow them.
