@@ -305,6 +305,22 @@ namespace Overcrest.Core
         }
 
         /// <summary>Little lamps set along both edges.</summary>
+        /// <summary>Where the whole floor is missing its frame is still there, well below the car: steel that shows what the walls hang on.</summary>
+        private void Girders(double step, Mat m)
+        {
+            foreach (var r in _d.Roads) foreach (var z in r.Zones)
+            {
+                if (!z.Hole) continue; var a = r.Sample((z.S0 + z.S1) * 0.5); if (z.X0 > -a.WL + 0.6 || z.X1 < a.WR - 0.6) continue;
+                int n = Math.Max(1, (int)Math.Round((z.S1 - z.S0) / step));
+                for (int i = 0; i < n; i++)
+                {
+                    var q = r.Sample(z.S0 + (z.S1 - z.S0) * (i + 0.5) / n); V3 l = q.Point(-q.WL - 0.1, -0.95), t = q.Point(q.WR + 0.1, -0.95), c = q.Point(0, -2.6); _m.At(c);
+                    _m.Beam(m, l, t, q.U, 0.22, 0.34, Kit.W, 0); _m.Beam(m, l, c, q.U, 0.14, 0.14, Kit.W, 0); _m.Beam(m, c, t, q.U, 0.14, 0.14, Kit.W, 0); _m.Beam(m, (l + t) * 0.5, c, q.T, 0.14, 0.14, Kit.W, 0);
+                    if (i > 0) { var o = r.Sample(z.S0 + (z.S1 - z.S0) * (i - 0.5) / n); _m.Beam(m, o.Point(0, -2.6), c, q.U, 0.18, 0.18, Kit.W, 0); }
+                }
+            }
+        }
+
         /// <summary>Ribs behind tall walls. Without them the shell looks like a toy from the stands and from the roads below.</summary>
         private void WallRibs(double step, Mat m)
         {

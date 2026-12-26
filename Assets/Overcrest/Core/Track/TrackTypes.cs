@@ -237,6 +237,8 @@ namespace Overcrest.Core
         public int Group;
         public Pose Pose;
         public double HalfWidth = 10, Height = 14;
+        /// <summary>The space in which a car takes the gate: everything one can drive on beside the lane, up to the rim of the walls.</summary>
+        public double Wide = 14, Top = 14;
         public Road Road;
         public double S;
         /// <summary>Distance along the reference route.</summary>

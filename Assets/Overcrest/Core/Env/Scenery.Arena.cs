@@ -27,7 +27,7 @@ namespace Overcrest.Core
 
         private Bowl MakeBowl()
         {
-            const double Room = 34; V3 a = _d.Min, b = _d.Max; var w = new Bowl { X = (a.x + b.x) * 0.5, Z = (a.z + b.z) * 0.5, Floor = Math.Round(a.y - 1.5, 2) };
+            const double Room = 34; V3 a = _d.Min, b = _d.Max; var w = new Bowl { X = (a.x + b.x) * 0.5, Z = (a.z + b.z) * 0.5, Floor = Math.Round(a.y - _d.Info.Above, 2) };
             double hx = (b.x - a.x) * 0.5 + Room, hz = (b.z - a.z) * 0.5 + Room; w.A = Math.Max(Math.Max(hx, hz * 0.70), 190); w.B = Math.Max(Math.Max(hz, hx * 0.70), 190);
             // The corners of a layout decide how far the curve has to go out.
             double most = 0; foreach (var r in _d.Roads) foreach (var n in r.Nodes) most = Math.Max(most, DM.Pow(DM.Pow((Math.Abs(n.P.x - w.X) + Room) / w.A, w.N) + DM.Pow((Math.Abs(n.P.z - w.Z) + Room) / w.B, w.N), 1 / w.N));

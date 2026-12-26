@@ -371,7 +371,7 @@ namespace Overcrest.Lab
         }
 
         /// <summary>Open ground beside the track.</summary>
-        public static bool OnLand(in VehicleState s) => (s.W0.Contact && s.W0.Surface == Surf.Wild ? 1 : 0) + (s.W1.Contact && s.W1.Surface == Surf.Wild ? 1 : 0) + (s.W2.Contact && s.W2.Surface == Surf.Wild ? 1 : 0) + (s.W3.Contact && s.W3.Surface == Surf.Wild ? 1 : 0) >= 3;
+        public static bool OnLand(in VehicleState s) => RaceSim.OnLand(s);
 
         public static RunResult Run(RaceSim race, Line line, Driver d, double maxTime = 150, bool trace = false)
         {

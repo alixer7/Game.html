@@ -153,7 +153,9 @@ namespace Overcrest.Core
         public readonly double[] Splits;
         public int Respawns;
         public int Hold;
-        private int _lost;
+        /// <summary>Ticks on open ground after which a car counts as lost. Enough to come back from a slip over the verge, not enough for a cut.</summary>
+        private const int WildTicks = 80;
+        private int _lost, _wild;
 
         private VehicleState _cpState;
         private Pose _cpPose;
@@ -186,7 +188,7 @@ namespace Overcrest.Core
             Car.S = _startState;
             Phase = RacePhase.Countdown; Tick = skipCountdown ? 0 : -CountdownTicks;
             if (skipCountdown) Phase = RacePhase.Running;
-            FinishTime = 0; CheckpointsHit = 0; Respawns = 0; Hold = 0; _lost = 0; _hasCp = false; _tries = 0;
+            FinishTime = 0; CheckpointsHit = 0; Respawns = 0; Hold = 0; _lost = 0; _wild = 0; _hasCp = false; _tries = 0;
             Array.Clear(Hit, 0, Hit.Length); Array.Clear(Splits, 0, Splits.Length);
             Tracker.Reset();
             Events.Clear(); Car.Events.Clear();
@@ -219,7 +221,7 @@ namespace Overcrest.Core
             }
             else Car.S = _cpState;
             Car.S.Tick = tick;
-            Hold = RespawnHold; Respawns++; _tries++; _lost = 0;
+            Hold = RespawnHold; Respawns++; _tries++; _lost = 0; _wild = 0;
             Events.Respawned = true;
         }
 
@@ -233,7 +235,13 @@ namespace Overcrest.Core
         private bool Lost()
         {
             ref VehicleState c = ref Car.S;
-            return c.P.y < Track.KillY || Tracker.Position.Off > LostOff || c.AirTicks > DownTicks && c.Speed < 9;
+            return c.P.y < Track.KillY || Tracker.Position.Off > LostOff || c.AirTicks > DownTicks && c.Speed < 9 || _wild > WildTicks;
+        }
+
+        /// <summary>Rolling over the open ground beside or below the track.</summary>
+        public static bool OnLand(in VehicleState s)
+        {
+            int n = 0; if (s.W0.Contact && s.W0.Surface == Surf.Wild) n++; if (s.W1.Contact && s.W1.Surface == Surf.Wild) n++; if (s.W2.Contact && s.W2.Surface == Surf.Wild) n++; if (s.W3.Contact && s.W3.Surface == Surf.Wild) n++; return n >= 3;
         }
 
         public void Step(in VehicleInput input)
@@ -264,6 +272,7 @@ namespace Overcrest.Core
             CheckGates(before, Car.S.P);
 
             if (Phase != RacePhase.Running) return;
+            if (Car.S.Ground > 0) _wild = OnLand(Car.S) ? _wild + 1 : 0;
             if (!Lost()) { _lost = 0; return; }
             if (_lost++ == 0) Events.OutOfBounds = true;
             if (_lost >= LostHold) Respawn(false);
@@ -306,7 +315,7 @@ namespace Overcrest.Core
                 if (!(la.z < 0 && lb.z >= 0)) continue;
                 double f = la.z / (la.z - lb.z);
                 double x = la.x + (lb.x - la.x) * f, y = la.y + (lb.y - la.y) * f;
-                if (Math.Abs(x) > g.HalfWidth || y < -2.5 || y > g.Height) continue;
+                if (Math.Abs(x) > g.Wide || y < -2.5 || y > g.Top) continue;
                 double t = (Tick - 1 + f) * VehicleSim.Dt;
                 // Checkpoints count in order, so recovering always leads back to a place before the one that is missing.
                 if (Skipped(g)) { Events.Missed = true; continue; }
@@ -341,7 +350,7 @@ namespace Overcrest.Core
         public sealed class Snapshot
         {
             public VehicleState Car, CpState; public Pose CpPose; public double CpLaunch; public bool HasCp;
-            public RacePhase Phase; public int Tick, CheckpointsHit, Respawns, Hold, Lost, Tries; public double Finish;
+            public RacePhase Phase; public int Tick, CheckpointsHit, Respawns, Hold, Lost, Wild, Tries; public double Finish;
             public bool[] Hit; public double[] Splits;
         }
 
@@ -350,14 +359,14 @@ namespace Overcrest.Core
             return new Snapshot
             {
                 Car = Car.S, CpState = _cpState, CpPose = _cpPose, CpLaunch = _cpLaunch, HasCp = _hasCp, Phase = Phase, Tick = Tick, CheckpointsHit = CheckpointsHit,
-                Respawns = Respawns, Hold = Hold, Lost = _lost, Tries = _tries, Finish = FinishTime, Hit = (bool[])Hit.Clone(), Splits = (double[])Splits.Clone()
+                Respawns = Respawns, Hold = Hold, Lost = _lost, Wild = _wild, Tries = _tries, Finish = FinishTime, Hit = (bool[])Hit.Clone(), Splits = (double[])Splits.Clone()
             };
         }
 
         public void Load(Snapshot s)
         {
             Car.S = s.Car; _cpState = s.CpState; _cpPose = s.CpPose; _cpLaunch = s.CpLaunch; _hasCp = s.HasCp; Phase = s.Phase; Tick = s.Tick; CheckpointsHit = s.CheckpointsHit;
-            Respawns = s.Respawns; Hold = s.Hold; _lost = s.Lost; _tries = s.Tries; FinishTime = s.Finish;
+            Respawns = s.Respawns; Hold = s.Hold; _lost = s.Lost; _wild = s.Wild; _tries = s.Tries; FinishTime = s.Finish;
             Array.Copy(s.Hit, Hit, Hit.Length); Array.Copy(s.Splits, Splits, Splits.Length);
         }
     }

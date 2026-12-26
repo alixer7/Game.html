@@ -12,6 +12,8 @@ namespace Overcrest.Core
         public int Theme;
         /// <summary>Signature colours of the track (sRGB), 0 for those of its location.</summary>
         public uint Accent, Accent2;
+        /// <summary>Metres between the arena's floor and the lowest road. More makes missing floors and open edges look as deep as they are.</summary>
+        public double Above = 1.5;
         public int Seed = 1;
         /// <summary>Medal times, best first: author, gold, silver, bronze.</summary>
         public int Author, Gold, Silver, Bronze;
@@ -152,6 +154,17 @@ namespace Overcrest.Core
             if (k == GateKind.Checkpoint && group < 0) group = _group++;
             else if (k == GateKind.Checkpoint) _group = Math.Max(_group, group + 1);
             Gates.Add(new Gate { Kind = k, Road = r, S = s, HalfWidth = Math.Max(wl, wr) + 4, Group = group, Visual = visual });
+        }
+
+        /// <summary>A gate counts for cars on the slopes and walls beside the lane as well.</summary>
+        private static void Widen(Gate g)
+        {
+            var n = g.Road.Sample(g.S); var sp = g.Road.SpanAt(g.S, out _); g.Wide = g.HalfWidth; g.Top = g.Height; if (sp == null || sp.Tunnel > 0) return;
+            for (int i = 0; i < 2; i++)
+            {
+                var e = i == 0 ? sp.Left : sp.Right; double w = i == 0 ? n.WL : n.WR, q = i == 0 ? n.QL : n.QR, k = i == 0 ? n.KL : n.KR; if (e.Kind != EdgeKind.Quarter || q <= 0) continue;
+                for (int j = 1; j <= 6; j++) { e.OnSlope(e.Slope * k * j / 6, q, out double x, out double y, out _, out _); g.Wide = Math.Max(g.Wide, w + x + 2.5); g.Top = Math.Max(g.Top, y + 6); }
+            }
         }
 
         public void AddPad(Road r, PadKind k, double s, double x, double w, double l)
@@ -341,7 +354,7 @@ namespace Overcrest.Core
             }
             foreach (var g in Gates)
             {
-                g.Pose = g.Road.At(g.S);
+                g.Pose = g.Road.At(g.S); Widen(g);
                 if (g.Kind == GateKind.Start) data.Start = g.Pose;
             }
             FinishRoutes(data);

@@ -9,7 +9,7 @@ namespace Overcrest.Core
     public static partial class Campaign
     {
         private static TrackInfo[] _tracks;
-        public static TrackInfo[] Tracks { get { return _tracks ?? (_tracks = new[] { Kickoff(), ClayCourt(), Patchwork(), FirstLight(), RedRibbon(), NeonTide(), Whiteout(), Skyhook(), Crown() }); } }
+        public static TrackInfo[] Tracks { get { return _tracks ?? (_tracks = new[] { Kickoff(), ClayCourt(), Patchwork(), Wallflower(), FirstLight(), RedRibbon(), NeonTide(), Whiteout(), Skyhook(), Crown() }); } }
         public static int Count { get { return Tracks.Length; } }
     }
 }

@@ -53,15 +53,19 @@ namespace Overcrest.Lab
             {
                 double from = -1, last = -1; string what = "";
                 void Flush() { if (from >= 0) Console.WriteLine($"  INTRUDER on {r.Name} from {from:0} to {last:0}: {what} near {r.Sample(from).P}"); from = -1; }
+                // How far to the side one can drive, the slope beside the lane included.
+                double Reach(double at, bool right) { var q = r.Sample(at); var sq = r.SpanAt(at, out bool g); double lane = right ? q.WR : q.WL; if (sq == null || g) return lane * 0.92; var e = right ? sq.Right : sq.Left; return e.Kind == EdgeKind.Quarter && sq.Tunnel <= 0 ? Math.Max(lane * 0.92, lane + (right ? q.QR * q.KR : q.QL * q.KL) * e.Slope - 1.0) : lane * 0.92; }
                 for (double s = 1; s < r.Length - 3; s += 2)
                 {
-                    var n = r.Sample(s); var sp = r.SpanAt(s, out bool gap); string hit = null;
-                    foreach (double fx in new[] { -0.92, -0.6, -0.3, 0, 0.3, 0.6, 0.92 })
+                    var n = r.Sample(s); var sp = r.SpanAt(s, out bool gap); string hit = null; double z = Math.Min(r.Length, s + 2); double l0 = Reach(s, false), r0 = Reach(s, true), l1 = Reach(z, false), r1 = Reach(z, true);
+                    int k0 = -(int)Math.Ceiling(l0 / 1.2), k1 = (int)Math.Ceiling(r0 / 1.2);
+                    for (int i = k0; i <= k1; i++)
                     {
-                        double x = fx < 0 ? -fx * -n.WL : fx * n.WR; V3 a = n.P + n.R * x + n.U * r.HeightAt(n, x); var m = r.Sample(Math.Min(r.Length, s + 2)); V3 b = m.P + m.R * (fx < 0 ? fx * m.WL : fx * m.WR) + m.U * r.HeightAt(m, x);
-                        if (!gap && w.Raycast(a + n.U * 3.4, -n.U, 3.2, out RayHit h) && h.Surface != 0 && (h.Surface == Surf.Wild || h.Surface == Surf.Barrier || h.T < 2.9)) hit = $"{h.Surface} {3.4 - h.T:0.0} m above the road at x {x:0.0}";
-                        foreach (double up in new[] { 0.7, 1.8, 3.0 }) { V3 o = a + n.U * up, d = b + m.U * up - o; double l = d.Length; if (w.Raycast(o, d / l, l, out RayHit k) && (k.Surface == Surf.Wild || k.Surface == Surf.Barrier)) hit = $"{k.Surface} at x {x:0.0}, {up} m up"; }
+                        double f = i < 0 ? i / (double)-k0 : i / (double)Math.Max(1, k1), x = f < 0 ? f * l0 : f * r0; var a = r.At(s, x); var b = r.At(z, f < 0 ? f * l1 : f * r1); V3 au = a.q.Up, bu = b.q.Up;
+                        if (!gap && Math.Abs(x) < (x < 0 ? n.WL : n.WR) && w.Raycast(a.p + au * 3.4, -au, 3.2, out RayHit h) && h.Surface != 0 && (h.Surface == Surf.Wild || h.Surface == Surf.Barrier || h.T < 2.9)) hit = $"{h.Surface} {3.4 - h.T:0.0} m above the road at x {x:0.0}";
+                        foreach (double up in new[] { 0.7, 1.8, 3.0 }) { V3 o = a.p + au * up, d = b.p + bu * up - o; double l = d.Length; if (l > 0.1 && w.Raycast(o, d / l, l, out RayHit k) && (k.Surface == Surf.Wild || k.Surface == Surf.Barrier || k.Surface == Surf.Wall)) hit = $"{k.Surface} at x {x:0.0}, {up} m up"; }
                     }
+                    if (hit != null && t.Obstacles.Exists(o => o.Road == r && s > o.S0 - 5 && s < o.S1 + 3)) hit = null; // meant to be there
                     if (hit != null) { if (from < 0) { from = s; what = hit; total++; } last = s; } else if (s - last > 6) Flush();
                 }
                 Flush();

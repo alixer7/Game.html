@@ -132,9 +132,11 @@ namespace Overcrest.Core
             foreach (int k in _tmp)
             {
                 var s = All[k]; if (ignore != null && s.Road == ignore && s.S >= ignoreFrom && s.S <= ignoreTo) continue;
-                for (int i = 0; i <= 4; i++)
+                // Tall walls make a road up to fifty metres wide: enough points that nothing slips between them.
+                int across = Math.Max(4, (int)Math.Ceiling((s.WL + s.WR) / (radius + margin + 1.2)));
+                for (int i = 0; i <= across; i++)
                 {
-                    double lx = -s.WL + (s.WL + s.WR) * i / 4;
+                    double lx = -s.WL + (s.WL + s.WR) * i / across;
                     for (int j = 0; j < 4; j++)
                     {
                         double h = j == 0 ? -2.8 : j == 1 ? 0 : j == 2 ? 3.5 : 7; V3 q = s.P + s.R * lx + s.U * h;
