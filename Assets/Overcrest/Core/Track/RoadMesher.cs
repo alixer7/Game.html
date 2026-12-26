@@ -49,7 +49,7 @@ namespace Overcrest.Core
             switch (s)
             {
                 case Surf.Asphalt: return Mat.Asphalt;
-                case Surf.Wet: return Mat.Wet;
+                case Surf.Wet: case Surf.Water: return Mat.Wet;
                 case Surf.Dirt: return Mat.Dirt;
                 case Surf.Grass: return Mat.Grass;
                 case Surf.Sand: return Mat.Sand;
@@ -233,6 +233,34 @@ namespace Overcrest.Core
                 s0 = s1;
             }
             foreach (var z in zones) if (z.Hole) Walls(road, sp, z);
+            foreach (var r in reliefs) if (r.Kind == ReliefKind.Basin) Sheet(road, sp, r);
+        }
+
+        /// <summary>The water in a basin. It runs in under its shores, so its edge is where the road comes out of it. aux.x is the depth, made larger for the shader, which was written for the sea.</summary>
+        private void Sheet(Road road, Span sp, Relief r)
+        {
+            var nodes = road.Nodes; double y = r.H * Relief.Level; const double Scale = 22; int[] last = null; MeshPart m = null; double at = -1e9; _mesh.At(road.Sample((Math.Max(r.S0, nodes[sp.I0].S) + Math.Min(r.S1, nodes[sp.I1].S)) * 0.5).P);
+            for (int i = sp.I0; i <= sp.I1; i++)
+            {
+                var n = nodes[i]; if (n.S < r.S0 - 0.01 || n.S > r.S1 + 0.01) continue; bool end = i == sp.I1 || nodes[i + 1].S > r.S1 + 0.01; if (last != null && !end && n.S - at < 2.2) continue;
+                bool all = double.IsNaN(r.X0); double x0 = all ? -n.WL - Beach(sp.Left, n.QL, -r.H) : Math.Max(-n.WL, r.X0), x1 = all ? n.WR + Beach(sp.Right, n.QR, -r.H) : Math.Min(n.WR, r.X1); if (x1 - x0 < 0.5) { last = null; continue; }
+                const int C = 8; var row = new int[C + 1]; m = m ?? _mesh.Part(Mat.Pool);
+                for (int j = 0; j <= C; j++)
+                {
+                    double x = DM.Lerp(x0, x1, j / (double)C), deep = x < -n.WL || x > n.WR ? 0 : y - (road.HeightAt(n, x) - Road.DishAt(n, x)); if (j == 0 || j == C) deep = 0; V3 p = n.P + n.R * x + n.U * (y + Road.DishAt(n, x));
+                    row[j] = MeshSet.V(m, p, n.U, n.R, -1f, x, n.S, new F4((float)(deep * Scale), 0, 0, 0), MeshSet.White);
+                }
+                if (last != null) for (int j = 0; j < C; j++) { MeshSet.T(m, last[j], row[j], row[j + 1]); MeshSet.T(m, last[j], row[j + 1], last[j + 1]); }
+                last = row; at = n.S;
+            }
+        }
+
+        /// <summary>How far water of a certain depth reaches out onto the slope beside the lane.</summary>
+        private static double Beach(in EdgeDef e, double deploy, double depth)
+        {
+            if (deploy < 0.5 || e.Kind != EdgeKind.Quarter) return 0; double h = depth * (1 - Relief.Level), lo = 0, hi = 3; // height rises with the distance: halve the range
+            for (int i = 0; i < 12; i++) { double q = (lo + hi) * 0.5; e.OnSlope(q, deploy, out double x, out double y, out _, out _); if (y < h) lo = q; else hi = q; }
+            e.OnSlope(lo, deploy, out double reach, out _, out _, out _); return reach;
         }
 
         private static void Insert(List<Knot> k, in RNode n, double x, int rail)

@@ -3,7 +3,7 @@ Shader "Overcrest/Water"
     // Sea and harbour basin. aux.x is the depth below each vertex: it sets colour, clearness and where the surf runs.
     Properties
     {
-        _Shallow ("Shallow colour", Vector) = (0.05, 0.42, 0.42, 1)
+        _Shallow ("Shallow colour, 1 = sea with surf, 0 = basin", Vector) = (0.05, 0.42, 0.42, 1)
         _Deep ("Deep colour", Vector) = (0.01, 0.07, 0.14, 1)
         _Waves ("Tiling (1/m), speed, strength, clearness (1/m)", Vector) = (0.02, 0.02, 0.5, 0.55)
         _Foam ("Foam colour, amount", Vector) = (0.85, 0.9, 0.92, 1)
@@ -57,6 +57,8 @@ Shader "Overcrest/Water"
                 half crest = saturate(w0.z * 0.7 + w2.z * 0.6 - 0.55);
                 half3 body = lerp(_Shallow.rgb, _Deep.rgb, k) * (i.light.rgb + _MainLightColor.rgb * sun * saturate(l.y) * 0.55) * (1 + crest * 0.35 * calm);
                 half a = 1 - exp(-depth * _Waves.w);
+                // On the floor of a basin the sun draws a net.
+                half net = 1 - saturate(abs(w0.z - w1.z) * 9); body += _Shallow.rgb * _MainLightColor.rgb * (net * net * sun * calm * calm * (1 - _Shallow.a) * 0.55);
                 // surf: two lines of foam that walk up the beach
                 half band = saturate(1 - depth * 0.75); half run = frac(depth * 0.55 + _OcWorld.x * 0.11 + w2.z * 0.35);
                 half lace = SAMPLE_TEXTURE2D(_OcNoise, sampler_OcNoise, p.xz * 0.11 + slope * 0.05).g;
@@ -64,6 +66,7 @@ Shader "Overcrest/Water"
                 // Far away the surf is narrower than a pixel: there it fades to its average instead of breaking into dots.
                 foam *= saturate(0.6 / max(fwidth(i.depth), 0.01));
                 foam += saturate(crest * 2.0 + lace * 1.2 - 1.85) * 0.55 * saturate(depth * 0.2) * calm * calm * _Foam.a;
+                foam = lerp(saturate(1 - depth * 0.8) * (0.25 + lace * 0.45) * _Foam.a, foam, _Shallow.a);
                 half3 fc = _Foam.rgb * (i.light.rgb + _MainLightColor.rgb * sun * saturate(l.y + 0.1));
                 half3 c = body * a * (1 - f) + sky * f * saturate(a * 1.6 + 0.2) + glint;
                 a = saturate(max(a, f)); c = lerp(c, fc, saturate(foam)); a = saturate(a + foam);

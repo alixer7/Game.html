@@ -60,7 +60,14 @@ namespace Overcrest.Core
                     double amount = (0.20 + slip * 0.55 + spin * 0.6) * DM.Clamp01(v / 14 + spin) * (rear ? 1 : 0.45); bool snow = f == Surf.Snow || f == Surf.Wild && _theme.Id == 2; if (_r.Chance(amount)) { Dust.Colour = g; Air.Emit(Dust, at, back, _light, 0.75 + slip * 0.5, (f == Surf.Grass || f == Surf.Wild && _theme.Id != 1 ? 0.5 : 1) * (0.6 + slip * 0.6)); }
                     if (_r.Chance((0.05 + slip * 0.30 + spin * 0.3) * DM.Clamp01(v / 12 + spin))) { var k = snow ? Flakes : Clods; k.Colour = new F3(g.x * 0.75f, g.y * 0.75f, g.z * 0.75f); Air.Emit(k, at, s.V * 0.45 + n * _r.Range(2, 6) + right * _r.Range(-2, 2) - travel * _r.Range(0, 5), _light, 0.9, 1); }
                 }
-                else if (f == Surf.Wet || f == Surf.Water)
+                else if (f == Surf.Water)
+                {
+                    // Every wheel throws a fan to its side; the faster, the higher and the longer it stands.
+                    double k = DM.Clamp01((v - 4) / 50), side = (i & 1) == 0 ? -1 : 1; int fan = _r.Chance(k * 0.8) ? 2 : 1;
+                    for (int j = 0; j < fan; j++) if (_r.Chance(0.35 + k * 0.6)) Air.Emit(Spray, at + right * (side * 0.2), s.V * _r.Range(0.35, 0.85) + n * _r.Range(2 + 2 * k, 4 + 6 * k) + right * (side * _r.Range(1 + k, 3 + 6 * k)), _light, 0.9 + k * 0.9, 0.9 + k * 0.5);
+                    if (rear && _r.Chance(0.3 + k * 0.5)) Air.Emit(Mist, at, back, _light, 1.0 + k * 0.6, 1.2);
+                }
+                else if (f == Surf.Wet)
                 {
                     double amount = DM.Clamp01((v - 8) / 45) * (rear ? 0.55 : 0.28) + slip * 0.2; if (_r.Chance(amount)) Air.Emit(Spray, at, s.V * 0.42 + n * _r.Range(1.5, 4.5) + right * _r.Range(-1.6, 1.6), _light, 0.7 + v * 0.008, 0.5 + v * 0.008); if (rear && _r.Chance(amount * 0.5)) Air.Emit(Mist, at, back, _light, 0.7 + v * 0.007, 1);
                 }

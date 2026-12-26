@@ -217,7 +217,7 @@ namespace Overcrest.Core
                 drive += sp.Drive * k; brake += sp.Brake * k; grip += sp.GripLat.Eval(v0) * k; slideLat += sp.SlideLat.Eval(v0) * k;
                 stiff += sp.Stiffness * k; sStiff += sp.SlideStiffness * k; steerK += sp.Steer * k; yawG += sp.YawGrip * k; yawS += sp.YawSlide * k;
                 sAngle += sp.SlideAngle * k; sLoss += sp.SlideLoss * k; regA += sp.RegripAngle * k; regR += sp.RegripRate * k;
-                roll += sp.Roll * k; drag += sp.Drag * k; scrub += sp.Scrub * k; adhesion += sp.Adhesion * k; loose += (sp.Loose ? 1 : 0) * k; rough += sp.Rough * k;
+                double skim = sp.SkimTo > 0 ? 1 - (1 - sp.SkimLeft) * DM.SmoothStep(sp.SkimFrom, sp.SkimTo, v0) : 1; roll += sp.Roll * k * skim; drag += sp.Drag * k * skim; scrub += sp.Scrub * k; adhesion += sp.Adhesion * k; loose += (sp.Loose ? 1 : 0) * k; rough += sp.Rough * k;
                 sdFrom += sp.SlipFrom * k; sdGain += sp.SlipGain * k; dryer += (hit.Surface == Surf.Ice || hit.Surface == Surf.Wet || hit.Surface == Surf.Water ? 0 : 1) * k;
             }
 

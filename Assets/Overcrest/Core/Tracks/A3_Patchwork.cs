@@ -20,13 +20,13 @@ namespace Overcrest.Core
                     r.Speed(220).Body(BodyKind.Deck).Lanes(tech).Width(18).Now().Edges(glass).Straight(24).Start().Straight(20).Boost(0).Slope(-7, 190).Width(24).Hole(62, 24, -5, 3).Straight(24).Slope(0, 260).Straight(44);
                     r.Mark("first bend").Width(17).Edges(berm, low).Turn(112, 54, 4, 0).CP().Launch(170);
                     // Two tilted lawns with the floor missing on the lower side: aim uphill, and early, because grass forgives nothing late.
-                    r.Mark("tilt").Speed(220).Lanes(turf).Width(24).Edges(glass).Straight(20).Bank(-12, 30).Hole(8, 28, -12, 0.2).Straight(44).Bank(12, 56).Hole(8, 28, -0.2, 12).Straight(44).Bank(0, 28);
+                    r.Mark("tilt").Speed(220).Lanes(turf).Width(24).Edges(glass).Straight(20).Bank(-12, 30).Hole(8, 28, -12, -1.3).Straight(44).Bank(12, 56).Hole(8, 28, 1.3, 12).Straight(44).Bank(0, 28);
                     r.Mark("gap").Lanes(tech).Straight(26).Slope(4, 240).Jump(225, 150, 0.7, 2.5, 0.45, -5).Straight(20).CP().Launch(180);
                     // Polymer grips but does not slide: brake for this one, or run wide onto the slope.
-                    r.Mark("ring").Speed(200).Lanes(poly).Width(22).Edges(Berm(Surf.Polymer), Low(Surf.Polymer)).Turn(-196, 46, 2, -2).CP().Launch(150);
+                    r.Mark("ring").Speed(200).Lanes(poly).Width(22).Edges(Low(Surf.Polymer), Berm(Surf.Polymer)).Turn(-196, 46, 2, -2).CP().Launch(150);
                     // Slalom between holes that overlap by five metres.
                     r.Mark("checkers").Speed(240).Slope(0, 260).Lanes(tech).Width(24).Edges(glass).Straight(16).Hole(4, 22, -12, 2.5).Hole(70, 22, -2.5, 12).Hole(136, 22, -12, 2.5).Straight(178);
-                    r.Mark("sweep").Lanes(road).Width(14).Body(BodyKind.Slab).Boost(0).Straight(16).Edges(low, wall).Turn(-190, 74, 5, -1.5).Slope(0, 300).CP().Launch(210);
+                    r.Mark("sweep").Lanes(road).Width(14).Body(BodyKind.Slab).Boost(0).Straight(16).Edges(low, wall).Turn(-190, 74, 5, -2.2).Slope(0, 300).CP().Launch(210);
                     // The lawn lies exactly where one would brake. The asphalt beside it leads into the bend on the wrong side.
                     r.Mark("lawn").Body(BodyKind.Deck).Lanes(tech).Width(22).Edges(glass).Straight(30).Patch(6, 74, -3, 11, Surf.Grass).Straight(84);
                     r.Mark("hairpin").Lanes(road).Body(BodyKind.Slab).Speed(210).Width(17).Edges(low, berm).Turn(-200, 46, 4, -4).Slope(0, 260).CP().Launch(170);

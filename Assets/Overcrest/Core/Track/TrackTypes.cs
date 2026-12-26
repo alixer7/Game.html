@@ -15,6 +15,8 @@ namespace Overcrest.Core
         Rock, Terrain, Foliage, Bark, Facade, Fabric, FoliageCard, Holo, Water, Cloud, Street, Corrugated, CarPaint, CarTrim, CarGlass, CarLight, CarDecal,
         /// <summary>Slope of a stand with its spectators, and the lawn of the arena.</summary>
         Crowd, Lawn,
+        /// <summary>Water in a basin of the road.</summary>
+        Pool,
         Count
     }
 
@@ -158,7 +160,9 @@ namespace Overcrest.Core
         /// <summary>A long hump that runs along the road.</summary>
         Ridge,
         /// <summary>Short ramps, each ending in a drop.</summary>
-        Teeth
+        Teeth,
+        /// <summary>A shallow basin with a flat floor, filled with water.</summary>
+        Basin
     }
 
     /// <summary>Unevenness laid over a stretch of road.</summary>
@@ -174,7 +178,9 @@ namespace Overcrest.Core
         public double Pitch = 4;
 
         /// <summary>Longest step between two rows of the mesh that still shows the shape.</summary>
-        public double Step { get { return Kind == ReliefKind.Ridge ? 2.4 : DM.Clamp(Wave / 16, 0.22, 1.6); } }
+        public double Step { get { return Kind == ReliefKind.Ridge ? 2.4 : Kind == ReliefKind.Basin ? 1.1 : DM.Clamp(Wave / 16, 0.22, 1.6); } }
+        /// <summary>Basins: length of the ramps at both ends, how far below the road the water stands (share of the depth), and the part of a ramp that is dry.</summary>
+        public const double Shore = 5, Level = 0.20, Dry = 0.29;
 
         public double At(double s, double x, double wl, double wr)
         {
@@ -191,6 +197,7 @@ namespace Overcrest.Core
                     h = (t < k ? t * t / (2 * k) : t - k * 0.5) / (1 - k * 0.5);
                     break;
                 }
+                case ReliefKind.Basin: h = Ends(s - S0, S1 - S0, Shore); break;
                 default:
                 {
                     double c = (X0 + X1) * 0.5, d = DM.Clamp((x - c) / Math.Max(0.1, (X1 - X0) * 0.5), -1, 1);

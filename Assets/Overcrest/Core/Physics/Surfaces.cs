@@ -73,6 +73,8 @@ namespace Overcrest.Core
         public double SlipFrom = 90, SlipGain = 0.75;
         /// <summary>High frequency roughness amplitude (m), felt by the suspension and the camera.</summary>
         public double Rough = 0.0;
+        /// <summary>Water: speed (m/s) at which the car begins to rise onto the surface and at which it skims across it, and the share of Roll and Drag that is left then. SkimTo 0 = never.</summary>
+        public double SkimFrom = 0, SkimTo = 0, SkimLeft = 1;
         /// <summary>Restitution of a slow hit and friction of the bodywork on this surface.</summary>
         public double Bounce = 0.10;
         public double BodyFriction = 0.12;
@@ -179,7 +181,14 @@ namespace Overcrest.Core
                 Name = "Rock", Drive = 0.75, Brake = 20, Roll = 1.8, Drag = 0.02, Rough = 0.03, Loose = true, Bounce = 0.08, BodyFriction = 0.28, SlipGain = 0,
                 GripLat = new Curve(0, 40, 40, 42, 140, 36), SlideLat = new Curve(0, 30, 40, 38, 140, 30), Stiffness = 12
             };
-            t[(int)Surf.Water] = new SurfaceParams { Name = "Water", Drive = 0.2, Brake = 20, Roll = 14, Drag = 0.4, Bounce = 0, BodyFriction = 0.4 };
+            // Holds a slow car back like a hand; a fast one that goes straight skims across. Hardly steers either way.
+            t[(int)Surf.Water] = new SurfaceParams
+            {
+                Name = "Water", Drive = 0.35, Brake = 16,
+                GripLat = new Curve(0, 34, 25, 38, 45, 32, 65, 21, 90, 16, 140, 12), SlideLat = new Curve(0, 28, 25, 34, 45, 30, 65, 20, 90, 15, 140, 11),
+                Stiffness = 12, SlideStiffness = 4, Steer = 0.9, YawGrip = 10, YawSlide = 6, SlideAngle = 34, SlideLoss = 0.6, RegripAngle = 7, RegripRate = 4,
+                Roll = 9, Drag = 0.30, SkimFrom = 50, SkimTo = 72, SkimLeft = 0.42, Loose = true, SlipGain = 0, Bounce = 0, BodyFriction = 0.4
+            };
             t[(int)Surf.Wild] = new SurfaceParams
             {
                 Name = "Open ground", Drive = 0.6, Brake = 22, Roll = 2.5, Drag = 0.16, Rough = 0.03, Loose = true, Bounce = 0.05, BodyFriction = 0.2,

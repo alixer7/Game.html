@@ -75,6 +75,7 @@ namespace Overcrest.Core
 
             Add(Mat.Sign, S, "_PAT_PRINT").Set("_Color", 0.9f, 0.9f, 0.9f).Tex("_MainTex", "Signs").Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.5f, 0, 0.6f, 0.7f).Set("_Look", 0, 3, 0, 0);
             Add(Mat.Crowd, S, "_PAT_CROWD").Set("_Color", 1, 1, 1).Tex("_MainTex", "Crowd").Tex("_DetailMap", "Concrete_n").Set("_Scale", 0.5f, 0, 0.85f, 0.95f).Set("_Look", 0, 3, 0, 1);
+            Basin(0.016f, 0.25f, 0.31f, 0.003f, 0.13f, 0.21f);
             Add(Mat.Lawn, S, "_PAT_LAWN").Set("_Color", 0.075f, 0.155f, 0.030f).Set("_Color2", 0.17f, 0.21f, 0.055f).Tex("_MainTex", "Grass_c").Tex("_DetailMap", "Grass_n").Set("_Scale", 0.21f, 0.9f, 0.85f, 1).Set("_Look", 0, 3, 0, 0);
             Add(Mat.Rock, "Overcrest/Structure", "_PAT_PLAIN").Set("_Color", 0.30f, 0.28f, 0.26f).Tex("_DetailMap", "Basalt_n").Set("_Scale", 0.3f, 1.2f, 0.8f, 1).Set("_Look", 0, 3, 0.4f, 0);
 
@@ -98,6 +99,12 @@ namespace Overcrest.Core
         private MaterialDef Sea(float sr, float sg, float sb, float dr, float dg, float db)
         {
             return Add(Mat.Water, "Overcrest/Water", null).Set("_Shallow", sr, sg, sb).Set("_Deep", dr, dg, db).Set("_Waves", 0.021f, 0.030f, 0.34f, 0.55f).Set("_Foam", 0.82f, 0.87f, 0.9f, 1).Tex("_WaveMap", "Water_n").Alpha();
+        }
+
+        /// <summary>Water in the basins of a road: small ripples and a light floor that shows through.</summary>
+        private MaterialDef Basin(float sr, float sg, float sb, float dr, float dg, float db)
+        {
+            return Add(Mat.Pool, "Overcrest/Water", null).Set("_Shallow", sr, sg, sb, 0).Set("_Deep", dr, dg, db).Set("_Waves", 0.17f, 0.050f, 0.16f, 0.95f).Set("_Foam", 0.82f, 0.87f, 0.9f, 0.8f).Tex("_WaveMap", "Water_n").Alpha();
         }
 
         private static F4 Rgb(float r, float g, float b, float a = 1) { return new F4(r, g, b, a); }

@@ -71,7 +71,7 @@ namespace Overcrest.Lab
                 {
                     if (Multi[m].patch != null)
                     {
-                        var z = Multi[m].patch; double a0 = Lo[i], b0 = Hi[i]; if (Multi[m].good) { a0 = Math.Max(a0, z.X0 + 1.0); b0 = Math.Min(b0, z.X1 - 1.0); } else if (Pick[m] == 0) b0 = Math.Min(b0, z.X0 - 0.9); else a0 = Math.Max(a0, z.X1 + 0.9);
+                        var z = Multi[m].patch; double a0 = Lo[i], b0 = Hi[i]; if (Multi[m].good) { a0 = Math.Max(a0, z.X0 + 1.0); b0 = Math.Min(b0, z.X1 - 1.0); } else { var e = R[i].Sample(S[i]); if (Pick[m] == 0) b0 = Math.Min(b0, Math.Max(-e.WL, z.X0) - 0.9); else a0 = Math.Max(a0, Math.Min(e.WR, z.X1) + 0.9); }
                         if (b0 < a0) { if (Multi[m].good) a0 = b0 = (a0 + b0) * 0.5; else continue; } Lo[i] = a0; Hi[i] = b0; X[i] = (a0 + b0) * 0.5; continue;
                     }
                     var n = R[i].Sample(S[i]); var la = R[i].SpanAt(S[i], out _).Lanes; double tot = la.Sum(q => q.Share), a = la.Take(Pick[m]).Sum(q => q.Share) / tot, b = a + la[Math.Min(Pick[m], la.Length - 1)].Share / tot, w = n.WL + n.WR;
@@ -245,9 +245,9 @@ namespace Overcrest.Lab
         /// Moves the line through corner c up the slope outside it, by a share of what the slope offers. Only the middle of the
         /// bend is told where to run; the elastic band finds the way up and down again.
         /// </summary>
-        public void RideSlope(int c, double share)
+        public void RideSlope(int c, double share, int to = -1)
         {
-            var q = Corners[c]; int far = 70, a = Math.Max(0, q.I0 - far), b = Math.Min(N - 1, q.I1 + far), n = q.I1 - q.I0, m0 = q.I0 + n / 6, m1 = q.I1 - n / 6;
+            var q = Corners[c]; int end = Corners[Math.Max(c, to)].I1, far = 70, a = Math.Max(0, q.I0 - far), b = Math.Min(N - 1, end + far), n = end - q.I0, m0 = q.I0 + Math.Min(24, n / 6), m1 = end - Math.Min(24, n / 6);
             var g = Clone(); g.Lo = (double[])Lo.Clone(); g.Hi = (double[])Hi.Clone(); for (int i = 0; i < N; i++) { g.X[i] = Off(i); if (i < a || i > b) g.Lo[i] = g.Hi[i] = g.X[i]; } Array.Clear(g.Bias, 0, g.Bias.Length);
             for (int i = m0; i <= m1; i++)
             {
@@ -257,6 +257,36 @@ namespace Overcrest.Lab
             g.Place(); g.Smooth(); for (int k = a / Ctl; k <= b / Ctl + 1 && k < Bias.Length; k++) { int i = Math.Min(N - 1, k * Ctl); if (i >= a && i <= b) Bias[k] = g.X[i] - X[i]; }
             Place();
         }
+
+        /// <summary>Bends of the road with a slope outside them that is steep enough to ride on: first and last station.</summary>
+        public List<(int i0, int i1)> WallBends()
+        {
+            var list = new List<(int, int)>(); int i = 0;
+            while (i < N)
+            {
+                double k0 = Gap[i] ? 0 : R[i].Sample(S[i]).Kh; if (Math.Abs(k0) < 1 / 170.0) { i++; continue; } int a = i; double turn = 0; bool wall = false;
+                for (; i < N && !Gap[i]; i++) { var n = R[i].Sample(S[i]); if (n.Kh * k0 <= 0 || Math.Abs(n.Kh) < 1 / 170.0) break; turn += Math.Abs(n.Kh) * Step; var e = R[i].SpanAt(S[i], out _); var o = k0 > 0 ? e.Left : e.Right; wall |= o.Kind == EdgeKind.Quarter && o.Angle >= 38 && (k0 > 0 ? n.QL * n.KL : n.QR * n.KR) > 0.8; }
+                if (turn > 0.5 && wall) list.Add((a, i - 1)); if (i == a) i++;
+            }
+            return list;
+        }
+
+        /// <summary>Takes a bend on the slope outside it, as high up as gravity and the bend balance at speed v.</summary>
+        public void RideWall(int i0, int i1, double v)
+        {
+            int far = 55, a = Math.Max(0, i0 - far), b = Math.Min(N - 1, i1 + far); var g = Clone(); g.Lo = (double[])Lo.Clone(); g.Hi = (double[])Hi.Clone(); for (int i = 0; i < N; i++) { g.X[i] = Off(i); if (i < a || i > b) g.Lo[i] = g.Hi[i] = g.X[i]; } Array.Clear(g.Bias, 0, g.Bias.Length);
+            for (int i = i0 + 6; i <= i1 - 6; i++)
+            {
+                double k = 0, c = 0; for (int j = Math.Max(i0, i - 8); j <= Math.Min(i1, i + 8); j++) { k += R[j].Sample(S[j]).Kh; c++; } k /= c; var n = R[i].Sample(S[i]); var sp = R[i].SpanAt(S[i], out _); bool left = k > 0; var e = left ? sp.Left : sp.Right; double w = left ? n.WL : n.WR, want = w * 0.9;
+                if (e.Kind == EdgeKind.Quarter) { double side = v * v * Math.Abs(k) + Tune.Gravity * n.R.y * (left ? 1 : -1), down = Math.Max(1, Tune.Gravity * n.U.y); want = w + e.Size * Math.Min(DM.Atan2(side, down), e.Angle * DM.DEG); }
+                want = DM.Clamp(left ? -want : want, Lo[i], Hi[i]); g.Lo[i] = Math.Max(Lo[i], want - 0.8); g.Hi[i] = Math.Min(Hi[i], want + 0.8); g.X[i] = want;
+            }
+            g.Place(); g.Smooth(); for (int k = a / Ctl; k <= b / Ctl + 1 && k < Bias.Length; k++) { int i = Math.Min(N - 1, k * Ctl); if (i >= a && i <= b) Bias[k] = g.X[i] - X[i]; }
+            Place();
+        }
+
+        /// <summary>The planner may see one long bend as several corners. Returns the last one that bends the same way without a real straight in between.</summary>
+        public int SameBend(int c) { int e = c; while (e + 1 < Corners.Count && Corners[e + 1].Sign * Corners[c].Sign > 0 && Corners[e + 1].I0 - Corners[e].I1 < 20) e++; return e; }
 
         double InvRadius(double r) { double lo = 2, hi = 280; for (int i = 0; i < 40; i++) { double m = (lo + hi) * 0.5; if (Tune.TurnRadius.Eval(m) < r) lo = m; else hi = m; } return lo; }
 
@@ -466,7 +496,7 @@ namespace Overcrest.Lab
             var chain = new Line[n]; var run = new Attempt[n]; for (int i = 0; i < n; i++) chain[i] = i == 0 && saved != null ? saved : Line.Create(t, route); Line best = null; Attempt cur = null; var text = new List<string>();
             for (int r = 0; r < rounds; r++)
             {
-                Parallel.For(0, n, new ParallelOptions { MaxDegreeOfParallelism = threads }, i => { chain[i] = Improve(t, chain[i], seconds / rounds * threads / n, seed + r * 977 + i * 131, null, true, 1, r == 0 || r == rounds / 2); run[i] = Simulate(sims[i], chain[i], null, 0, null, 0); });
+                Parallel.For(0, n, new ParallelOptions { MaxDegreeOfParallelism = threads }, i => { chain[i] = Improve(t, chain[i], seconds / rounds * threads / n, seed + r * 977 + i * 131, null, true, 1, r == 0 || r == rounds / 2, (i + r) % n, n); run[i] = Simulate(sims[i], chain[i], null, 0, null, 0); });
                 var order = Enumerable.Range(0, n).OrderBy(i => run[i].Time).ToArray(); if (!run[order[0]].Ok) { log?.Invoke("  round " + (r + 1) + ": nobody finishes, best reaches station " + run.Max(x => x.Reach)); continue; }
                 if (cur == null || run[order[0]].Time < cur.Time) { best = chain[order[0]]; cur = run[order[0]]; } double raw = cur.Time; int joins = 0;
                 foreach (int i in order) if (run[i].Ok && chain[i] != best) { int w; (best, cur, w) = Splice(sims, best, cur, chain[i], run[i]); joins += w; }
@@ -478,7 +508,7 @@ namespace Overcrest.Lab
         }
 
         /// <summary>Returns the improved line. Reports progress through log.</summary>
-        public static Line Improve(TrackData t, Line start, double seconds, int seed, Action<string> log, bool drift = true, int threads = 4, bool probe = true)
+        public static Line Improve(TrackData t, Line start, double seconds, int seed, Action<string> log, bool drift = true, int threads = 4, bool probe = true, int part = 0, int parts = 1)
         {
             int th = Math.Max(1, Math.Min(threads, Environment.ProcessorCount)); var sims = Enumerable.Range(0, th).Select(_ => new RaceSim(t, new VehicleTuning(), SurfaceTable.Default())).ToArray();
             var best = start.Clone(); best.Speeds(1); var cur = Simulate(sims[0], best, null, 0, null, 0);
@@ -504,9 +534,10 @@ namespace Overcrest.Lab
             }
             log?.Invoke($"start: {(cur.Ok ? cur.Time.ToString("0.000") : "does not finish, reached station " + cur.Reach + "/" + best.N)}"); if (!cur.Ok) return best;
             var sw = System.Diagnostics.Stopwatch.StartNew(); int tries = 0, wins = 0;
-            // The other side of every obstacle deserves one try.
+            // The other side of every obstacle deserves one try. Several searches that later share their finds divide this work: every one takes its part.
             for (int m = 0; probe && m < best.Blocks.Count; m++)
             {
+                if (m % parts != part) continue;
                 var sd = (int[])best.Sides.Clone(); sd[m] = -sd[m]; var from = best; int i0 = best.Blocks[m].i0 - 40, i1 = best.Blocks[m].i1 + 25; var set = new (Line l, Attempt a)[3];
                 Parallel.For(0, 3, new ParallelOptions { MaxDegreeOfParallelism = th }, i =>
                 {
@@ -518,18 +549,30 @@ namespace Overcrest.Lab
             // A slope outside a bend may carry more speed than the short way round. The band never finds it by itself.
             for (int c = 0; probe && c < best.Corners.Count; c++)
             {
-                var q = best.Corners[c]; double turn = 0; for (int i = q.I0; i < q.I1; i++) turn += Math.Abs(best.K[i]) * Line.Step; double room = 0; for (int i = q.I0; i < q.I1; i++) { var node = best.R[i].Sample(best.S[i]); room = Math.Max(room, q.Sign > 0 ? -best.Lo[i] - node.WL : best.Hi[i] - node.WR); }
-                if (turn < 0.35 || room < 0.6) continue; var from = best; var set = new (Line l, Attempt a)[8];
+                var q = best.Corners[c]; int e = best.SameBend(c), i1 = best.Corners[e].I1; double turn = 0; for (int i = q.I0; i < i1; i++) turn += Math.Abs(best.K[i]) * Line.Step; double room = 0; for (int i = q.I0; i < i1; i++) { var node = best.R[i].Sample(best.S[i]); room = Math.Max(room, q.Sign > 0 ? -best.Lo[i] - node.WL : best.Hi[i] - node.WR); }
+                if (turn < 0.35 || room < 0.6 || c % parts != part) continue; var from = best; var set = new (Line l, Attempt a)[e > c ? 12 : 8];
                 Parallel.For(0, set.Length, new ParallelOptions { MaxDegreeOfParallelism = th }, w =>
                 {
-                    var l = from.Clone(); l.RideSlope(c, new[] { 0.25, 0.5, 0.75, 1.0 }[w % 4]); l.Corners[c].Drift = false; l.Corners[c].Scale = w < 4 ? 1.4 : 2.0; l.Speeds(1); var sim = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); var r = Simulate(sim, l, null, 0, cur.At, 1.5);
-                    set[w] = r.Ok || !Ahead(r, cur, q.I1 + 20) ? (l, r) : Repair(sim, l, r, cur, q.I1, 9);
+                    // Eight tries for the bend as a whole, or four of them for its first corner alone.
+                    bool whole = e == c || w < 8; int to = whole ? e : c; var l = from.Clone(); l.RideSlope(c, new[] { 0.25, 0.5, 0.75, 1.0 }[w % 4], to); for (int k = c; k <= to && k < l.Corners.Count; k++) { l.Corners[k].Drift = false; l.Corners[k].Scale = w < 4 || !whole ? 1.4 : 2.0; } l.Speeds(1); var sim = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); var r = Simulate(sim, l, null, 0, cur.At, 1.5);
+                    set[w] = r.Ok || !Ahead(r, cur, from.Corners[to].I1 + 20) ? (l, r) : Repair(sim, l, r, cur, from.Corners[to].I1, 9);
+                });
+                foreach (var (l, a) in set) { tries++; if (a.Ok && a.Time < cur.Time - 0.0005) { best = l; cur = a; wins++; } }
+            }
+            var walls = best.WallBends();
+            for (int m = 0; probe && m < walls.Count; m++)
+            {
+                if (m % parts != part) continue; var (i0, i1) = walls[m]; var from = best; var set = new (Line l, Attempt a)[8];
+                Parallel.For(0, set.Length, new ParallelOptions { MaxDegreeOfParallelism = th }, w =>
+                {
+                    var l = from.Clone(); l.RideWall(i0, i1, new[] { 46, 56, 66, 78 }[w % 4]); foreach (var c in l.Corners) if (c.I1 >= i0 - 8 && c.I0 <= i1) { c.Drift = false; c.Scale = w < 4 ? 1.5 : 2.4; } l.Speeds(1); var sim = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); var r = Simulate(sim, l, null, 0, cur.At, 1.5);
+                    set[w] = r.Ok || !Ahead(r, cur, i1 + 20) ? (l, r) : Repair(sim, l, r, cur, i1, 9);
                 });
                 foreach (var (l, a) in set) { tries++; if (a.Ok && a.Time < cur.Time - 0.0005) { best = l; cur = a; wins++; } }
             }
             for (int m = 0; probe && m < best.Multi.Count; m++) for (int p = -1; p < best.Multi[m].lanes; p++)
             {
-                if (p == best.Pick[m]) continue; var pk = (int[])best.Pick.Clone(); pk[m] = p; var set = new (Line l, Attempt a)[4]; var from = best;
+                if (p == best.Pick[m] || m % parts != part) continue; var pk = (int[])best.Pick.Clone(); pk[m] = p; var set = new (Line l, Attempt a)[4]; var from = best;
                 Parallel.For(0, 4, new ParallelOptions { MaxDegreeOfParallelism = th }, i => { var l = from.WithPick(pk); foreach (var c in l.Corners) if (c.I1 >= l.Multi[m].i0 && c.I0 <= l.Multi[m].i1) c.Scale *= 1 - 0.08 * i; l.Speeds(1); set[i] = (l, Simulate(new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()), l, null, 0, cur.At, 1.5)); });
                 foreach (var q in set) if (q.a.Ok && q.a.Time < cur.Time) { best = q.l; cur = q.a; }
             }

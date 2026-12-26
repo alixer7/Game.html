@@ -179,6 +179,17 @@ namespace Overcrest.Core
         /// <summary>Another surface between the offsets x0 and x1.</summary>
         public Road Patch(double ahead, double length, double x0, double x1, Surf surf, bool tiles = false) { Zones.Add(new Zone { S0 = _s + ahead, S1 = _s + ahead + length, X0 = x0, X1 = x1, Surface = surf, Tiles = tiles }); return this; }
 
+        /// <summary>
+        /// Water across the road, or between two offsets. A slow car sinks in and loses its speed, a fast one that goes straight
+        /// skims across; both leave with wet tyres. Belongs on level road.
+        /// </summary>
+        public Road Pool(double ahead, double length, double x0 = double.NaN, double x1 = double.NaN, double depth = 0.17)
+        {
+            double wet = Relief.Dry * Relief.Shore, bank = double.IsNaN(x0) ? 0 : Math.Min(1.4, (x1 - x0) * 0.3) * Relief.Dry;
+            Zones.Add(new Zone { S0 = _s + ahead + wet, S1 = _s + ahead + length - wet, X0 = double.IsNaN(x0) ? -99 : x0 + bank, X1 = double.IsNaN(x1) ? 99 : x1 - bank, Surface = Surf.Water });
+            return Add(new Relief { Kind = ReliefKind.Basin, S0 = _s + ahead, S1 = _s + ahead + length, H = -depth, Wave = length, X0 = x0, X1 = x1 });
+        }
+
         /// <summary>Rows of the mesh for a segment that starts at s0: evenly spaced, denser on uneven road, exact where a zone begins or ends.</summary>
         private List<double> Rows(double s0, double len, int n)
         {

@@ -15,8 +15,8 @@ namespace Overcrest.Lab
     public static class Grade
     {
         /// <summary>What a stretch of road is made of. When several fit, the most special one counts, which is the first here.</summary>
-        enum Part { Loop, WallRide, Jump, Obstacle, Platform, Uneven, Trough, Surface, Gate, Strip, Banked, Crest, Bend, Slope, Pad, Idle }
-        static readonly string[] Names = { "loop/roll", "wall ride", "jump", "obstacle", "platform", "uneven", "trough", "surface change", "narrow", "strip", "banked bend", "crest/dip", "bend", "climb/drop", "pad", "idle" };
+        enum Part { Loop, WallRide, Jump, Obstacle, Platform, Pool, Uneven, Trough, Surface, Gate, Strip, Banked, Crest, Bend, Slope, Pad, Idle }
+        static readonly string[] Names = { "loop/roll", "wall ride", "jump", "obstacle", "platform", "water", "uneven", "trough", "surface change", "narrow", "strip", "banked bend", "crest/dip", "bend", "climb/drop", "pad", "idle" };
 
         public sealed class Result { public string Id; public double Best, Safe; public int Bad; public string Text; }
 
@@ -25,6 +25,7 @@ namespace Overcrest.Lab
         {
             if (a.Length > 2 && a[1] == "falls") return Falls(a[0], double.Parse(a[2], CultureInfo.InvariantCulture), a.Length > 3 ? int.Parse(a[3]) : 70);
             if (a.Length > 3 && a[1] == "slow") return Slow(a[0], double.Parse(a[2], CultureInfo.InvariantCulture), double.Parse(a[3], CultureInfo.InvariantCulture), a.Length > 4 ? double.Parse(a[4], CultureInfo.InvariantCulture) : 25);
+            if (a.Length > 2 && a[1] == "wall") return OnWall(a[0], double.Parse(a[2], CultureInfo.InvariantCulture));
             double secs = a.Length > 1 ? double.Parse(a[1], CultureInfo.InvariantCulture) : 0; bool brief = a.Length > 2;
             var ids = a[0] == "all" ? Campaign.Tracks.Select(t => t.Id).ToArray() : a[0] == "new" ? Campaign.Tracks.Where(t => t.Theme >= Theme.ArenaFirst).Select(t => t.Id).ToArray() : a[0].Split(','); int bad = 0;
             foreach (string id in ids) { var r = One(id, secs, !brief); Console.Write(r.Text); bad += r.Bad; }
@@ -96,7 +97,36 @@ namespace Overcrest.Lab
             return 0;
         }
 
-                static string Head(double v, double lo, double hi) => v >= lo && v <= hi ? "ok " : "-- ";
+                /// <summary>grade TRACK wall D: the saved line, but up on the slope in the corner at D, at several heights and speeds. Shows whether the search misses something.</summary>
+        static int OnWall(string id, double at)
+        {
+            var info = Report.Find(id); var t = Report.Dress(info); var line = Best.Load(t, info.Id, 0, out _); if (line == null) return 1; double len = t.Routes[0].Length; int c = 0; double bd = 1e9;
+            for (int i = 0; i < line.Corners.Count; i++) { double d = Math.Abs(line.Corners[i].Apex / (double)(line.N - 1) * len - at); if (d < bd) { bd = d; c = i; } }
+            c = Enumerable.Range(0, c + 1).First(k => line.SameBend(k) >= c); int e = line.SameBend(c); var q = line.Corners[c]; double From(int i) => i / (double)(line.N - 1) * len; var b = Driver.Run(Fresh(t), line, new Driver(line), 150, true); Console.WriteLine($"corners {c} to {e} of {line.Corners.Count}: {From(q.I0):0} to {From(line.Corners[e].I1):0} m, apex {From(q.Apex):0}, scale {q.Scale:0.00}, drift {q.Drift}, sign {q.Sign}; best run {b.Time:0.000} s");
+            double T(RunResult r, double d) { int i = r.TraceDist.FindIndex(x => x >= d); return i < 0 ? double.NaN : i * 0.01; } double d0 = From(q.I0) - 60, d1 = Math.Min(len - 5, From(line.Corners[e].I1) + 60); Console.WriteLine($"  best {d0:0} to {d1:0} m: {T(b, d1) - T(b, d0):0.00} s");
+            foreach (var (i0, i1) in line.WallBends()) if (From(i1) > at - 30 && From(i0) < at + 30) foreach (double v in new[] { 40.0, 46, 56, 66, 78 }) foreach (double scale in new[] { 1.5, 2.4 })
+            {
+                var l = line.Clone(); l.RideWall(i0, i1, v); foreach (var k in l.Corners) if (k.I1 >= i0 - 8 && k.I0 <= i1) { k.Drift = false; k.Scale = scale; } l.Speeds(1); var r = Driver.Run(Fresh(t), l, new Driver(l), 150, true);
+                Console.WriteLine($"  wall of {From(i0):0} to {From(i1):0} m for {v * 3.6:0} km/h, scale {scale:0.0}: {(r.Finished ? r.Time.ToString("0.000") : r.Why + " at " + r.Dist.ToString("0")),-16} section {T(r, d1) - T(r, d0):0.00} s, x " + string.Join(" ", Enumerable.Range(0, 14).Select(j => l.Off(Math.Min(l.N - 1, i0 - 30 + j * 14)).ToString("0"))) + "  km/h " + string.Join(" ", Enumerable.Range(0, 9).Select(k => { int i = r.TraceDist.FindIndex(x => x >= d0 + (d1 - d0) * k / 8); return i < 0 ? "-" : r.Trace[i].Kmh.ToString("0"); })));
+            }
+            for (int m = 0; m < line.Multi.Count; m++)
+            {
+                var u = line.Multi[m]; if (From(u.i1) < at - 40 || From(u.i0) > at + 40) continue;
+                for (int p = -1; p < u.lanes; p++) foreach (double scale in new[] { 1.0, 1.4, 2.0 })
+                {
+                    var pk = (int[])line.Pick.Clone(); pk[m] = p; var l = Line.Create(t, line.Route, pk, line.Sides); foreach (var k in l.Corners) if (k.I1 >= u.i0 - 30 && k.I0 <= u.i1) { k.Scale = scale; k.Drift = false; } l.Speeds(1); var r = Driver.Run(Fresh(t), l, new Driver(l), 150, true); int i0 = Math.Max(0, u.i0 - 40);
+                    Console.WriteLine($"  strip {m} from {From(u.i0):0} to {From(u.i1):0} m, side {p,2} scale {scale:0.0}: {(r.Finished ? r.Time.ToString("0.000") : r.Why + " at " + r.Dist.ToString("0")),-16} section {T(r, d1) - T(r, d0):0.00} s, x " + string.Join(" ", Enumerable.Range(0, 14).Select(j => l.Off(Math.Min(l.N - 1, i0 + j * 12)).ToString("0"))) + "  km/h " + string.Join(" ", Enumerable.Range(0, 9).Select(k => { int i = r.TraceDist.FindIndex(x => x >= d0 + (d1 - d0) * k / 8); return i < 0 ? "-" : r.Trace[i].Kmh.ToString("0"); })));
+                }
+            }
+            foreach (double share in new[] { 0.2, 0.4, 0.6, 0.8, 1.0 }) foreach (double scale in new[] { 1.0, 1.5, 2.5 })
+            {
+                var l = line.Clone(); l.RideSlope(c, share, e); for (int k = c; k <= e && k < l.Corners.Count; k++) { l.Corners[k].Drift = false; l.Corners[k].Scale = scale; } l.Speeds(1); var r = Driver.Run(Fresh(t), l, new Driver(l), 150, true);
+                Console.WriteLine($"  share {share:0.0} scale {scale:0.0}: {(r.Finished ? r.Time.ToString("0.000") : r.Why + " at " + r.Dist.ToString("0")),-16} section {T(r, d1) - T(r, d0):0.00} s, km/h " + string.Join(" ", Enumerable.Range(0, 9).Select(k => { int i = r.TraceDist.FindIndex(x => x >= d0 + (d1 - d0) * k / 8); return i < 0 ? "-" : r.Trace[i].Kmh.ToString("0"); })));
+            }
+            return 0;
+        }
+
+        static string Head(double v, double lo, double hi) => v >= lo && v <= hi ? "ok " : "-- ";
 
         public static Result One(string id, double secs, bool detail)
         {
@@ -117,7 +147,7 @@ namespace Overcrest.Lab
             {
                 var r = line.R[i]; double s = line.S[i]; var q = r.Sample(s); var sp = r.SpanAt(s, out bool gap); if (gap) { Tag(i, 5, 7, Part.Jump); continue; }
                 bool turned = q.U.y < 0.35, toRight = V3.Dot(r.Sample(Math.Min(s + 2, r.Length)).T, q.R) > 0; var outside = toRight ? sp.Left : sp.Right; bool slopes = outside.Kind == EdgeKind.Quarter && outside.Angle >= 34 && (toRight ? q.QL * q.KL : q.QR * q.KR) > 0.3; if (turned) Tag(i, 6, 6, Part.Loop); if (!turned && line.U[i].y < 0.60) Tag(i, 6, 6, Part.WallRide);
-                foreach (var e in r.Reliefs) if (s >= e.S0 && s <= e.S1) all[i].Add(Part.Uneven); if (q.Dish > 1) all[i].Add(Part.Trough); if (sp.Body == BodyKind.Deck && (sp.Left.Kind == EdgeKind.Open || sp.Right.Kind == EdgeKind.Open)) all[i].Add(Part.Platform);
+                foreach (var e in r.Reliefs) if (s >= e.S0 && s <= e.S1) all[i].Add(e.Kind == ReliefKind.Basin ? Part.Pool : Part.Uneven); if (q.Dish > 1) all[i].Add(Part.Trough); if (sp.Body == BodyKind.Deck && (sp.Left.Kind == EdgeKind.Open || sp.Right.Kind == EdgeKind.Open)) all[i].Add(Part.Platform);
                 double kh = Math.Abs(q.Kh), roll = Math.Abs(DM.Asin(DM.Clamp(q.R.y, -1, 1))) * DM.RAD2DEG; if (sp.Left.Angle >= 34 && q.QL > 0.04 && (q.QL < 0.96 || q.KL < 0.96) || sp.Right.Angle >= 34 && q.QR > 0.04 && (q.QR < 0.96 || q.KR < 0.96)) all[i].Add(Part.Banked); if (sp.Lanes.Select(z => z.Surface).Distinct().Count() > 1) all[i].Add(Part.Strip); if (kh > 1 / 260.0) Tag(i, 4, 1, roll > 7 || slopes ? Part.Banked : Part.Bend); if (Math.Abs(q.Kv) > 1 / 260.0) Tag(i, 3, 3, Part.Crest); if (Math.Abs(q.T.y) > 0.10) all[i].Add(Part.Slope);
                 if (i > 0 && line.Sf[i] != line.Sf[i - 1]) Tag(i, 6, 8, Part.Surface); if (q.WL + q.WR < 7) all[i].Add(Part.Gate);
             }
