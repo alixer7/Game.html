@@ -44,6 +44,7 @@ namespace Overcrest.Lab
                 case "impostor": return Impostor.Run(rest);
                 case "trace": return Report.Trace(rest);
                 case "nodes": return Report.Nodes(rest);
+                case "near": return Report.Near(rest);
                 case "land": return Report.Land(rest);
                 case "plan": return Report.Plan(rest);
                 case "line": return Report.LineDump(rest);

@@ -24,7 +24,7 @@ namespace Overcrest.Lab
             var sw = Stopwatch.StartNew(); var t = Dress(info);
             Console.WriteLine($"=== {info.Name} ({info.Id}) theme {Theme.Names[info.Theme]} difficulty {info.Difficulty}: built in {sw.ElapsedMilliseconds} ms, {t.Collision.TriCount} collision tris, {t.Mesh.TriangleCount} render tris, {t.CheckpointCount} checkpoints, height {t.Min.y:0}..{t.Max.y:0}, size {t.Max.x - t.Min.x:0} x {t.Max.z - t.Min.z:0}");
             foreach (var r in t.Roads) foreach (var j in r.Jumps) Jump(r, j);
-            Clearance(t); Kinks(t, Console.WriteLine); Intruders(t);
+            Clearance(t); Kinks(t, Console.WriteLine); Intruders(t); Headroom(t, Console.WriteLine);
             // routes are independent, so they are optimised side by side
             int cnt = t.Routes.Count; var results = new (Line line, RunResult res, string log, int cps)[cnt]; int per = Math.Max(1, Environment.ProcessorCount / cnt);
             System.Threading.Tasks.Parallel.For(0, cnt, i =>
@@ -136,6 +136,21 @@ namespace Overcrest.Lab
             return 0;
         }
 
+        /// <summary>near TRACK ROAD S X Y RADIUS: the collision triangles around a point, in the road's own frame.</summary>
+        public static int Near(string[] a)
+        {
+            var t = Dress(Find(a[0])); var r = t.Roads.First(q => q.Name == a[1]); double D(int i) => double.Parse(a[i], System.Globalization.CultureInfo.InvariantCulture); double s = D(2), x = D(3), y = D(4), rad = D(5);
+            var n = r.Sample(s); V3 c = n.P + n.R * x + n.U * y, e = V3.One * rad; var stack = new int[256]; var hit = new int[8192]; int count = t.Collision.Query(c - e, c + e, stack, hit, 0), shown = 0;
+            V3 In(V3 p) { V3 q = p - n.P; return new V3(V3.Dot(q, n.R), V3.Dot(q, n.U), V3.Dot(q, n.T)); }
+            for (int i = 0; i < count; i++)
+            {
+                t.Collision.Triangle(hit[i], out V3 p0, out V3 p1, out V3 p2); double d = (CollisionMesh.ClosestPoint(c, p0, p1, p2) - c).Length; if (d > rad) continue; shown++;
+                V3 f = V3.Cross(p1 - p0, p2 - p0).Normalized, l0 = In(p0), l1 = In(p1), l2 = In(p2); string F(V3 q) => $"({q.x,7:0.00} {q.y,6:0.00} {q.z,7:0.00})";
+                Console.WriteLine($"{(Surf)t.Collision.Surface[hit[i]],-9} away {d:0.00} side {V3.Dot(c - p0, f),6:0.00} normal ({V3.Dot(f, n.R),5:0.00} {V3.Dot(f, n.U),5:0.00} {V3.Dot(f, n.T),5:0.00})  {F(l0)} {F(l1)} {F(l2)}");
+            }
+            Console.WriteLine($"{shown} triangles, x right, y up, z along the road"); return 0;
+        }
+
         /// <summary>Finds steps and kinks: places where the frames do not follow each other smoothly.</summary>
         public static int Kinks(TrackData t, Action<string> log)
         {
@@ -190,6 +205,30 @@ namespace Overcrest.Lab
                     string key = a.r + "/" + b.r; if (key == lastKey && Math.Abs(a.s - last) < 40) { last = a.s; continue; }
                     last = a.s; lastKey = key; bad++; Console.WriteLine($"  CLEARANCE {t.Roads[a.r].Name}@{a.s:0} and {t.Roads[b.r].Name}@{b.s:0}: {h:0.0} m apart sideways, {d.y:0.0} m in height near ({a.p.x:0},{a.p.y:0},{a.p.z:0})");
                 }
+            return bad;
+        }
+
+        /// <summary>
+        /// Casts rays up from the driving surface. Whatever faces down within the height of a car is an underside that sticks
+        /// out of the road or a beam that hangs too low; a car that touches it is pushed through the road.
+        /// </summary>
+        public static int Headroom(TrackData t, Action<string> log, double need = 2.4)
+        {
+            int bad = 0; var world = new CollisionWorld(t.Collision);
+            foreach (var road in t.Roads)
+            {
+                double last = -1e9;
+                for (double s = 0.5; s < road.Length; s += 1.0)
+                {
+                    var sp = road.SpanAt(s, out bool gap); if (gap) continue; var n = road.Sample(s);
+                    for (double x = -n.WL + 0.4; x < n.WR; x += 0.8)
+                    {
+                        if (road.Zones.Exists(z => z.Hole && s > z.S0 - 0.3 && s < z.S1 + 0.3 && x > z.X0 - 0.3 && x < z.X1 + 0.3)) continue;
+                        V3 p = n.P + n.R * x + n.U * (road.HeightAt(n, x) + 0.04); if (!world.Raycast(p, n.U, need, out RayHit hit)) continue;
+                        if (s - last > 25) { bad++; log($"  LOW {road.Name}@{s:0} x {x:0.0}: {hit.Surface} {hit.T:0.00} m above the road"); } last = s; break;
+                    }
+                }
+            }
             return bad;
         }
 

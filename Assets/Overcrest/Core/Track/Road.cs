@@ -99,6 +99,12 @@ namespace Overcrest.Core
         public Road Surface(Surf s) { return Lanes(new LaneDef(s, 1)); }
         public Road Edges(in EdgeDef left, in EdgeDef right)
         {
+            // A slope never ends at an edge: where the next one is lower, or there is none, it comes down first.
+            if (Nodes.Count > 1 && (Sinks(_left, left, _next.QL, _next.KL) || Sinks(_right, right, _next.QR, _next.KR))) return Fold(left, right);
+            return Set(left, right);
+        }
+        private Road Set(in EdgeDef left, in EdgeDef right)
+        {
             Begin(_left, left, ref _cur.QL, ref _next.QL, ref _cur.KL, ref _next.KL, ref _changeL);
             Begin(_right, right, ref _cur.QR, ref _next.QR, ref _cur.KR, ref _next.KR, ref _changeR);
             _left = left; _right = right; _dirty = true; return this;
@@ -760,6 +766,19 @@ namespace Overcrest.Core
             double h = DishAt(n, x);
             for (int i = 0; i < Reliefs.Count; i++) { var r = Reliefs[i]; if (n.S > r.S0 && n.S < r.S1) h += r.At(n.S, x, n.WL, n.WR); }
             return h;
+        }
+
+        /// <summary>Height of the lowest point across the lanes.</summary>
+        public double LowestAt(in RNode n)
+        {
+            if (!Uneven(n.S)) return Math.Min(0, n.Dish);
+            double low = 1e9; for (int i = 0; i <= 32; i++) low = Math.Min(low, HeightAt(n, DM.Lerp(-n.WL, n.WR, i / 32.0))); return low;
+        }
+        /// <summary>Depth (negative) of the deepest dip across the lanes, 0 without one.</summary>
+        public double DeepestAt(in RNode n)
+        {
+            if (!Uneven(n.S)) return 0;
+            double low = 0; for (int i = 0; i <= 32; i++) { double x = DM.Lerp(-n.WL, n.WR, i / 32.0); low = Math.Min(low, HeightAt(n, x) - DishAt(n, x)); } return low;
         }
 
         /// <summary>How far a point is up a hump (or down a dip, negative) as a share of its height, for the lines painted there.</summary>

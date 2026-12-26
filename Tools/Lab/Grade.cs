@@ -15,8 +15,8 @@ namespace Overcrest.Lab
     public static class Grade
     {
         /// <summary>What a stretch of road is made of. When several fit, the most special one counts, which is the first here.</summary>
-        enum Part { Loop, WallRide, Jump, Obstacle, Platform, Uneven, Trough, Surface, Gate, Banked, Crest, Bend, Slope, Pad, Idle }
-        static readonly string[] Names = { "loop/roll", "wall ride", "jump", "obstacle", "platform", "uneven", "trough", "surface change", "narrow", "banked bend", "crest/dip", "bend", "climb/drop", "pad", "idle" };
+        enum Part { Loop, WallRide, Jump, Obstacle, Platform, Uneven, Trough, Surface, Gate, Strip, Banked, Crest, Bend, Slope, Pad, Idle }
+        static readonly string[] Names = { "loop/roll", "wall ride", "jump", "obstacle", "platform", "uneven", "trough", "surface change", "narrow", "strip", "banked bend", "crest/dip", "bend", "climb/drop", "pad", "idle" };
 
         public sealed class Result { public string Id; public double Best, Safe; public int Bad; public string Text; }
 
@@ -93,9 +93,9 @@ namespace Overcrest.Lab
             for (int i = 0; i < n; i++)
             {
                 var r = line.R[i]; double s = line.S[i]; var q = r.Sample(s); var sp = r.SpanAt(s, out bool gap); if (gap) { Tag(i, 5, 7, Part.Jump); continue; }
-                bool turned = q.U.y < 0.35, slopes = sp.Left.Kind == EdgeKind.Quarter && q.QL > 0.3 || sp.Right.Kind == EdgeKind.Quarter && q.QR > 0.3; if (turned) Tag(i, 6, 6, Part.Loop); if (!turned && line.U[i].y < 0.60) Tag(i, 6, 6, Part.WallRide);
+                bool turned = q.U.y < 0.35, toRight = V3.Dot(r.Sample(Math.Min(s + 2, r.Length)).T, q.R) > 0; var outside = toRight ? sp.Left : sp.Right; bool slopes = outside.Kind == EdgeKind.Quarter && outside.Angle >= 34 && (toRight ? q.QL * q.KL : q.QR * q.KR) > 0.3; if (turned) Tag(i, 6, 6, Part.Loop); if (!turned && line.U[i].y < 0.60) Tag(i, 6, 6, Part.WallRide);
                 foreach (var e in r.Reliefs) if (s >= e.S0 && s <= e.S1) all[i].Add(Part.Uneven); if (q.Dish > 1) all[i].Add(Part.Trough); if (sp.Body == BodyKind.Deck && (sp.Left.Kind == EdgeKind.Open || sp.Right.Kind == EdgeKind.Open)) all[i].Add(Part.Platform);
-                double kh = Math.Abs(q.Kh), roll = Math.Abs(DM.Asin(DM.Clamp(q.R.y, -1, 1))) * DM.RAD2DEG; if (q.QL > 0.04 && (q.QL < 0.96 || q.KL < 0.96) || q.QR > 0.04 && (q.QR < 0.96 || q.KR < 0.96)) all[i].Add(Part.Banked); if (kh > 1 / 260.0) Tag(i, 4, 1, roll > 7 || slopes ? Part.Banked : Part.Bend); if (Math.Abs(q.Kv) > 1 / 260.0) Tag(i, 3, 3, Part.Crest); if (Math.Abs(q.T.y) > 0.10) all[i].Add(Part.Slope);
+                double kh = Math.Abs(q.Kh), roll = Math.Abs(DM.Asin(DM.Clamp(q.R.y, -1, 1))) * DM.RAD2DEG; if (sp.Left.Angle >= 34 && q.QL > 0.04 && (q.QL < 0.96 || q.KL < 0.96) || sp.Right.Angle >= 34 && q.QR > 0.04 && (q.QR < 0.96 || q.KR < 0.96)) all[i].Add(Part.Banked); if (sp.Lanes.Select(z => z.Surface).Distinct().Count() > 1) all[i].Add(Part.Strip); if (kh > 1 / 260.0) Tag(i, 4, 1, roll > 7 || slopes ? Part.Banked : Part.Bend); if (Math.Abs(q.Kv) > 1 / 260.0) Tag(i, 3, 3, Part.Crest); if (Math.Abs(q.T.y) > 0.10) all[i].Add(Part.Slope);
                 if (i > 0 && line.Sf[i] != line.Sf[i - 1]) Tag(i, 6, 8, Part.Surface); if (q.WL + q.WR < 7) all[i].Add(Part.Gate);
             }
             foreach (var b in line.Blocks) Tag(b.i0, 14, b.i1 - b.i0 + 2, b.z != null ? Part.Platform : Part.Obstacle);

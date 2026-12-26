@@ -14,7 +14,7 @@ namespace Overcrest.Core
                 Surfaces = new[] { "Asphalt", "Dirt" },
                 Design = b =>
                 {
-                    EdgeDef low = EdgeDef.Bank(26, 2.8, EdgeKind.Rail), berm = EdgeDef.Bank(40, 5.2, EdgeKind.Glass, 2.0), clay = EdgeDef.Bank(40, 5.2, EdgeKind.Glass, 2.0, Surf.Dirt), wall = EdgeDef.Quarter(8, 76, 2.4, Surf.Asphalt).Look(true).With(EdgeKind.Glass, 1.6);
+                    EdgeDef low = Low(), berm = Berm(), clay = Berm(Surf.Dirt), wall = Wall();
                     var r = b.Road("a", new V3(0, 32, 0), 0);
                     // Start tower: down into the arena, fast at once.
                     r.Speed(220).Width(15).Now().Edges(low).Straight(24).Start().Straight(26).Boost(0).Slope(-9, 190).Straight(34).Slope(-1, 230);

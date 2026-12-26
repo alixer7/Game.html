@@ -408,13 +408,17 @@ namespace Overcrest.Core
             _chain.Clear();
             if (sp.Tunnel > 0) TunnelSide(sp, n.WR, out oxR, out oyR); else Side(sp.Right, sp, n.WR, n.QR, n.KR, n.HR * _hsR, _flR, 1, ground, out oxR, out oyR);
             AddChain(n.WR, road.HeightAt(n, n.WR), road.EdgeTilt(n, 1), false, ref oxR, ref oyR);
+            // The rims of uneven roads stand far above the valleys between them, but the body has to pass below the deepest one.
+            bool hangs = sp.Body == BodyKind.Slab || sp.Body == BodyKind.Thin; double low = hangs ? road.LowestAt(n) - (sp.Body == BodyKind.Thin ? 0.30 : 1.05) : 0;
+            if (hangs && oyR > low) { var g = _segs[_segs.Count - 1]; g.y1 = oyR = low; _segs[_segs.Count - 1] = g; }
             _chain.Clear();
             if (sp.Tunnel > 0) TunnelSide(sp, n.WL, out oxL, out oyL); else Side(sp.Left, sp, n.WL, n.QL, n.KL, n.HL * _hsL, _flL, 0, ground, out oxL, out oyL);
             int leftStart = _segs.Count;
                         // Underside first so the outline stays in order.
             var left = new List<Seg>(_segs.Count);
             AddChain(n.WL, road.HeightAt(n, -n.WL), road.EdgeTilt(n, -1), true, ref oxL, ref oyL);
-            if (sp.Body != BodyKind.Ground && sp.Body != BodyKind.Deck) Underside(sp, n, oxR, oyR, -oxL, oyL, n.WL + n.WR);
+            if (hangs && oyL > low) { var g = _segs[_segs.Count - 1]; g.y0 = oyL = low; _segs[_segs.Count - 1] = g; }
+            if (sp.Body != BodyKind.Ground && sp.Body != BodyKind.Deck) Underside(road, sp, n, oxR, oyR, -oxL, oyL, n.WL + n.WR);
             if (sp.Tunnel > 0) TunnelRoof(sp, n);
         }
 
@@ -621,14 +625,14 @@ namespace Overcrest.Core
             ox = sx - 0.95; oy = -Bottom;
         }
 
-        private void Underside(Span sp, in RNode n, double xr, double yr, double xl, double yl, double width)
+        private void Underside(Road road, Span sp, in RNode n, double xr, double yr, double xl, double yl, double width)
         {
             Action<double, double, double, double, Mat> add = (x0, y0, x1, y1, m) =>
                 _segs.Add(new Seg { x0 = x0, y0 = y0, x1 = x1, y1 = y1, Mat = m, Surf = Surf.Wall, Collide = true, Visible = true });
             bool thin = sp.Body == BodyKind.Thin;
             if (_bowl)
             {
-                double depth = thin ? 0.30 : Bottom, px = xr, py = yr; const int K = 5;
+                double depth = (thin ? 0.30 : Bottom) + Math.Max(0, -road.DeepestAt(n)), px = xr, py = yr; const int K = 5;
                 double gw = thin ? 0 : Math.Min(2.4, width * 0.16);
                 for (int i = 0; i < K; i++) { double x = DM.Lerp(n.WR * 0.86, gw, i / (double)(K - 1)), y = Road.DishAt(n, x) - depth; add(px, py, x, y, Mat.PanelDark); px = x; py = y; }
                 if (!thin)
