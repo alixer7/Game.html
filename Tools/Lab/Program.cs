@@ -33,6 +33,7 @@ namespace Overcrest.Lab
                 case "ghosts": return Best.Ghosts(rest);
                 case "pace": return Best.PaceReport(rest);
                 case "touch": return Best.Touch(rest);
+                case "monkey": return Monkey.Run(rest);
                 case "crowd": return Crowd.Run(rest);
                 case "carfile": return CarShots.Export(rest);
                 case "report": return Report.Run(rest);

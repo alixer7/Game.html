@@ -26,6 +26,7 @@ dotnet bin/Release/net8.0/lab.dll <command>
 | `phonepack half <file>`, then `phone` with `OC_SHADERS=<file>` | shows the picture with the 16 bit arithmetic of phone chips |
 | `phone … cost:SECONDS` | what a frame costs the processor: game, scene, sound |
 | `load [track…]` | how long a track takes to build, step by step, its memory, and a checksum of the finished world |
+| `monkey SECONDS SEED` | plays the phone player at random: taps, drags, many fingers, back key, leaving the app, hitches, new starts; on a failure it prints the last events |
 | `phone … scan:SECONDS` | drives on and searches the unfinished picture for impossible values (not a number, infinite, negative), then names the object that drew them |
 
 `python3 Tools/Lab/sparkle.py picture...` counts single pixels that are much brighter than everything around them, and says where

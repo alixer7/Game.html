@@ -16,7 +16,7 @@ namespace Overcrest.Lab
         {
             var t = new TrackBuilder(Proving.Ground()).Build();
             var line = Optimiser.Improve(t, Line.Create(t, t.Routes[0]), 3, 1, null);
-            Speed(t, line); Determinism(t, line); Restart(t, line); Respawn(t, line); Order(t); Noise(t); DM_(); Walls(); Rest(); LoopHold();
+            Speed(t, line); Determinism(t, line); Restart(t, line); Respawn(t, line); Order(t); Noise(t); DM_(); Walls(); Rest(); LoopHold(); Fingers();
             Console.WriteLine(_bad == 0 ? "all checks passed" : _bad + " checks FAILED");
             return _bad == 0 ? 0 : 1;
         }
@@ -26,6 +26,80 @@ namespace Overcrest.Lab
             var r = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); var res = Driver.Run(r, line, new Driver(line)); for (int i = 0; i < 2; i++) Replay(r, res.Inputs, out _);
             var sw = Stopwatch.StartNew(); Replay(r, res.Inputs, out _); double us = sw.Elapsed.TotalMilliseconds * 1000 / res.Inputs.Count;
             Console.WriteLine("speed"); Ok(us < 120, $"{us:0.0} us per tick on real track geometry");
+        }
+
+        /// <summary>Random fingers on a random frame rate: the game must see every press and every release once, in order.</summary>
+        static void Fingers()
+        {
+            Console.WriteLine("fingers");
+            var dice = new Random(11);
+            var queue = new Phone.FingerQueue();
+            var seen = new List<Finger>();
+            int presses = 0, releases = 0, began = 0, ended = 0, wrong = 0, crowded = 0, longest = 0;
+            var down = new bool[4];
+            var last = new float[4];
+            var shown = new bool[4];
+
+            void Look()
+            {
+                queue.Take(seen, 1000);
+                for (int id = 0; id < 4; id++)
+                {
+                    int n = seen.Count(f => f.Id == id);
+                    if (n > 1) wrong++;
+                    if (n == 0) { if (shown[id]) wrong++; continue; }
+                    Finger f = seen.Find(k => k.Id == id);
+                    if (f.Phase == TouchPhase.Began) { began++; if (shown[id]) wrong++; shown[id] = true; }
+                    else if (!shown[id]) wrong++;
+                    if (f.Phase == TouchPhase.Ended) { ended++; shown[id] = false; }
+                }
+            }
+
+            for (int frame = 0; frame < 60000; frame++)
+            {
+                int events = dice.Next(4) == 0 ? dice.Next(12) : dice.Next(2);
+                if (events > 3) crowded++;
+                for (int i = 0; i < events; i++)
+                {
+                    int id = dice.Next(4);
+                    float x = (float)dice.NextDouble() * 2000;
+                    if (!down[id]) { queue.Add(id, x, 500, TouchPhase.Began); down[id] = true; presses++; }
+                    else if (dice.Next(3) == 0) { queue.Add(id, x, 500, TouchPhase.Ended); down[id] = false; releases++; last[id] = x; }
+                    else queue.Add(id, x, 500, TouchPhase.Held);
+                }
+                Look();
+            }
+            for (int id = 0; id < 4; id++) if (down[id]) { queue.Add(id, 1, 1, TouchPhase.Ended); releases++; }
+            for (; ended < releases && longest < 40; longest++) Look();
+            Ok(wrong == 0, $"60000 frames, {crowded} of them crowded: every finger comes, stays and goes in this order");
+            Ok(began == presses && ended == releases, $"{presses} presses seen as {began}, {releases} releases as {ended}");
+
+            // a tap that begins and ends between two frames
+            queue = new Phone.FingerQueue();
+            seen.Clear();
+            queue.Add(7, 300, 200, TouchPhase.Began);
+            queue.Add(7, 310, 210, TouchPhase.Ended);
+            queue.Take(seen, 1000);
+            bool first = seen.Count == 1 && seen[0].Phase == TouchPhase.Began && seen[0].X == 300 && seen[0].Y == 800;
+            queue.Take(seen, 1000);
+            bool second = seen.Count == 1 && seen[0].Phase == TouchPhase.Ended && seen[0].X == 310;
+            queue.Take(seen, 1000);
+            Ok(first && second && seen.Count == 0, "a tap within one frame is pressed in the first, released in the second, gone in the third");
+
+            // events arrive on another thread while frames are taken
+            queue = new Phone.FingerQueue();
+            seen.Clear();
+            const int Taps = 200000;
+            int came = 0, went = 0;
+            var thread = new System.Threading.Thread(() =>
+            {
+                for (int i = 0; i < Taps; i++) { queue.Add(i & 1, i, i, TouchPhase.Began); queue.Add(i & 1, i, i, TouchPhase.Ended); if (i % 50 == 0) System.Threading.Thread.Yield(); }
+            });
+            thread.IsBackground = true;
+            thread.Start();
+            void Count() { queue.Take(seen, 1000); foreach (Finger f in seen) { if (f.Phase == TouchPhase.Began) came++; if (f.Phase == TouchPhase.Ended) went++; } }
+            while (thread.IsAlive && came < 2000) Count();
+            Ok(came >= 2000 && went > 1900, $"a second thread may add events at any time ({came} came, {went} went)");
         }
 
         static ulong Replay(RaceSim r, List<VehicleInput> inputs, out double time)
