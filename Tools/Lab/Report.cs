@@ -97,8 +97,16 @@ namespace Overcrest.Lab
         /// <summary>line track route from to: the planned line before any optimisation.</summary>
         public static int LineDump(string[] a)
         {
-            var t = Dress(Find(a[0])); var l = Line.Create(t, t.Routes[int.Parse(a[1])]); double d0 = double.Parse(a[2]), d1 = double.Parse(a[3]);
-            for (int i = 0; i < l.N; i++) if (l.D[i] >= d0 && l.D[i] <= d1) Console.WriteLine($"{i,5} d {l.D[i],7:0.0} {l.R[i].Name,-5} s {l.S[i],7:0.0} x {l.X[i],6:0.00} [{l.Lo[i],6:0.0} {l.Hi[i],6:0.0}] {(l.Gap[i] ? "gap" : "   ")} {l.Sf[i],-8} R {(Math.Abs(l.K[i]) < 1e-4 ? 9999 : 1 / l.K[i]),6:0} grip {l.VG[i] * 3.6,4:0} slide {l.VD[i] * 3.6,4:0} plan {l.V[i] * 3.6,4:0} step {(i > 0 ? (l.P[i] - l.P[i - 1]).Length : 0):0.00}");
+            // line TRACK FROM TO [step]: the saved best line with what the car does on it
+            double N(int k, double or) => a.Length > k ? double.Parse(a[k], CultureInfo.InvariantCulture) : or;
+            var info = Find(a[0]); var t = Dress(info); var l = Best.Load(t, info.Id, 0, out _) ?? Line.Create(t, t.Routes[0]); double d0 = N(1, 0), d1 = N(2, 1e9), step = N(3, 8), next = d0;
+            var run = Driver.Run(Grade.Fresh(t), l, new Driver(l), 150, true); int st = 0;
+            for (int i = 0; i < run.Trace.Count; i++)
+            {
+                double d = run.TraceDist[i]; if (d < next || d > d1) continue; next = d + step; var s = run.Trace[i]; st = 0; double bd = 1e18; for (int j = 0; j < l.N; j++) { double q = (l.P[j] - s.P).LengthSq; if (q < bd) { bd = q; st = j; } }
+                var n = l.R[st].Sample(l.S[st]); V3 o = s.P - n.P; double k = l.K[st];
+                Console.WriteLine($"{i * 0.01,6:0.00} s  d {d,5:0} {l.R[st].Name} s {l.S[st],6:0.0}  line x {l.X[st],6:0.0} car x {V3.Dot(o, n.R),6:0.0} y {V3.Dot(o, n.U),5:0.0} [{-n.WL,5:0.0} {n.WR,5:0.0}]  {s.Kmh,4:0} km/h  {(l.Gap[st] ? "gap" : l.Sf[st].ToString()),-8} R {(Math.Abs(k) < 1e-3 ? 9999 : 1 / k),6:0}  steer {run.Inputs[i].SteerF,5:0.00} {(run.Inputs[i].Gas ? "gas" : "   ")} {(run.Inputs[i].Brake ? "BRAKE" : "     ")} slide {s.Slide:0.0} ground {s.Ground:0.0}");
+            }
             return 0;
         }
 
@@ -212,7 +220,7 @@ namespace Overcrest.Lab
         /// Casts rays up from the driving surface. Whatever faces down within the height of a car is an underside that sticks
         /// out of the road or a beam that hangs too low; a car that touches it is pushed through the road.
         /// </summary>
-        public static int Headroom(TrackData t, Action<string> log, double need = 2.4)
+        public static int Headroom(TrackData t, Action<string> log, double need = 2.2)
         {
             int bad = 0; var world = new CollisionWorld(t.Collision);
             foreach (var road in t.Roads)

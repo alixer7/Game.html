@@ -15,20 +15,20 @@ namespace Overcrest.Core
                 Surfaces = new[] { "Dirt", "Asphalt", "Grass" },
                 Design = b =>
                 {
-                    EdgeDef low = Low(), clay = Low(Surf.Dirt), bank = Berm(Surf.Dirt), cliff = Wall(Surf.Dirt), turf = Low(Surf.Grass);
+                    EdgeDef low = Low(), clay = Low(Surf.Dirt), bank = Berm(Surf.Dirt), cliff = Wall(Surf.Dirt, 8), turf = Low(Surf.Grass);
                     var r = b.Road("a", new V3(0, 38, 0), 0);
                     // Off the tower and onto the clay while the car still gathers speed.
                     r.Speed(210).Width(16).Now().Edges(low).Straight(24).Start().Straight(20).Boost(0).Slope(-11, 170).Straight(24).Surface(Surf.Dirt).Edges(clay).Slope(-1, 210);
                     // Canyon: three bends between slopes. The slope on one side sets the car up for the one on the other.
-                    r.Mark("canyon").Edges(bank, clay).Turn(96, 60, 0, 0).Edges(clay, bank).Turn(-52, 66, 0, -1).CP().Launch(150).Edges(cliff, clay).Turn(204, 54, 0, -1).Fold(clay, clay).CP().Launch(150);
+                    r.Mark("canyon").Edges(bank, clay).Turn(96, 60, 0, 0).Edges(clay, bank).Turn(-58, 54, 0, -1).CP().Launch(140).Straight(24).Edges(cliff, clay).Turn(210, 56, 0, -1).CP().Launch(150);
                     // Moguls: over the tops costs speed, between them there is a dead straight line that is free.
-                    r.Mark("moguls").Speed(230).Width(24).Straight(14).Moguls(0, 4, 0.9, 40, 4.6).Straight(170);
-                    r.Mark("cliff").Edges(cliff, clay).Turn(186, 48, 0, -3).Fold(turf, turf).CP().Launch(150);
+                    r.Mark("moguls").Speed(230).Width(24).Edges(EdgeDef.Glass).Straight(14).Moguls(0, 4, 0.9, 40, 4.6).Straight(170);
+                    r.Mark("cliff").Edges(cliff, clay).Turn(186, 52, 0, -3).Fold(turf, turf).CP().Launch(150);
                     // Strips: grass slows and hardly steers, asphalt does neither. The two bands lie at the insides of an S, so the
                     // car has to be aimed from the end of the first at the start of the second.
-                    r.Mark("strips").Speed(220).Width(20).Surface(Surf.Grass).Patch(4, 68, -5.9, -1.3, Surf.Asphalt).Patch(130, 134, 1.3, 5.9, Surf.Asphalt).Slope(2, 200).Turn(-48, 92, 0, 2).Turn(60, 84, 0, 1).Slope(5, 180);
-                    // Leap: off the grass, over the gap, down onto clay that falls away.
-                    r.Mark("leap").Straight(12).Surface(Surf.Dirt).Jump(250, 165, 0.8, 2.5, 0.45, -9).Edges(clay).Straight(30).CP().Launch(190);
+                    r.Mark("strips").Speed(220).Width(20).Surface(Surf.Grass).Patch(4, 68, -5.9, -1.3, Surf.Asphalt).Patch(130, 100, 1.3, 5.9, Surf.Asphalt).Slope(2, 200).Turn(-48, 92, 0, 2).Turn(60, 84, 0, 1).Slope(5, 180);
+                    // Leap: a short runway to gather the car, then over the gap and down onto clay that falls away.
+                    r.Mark("leap").Surface(Surf.Asphalt).Edges(EdgeDef.Glass).Straight(46).Surface(Surf.Dirt).Jump(250, 165, 0.8, 2.5, 0.45, -9).Edges(clay).Straight(30).CP().Launch(190);
                     // Pit: no slope to lean on. Pillars mark the line a held slide leaves on the inside.
                     r.Mark("pit").Speed(200).Width(23).Straight(20); double pit = r.Length; r.Turn(178, 54, 0, -1);
                     foreach (double d in new[] { 42.0, 84, 126 }) b.Pillar(r, pit + d, 1.5, 0.9, 5);

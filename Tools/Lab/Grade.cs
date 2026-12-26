@@ -30,7 +30,7 @@ namespace Overcrest.Lab
             return bad;
         }
 
-        static RaceSim Fresh(TrackData t) => new RaceSim(t, new VehicleTuning(), SurfaceTable.Default());
+        internal static RaceSim Fresh(TrackData t) => new RaceSim(t, new VehicleTuning(), SurfaceTable.Default());
 
         /// <summary>Distance along the route of a place on one of its roads, or NaN.</summary>
         static double Along(Route route, Road r, double s) { foreach (var l in route.Legs) if (l.Road == r && s >= l.S0 - 0.01 && s <= l.S1 + 0.01) return l.D0 + (s - l.S0) / Math.Max(1e-6, l.S1 - l.S0) * (l.D1 - l.D0); return double.NaN; }
@@ -79,7 +79,7 @@ namespace Overcrest.Lab
         {
             var info = Report.Find(id); var t = Report.Dress(info); var route = t.Routes[0]; var o = new StringBuilder(); int bad = 0; var line = Best.Load(t, info.Id, 0, out _);
             bool drives = line != null && Driver.Run(Fresh(t), line, new Driver(line)).Finished;
-            if (!drives || secs > 0) { double was = drives ? Driver.Run(Fresh(t), line, new Driver(line)).Time : 1e9; line = Optimiser.Improve(t, drives ? line : Line.Create(t, route), Math.Max(secs, 8), 3, x => { if (detail) o.AppendLine("  " + x); }); var q = Driver.Run(Fresh(t), line, new Driver(line)); if (q.Finished && q.Time < was) Best.Save(info.Id, 0, line, q.Time); }
+            if (!drives || secs > 0) { double was = drives ? Driver.Run(Fresh(t), line, new Driver(line)).Time : 1e9; line = Optimiser.Evolve(t, drives ? line : null, Math.Max(secs, 8), Environment.TickCount & 0xffff, x => { if (detail) o.AppendLine("  " + x); }); var q = Driver.Run(Fresh(t), line, new Driver(line)); if (q.Finished && q.Time < was) Best.Save(info.Id, 0, line, q.Time); }
             var best = Driver.Run(Fresh(t), line, new Driver(line), 150, true); o.Insert(0, $"=== {info.Name} ({info.Id}), {Theme.Names[info.Theme]}, difficulty {info.Difficulty}, {route.Length:0} m\n"); if (!best.Finished) { o.AppendLine("  THE DRIVER DOES NOT FINISH: " + best.Why); return new Result { Id = id, Bad = 1, Text = o.ToString() }; }
 
             // cautious: the fastest of a few slower paces that reaches the finish without sliding on purpose
@@ -127,7 +127,10 @@ namespace Overcrest.Lab
                     o.AppendLine($"       {marks[i].name,-14} {d0,6:0} {d1 - d0,6:0} m {t1 - t0,6:0.00}   {best.Trace[k0].Kmh,4:0} > {vmin,4:0} > {best.Trace[k1].Kmh,4:0}         +{extra,4:0.00}     +{(ok.Length > 0 ? ok.Average() : 0),4:0.00}  {(falls > 0 ? falls.ToString() : "."),4}    {string.Join(", ", made)}");
                 }
                 if (fl.Count > 0) o.AppendLine("       flights: " + string.Join("; ", fl.Select(x => $"{x.at:0} m: {x.sec:0.00} s, lands at {x.kmh:0} km/h with {x.hit:0.0} m/s")));
-                foreach (var x in shaky.Where(x => !x.Finished).OrderBy(x => x.Dist)) o.AppendLine("       " + How(t, line, x));
+                {
+                    // One line for every place where cars get lost, with the one in the middle as the example.
+                    var lost = shaky.Where(x => !x.Finished).OrderBy(x => x.Dist).ToList(); for (int i = 0; i < lost.Count;) { int j = i + 1; while (j < lost.Count && lost[j].Dist - lost[j - 1].Dist < 30) j++; o.AppendLine($"       {j - i} x " + How(t, line, lost[(i + j) / 2])); i = j; }
+                }
             }
             return new Result { Id = id, Best = best.Time, Safe = safe?.Time ?? 0, Bad = bad, Text = o.ToString() };
         }

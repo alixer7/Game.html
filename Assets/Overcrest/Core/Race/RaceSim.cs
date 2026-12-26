@@ -13,7 +13,7 @@ namespace Overcrest.Core
         /// <summary>Reference distance along the main route.</summary>
         public double Distance;
         public double Lateral, Height;
-        /// <summary>Distance from the centre line (m). Large values mean the car has left the track.</summary>
+        /// <summary>Distance from what can be driven on, slopes and walls beside the lane included (m). Large values mean the car has left the track.</summary>
         public double Off;
     }
 
@@ -67,6 +67,7 @@ namespace Overcrest.Core
                     Search(ri, li, leg, Math.Max(leg.S0, c - 25), Math.Min(leg.S1, c + 45), p, ref best, ref bp);
                 }
             }
+            best = Beside(bp, best);
             if (best > 14 && _since >= 20)
             {
                 _since = 0;
@@ -76,6 +77,21 @@ namespace Overcrest.Core
             }
             bp.Off = best;
             _pos = bp;
+        }
+
+        /// <summary>
+        /// Eval measures from the flat lane, which is all it takes to find the place along the road. Whoever rides a tall wall is
+        /// far from the lane and still on the road, so the slope beside it counts as well.
+        /// </summary>
+        private double Beside(in TrackPosition at, double off)
+        {
+            if (off < 1.5) return off;
+            var road = _t.Routes[at.Route].Legs[at.Leg].Road; var sp = road.SpanAt(at.S, out bool gap); if (gap || sp == null) return off;
+            var n = road.Sample(at.S); bool right = at.Lateral > 0; var e = right ? sp.Right : sp.Left; double w = right ? n.WR : n.WL, q = right ? n.QR : n.QL, len = e.Slope * (right ? n.KR : n.KL), x0 = Math.Abs(at.Lateral) - w;
+            if (e.Kind != EdgeKind.Quarter || q <= 0.01 || x0 <= 0) return off;
+            double y0 = at.Height - road.HeightAt(n, right ? w : -w), near = 1e18;
+            for (int i = 0; i <= 12; i++) { e.OnSlope(len * i / 12, q, out double x, out double y, out _, out _); near = Math.Min(near, DM.Sq(x0 - x) + DM.Sq(y0 - y)); }
+            return Math.Min(off, Math.Max(0, Math.Sqrt(near) - 1.0));
         }
 
         private void Search(int ri, int li, RouteLeg leg, double s0, double s1, in V3 p, ref double best, ref TrackPosition bp)
