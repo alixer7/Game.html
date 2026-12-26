@@ -182,6 +182,9 @@ namespace Overcrest.Core
         /// <summary>Basins: length of the ramps at both ends, how far below the road the water stands (share of the depth), and the part of a ramp that is dry.</summary>
         public const double Shore = 5, Level = 0.20, Dry = 0.29;
 
+        /// <summary>Width of the slope towards the free road beside a hump on part of the road. Tall humps need a wide one, or they roll the car over.</summary>
+        public double Flank { get { return Math.Min(Kind == ReliefKind.Basin ? 1.4 : Math.Max(1.4, 3 * Math.Abs(H) - 0.5), (X1 - X0) * 0.3); } }
+
         public double At(double s, double x, double wl, double wr)
         {
             if (s <= S0 || s >= S1) return 0;
@@ -206,7 +209,7 @@ namespace Overcrest.Core
             }
             if (!double.IsNaN(X0))
             {
-                double m = Math.Min(Kind == ReliefKind.Basin ? 1.4 : Math.Max(1.4, 3 * Math.Abs(H) - 0.5), (X1 - X0) * 0.3);
+                double m = Flank;
                 h *= DM.Smooth(DM.Clamp01((x - X0) / m)) * DM.Smooth(DM.Clamp01((X1 - x) / m));
             }
             return H * h;

@@ -61,7 +61,7 @@ PlayerSettings:
   vulkanEnablePreTransform: 0
   vulkanEnableLateAcquireNextImage: 0
   vulkanEnableCommandBufferRecycling: 1
-  bundleVersion: 0.1
+  bundleVersion: 0.2
   preloadedAssets: []
   androidSupportedAspectRatio: 1
   androidMaxAspectRatio: 2.4
@@ -71,10 +71,10 @@ PlayerSettings:
     Standalone: com.overcrest.racing
     iPhone: com.overcrest.racing
   buildNumber:
-    Standalone: 1
-    iPhone: 1
+    Standalone: 2
+    iPhone: 2
   overrideDefaultApplicationIdentifier: 1
-  AndroidBundleVersionCode: 1
+  AndroidBundleVersionCode: 2
   AndroidMinSdkVersion: 26
   AndroidTargetSdkVersion: 0
   AndroidPreferredInstallLocation: 0

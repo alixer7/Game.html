@@ -14,7 +14,7 @@ dotnet bin/Release/net8.0/lab.dll <command>
 | **Driving** | |
 | `check` | Is the simulation deterministic? Do walls, loops, slopes, restart and recovery behave? Are fast taps never lost? |
 | `bench`, `bench slide <surface>`, `bench hold <surface> <km/h>` | acceleration, braking, turning circles; when a held slide pays; what it takes to hold one |
-| `crash`, `crash quiet`, `crash perch`, `crash contain` | several thousand collisions against requirements: rebound, spin, speed kept, cars stuck on borders, cars leaving the track |
+| `crash`, `crash quiet`, `crash perch`, `crash contain`, `crash verge` | several thousand collisions against requirements: rebound, spin, speed kept, cars stuck on borders, cars leaving the track, cars with two wheels over an open edge |
 | `bumps`, `bumps walls` | what rollers, humps, moguls, teeth and dips cost at every speed; how high a car climbs on slopes |
 | **Tracks** | |
 | `report <track> [seconds]` | headroom, clearance, kinks, jumps, crossing roads |
@@ -24,7 +24,8 @@ dotnet bin/Release/net8.0/lab.dll <command>
 | `ride <track> <metres>`, `grade <track> wall <metres>` | does the slope outside a bend pay? |
 | `trace`, `line`, `nodes`, `near`, `plan`, `land` | raw data: the car tick by tick, the planned line, the geometry, the collision triangles round a point, positions for scenery, height above ground |
 | `best <seconds> <threads> [track]` | searches a faster line and stores it in `Lines/` |
-| `crowd <track> [drivers]` | how beginners, average and good drivers get around, and where they lose it |
+| `crowd [track…] [n=48] [seed=1]` | how beginners, average and good drivers get around with respawns, and where they lose it |
+| `crowd <track> show=<place> [skip=K] [rows=N]` | the last moments before the K-th driver fails at a named place, tick by tick |
 | `medals`, `ghosts` | records the medal ghosts, lists them |
 | **Pictures and the whole game** | |
 | `shot neon-tide -1 out.png 960x432 s:260` | a picture from any point: `s:` the driver's view at a distance, `r:` beside a road, `e:` from anywhere |
@@ -52,6 +53,12 @@ dotnet bin/Release/net8.0/lab.dll <command>
   line (the searched one, half of its corrections, the plain racing line), without slides on purpose.
 - **Unsteady hands** are forty runs on the best line with late reactions, a wrong idea of every corner's speed and a hand that is
   never still. A single fall ends the run.
+- **The crowd** (`crowd`) are 48 people who race to the finish and use the checkpoints like anybody would. They react after 0.05 to
+  0.13 s, misjudge every corner, keep away from edges the more the faster they go, commit to jumps, and after a mistake they plan
+  anew and take that place with more care. Half of them follow the lane, the others aim at a point ahead, because nobody knows
+  how people do it. The list of places shows both (`5 + 8`): where only one kind fails, it is the driving; where both do, it is
+  the track. Goal: no respawns on the easy tracks, about one per run on the hardest, and no place that stops both kinds again
+  and again.
 - The artificial driver never reverses. Standing in front of a block counts as stuck for it, a person would back out.
 
 Search and judgement need all cores. Run one track at a time; two at once find worse lines and hit time limits.

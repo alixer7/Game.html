@@ -60,10 +60,10 @@ namespace Overcrest.Lab.UnityProject
             text.Append("  defaultIsNativeResolution: 1\n  macRetinaSupport: 1\n  runInBackground: 0\n  muteOtherAudioSources: 0\n  submitAnalytics: 0\n  usePlayerLog: 1\n");
             text.Append("  forceSingleInstance: 1\n  useFlipModelSwapchain: 1\n  resizableWindow: 1\n  gpuSkinning: 0\n  visibleInBackground: 0\n  allowFullscreenSwitch: 1\n  fullscreenMode: 1\n");
             text.Append("  vulkanNumSwapchainBuffers: 3\n  vulkanEnableSetSRGBWrite: 0\n  vulkanEnablePreTransform: 0\n  vulkanEnableLateAcquireNextImage: 0\n  vulkanEnableCommandBufferRecycling: 1\n");
-            text.Append("  bundleVersion: 0.1\n  preloadedAssets: []\n  androidSupportedAspectRatio: 1\n  androidMaxAspectRatio: 2.4\n  androidMinAspectRatio: 1\n");
+            text.Append("  bundleVersion: 0.2\n  preloadedAssets: []\n  androidSupportedAspectRatio: 1\n  androidMaxAspectRatio: 2.4\n  androidMinAspectRatio: 1\n");
             text.Append("  applicationIdentifier:\n    Android: com.overcrest.racing\n    Standalone: com.overcrest.racing\n    iPhone: com.overcrest.racing\n");
-            text.Append("  buildNumber:\n    Standalone: 1\n    iPhone: 1\n  overrideDefaultApplicationIdentifier: 1\n");
-            text.Append("  AndroidBundleVersionCode: 1\n  AndroidMinSdkVersion: 26\n  AndroidTargetSdkVersion: 0\n  AndroidPreferredInstallLocation: 0\n");
+            text.Append("  buildNumber:\n    Standalone: 2\n    iPhone: 2\n  overrideDefaultApplicationIdentifier: 1\n");
+            text.Append("  AndroidBundleVersionCode: 2\n  AndroidMinSdkVersion: 26\n  AndroidTargetSdkVersion: 0\n  AndroidPreferredInstallLocation: 0\n");
             text.Append("  stripEngineCode: 1\n  ForceInternetPermission: 0\n  ForceSDCardPermission: 0\n  keepLoadedShadersAlive: 0\n  StripUnusedMeshComponents: 0\n  strictShaderVariantMatching: 0\n");
             text.Append("  VertexChannelCompressionMask: 0\n  iPhoneSdkVersion: 988\n  iOSTargetOSVersionString: 13.0\n  uIRequiresFullScreen: 1\n  uIStatusBarHidden: 1\n  uIStatusBarStyle: 0\n");
             text.Append("  metalEditorSupport: 1\n  metalAPIValidation: 1\n  appleEnableAutomaticSigning: 1\n  appleEnableProMotion: 1\n  shaderPrecisionModel: 0\n");

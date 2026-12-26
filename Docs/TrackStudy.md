@@ -155,7 +155,8 @@ Found by grading and regrading; every number comes from a run that failed first.
 * Rollers and moguls want flat edges with glass, 34 m to settle behind them, and 45 m between a drift and the first wave.
 * Between moguls the road is free: that straight line is the reward. A smooth strip beside rollers is three metres wide.
 * Direction changes on a crest of radius 150 turn an idle bridge into a task.
-* Humps on half the width run out under the fence, or cars catch their edge.
+* Humps on half the width run out under the fence, or cars catch their edge. Towards the free lane a hump of 1.2 m needs a flank
+  of 3 m: at 330 a steeper one lifts one side of the car and rolls it over.
 
 **Jumps**
 * The runway is 45 m long, straight and between glass. Landings are 20 to 24 m wide, fall away at 5 to 11° (8° above 480) and
@@ -179,3 +180,7 @@ Found by grading and regrading; every number comes from a run that failed first.
 * The driving surface never lies below the underside of anything else within reach: cars that fall must not be trapped.
 * Two outdoor roads keep 50 m between them in plan, or the ground between them becomes a wall.
 * A gate that cuts the engine stands 14 to 18 m behind a checkpoint and spans the whole road, slopes included.
+* A jump on a section without an engine has to work at the speed of the slowest arrival, not only at the speed of the restart.
+* On a wall every metre up costs twice: against the weight and against the bend. Windows that alternate low and high leave 8 m
+  free, and the last one, where the wall already folds down, asks for less than the others.
+* Teeth on a road without a fence leave 11 m of 18 free. The hands need room on both sides of the line.

@@ -13,8 +13,8 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <ApplicationId>com.overcrest.preview</ApplicationId>
     <ApplicationTitle>Overcrest Preview</ApplicationTitle>
-    <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
-    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>0.2</ApplicationDisplayVersion>
+    <ApplicationVersion>2</ApplicationVersion>
     <RuntimeIdentifiers Condition="'$(RuntimeIdentifiers)' == ''">android-arm64</RuntimeIdentifiers>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <!-- Several calls have newer replacements that Android 8 does not know yet. -->

@@ -22,6 +22,10 @@ not Unity's physics engine: 100 steps per second with five substeps each.
   of a mogul field there are smooth lines.
 - **Weight.** Load moves to the outer and the front wheels, crests take grip away, dips give more.
 - **Air.** Steering trims the attitude, the brake stops the rotation. Landing straight keeps the speed, landing crooked costs it.
+  A bump under the wheels of one side does not throw the car on its roof: roll above 0.8 rad/s dies away within a tenth of a second.
+- **Over the edge.** With the wheels of one side over an open edge the car comes back if it is steered back at once and drifts out
+  gently (half a degree at 200 km/h); otherwise it falls. A car that lies on its roof, on its side or with its belly on the edge
+  is brought back to the checkpoint after 1.1 seconds.
 - **Engine gates.** A violet portal switches the engine off, a white one on again. In between, speed is all there is.
 - **Brake beats throttle.** The throttle can stay on all the time (it does by itself on touch screens); braking cuts it.
 

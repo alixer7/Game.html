@@ -23,6 +23,9 @@ tracks themselves in `Tracks.md`, the car in `Driving.md`. This table is the wor
 | Stadium "Crest Arena" at four times of day, with infield, supports, crowd (also to be heard) and evening sky | done |
 | Eight new tracks in the stadium | done, all rules pass |
 | Six old tracks rebuilt with the new parts, nothing moves any more | done, all rules pass |
+| Difficulty balance, tested by 48 simulated people on every track (`lab crowd`) | done: no respawns on the easy tracks, about one per run on the hardest |
+| Tips during the first runs of a track, placed by the track itself (`Road.Tip`) | done |
+| Records of the first version are dropped, its settings kept (`Profile.Edition`) | done |
 | Menu with two series, tyre states and slipdrive in the HUD, effects for them | done |
 | Best lines, medals, ghosts | renewed with the final physics |
 | Baked light | shaders are ready for it, the baker is still missing |
@@ -45,6 +48,10 @@ The numbers of every track stand in `Tracks.md`. How a track is made and judged:
 
 ## Verified so far
 
+- **Fairness of the tracks:** 48 simulated people with slow reactions, unsteady hands and wrong guesses finish every one of the
+  fourteen tracks. Two ways of steering are simulated, so that a weakness of the simulation is not mistaken for one of the track.
+  This found and fixed: humps that rolled the car over, cars that slid along on their belly for ten seconds, a jump without an
+  engine that slow drivers could not reach, windows in a wall that asked for more than the tyres can give.
 - **Phone player on an emulated Android phone:** installs, starts, shows menu and track, drives with touch steering, pauses when
   the app is left, continues after returning, installs over an older version, no graphics errors in the log. The emulator has no
   graphics chip, so it says nothing about speed.
@@ -52,8 +59,7 @@ The numbers of every track stand in `Tracks.md`. How a track is made and judged:
   new starts (`monkey`). This found and fixed a crash after a finger that touched and lifted within one frame.
 - **Unity layer:** all scripts compile for editor, Android and iOS; every shader variant compiles with the real pipeline
   includes; `lab stage` runs the layer against a stand-in for the engine.
-- **Tracks:** every track is finished by 36 imperfect artificial drivers and by the reference driver, results repeat exactly.
-- **Pictures:** no broken pixels while driving through all six tracks (`scan`). With imitated 16 bit arithmetic they look the same.
+- **Pictures:** no broken pixels while driving through the tracks (`scan`). With imitated 16 bit arithmetic they look the same.
 - **Computing time on the phone's runtime:** game, scene and sound need less than a millisecond of 16.6 per frame on the
   development computer, tracks load there in one to two seconds.
 

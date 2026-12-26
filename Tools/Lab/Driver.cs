@@ -276,6 +276,19 @@ namespace Overcrest.Lab
         }
 
         /// <summary>
+        /// Takes back corrections that only make sense for the driver they were found for: a fast car with its look-ahead never reaches a
+        /// target that lies 25 metres to the side for a moment. Away from holes and blocks the line crosses the road at `slope` at most.
+        /// </summary>
+        public void Calm(double slope)
+        {
+            int n = Bias.Length; var v = new double[n]; double most = slope * Ctl * Step; int At(int k) => Math.Min(N - 1, k * Ctl); for (int k = 0; k < n; k++) v[k] = Off(At(k)); double[] a = (double[])v.Clone(), b = (double[])v.Clone();
+            for (int k = 1; k < n; k++) { a[k] = Math.Min(a[k], a[k - 1] + most); b[k] = Math.Max(b[k], b[k - 1] - most); }
+            for (int k = n - 2; k >= 0; k--) { a[k] = Math.Min(a[k], a[k + 1] + most); b[k] = Math.Max(b[k], b[k + 1] - most); }
+            for (int k = 0; k < n; k++) { int i = At(k); if (!Blocks.Any(q => i > q.i0 - 20 && i < q.i1 + 14)) Bias[k] += (a[k] + b[k]) * 0.5 - v[k]; }
+            Place();
+        }
+
+        /// <summary>
         /// Moves the line through corner c up the slope outside it, by a share of what the slope offers. Only the middle of the
         /// bend is told where to run; the elastic band finds the way up and down again.
         /// </summary>

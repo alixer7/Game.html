@@ -228,7 +228,7 @@ namespace Overcrest.Core
                 {
                     if (n.S < r.S0 - 0.01 || n.S > r.S1 + 0.01) continue;
                     if (r.Kind == ReliefKind.Moguls) { double d = r.Pitch / 6; for (double x = Math.Ceiling(-n.WL / d) * d; x < n.WR; x += d) Insert(k, n, x, -1); }
-                    else if (!double.IsNaN(r.X0)) { double d = r.X1 - r.X0, m = r.Kind == ReliefKind.Ridge ? d / 8 : Math.Min(1.4, d * 0.3) / 3; for (int j = 0; j <= (r.Kind == ReliefKind.Ridge ? 8 : 3); j++) { Insert(k, n, r.X0 + m * j, -1); if (r.Kind != ReliefKind.Ridge) Insert(k, n, r.X1 - m * j, -1); } }
+                    else if (!double.IsNaN(r.X0)) { int parts = r.Kind == ReliefKind.Ridge ? 8 : Math.Max(3, (int)Math.Ceiling(r.Flank / 0.47)); double m = (r.Kind == ReliefKind.Ridge ? r.X1 - r.X0 : r.Flank) / parts; for (int j = 0; j <= parts; j++) { Insert(k, n, r.X0 + m * j, -1); if (r.Kind != ReliefKind.Ridge) Insert(k, n, r.X1 - m * j, -1); } }
                 }
                 int edge = sp.Lanes.Length; k.Sort((p, q) => p.X != q.X ? p.X.CompareTo(q.X) : (p.Rail == edge ? 1 << 20 : p.Rail).CompareTo(q.Rail == edge ? 1 << 20 : q.Rail));
                 // Soft lines give way to rails that run close to them.

@@ -61,7 +61,7 @@ namespace Overcrest.Lab
                 var l = geometry.Clone();
                 // Only the better half throws the car into slides on purpose on ground that grips, and only the best do it at full speed. On clay it slides by itself.
                 foreach (var c in l.Corners) { var on = l.Surf[(int)l.Sf[c.Apex]]; if (!on.Loose && (skill < 0.55 || skill < 0.88 && on.SlipFrom > 0 && l.V[c.Apex] > on.SlipFrom * 0.9)) c.Drift = false; }
-                l.Respect(DM.Lerp(1.8, 0.3, skill), DM.Lerp(18, 4, skill), DM.Lerp(1.5, 0.35, skill));
+                l.Calm(DM.Lerp(0.3, 0.45, skill)); l.Respect(DM.Lerp(1.8, 0.3, skill), DM.Lerp(18, 4, skill), DM.Lerp(1.5, 0.35, skill));
                 foreach (var c in l.Corners) c.Scale *= DM.Clamp(1 + Bell(rnd) * wrong, 0.6, 1.4);
                 double p1 = rnd.NextDouble() * 6.28, p2 = rnd.NextDouble() * 6.28;
                 for (int i = 0; i < l.Bias.Length; i++) { double m = i * Line.Ctl * Line.Step; l.Bias[i] += aim * (0.8 * Math.Sin(m / 38 + p1) + 0.5 * Math.Sin(m / 21 + p2)); }

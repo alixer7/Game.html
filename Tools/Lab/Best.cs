@@ -21,7 +21,7 @@ namespace Overcrest.Lab
         public static void Save(string track, int route, Line l, double time)
         {
             Directory.CreateDirectory(Dir);
-            File.WriteAllLines(PathOf(track, route), new[] { "time " + F(time), "stations " + l.N, "pick " + string.Join(" ", l.Pick), "sides " + string.Join(" ", l.Sides), "bias " + string.Join(" ", l.Bias.Select(b => F(b))) }.Concat(l.Corners.Select(c => $"corner {c.Apex} {c.Sign} {(c.Drift ? 1 : 0)} {F(c.Scale)} {F(c.Lead)}")));
+            File.WriteAllLines(PathOf(track, route), new[] { "time " + F(time), "stations " + l.N, "pick " + string.Join(" ", l.Pick), "sides " + string.Join(" ", l.Sides), "bias " + string.Join(" ", l.Bias.Select(b => F(b))), "off " + string.Join(" ", l.Bias.Select((b, k) => F(Math.Round(l.Off(Math.Min(l.N - 1, k * Line.Ctl)), 4)))) }.Concat(l.Corners.Select(c => $"corner {c.Apex} {c.Sign} {(c.Drift ? 1 : 0)} {F(c.Scale)} {F(c.Lead)}")));
         }
 
         /// <summary>The stored line laid onto the track as it is now. Corners are matched by place, so small edits of the track do not lose everything.</summary>
@@ -29,16 +29,29 @@ namespace Overcrest.Lab
         {
             time = 0; string p = PathOf(track, route); if (!File.Exists(p)) return null; var rows = File.ReadAllLines(p).Select(x => x.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToArray(); string[] Row(string k) => rows.FirstOrDefault(r => r[0] == k);
             time = D(Row("time")[1]); int n = int.Parse(Row("stations")[1]); var pick = Row("pick").Skip(1).Select(int.Parse).ToArray(); var sides = Row("sides")?.Skip(1).Select(int.Parse).ToArray(); Line l = null; try { l = Line.Create(t, t.Routes[route], pick); if (sides != null && sides.Length == l.Sides.Length) l = Line.Create(t, t.Routes[route], pick, sides); } catch (IndexOutOfRangeException) { } if (l == null || l.Multi.Count != pick.Length) l = Line.Create(t, t.Routes[route]);
-            var bias = Row("bias").Skip(1).Select(D).ToArray(); for (int i = 0; i < Math.Min(bias.Length, l.Bias.Length); i++) l.Bias[i] = bias[i]; l.Place();
+            var bias = Row("bias").Skip(1).Select(D).ToArray(); for (int i = 0; i < Math.Min(bias.Length, l.Bias.Length); i++) l.Bias[i] = bias[i];
+            // Corrections are relative to the plain line. Where that has moved because a hole or a block has changed, the way itself is kept.
+            var off = Row("off")?.Skip(1).Select(D).ToArray(); if (off != null) for (int c = 0; c < Math.Min(off.Length, l.Bias.Length); c++) { double d = off[c] - l.Off(Math.Min(l.N - 1, c * Line.Ctl)); if (Math.Abs(d) > 0.01) l.Bias[c] += d; }
+            l.Place();
             // The track may have become longer at its end or anywhere else: take the reading under which more corners are where they were.
             var marks = rows.Where(r => r[0] == "corner").Select(r => (at: int.Parse(r[1]), sg: int.Parse(r[2]))).ToArray(); int Fits(double q) => marks.Count(m => l.Corners.Any(c => c.Sign == m.sg && Math.Abs(c.Apex - m.at * q) < 4)); double k = l.N / (double)n; if (Fits(1) > Fits(k)) k = 1;
             foreach (var r in rows.Where(r => r[0] == "corner")) { double at = int.Parse(r[1]) * k; int sg = int.Parse(r[2]); var c = l.Corners.Where(q => q.Sign == sg && Math.Abs(q.Apex - at) < 14).OrderBy(q => Math.Abs(q.Apex - at)).FirstOrDefault(); if (c == null) continue; c.Drift = r[3] == "1"; c.Scale = D(r[4]); c.Lead = D(r[5]); }
             l.VG[0] = 1; l.Speeds(1); return l;
         }
 
-        /// <summary>best seconds threads track... : keeps improving the stored lines.</summary>
+        /// <summary>best seconds threads track... : keeps improving the stored lines. best time [track...] : what they need on the tracks as they are now. best rewrite track... : reads and writes them, for a new file format.</summary>
         public static int Run(string[] a)
         {
+            if (a[0] == "time")
+            {
+                foreach (string id in a.Length > 1 ? a.Skip(1).ToArray() : Campaign.Tracks.Select(q => q.Id).ToArray())
+                {
+                    var info = Report.Find(id); var t = Report.Dress(info);
+                    for (int r = 0; r < t.Routes.Count; r++) { var l = Load(t, info.Id, r, out double time); if (l == null) { Console.WriteLine($"{id,-14} {t.Routes[r].Name,-10} no line"); continue; } var c = Driver.Run(new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()), l, new Driver(l)); Console.WriteLine($"{id,-14} {t.Routes[r].Name,-10} stored {time,7:0.000}  drives {(c.Finished ? c.Time.ToString("0.000") : "NOT: " + c.Why)}"); }
+                }
+                return 0;
+            }
+            if (a[0] == "rewrite") { foreach (string id in a.Skip(1)) { var info = Report.Find(id); var t = Report.Dress(info); for (int r = 0; r < t.Routes.Count; r++) { var l = Load(t, info.Id, r, out double time); if (l != null) Save(info.Id, r, l, time); Console.WriteLine($"{id} {r}: {(l != null ? "written" : "no line")}"); } } return 0; }
             double secs = double.Parse(a[0]); int threads = int.Parse(a[1]); var ids = a.Length > 2 ? a.Skip(2).ToArray() : Campaign.Tracks.Select(t => t.Id).ToArray();
             foreach (string id in ids)
             {
