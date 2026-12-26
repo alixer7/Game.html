@@ -186,7 +186,7 @@ namespace Overcrest.Lab
 
         /// <summary>
         /// Cars that come down on top of a real border, first with the throttle held, then the brake. They have to come off to one side: neither hang
-        /// there, nor stay on it, nor end up with the border running through the body.
+        /// there, nor stay on it, nor end up with the border running through the body. The race rules bring back a car that is down for too long.
         /// </summary>
         static (int runs, int hang, int inside, int perched, string worst) Perch(EdgeDef e, Action<string> trace = null, int only = -1)
         {
@@ -197,10 +197,10 @@ namespace Overcrest.Lab
             System.Threading.Tasks.Parallel.For(0, cases.Count, i =>
             {
                 if (only >= 0 && i != only) return; var c = cases[i]; var sim = new VehicleSim(t.NewWorld(), new VehicleTuning(), SurfaceTable.Default()); V3 p = new V3(reach + c.dx, top + 1.3, 60);
-                sim.Reset(new Pose(p, Qd.FromYawPitchRoll(c.head * DM.DEG, 0, c.roll * DM.DEG)), 0); sim.S.V = new V3(0, -3, c.kmh / 3.6); sim.S.Ground = 0; int hang = 0, most = 0; string at = $"#{i} x {c.dx:0.00}, {c.kmh} km/h, heading {c.head}, roll {c.roll}";
+                sim.Reset(new Pose(p, Qd.FromYawPitchRoll(c.head * DM.DEG, 0, c.roll * DM.DEG)), 0); sim.S.V = new V3(0, -3, c.kmh / 3.6); sim.S.Ground = 0; int hang = 0, most = 0, down = 0; string at = $"#{i} x {c.dx:0.00}, {c.kmh} km/h, heading {c.head}, roll {c.roll}";
                 for (int k = 0; k < 350; k++)
                 {
-                    V3 was = sim.S.P, v0 = sim.S.V; sim.Step(new VehicleInput(0, k < 200, k >= 200)); double moved = (sim.S.P.y - was.y) * 100, v = Math.Max(v0.y, sim.S.V.y); if (moved - v > 2.5) most = Math.Max(most, ++hang); else hang = 0;
+                    V3 was = sim.S.P, v0 = sim.S.V; sim.Step(new VehicleInput(0, k < 200, k >= 200)); down = RaceSim.Down(sim) ? down + 1 : Math.Max(0, down - 3); if (down > RaceSim.DownTicks) return; double moved = (sim.S.P.y - was.y) * 100, v = Math.Max(v0.y, sim.S.V.y); if (moved - v > 2.5) most = Math.Max(most, ++hang); else hang = 0;
                     if (trace != null && k % 8 == 0) trace($"{k * 0.01:0.00} s x {sim.S.P.x - reach,6:0.00} y {sim.S.P.y - 40,5:0.00} z {sim.S.P.z,5:0.0} v {sim.S.V.x,5:0.0} {sim.S.V.y,5:0.0} {sim.S.V.z,5:0.0} moved {moved,6:0.0} tilt {sim.S.Q.Up.y:0.00} right {sim.S.Q.Right.y,5:0.00} ground {sim.S.Ground:0.0} wall {sim.S.WallTicks}");
                 }
                 var s = sim.S; bool inside = false; if (s.P.y < top + 0.1 && s.P.y > 38) foreach (double z in new[] { -1.2, 0, 1.2 }) foreach (int sd in new[] { -1, 1 }) if (sim.World.Raycast(s.P + s.Q * new V3(0, 0, z), s.Q.Right * sd, 0.66, out RayHit h) && h.Surface == Surf.Barrier) inside = true;
@@ -209,11 +209,49 @@ namespace Overcrest.Lab
             var bad = res.Where(x => x.kind > 0).ToArray(); return (cases.Count, bad.Count(x => x.kind == 1), bad.Count(x => x.kind == 2), bad.Count(x => x.kind == 3), string.Join("\n      ", bad.GroupBy(x => x.kind).SelectMany(g => g.Take(4)).Select(x => x.text)));
         }
 
+        /// <summary>
+        /// Cars that run over an open edge with the wheels of one side. Whoever steers back has to come back, whoever does not has to
+        /// fall: nobody may slide along with the belly on the edge and wait.
+        /// </summary>
+        static List<(double kmh, double angle, double react, double steer, string what, double time, double left)> Verge(BodyKind body, EdgeDef e, Action<string> trace = null, int only = -1)
+        {
+            var info = new TrackInfo { Id = "verge", Name = "Verge", Theme = 0, Design = b => { var r = b.Road("main", new V3(0, 80, 0), 0); r.Speed(300).Body(body).Edges(e).Width(16).Now().Straight(20).Start().Straight(1400).Finish().Straight(40); b.Route("main", (r, 0, -1)); } };
+            var t = new TrackBuilder(info).Build(); var cases = new List<(double kmh, double angle, double react, double steer)>(); double edge = 8 + (e.Kind == EdgeKind.Curb ? 0.45 : 0.12);
+            foreach (double kmh in new double[] { 100, 200, 300, 400 }) foreach (double angle in new double[] { 0.5, 1, 2, 4, 8 }) foreach (double react in new[] { 0.12, 0.3 }) foreach (double steer in new[] { -1, -0.4, 0 }) cases.Add((kmh, angle, react, steer));
+            var res = new (double, double, double, double, string, double, double)[cases.Count];
+            System.Threading.Tasks.Parallel.For(0, cases.Count, i =>
+            {
+                if (only >= 0 && i != only) return; var c = cases[i]; var sim = new VehicleSim(t.NewWorld(), new VehicleTuning(), SurfaceTable.Default()); double v = c.kmh / 3.6; var p = t.Roads[0].At(60, edge - 1.0, sim.T.RideHeight);
+                sim.Reset(new Pose(p.p, p.q * Qd.FromYawPitchRoll(c.angle * DM.DEG, 0, 0)), v); int over = -1, hung = 0, calm = 0; string what = "drives on along the edge"; double when = 0;
+                for (int k = 0; k < 900; k++)
+                {
+                    bool acts = over >= 0 && k - over >= c.react * 100; double steer = acts ? (sim.S.P.x > edge - 2.2 ? c.steer : DM.Clamp(-1.6 * DM.Atan2(sim.S.Q.Forward.x, sim.S.Q.Forward.z), -1, 1)) : 0; sim.Step(new VehicleInput(steer, true, false)); ref var s = ref sim.S; double y = s.P.y - 80;
+                    if (over < 0 && (!s.W1.Contact || !s.W3.Contact)) over = k; if (sim.Touching && s.Ground < 0.8 && y > -1.5) hung++;
+                    if (trace != null && k % 5 == 0) trace($"{k * 0.01:0.00} s x {s.P.x - edge,6:0.00} y {y,5:0.00} v {s.Kmh,4:0} side {s.V.x,5:0.0} up {s.V.y,5:0.0} tilt {Math.Acos(DM.Clamp(s.Q.Up.y, -1, 1)) * DM.RAD2DEG,4:0}° roll {s.Q.Right.y,5:0.00} ground {s.Ground:0.0} {(sim.Touching ? "touch" : "     ")} steer {s.Steer,5:0.00} slide {s.Slide:0.0}");
+                    if (y < -3) { what = "falls"; when = (k - over) * 0.01; break; }
+                    calm = over >= 0 && s.Ground > 0.95 && s.W0.Contact && s.W1.Contact && s.W2.Contact && s.W3.Contact && s.P.x < edge - 1.0 ? calm + 1 : 0; if (calm > 25) { what = "back"; when = (k - over - 25) * 0.01; break; }
+                    if (over >= 0 && k - over > 500) { when = 5; break; }
+                }
+                res[i] = (c.kmh, c.angle, c.react, c.steer, over < 0 ? "stays on the road" : what, when, hung * 0.01);
+            });
+            return res.ToList();
+        }
+
         public static int Run(string[] a)
         {
             var fences = new[] { ("rail", EdgeDef.Rail), ("glass", EdgeDef.Glass), ("wall", EdgeDef.Wall()) };
             var slopes = new[] { ("rail", EdgeDef.Rail), ("glass", EdgeDef.Glass), ("wall", EdgeDef.Wall()), ("slope with rail", EdgeDef.Bank(30, 3.4, EdgeKind.Rail)), ("slope with glass", EdgeDef.Bank(40, 5.2, EdgeKind.Glass, 2)) };
             if (a.Length > 1 && a[0] == "contain") { Contain(slopes[int.Parse(a[1])].Item2, Console.WriteLine, int.Parse(a[2])); return 0; }
+            if (a.Length > 0 && a[0] == "verge")
+            {
+                if (a.Length > 1) { Verge(BodyKind.Slab, EdgeDef.Curb, Console.WriteLine, int.Parse(a[1])); return 0; }
+                foreach (var (name, body, e) in new[] { ("slab, kerb", BodyKind.Slab, EdgeDef.Curb), ("deck, open", BodyKind.Deck, EdgeDef.Open) })
+                {
+                    var r = Verge(body, e); Console.WriteLine($"{name}: back {r.Count(x => x.what == "back")}, falls {r.Count(x => x.what == "falls")}, neither {r.Count(x => x.what != "back" && x.what != "falls")}; belly on the edge for up to {r.Max(x => x.left):0.0} s");
+                    for (int k = 0; k < r.Count; k += 6) Console.WriteLine($"  #{k,3} {r[k].kmh} km/h {r[k].angle,3}°  " + string.Join(" | ", Enumerable.Range(k, 6).Select(q => $"{r[q].react:0.00} s {r[q].steer,4:0.0}: {(r[q].what == "back" ? "back" : r[q].what == "falls" ? "falls" : r[q].what == "stays on the road" ? "stays" : "HANGS")} {r[q].time:0.0} ({r[q].left:0.0})")));
+                }
+                return 0;
+            }
             if (a.Length > 1 && a[0] == "perch") { Perch(fences.First(f => f.Item1 == a[1]).Item2, Console.WriteLine, int.Parse(a[2])); return 0; }
             bool quiet = a.Length > 0 && a[0] == "quiet"; int bad = 0;
             void Need(bool ok, string what) { if (!ok) { bad++; Console.WriteLine("  FAIL " + what); } }
@@ -292,6 +330,12 @@ namespace Overcrest.Lab
             foreach (var e in fences)
             {
                 var (runs, hang, inside, perched, worst) = Perch(e.Item2); if (!quiet) Console.WriteLine($"{e.Item1,-18} {runs} runs, {hang} hang, {inside} end with the border inside, {perched} stay on top{(worst.Length > 0 ? ", e.g.\n      " + worst : "")}"); Need(hang + inside + perched == 0, $"{e.Item1}: of {runs} cars {hang} hang, {inside} end with it inside, {perched} stay on top, e.g.\n      {worst}");
+            }
+            if (!quiet) Console.WriteLine("Over an open edge with the wheels of one side");
+            foreach (var (name, body, e) in new[] { ("slab, kerb", BodyKind.Slab, EdgeDef.Curb), ("deck, open", BodyKind.Deck, EdgeDef.Open) })
+            {
+                var r = Verge(body, e).Where(x => x.what != "stays on the road").ToList(); int hung = r.Count(x => x.what != "back" && x.what != "falls"), late = r.Count(x => x.what == "falls" && x.steer < 0 && x.angle <= 0.5 && x.kmh <= 200);
+                if (!quiet) Console.WriteLine($"{name,-18} {r.Count} runs, {r.Count(x => x.what == "back")} come back, {r.Count(x => x.what == "falls")} fall, belly on the edge for up to {r.Max(x => x.left):0.0} s"); Need(hung == 0, $"{name}: {hung} of {r.Count} cars neither come back nor fall"); Need(late == 0, $"{name}: {late} cars fall although they are steered back at once");
             }
             Console.WriteLine(bad == 0 ? "crash tests: all requirements met" : $"crash tests: {bad} requirements missed"); return bad == 0 ? 0 : 1;
         }

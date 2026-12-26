@@ -206,7 +206,7 @@ namespace Overcrest.Core
             }
             if (!double.IsNaN(X0))
             {
-                double m = Math.Min(1.4, (X1 - X0) * 0.3);
+                double m = Math.Min(Kind == ReliefKind.Basin ? 1.4 : Math.Max(1.4, 3 * Math.Abs(H) - 0.5), (X1 - X0) * 0.3);
                 h *= DM.Smooth(DM.Clamp01((x - X0) / m)) * DM.Smooth(DM.Clamp01((X1 - x) / m));
             }
             return H * h;

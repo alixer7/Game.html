@@ -31,6 +31,7 @@ namespace Overcrest.Core
             Collect(up);
             if (World.Borders && S.Ground < 0.99) Shell(up);
             if (_touches == 0) return;
+            Touching = true;
             PushOut();
             Scrape();
             for (int pass = 0; pass < 4; pass++)

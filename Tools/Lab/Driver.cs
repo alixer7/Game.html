@@ -242,6 +242,40 @@ namespace Overcrest.Lab
         }
 
         /// <summary>
+        /// Keeps further away from holes and blocks, as people do who do not trust their hands: by up to 'extra' metres, but never
+        /// past the middle of what is left. Around them the elastic band finds a new way, elsewhere the line stays as it is.
+        /// </summary>
+        public void Respect(double extra, double early = 0, double edge = 0)
+        {
+            var g = Clone(); g.Lo = (double[])Lo.Clone(); g.Hi = (double[])Hi.Clone(); var free = new bool[N]; for (int i = 0; i < N; i++) g.X[i] = Off(i); Array.Clear(g.Bias, 0, g.Bias.Length);
+            for (int k = 0; k < Blocks.Count; k++)
+            {
+                var q = Blocks[k];
+                // On the right side already some metres before it, but at the earliest half way from the end of the hole before.
+                int last = int.MinValue / 4; for (int j = 0; j < Blocks.Count; j++) if (Blocks[j].i1 < q.i0) last = Math.Max(last, Blocks[j].i1);
+                int from = Math.Max(q.i0 - 1 - (int)(early / Step), Math.Min(q.i0 - 1, (last + q.i0) / 2)); double lo = Lo[q.i0], hi = Hi[q.i0];
+                for (int i = Math.Max(0, from); i <= Math.Min(N - 1, q.i1 + 1); i++)
+                {
+                    bool here = i >= q.i0 - 1; double a = here ? Lo[i] : lo, b = here ? Hi[i] : hi, e = Math.Min(extra, (b - a) * 0.5);
+                    if (Sides[k] > 0) g.Lo[i] = Math.Min(g.Hi[i], Math.Max(g.Lo[i], a + e)); else g.Hi[i] = Math.Max(g.Lo[i], Math.Min(g.Hi[i], b - e));
+                }
+                for (int i = Math.Max(0, q.i0 - 26); i <= Math.Min(N - 1, q.i1 + 26); i++) free[i] = true;
+            }
+            // The same for a road that simply ends at its side, the more so the faster it is.
+            bool Open(in EdgeDef e) => e.Kind == EdgeKind.Open || e.Kind == EdgeKind.None || e.Kind == EdgeKind.Curb;
+            for (int i = 0; edge > 0 && i < N; i++)
+            {
+                if (Gap[i]) continue; var sp = R[i].SpanAt(S[i], out _); var n = R[i].Sample(S[i]); double e = 1.05 + Math.Min(edge * (1 + V[i] / 60), (n.WL + n.WR) * 0.12), mid = (g.Lo[i] + g.Hi[i]) * 0.5; bool near = false;
+                if (Open(sp.Left)) { double a = Math.Min(e - n.WL, mid); if (g.X[i] < a) near = true; g.Lo[i] = Math.Max(g.Lo[i], a); }
+                if (Open(sp.Right)) { double b = Math.Max(n.WR - e, mid); if (g.X[i] > b) near = true; g.Hi[i] = Math.Min(g.Hi[i], b); }
+                if (near) for (int j = Math.Max(0, i - 26); j <= Math.Min(N - 1, i + 26); j++) free[j] = true;
+            }
+            for (int i = 0; i < N; i++) if (free[i]) g.X[i] = DM.Clamp(g.X[i], g.Lo[i], g.Hi[i]); else g.Lo[i] = g.Hi[i] = g.X[i];
+            g.Place(); g.Smooth(); for (int k = 0; k < Bias.Length; k++) { int i = Math.Min(N - 1, k * Ctl); if (free[i]) Bias[k] = g.X[i] - X[i]; }
+            Place();
+        }
+
+        /// <summary>
         /// Moves the line through corner c up the slope outside it, by a share of what the slope offers. Only the middle of the
         /// bend is told where to run; the elastic band finds the way up and down again.
         /// </summary>
@@ -386,6 +420,9 @@ namespace Overcrest.Lab
         public void Reset(int at = 0) { _i = at; _kick = 0; }
         public int Station => _i; public int Kick { get => _kick; set => _kick = value; }
 
+        /// <summary>Steers by the bend of the lane and by the place in it instead of by a point ahead: in loops, or on level road too.</summary>
+        public bool BySight, Always;
+
         public VehicleInput Drive(in VehicleState s)
         {
             _i = _l.Nearest(s.P, _i); double v = s.Speed; var sp = _l.Surf[(int)_l.Sf[_i]];
@@ -396,6 +433,12 @@ namespace Overcrest.Lab
             V3 dir = slide ? vel : v > 6 ? V3.Lerp(f, vel, 0.35).Normalized : f;
             V3 flat = V3.Reject(to, u); double len = flat.Length; flat = flat.Normalized; dir = V3.Reject(dir, u).Normalized;
             double k = 2 * V3.Dot(V3.Cross(dir, flat), u) / Math.Max(4, len), steer;
+            // In a loop the point ahead lies on the other side of the circle and says little about the way there. People follow the lane they see.
+            if (BySight && !slide && _i > 4 && _i < _l.N - 12 && (Always && _l.U[_i].y > 0.85 && _l.U[_i + 8].y > 0.85 || V3.Dot(_l.U[_i - 4], _l.U[_i + 8]) < 0.92))
+            {
+                V3 P(int q) => _l.P[Math.Min(_l.N - 1, Math.Max(0, q))]; int m = _i + 3, w = _l.U[_i].y > 0.85 ? 4 : 2; V3 r0 = _l.Rt[_i], t0 = (P(_i + 1) - P(_i - 1)).Normalized; double lane = V3.Dot((P(m + w) - P(m)).Normalized - (P(m) - P(m - w)).Normalized, _l.Rt[Math.Min(_l.N - 1, m)]) / (w * Line.Step);
+                double reach = LookBase + v * Look, off = V3.Dot(s.P - P(_i), r0), turn = V3.Dot(vel, r0) - V3.Dot(t0, r0); k = lane - 2 * (off + turn * reach) / (reach * reach);
+            }
             // corner coming up?
             int a = _i; while (a < _l.N - 1 && _l.D[a] - _l.D[_i] < v * 0.05) a++;
             int e = _i; int ci = -1; double lead = 0; for (; e < _l.N - 1 && _l.D[e] - _l.D[_i] < v * 0.35; e++) if (_l.CornerAt[e] >= 0 && _l.Corners[_l.CornerAt[e]].Drift) { ci = _l.CornerAt[e]; lead = (_l.D[e] - _l.D[_i]) / Math.Max(v, 5); break; }

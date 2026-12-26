@@ -55,6 +55,9 @@ namespace Overcrest.Core
             for (int i = 0; i < 4; i++) VehicleState.WheelRef(ref S, i).Length = len;
         }
 
+        /// <summary>Did the body, not only the wheels, touch something during the last tick?</summary>
+        public bool Touching { get; private set; }
+
         /// <summary>Advances one tick.</summary>
         public void Step(in VehicleInput input)
         {
@@ -74,7 +77,7 @@ namespace Overcrest.Core
             int airTicks = S.AirTicks;
             V3 before = S.V;
             bool wasSliding = S.Slide > 0.5;
-            _wallThisTick = false;
+            _wallThisTick = false; Touching = false;
 
             for (int k = 0; k < Substeps; k++) Substep(input);
 
@@ -430,6 +433,7 @@ namespace Overcrest.Core
             double speed = S.V.Length;
             double damp = (input.Brake ? T.AirBrakeDamp : T.AirDamp) + T.AirShockDamp * S.Shock;
             S.W = S.W * (1.0 - damp * H);
+            double roll = V3.Dot(S.W, fwd), over = Math.Abs(roll) - T.AirRollMax; if (over > 0) S.W -= fwd * (DM.Sign(roll) * over * Math.Min(1, T.AirRollDamp * H));
             if (S.WallHold > 0) { double yaw = V3.Dot(S.W, up); S.W += up * ((AlongWall(yaw, up) - yaw) * 6 * H); }
             if (S.Steer != 0) S.W += up * (S.Steer * T.AirYaw * H) - fwd * (S.Steer * T.AirRoll * H);
             if (!input.Brake && speed > 10)

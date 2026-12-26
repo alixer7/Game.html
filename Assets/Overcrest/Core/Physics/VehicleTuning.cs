@@ -121,6 +121,8 @@ namespace Overcrest.Core
         public double AirShockDamp = 4.0;
         public double AirYaw = 1.5;
         public double AirRoll = 0.9;
+        /// <summary>A bump under the wheels of one side must not throw the car on its roof: roll beyond this rate (rad/s) dies away this quickly (1/s).</summary>
+        public double AirRollMax = 0.8, AirRollDamp = 12;
         /// <summary>Pull of the nose towards the flight path (1/s2), reached at AirAlignSpeed.</summary>
         public double AirAlign = 1.35;
         public double AirAlignSpeed = 45;
