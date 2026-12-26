@@ -167,11 +167,11 @@ namespace Overcrest.Core
         {
             var t = new Theme(1, Names[1], 0xFF7A1A, 0x18C7B4) { Ground = Surf.Sand };
             var e = t.Env;
-            e.Sky = "Mesa"; e.SkyScale = 1.9f; e.SunDir = Dir(60, 15); e.Sun = Rgb(4.6f, 2.75f, 1.45f); e.SunDisc = new F4(1, 0.72f, 0.42f, 0.00008f); e.AmbSky = Rgb(0.36f, 0.40f, 0.50f); e.AmbGround = Rgb(0.26f, 0.17f, 0.12f); e.Bounce = Rgb(0.42f, 0.22f, 0.12f);
+            e.Sky = "Mesa"; e.SkyScale = 1.9f; e.SunDir = Dir(60, 15); e.Sun = Rgb(4.6f, 2.75f, 1.45f); e.SunDisc = new F4(1, 0.72f, 0.42f, 0.00008f); e.AmbSky = Rgb(0.45f, 0.49f, 0.60f); e.AmbGround = Rgb(0.38f, 0.25f, 0.17f); e.Bounce = Rgb(0.54f, 0.29f, 0.16f);
             e.Fog = new F4(0.00030f, 0.0045f, 0, 0.92f); e.FogTint = Rgb(0.62f, 0.42f, 0.33f, 0.35f); e.FogSun = new F4(0.75f, 0.42f, 0.18f, 7); e.GroundTint = Rgb(0.40f, 0.25f, 0.17f);
             e.Exposure = 0.955f; e.Filter = Rgb(1.03f, 1.0f, 0.96f);
-            t.Material(Mat.Dirt).Set("_Color", 0.78f, 0.58f, 0.46f).Tex("_ColorMap", "Laterite_c").Tex("_DetailMap", "Laterite_n").Set("_Color2", 0.46f, 0.24f, 0.13f, 0);
-            t.Material(Mat.Sand).Set("_Color", 0.56f, 0.50f, 0.45f).Tex("_ColorMap", "Sand_c").Tex("_DetailMap", "Sand_n").Set("_Color2", 0.45f, 0.26f, 0.16f, 0);
+            t.Material(Mat.Dirt).Set("_Color", 0.78f, 0.58f, 0.46f).Tex("_ColorMap", "Laterite_c").Tex("_DetailMap", "Laterite_n").Set("_Color2", 0.46f, 0.24f, 0.13f, 0).Set("_Strata", 0.60f, 0.46f, 0.42f, 1);
+            t.Material(Mat.Sand).Set("_Color", 1.02f, 0.88f, 0.66f).Tex("_ColorMap", "Sand_c").Tex("_DetailMap", "Sand_n").Set("_Color2", 0.80f, 0.60f, 0.40f, 0);
             t.Land("Sand", "RedGround", "Laterite", "Sandstone").Set("_TintA", 1.05f, 0.80f, 0.62f).Set("_TintB", 1.0f, 0.82f, 0.70f).Set("_TintC", 0.95f, 0.78f, 0.66f).Set("_TintR", 1.15f, 0.72f, 0.50f).Set("_Slope", 0.22f, 0.36f, 1.2f, 1).Set("_Strata", 0.62f, 0.44f, 0.36f, 0.045f).Set("_Tile", 0.10f, 0.12f, 0.12f, 0.05f);
             return t;
         }

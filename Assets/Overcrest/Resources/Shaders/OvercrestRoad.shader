@@ -11,6 +11,7 @@ Shader "Overcrest/Road"
         _DetailMap ("Normal, roughness, occlusion", 2D) = "bump" {}
         _Scale ("Tiling (1/m), normal, roughness min, max", Vector) = (0.25, 1, 0.5, 0.9)
         _Mix ("Texture colour share, macro variation, wear, sparkle", Vector) = (1, 0.3, 0.5, 0)
+        _Strata ("Layers in steep loose ground: colour, strength", Vector) = (1, 1, 1, 0)
     }
     SubShader
     {
@@ -18,7 +19,7 @@ Shader "Overcrest/Road"
         HLSLINCLUDE
         #include "OvercrestCore.hlsl"
         CBUFFER_START(UnityPerMaterial)
-        float4 _Color, _Color2, _Paint, _Scale, _Mix;
+        float4 _Color, _Color2, _Paint, _Scale, _Mix, _Strata;
         float4 _ColorMap_ST, _DetailMap_ST;
         CBUFFER_END
         ENDHLSL
@@ -111,6 +112,9 @@ Shader "Overcrest/Road"
                 half rut = saturate(wear * 1.5) * (0.6 + 0.4 * streak.g);
                 base *= 1 - 0.34 * rut; s.rough = saturate(s.rough - 0.12 * rut);
                 nts.xy += (streak.rg - 0.5) * half2(1.2, 0.1) * (0.25 + rut) * 0.6; nts.xy *= 1 - 0.35 * rut; nts = normalize(nts);
+                // Steep faces show the layers of the rock below: level lines that make the shape of a slope readable.
+                half cliff = smoothstep(0.86, 0.62, n.y) * _Strata.a, layer = SAMPLE_TEXTURE2D(_OcNoise, sampler_OcNoise, float2(i.positionWS.y * 0.085 + macro.r * 0.10, 0.37 + macro.g * 0.05)).r;
+                base = lerp(base, base * lerp(_Strata.rgb, half3(1.55, 1.40, 1.20), smoothstep(0.34, 0.62, layer)), cliff);
                 // loose material gathers at the sides
                 half bank = saturate(1 - edge * 0.7); base *= 1 + 0.12 * bank;
                 // Kept ground of an arena: mowing bands across the road (_Color2.a), chalk along its edges (_Paint.a). Both read as speed.

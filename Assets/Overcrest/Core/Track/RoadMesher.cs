@@ -476,6 +476,24 @@ namespace Overcrest.Core
             ox = rx; oy = ry;
         }
 
+        /// <summary>
+        /// How far the fence on top of a slope leans over it, as an angle. An upright fence only takes the sideways part of the speed
+        /// from a car that slides up a slope, and the rest carries it over the top. One that stands square to the slope stops it.
+        /// </summary>
+        private static double Lean(double nx, double ny) { return DM.Clamp(DM.Atan2(-nx, ny), 0, 50 * DM.DEG); }
+
+        /// <summary>Turns everything that was added to the cross-section since a given point about x, y, inward.</summary>
+        private void Tilt(int from, double x, double y, double lean)
+        {
+            DM.SinCos(lean, out double s, out double c);
+            for (int i = from; i < _chain.Count; i++)
+            {
+                var g = _chain[i]; double ax = g.x0 - x, ay = g.y0 - y, bx = g.x1 - x, by = g.y1 - y, nx = g.nx0, ny = g.ny0, mx = g.nx1, my = g.ny1;
+                g.x0 = x + ax * c - ay * s; g.y0 = y + ax * s + ay * c; g.x1 = x + bx * c - by * s; g.y1 = y + bx * s + by * c;
+                g.nx0 = nx * c - ny * s; g.ny0 = nx * s + ny * c; g.nx1 = mx * c - my * s; g.ny1 = mx * s + my * c; _chain[i] = g;
+            }
+        }
+
         /// <summary>A barrier standing at x, y in the cross-section. Returns its width.</summary>
         private double Barrier(EdgeKind kind, double x, double y, double h)
         {
@@ -583,8 +601,9 @@ namespace Overcrest.Core
                     V3 rim = P[last], lip = rim - Nn[last] * thick;
                     if (e.Rim != EdgeKind.Open)
                     {
+                        int first = _chain.Count; double lean = e.Rim == EdgeKind.Curb ? 0 : Lean(Nn[last].x, Nn[last].y), down = e.Rim == EdgeKind.Rail ? -0.07 : 0; DM.SinCos(lean, out double ls, out double lc);
                         double h = e.RimSize > 0 ? e.RimSize : 1.0, out1 = Barrier(e.Rim, rim.x, rim.y, Math.Max(0.02, h * hScale)); if (e.Rim != EdgeKind.Curb) Line(rim.x, rim.y, rim.x + 0.10, rim.y, Mat.PanelLight, Surf.Curb, true);
-                        rim = new V3(rim.x + out1, rim.y - (e.Rim == EdgeKind.Rail ? 0.07 : 0), 0);
+                        Tilt(first, rim.x, rim.y, lean); rim = new V3(rim.x + out1 * lc - down * ls, rim.y + out1 * ls + down * lc, 0);
                     }
                     Line(rim.x, rim.y, lip.x, lip.y, Mat.PanelAccent, Surf.Curb, true);
                     for (int i = last; i > 0; i--)
@@ -828,10 +847,10 @@ namespace Overcrest.Core
         }
 
         /// <summary>Where the barrier of an edge stands: at the lane edge, or on the rim of the slope beside it.</summary>
-        private static void Foot(Road road, in RNode n, int side, in EdgeDef e, ref double w, out double y)
+        private static void Foot(Road road, in RNode n, int side, in EdgeDef e, ref double w, out double y, out double lean)
         {
-            y = road.HeightAt(n, side == 0 ? -n.WL : n.WR); if (e.Kind != EdgeKind.Quarter) return;
-            e.OnSlope(e.Slope * (side == 0 ? n.KL : n.KR), Math.Max(side == 0 ? n.QL : n.QR, 0.0005), out double x, out double up, out _, out _); w += x; y += up;
+            y = road.HeightAt(n, side == 0 ? -n.WL : n.WR); lean = 0; if (e.Kind != EdgeKind.Quarter) return;
+            e.OnSlope(e.Slope * (side == 0 ? n.KL : n.KR), Math.Max(side == 0 ? n.QL : n.QR, 0.0005), out double x, out double up, out double nx, out double ny); w += x; y += up; if (e.Rim != EdgeKind.Curb) lean = Lean(nx, ny);
         }
 
         private void WallCaps(Road road, in RNode n, Span sp, bool start)
@@ -840,15 +859,15 @@ namespace Overcrest.Core
             {
                 var e = side == 0 ? sp.Left : sp.Right;
                 double hs = side == 0 ? n.HL : n.HR, w = side == 0 ? n.WL : n.WR, sg = side == 0 ? -1 : 1;
-                End(side, n.S, out double flare, out double share); w += flare; hs *= share; Foot(road, n, side, e, ref w, out double y);
+                End(side, n.S, out double flare, out double share); w += flare; hs *= share; Foot(road, n, side, e, ref w, out double y, out double lean); DM.SinCos(sp.Tunnel > 0 ? 0 : lean, out double ls, out double lc);
                 double x0, x1, h, size = e.FenceSize; var kind = e.Fence;
-                if (sp.Tunnel > 0) { x0 = w + 0.5; x1 = w + 1.2; h = sp.Tunnel * 0.62; }
-                else if (kind == EdgeKind.Wall) { x0 = w + 0.10; x1 = w + 0.50; h = size * hs; }
-                else if (kind == EdgeKind.Glass) { x0 = w + 0.10; x1 = w + 0.42; h = Math.Min(0.55, size * hs * 0.4); }
-                else if (kind == EdgeKind.Rail) { x0 = w + 0.10; x1 = w + 0.28; h = size * hs; }
+                if (sp.Tunnel > 0) { x0 = 0.5; x1 = 1.2; h = sp.Tunnel * 0.62; }
+                else if (kind == EdgeKind.Wall) { x0 = 0.10; x1 = 0.50; h = size * hs; }
+                else if (kind == EdgeKind.Glass) { x0 = 0.10; x1 = 0.42; h = Math.Min(0.55, size * hs * 0.4); }
+                else if (kind == EdgeKind.Rail) { x0 = 0.10; x1 = 0.28; h = size * hs; }
                 else continue;
                 if (h < 0.05) continue;
-                V3 a = n.Point(sg * x0, y), b = n.Point(sg * x0, y + h), c = n.Point(sg * x1, y + h), d = n.Point(sg * x1, y);
+                V3 a = n.Point(sg * (w + x0 * lc), y + x0 * ls), b = n.Point(sg * (w + x0 * lc - h * ls), y + x0 * ls + h * lc), c = n.Point(sg * (w + x1 * lc - h * ls), y + x1 * ls + h * lc), d = n.Point(sg * (w + x1 * lc), y + x1 * ls);
                 bool flip = (side == 1) == start;
                 _mesh.At(n.P);
                 if (flip) { _mesh.Quad(Mat.Hazard, a, b, c, d, MeshSet.White); _col.Quad(a, b, c, d, Surf.Barrier); }
@@ -873,10 +892,10 @@ namespace Overcrest.Core
                     double hs = side == 0 ? n.HL : n.HR, w = side == 0 ? n.WL : n.WR;
                     End(side, n.S, out double flare, out double share); w += flare; hs *= share; double h = e.FenceSize * hs;
                     if (h < 0.2) continue;
-                    Foot(road, n, side, e, ref w, out double y);
-                    V3 basePt = n.Point(sg * (w + 0.30), y);
+                    Foot(road, n, side, e, ref w, out double y, out double lean); DM.SinCos(lean, out double ls, out double lc);
+                    V3 basePt = n.Point(sg * (w + 0.30 * lc), y + 0.30 * ls), up = n.R * (-sg * ls) + n.U * lc;
                     _mesh.At(basePt, true);
-                    var pose = new Pose(basePt + n.U * (h * 0.5), n.Rotation);
+                    var pose = new Pose(basePt + up * (h * 0.5), Qd.Look(n.T, up));
                     _mesh.Box(e.Fence == EdgeKind.Rail ? Mat.Steel : Mat.PanelDark, pose, new V3(0.05, h * 0.5 + 0.04, 0.05), MeshSet.White, false);
                 }
             }

@@ -39,6 +39,26 @@ namespace Overcrest.Core
             });
         }
 
+        /// <summary>
+        /// Boulder that has come to rest on the road. A steel collar round its foot takes the blow and says that it is meant to be
+        /// here; the arrows say where to pass, as on a pillar.
+        /// </summary>
+        public void Boulder(Road r, double s, double x, double radius = 1.6, double height = 3.0, int side = 0)
+        {
+            Obstacles.Add(new Obstacle { Road = r, S0 = s, X0 = x, S1 = s, X1 = x, R = radius, Side = side }); int seed = 7919 * Obstacles.Count + (int)(s * 10);
+            Late.Add(() =>
+            {
+                Pose p = r.At(s, x); double k = radius; Mesh.At(p.p); const int N = 24;
+                Mesh.Lathe(Mat.PanelDark, p, new[] { k * 1.02, -0.4, k * 1.02, 0.10, k, 0.16, k, 0.62, k * 1.03, 0.68, k * 1.03, 0.80, k * 0.98, 0.86, k * 0.70, 0.86 }, N, MeshSet.White);
+                Mesh.Lathe(Mat.LightAccent, p, new[] { k * 1.035, 0.69, k * 1.045, 0.71, k * 1.045, 0.77, k * 1.035, 0.79 }, N, MeshSet.White);
+                Kit.Rock(Mesh, p.p, new V3(k * 1.06, height * 0.62, k * 1.02), seed, Stone, Mat.Terrain, 9, 0.18, 14);
+                Round(p, k, -0.4, 1.0, height, Surf.Barrier);
+                double w = Math.Max(1.2, k * 1.1); Arrow(new Pose(p.p + p.q.Up * (1.05 + w * 0.43) - p.q.Forward * (k * 1.0 + 0.16), p.q), w, side);
+            });
+        }
+        /// <summary>Vertex colour of boulders, set from the landscape before the scenery is built.</summary>
+        public C32 Stone = C32.From(0.2, 0, 1, 0);
+
         /// <summary>Block with arrows on it. Yaw in degrees turns it on its foot.</summary>
         public void Cube(Road r, double s, double x, double size = 2.4, double yaw = 0, int side = 0, double height = double.NaN)
         {
