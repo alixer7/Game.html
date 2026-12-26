@@ -32,7 +32,7 @@ Shader "Overcrest/Structure"
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
-            #pragma multi_compile_local _PAT_PLAIN _PAT_PANEL _PAT_CURB _PAT_HAZARD _PAT_FACADE _PAT_PRINT _PAT_CORR _PAT_STREET
+            #pragma multi_compile_local _PAT_PLAIN _PAT_PANEL _PAT_CURB _PAT_HAZARD _PAT_FACADE _PAT_PRINT _PAT_CORR _PAT_STREET _PAT_CROWD _PAT_LAWN
 
             TEXTURE2D(_DetailMap); SAMPLER(sampler_DetailMap);
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
@@ -108,6 +108,19 @@ Shader "Overcrest/Structure"
                 base += road * 0.35 * OcLine(lat, 0.12); half pole = exp(-DOT2(float2(abs(lat) - hw + 1.0, (frac(run / 28.0) - 0.5) * 28.0)) / 40.0); s.emission = half3(1.0, 0.62, 0.32) * pole * 0.28 * _OcWorld.y;
                 float side = lat < 0 ? 1 : -1, lane = abs(lat) < hw * 0.55 ? 0 : 1, vel = side * (9 + lane * 4), u = (run - vel * _OcWorld.x) / 24.0; half h1 = OcHash(float2(floor(u), lane * 7 + side * 3 + floor(alongZ > 0.5 ? q.x + 0.5 : q.y + 0.5) * 13.7 + alongZ * 91)); float du = (frac(u) - 0.5) * 24.0, dl = abs(lat) - hw * (0.28 + 0.5 * lane);
                 half car = step(0.45, h1) * road * saturate(1.6 - fwidth(run) * 0.35); s.emission += car * _OcWorld.y * (exp(-(du * du * 0.5 + dl * dl * 1.6)) * lerp(half3(3.2, 0.25, 0.12), half3(3.0, 2.8, 2.4), step(0, side)) + exp(-(DOT2(float2(du - 5 * sign(vel), dl)) * 0.07)) * 0.16 * half3(1, 0.95, 0.85));
+            #elif defined(_PAT_CROWD)
+                // full stands: one picture of 25.6 m by 16 rows. Alpha marks clothes in the colours of the stand.
+                float2 q = i.uv / float2(25.6, 12.8); half4 t = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, q); half3 fan = i.color.rgb;
+                base = lerp(t.rgb, t.rgb * fan * 1.15, t.a) * _Color.rgb; nts = half3(0, 0, 1); s.rough = 0.9; s.specular = 0.4; dirt = 0;
+                // Camera flashes. The grid they live on coarsens with distance, so a flash is never smaller than a pixel.
+                float2 seat = q * float2(40, 16), fs = max(fwidth(seat.x), fwidth(seat.y)); float big = exp2(max(0, ceil(log2(fs.x * 1.4)))); float2 id = floor(seat / big); float beat = floor(_OcWorld.x * 7 + OcHash(id + 3.7) * 9);
+                half flash = step(1 - 0.00016 * _Look.w * min(big * big, 60), OcHash(id * 0.37 + frac(beat * 0.0713) * 41.0)); s.emission = flash * half3(5.0, 5.2, 5.6);
+            #elif defined(_PAT_LAWN)
+                // mown lawn: two crossing sets of stripes, dry patches, worn ground beside water and roads. uv = world position in metres.
+                half4 t = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv * 0.21), far = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv * 0.034); half v0 = OcLuma(t.rgb), v1 = OcLuma(far.rgb);
+                half mow = (OcStripes(i.uv.x / 18.0) - 0.5) * 0.30 + (OcStripes(i.uv.y / 18.0) - 0.5) * 0.18;
+                base = lerp(_Color.rgb, _Color2.rgb, saturate(i.color.g * 0.8 + (v1 - 0.2) * 1.2 - 0.3)) * (0.35 + v0 * 2.6) * (0.75 + v1 * 1.1) * (1 + mow * (1 - i.color.r));
+                base = lerp(base, half3(0.17, 0.145, 0.105) * (0.4 + v0 * 2.6), saturate(i.color.r * 1.7 - 0.55 + (v0 - 0.25))); s.rough = 0.92; s.specular = 0.5; dirt = 0;
             #elif defined(_PAT_PRINT)
                 // printed sheets and crowds: uv addresses the sign atlas, aux.xy carries metres for the detail
                 base *= SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv).rgb; nts = half3(0, 0, 1); s.rough = 0.62; dirt = 0;

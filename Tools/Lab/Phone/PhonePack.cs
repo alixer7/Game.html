@@ -16,7 +16,7 @@ namespace Overcrest.Lab
         private static IEnumerable<(string shader, string pass, string[] keywords)> Uses()
         {
             var defs = new List<MaterialDef> { new MaterialDef("Sky", "Overcrest/Sky"), new MaterialDef("Interface", "Overcrest/Ui"), CarLook.FxMaterial(), CarLook.MarkMaterial() };
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < Theme.Names.Length; i++)
             {
                 Theme theme = Theme.Get(i);
                 foreach (Mat m in Enum.GetValues<Mat>()) { MaterialDef d; try { d = theme.Material(m); } catch (Exception) { continue; } if (d != null) defs.Add(d); }

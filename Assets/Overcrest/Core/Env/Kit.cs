@@ -62,6 +62,35 @@ namespace Overcrest.Core
                 for (int i = 0; i < 4; i++) { V3 p = a + d * (len * k / n), q = a + d * (len * (k + 1) / n); int j = (i + 1) & 3; m.Beam(mat, p + c[(k & 1) == 0 ? i : j], q + c[(k & 1) == 0 ? j : i], u, bar * 0.6, bar * 0.6, col); }
         }
 
+        /// <summary>The same points in the opposite order, as (a, b) pairs.</summary>
+        public static double[] Reversed(this double[] uy) { var r = new double[uy.Length]; for (int i = 0; i < uy.Length; i += 2) { r[i] = uy[uy.Length - 2 - i]; r[i + 1] = uy[uy.Length - 1 - i]; } return r; }
+
+        /// <summary>
+        /// Girder with a rectangular section that changes along the way. across is its horizontal axis; sizes are (width, depth)
+        /// for every point of the centre line. Shaded smoothly along its length, with hard edges between its four faces.
+        /// </summary>
+        public static void Loft(MeshSet m, Mat mat, V3[] c, in V3 across, double[] size, C32 col, bool caps = true)
+        {
+            int n = c.Length; var d = new V3[n]; for (int i = 0; i < n; i++) d[i] = (c[Math.Min(n - 1, i + 1)] - c[Math.Max(0, i - 1)]).Normalized; var x = new V3[n]; var y = new V3[n];
+            for (int i = 0; i < n; i++) { y[i] = V3.Cross(d[i], across).Normalized; x[i] = across * (size[i * 2] * 0.5); y[i] = y[i] * (size[i * 2 + 1] * 0.5); }
+            for (int f = 0; f < 4; f++)
+            {
+                var p = m.Part(mat); int first = p.Pos.Count; double run = 0, half = f < 2 ? 1 : 0;
+                for (int i = 0; i < n; i++)
+                {
+                    if (i > 0) run += (c[i] - c[i - 1]).Length; V3 o = f == 0 ? y[i] : f == 1 ? -y[i] : f == 2 ? x[i] : -x[i], s = f < 2 ? x[i] : y[i], nn = o.Normalized, t = d[i]; float w = V3.Dot(V3.Cross(nn, t), s) >= 0 ? 1f : -1f; var no = new F4(0, 0, 0, 0); double l = s.Length;
+                    MeshSet.V(p, c[i] + o - s, nn, t, w, run, 0, no, col); MeshSet.V(p, c[i] + o + s, nn, t, w, run, l * 2, no, col);
+                }
+                for (int i = 0; i + 1 < n; i++)
+                {
+                    int a = first + i * 2; V3 g = V3.Cross((V3)p.Pos[a + 2] - (V3)p.Pos[a], (V3)p.Pos[a + 3] - (V3)p.Pos[a]);
+                    if (V3.Dot(g, (V3)p.Nrm[a]) > 0) { MeshSet.T(p, a, a + 2, a + 3); MeshSet.T(p, a, a + 3, a + 1); } else { MeshSet.T(p, a, a + 3, a + 2); MeshSet.T(p, a, a + 1, a + 3); }
+                }
+            }
+            if (!caps) return;
+            for (int e = 0; e < 2; e++) { int i = e == 0 ? 0 : n - 1; V3 a = c[i] - x[i] - y[i], b = c[i] - x[i] + y[i], g = c[i] + x[i] + y[i], h = c[i] + x[i] - y[i]; if (V3.Dot(V3.Cross(b - a, g - a), d[i]) > 0 == (e == 1)) m.Quad(mat, a, b, g, h, col); else m.Quad(mat, h, g, b, a, col); }
+        }
+
         /// <summary>Boulder: a sphere cut by random planes, which gives the flat faces and hard edges real rock breaks into.</summary>
         public static void Rock(MeshSet m, in V3 p, in V3 size, int seed, C32 col, Mat mat = Mat.Terrain, int cuts = 11, double sink = 0.25, int detail = 0)
         {

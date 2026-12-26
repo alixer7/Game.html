@@ -31,7 +31,7 @@ namespace Overcrest.Lab
         public static int Run(string[] a)
         {
             var info = Report.Find(a[0]); int theme = int.Parse(a[1]); string outp = a[2]; var wh = a[3].Split('x').Select(int.Parse).ToArray();
-            var sw = Stopwatch.StartNew(); if (theme < 0) theme = info.Theme; var th = Theme.Get(theme); var t = new TrackBuilder(info).Build(new Scenery(th)); long built = sw.ElapsedMilliseconds; var rend = new Rend(Root()); rend.Environment(th, t.Mesh.Parts.Count > 0 && t.Mesh.Parts[0].Light != null); var draws = rend.Track(t, th); draws.AddRange(rend.Moving(t, th, rend.Time));
+            var sw = Stopwatch.StartNew(); if (theme < 0) theme = info.Theme; var th = Theme.Get(theme, info.Accent, info.Accent2); var t = new TrackBuilder(info).Build(new Scenery(th)); long built = sw.ElapsedMilliseconds; var rend = new Rend(Root()); rend.Environment(th, t.Mesh.Parts.Count > 0 && t.Mesh.Parts[0].Light != null); var draws = rend.Track(t, th); draws.AddRange(rend.Moving(t, th, rend.Time));
             Console.WriteLine($"build {built} ms, setup {sw.ElapsedMilliseconds} ms, {t.Mesh.TriangleCount} triangles in {draws.Count} parts: " + string.Join(" ", t.Mesh.Parts.GroupBy(p => p.Material).Select(g => (g.Key, n: g.Sum(p => p.Idx.Count / 3))).OrderByDescending(x => x.n).Take(9).Select(x => $"{x.Key} {x.n / 1000}k")));
             int k = 0;
             foreach (var v in a.Skip(4))

@@ -19,7 +19,7 @@ namespace Overcrest.Core
         /// <summary>The slow part of loading. Safe to run on any thread.</summary>
         public static LoadedTrack Build(TrackInfo info, byte[] medals)
         {
-            var th = Theme.Get(info.Theme); var t = new TrackBuilder(info).Build(new Scenery(th)); var l = new LoadedTrack { Info = info, Theme = th, Data = t, World = new CollisionWorld(t.Collision) }; l.Sim = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); TrackBuilder.Step?.Invoke("world");
+            var th = Theme.For(info); var t = new TrackBuilder(info).Build(new Scenery(th)); var l = new LoadedTrack { Info = info, Theme = th, Data = t, World = new CollisionWorld(t.Collision) }; l.Sim = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); TrackBuilder.Step?.Invoke("world");
             l.Meshes = MeshPacker.Pack(t.Mesh, m => th.Material(m).Transparent); t.Mesh = null; TrackBuilder.Step?.Invoke("packing");
             foreach (var p in t.Props) l.Moving.Add(new MovingMesh { Meshes = MeshPacker.Pack(p.Mesh, whole: true), At = p.At });
             if (medals != null) try { l.Medals = Ghost.ReadAll(medals); } catch (Exception) { l.Medals = new List<Ghost>(); } return l;

@@ -145,6 +145,7 @@ namespace Overcrest.Lab.UnityProject
                 case "Fx": return new TextureRules(true, 1024, Astc4, 1, wrapU: Clamp, wrapV: Clamp);
                 case "Foliage": return new TextureRules(true, 2048, Astc4, cutout: true);
                 case "Signs": return new TextureRules(true, 2048, Astc4);
+                case "Crowd": return new TextureRules(true, 1024, Astc4, 8);
                 case "Decals": return new TextureRules(true, 1024, Astc4);
                 case "Skid": return new TextureRules(true, 256, Astc4, 8);
             }

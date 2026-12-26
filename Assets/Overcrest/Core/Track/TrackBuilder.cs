@@ -10,6 +10,8 @@ namespace Overcrest.Core
         /// <summary>1..5 for the menu.</summary>
         public int Difficulty = 1;
         public int Theme;
+        /// <summary>Signature colours of the track (sRGB), 0 for those of its location.</summary>
+        public uint Accent, Accent2;
         public int Seed = 1;
         /// <summary>Medal times, best first: author, gold, silver, bronze.</summary>
         public int Author, Gold, Silver, Bronze;

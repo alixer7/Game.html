@@ -14,7 +14,7 @@ namespace Overcrest.Lab
     {
         public static TrackInfo Find(string id) => id == "proving" ? Proving.Ground() : id == "parts" ? Parts.Ground() : Campaign.Tracks.First(t => t.Id == id || t.Id.StartsWith(id));
         /// <summary>The track as the player gets it, scenery and its collision included.</summary>
-        public static TrackData Dress(TrackInfo info) => new TrackBuilder(info).Build(new Scenery(Theme.Get(info.Theme)));
+        public static TrackData Dress(TrackInfo info) => new TrackBuilder(info).Build(new Scenery(Theme.For(info)));
         public static string OutDir = Environment.GetEnvironmentVariable("OC_OUT") ?? Path.Combine(Path.GetTempPath(), "overcrest-out");
 
         /// <summary>report track [seconds of optimisation per route] [detail]</summary>

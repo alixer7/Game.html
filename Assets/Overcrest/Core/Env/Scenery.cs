@@ -39,6 +39,7 @@ namespace Overcrest.Core
                 case 3: Harbor(); break;
                 case 4: HighAir(); break;
                 case 5: City(); break;
+                default: Arena(); break;
             }
         }
 
@@ -55,7 +56,8 @@ namespace Overcrest.Core
                 case 3: return HarborLand();
                 case 4: return CloudLand();
                 case 5: return CityLand();
-                default: return CoastLand();
+                case 0: return CoastLand();
+                default: return ArenaLand();
             }
         }
 

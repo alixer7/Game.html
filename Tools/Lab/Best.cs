@@ -99,7 +99,7 @@ namespace Overcrest.Lab
             {
                 string f = System.IO.Path.Combine(Shots.Root(), "Assets/Overcrest/Resources/Ghosts", info.Id + ".bytes"); if (!System.IO.File.Exists(f)) { Console.WriteLine(info.Id + ": no ghosts"); continue; }
                 var all = Ghost.ReadAll(System.IO.File.ReadAllBytes(f)); string S(double[] d) => string.Join(" ", d.Select(x => x.ToString("0.00").PadLeft(6))); Console.WriteLine(info.Id); foreach (var g in all) Console.WriteLine($"  {g.Name,-8} {g.Time,7:0.000}  target {(Array.IndexOf(Medal.Names, g.Name) is int m && m > 0 ? Medal.Time(all[0].Time, m) : 0),6:0.00}  {S(g.Splits)}");
-                var t = new TrackBuilder(info).Build(new Scenery(Theme.Get(info.Theme))); for (int i = 0; i < t.Routes.Count; i++) { var l = Load(t, info.Id, i, out double time); if (l == null) continue; var r = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); r.Restart(true); var d = new Driver(l); while (r.Phase != RacePhase.Finished && r.Tick < 20000) r.Step(d.Drive(r.Car.S)); Console.WriteLine($"  route {i}  {r.FinishTime,7:0.000}  stored {time,6:0.00}  {S(r.Splits)}"); }
+                var t = new TrackBuilder(info).Build(new Scenery(Theme.For(info))); for (int i = 0; i < t.Routes.Count; i++) { var l = Load(t, info.Id, i, out double time); if (l == null) continue; var r = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); r.Restart(true); var d = new Driver(l); while (r.Phase != RacePhase.Finished && r.Tick < 20000) r.Step(d.Drive(r.Car.S)); Console.WriteLine($"  route {i}  {r.FinishTime,7:0.000}  stored {time,6:0.00}  {S(r.Splits)}"); }
             }
             return 0;
         }
