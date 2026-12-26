@@ -52,12 +52,15 @@ namespace Overcrest.Core
                 V3 p = w.ContactP, n = w.ContactN.LengthSq > 0.5 ? w.ContactN : up;
                 // marks
                 double mark = loose ? DM.Clamp01(0.35 + slip * 0.5) * DM.Clamp01(v / 6) : f == Surf.Ice ? slip * 0.35 : f == Surf.Wet ? slip * 0.25 : f == Surf.Mag || f == Surf.Polymer ? slip * 0.35 : Math.Max(slip * (rear ? 0.85 : 0.6), Math.Max(rear ? spin * 0.8 : 0, lockUp * (rear ? 0.35 : 0.5))) * DM.Clamp01(load + 0.2);
-                F3 g = Ground(f), mc = !loose ? (f == Surf.Ice ? Lit(new F3(0.75f, 0.85f, 0.95f)) : new F3(0.012f, 0.012f, 0.013f)) : Lit(new F3(g.x * 0.42f, g.y * 0.42f, g.z * 0.45f)); if (f == Surf.Water) mark = 0; Marks.Wheel(i, p, n, travel, rear ? 0.34 : 0.28, mark * 0.8, loose, mc, 0.35 + v * 0.016);
+                F3 g = Ground(f), mc = !loose ? (f == Surf.Ice ? Lit(new F3(0.75f, 0.85f, 0.95f)) : new F3(0.012f, 0.012f, 0.013f)) : Lit(new F3(g.x * 0.42f, g.y * 0.42f, g.z * 0.45f)); if (f == Surf.Water) mark = 0; else if (!loose && f != Surf.Wet && s.Wet > 0.05) mark = Math.Max(mark, 0.45 * s.Wet); Marks.Wheel(i, p, n, travel, rear ? 0.34 : 0.28, mark * 0.8, loose, mc, 0.35 + v * 0.016);
                 // what comes off the tyres
                 V3 back = s.V * _r.Range(0.45, 0.72) + n * _r.Range(0.6, 2.2) + Jitter(0.9), at = p + n * 0.22 - travel * _r.Range(0, v * 0.01);
+                // water and ice that the tyres still carry: as long as something flies off, they do not grip yet
+                if (s.Wet > 0.05 && f != Surf.Water && f != Surf.Wet && _r.Chance(s.Wet * (rear ? 0.75 : 0.4) * DM.Clamp01((v - 8) / 25))) Air.Emit(Spray, at, s.V * 0.5 + n * _r.Range(1.2, 3.6) + right * _r.Range(-1.4, 1.4), _light, 0.55 + 0.35 * s.Wet, 0.35 + 0.5 * s.Wet);
+                if (s.Icy > 0.05 && f != Surf.Ice && _r.Chance(s.Icy * (rear ? 0.65 : 0.35) * DM.Clamp01((v - 8) / 25))) { Flakes.Colour = new F3(0.80f, 0.92f, 1.0f); Air.Emit(Flakes, at, s.V * 0.5 + n * _r.Range(1.0, 3.8) + right * _r.Range(-1.8, 1.8), _light, 0.7, 0.4 + 0.5 * s.Icy); }
                 if (loose)
                 {
-                    double amount = (0.20 + slip * 0.55 + spin * 0.6) * DM.Clamp01(v / 14 + spin) * (rear ? 1 : 0.45); bool snow = f == Surf.Snow || f == Surf.Wild && _theme.Id == 2; if (_r.Chance(amount)) { Dust.Colour = g; Air.Emit(Dust, at, back, _light, 0.75 + slip * 0.5, (f == Surf.Grass || f == Surf.Wild && _theme.Id != 1 ? 0.5 : 1) * (0.6 + slip * 0.6)); }
+                    double amount = (0.20 + slip * 0.55 + spin * 0.6) * DM.Clamp01(v / 14 + spin) * (rear ? 1 : 0.45); bool snow = f == Surf.Snow || f == Surf.Wild && _env.Snow > 0; if (_r.Chance(amount)) { Dust.Colour = g; Air.Emit(Dust, at, back, _light, 0.75 + slip * 0.5, (f == Surf.Grass || f == Surf.Wild && _theme.Id != 1 ? 0.5 : 1) * (0.6 + slip * 0.6)); }
                     if (_r.Chance((0.05 + slip * 0.30 + spin * 0.3) * DM.Clamp01(v / 12 + spin))) { var k = snow ? Flakes : Clods; k.Colour = new F3(g.x * 0.75f, g.y * 0.75f, g.z * 0.75f); Air.Emit(k, at, s.V * 0.45 + n * _r.Range(2, 6) + right * _r.Range(-2, 2) - travel * _r.Range(0, 5), _light, 0.9, 1); }
                 }
                 else if (f == Surf.Water)
@@ -136,7 +139,7 @@ namespace Overcrest.Core
             switch (_theme.Id)
             {
                 case 1: col = new F4(0.42f, 0.24f, 0.13f, 0.30f); fall = 0.3; size = 0.045; streak = 0.012; wind = new V3(7, 0, 3); n = 90; break;
-                case 2: col = new F4(0.95f, 0.97f, 1.0f, 0.85f); fall = 2.6; size = 0.055; streak = 0.012; wind = new V3(2.4, 0, 1.2); break;
+                case 2: case 9: col = new F4(0.95f, 0.97f, 1.0f, 0.85f); fall = 2.6; size = 0.055; streak = 0.012; wind = new V3(2.4, 0, 1.2); break;
                 case 3: col = new F4(0.40f, 0.46f, 0.58f, 0.28f); fall = 17; size = 0.018; streak = 0.030; wind = new V3(2, 0, 0); break;
                 case 4: col = new F4(1.0f, 0.95f, 0.9f, 0.30f); fall = 0.2; size = 0.05; streak = 0.012; wind = new V3(3, 0, 5); n = 70; break;
                 case 5: col = new F4(1.0f, 0.62f, 0.35f, 0.25f); fall = 0.2; size = 0.035; streak = 0.012; wind = new V3(1, 0.2, 1); n = 60; break;

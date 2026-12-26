@@ -41,8 +41,16 @@ namespace Overcrest.Core
             ui.Rect(new Box(cx - 184, ui.H - 164, 368, 176), Plate.Fade(0.78), 18, 0, 0, Widgets.Lean); int n = Fmt.Int(b, (long)Math.Round(_shown)); ui.Halo(b.Slice(0, n), cx + 64, y, 108, col, Face.Digits, 1, 0.08, 0, 0.5); ui.Halo(s.Mph ? "mph" : "km/h", cx + 80, y + 22, 30, Ink.White.Fade(0.85), Face.Bold, 0, 0.08); char gear = (char)('1' + Math.Min(8, c.Gear)); b[0] = gear; ui.Halo(b.Slice(0, 1), cx + 82, y - 24, 42, Ink.Hex(ui.Accent), Face.Digits, 0, 0.08);
             // revs in segments, the last ones red
             const int N = 26; double rpm = DM.Clamp01((c.Rpm - 0.15) / 0.85), sw = 13, x0 = cx - N * sw * 0.5; for (int i = 0; i < N; i++) { double f = (i + 0.5) / N; bool on = f < rpm; Ink k = on ? (f > 0.86 ? Behind : f > 0.7 ? Ink.Hex(0xFFC93C) : Ink.White) : new Ink(0, 0, 0, 0.42f); double h = 9 + 9 * f; ui.Rect(new Box(x0 + i * sw, ui.H - 26 - h, sw - 4, h), k, 1.5, 0, 0, Widgets.Lean); }
+            // What the tyres still carry, and whether the engine runs. The bar empties as they dry, thaw or as the engine comes back.
+            double sy = ui.H - 142; State(ui, "off", "ENGINE OFF", c.EngineCut > 0 ? 1 : 0, Behind, cx + 206, ref sy); State(ui, "icy", "ICY TYRES", c.Icy, Ink.Hex(0x9BE7FF), cx + 206, ref sy); State(ui, "wet", "WET TYRES", c.Wet, Ink.Hex(0x3FA9FF), cx + 206, ref sy);
             // drift and slipdrive are the two techniques worth a word
             double dr = ui.Anim("drift", race.Car.Slide > 0.55 && race.Car.Ground > 0 && race.Car.Speed > 18 ? 1 : 0, 10), sl = ui.Anim("slipd", race.Car.Slipdrive > 0.25 ? 1 : 0, 10); if (sl > 0.02) ui.Halo("SLIPDRIVE", cx, y - 84, 32, Ink.Hex(0x59C8FF, sl), Face.Bold, 0.5, 0.12, 0.10); else if (dr > 0.02) ui.Halo("DRIFT", cx, y - 84, 28, Ink.White.Fade(dr * 0.85), Face.Bold, 0.5, 0.12, 0.14);
+        }
+
+        private static void State(Ui ui, string id, string word, double level, Ink col, double x, ref double y)
+        {
+            double k = ui.Anim(id, level > 0.04 ? 1 : 0, 11); if (k < 0.02) return; Box r = new Box(x + 14 * (1 - k), y, 218, 50); double was = ui.Alpha; ui.Alpha = was * k;
+            ui.Rect(r, Plate.Fade(0.92), 10, 0, 0, Widgets.Lean); ui.Text(word, r.X + 18, r.Y + 20, 27, col, Face.Bold, 0, 0.06); ui.Rect(new Box(r.X + 16, r.Y + 36, r.W - 34, 6), new Ink(0, 0, 0, 0.45f), 3); ui.Rect(new Box(r.X + 16, r.Y + 36, (r.W - 34) * DM.Clamp01(level), 6), col, 3); ui.Alpha = was; y += 58 * k;
         }
 
         private void Start(Ui ui, Race race, double show, double cx)

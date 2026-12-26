@@ -824,7 +824,7 @@ namespace Overcrest.Core
         public double Lift(in RNode n, double x)
         {
             double best = 0;
-            for (int i = 0; i < Reliefs.Count; i++) { var r = Reliefs[i]; if (n.S <= r.S0 || n.S >= r.S1) continue; double h = r.At(n.S, x, n.WL, n.WR), v = h / Math.Abs(r.H); if (Math.Abs(v) > Math.Abs(best)) best = v; }
+            for (int i = 0; i < Reliefs.Count; i++) { var r = Reliefs[i]; if (r.Kind == ReliefKind.Basin || n.S <= r.S0 || n.S >= r.S1) continue; double h = r.At(n.S, x, n.WL, n.WR), v = h / Math.Abs(r.H); if (Math.Abs(v) > Math.Abs(best)) best = v; }
             return DM.Clamp(best, -1, 1);
         }
 
