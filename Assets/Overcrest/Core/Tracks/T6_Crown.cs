@@ -31,14 +31,14 @@ namespace Overcrest.Core
                     r.Mark("facade").Surface(Surf.Asphalt).Speed(240).Width(17).Straight(20).Boost(0, 0).Straight(12).Pivot(0).Slope(-3, 400).Straight(46);
                     r.Lanes(tech).Edges(glass, rail); r.Hole(66, 16, -8, 0.2).Hole(120, 16, -0.2, 8).Hole(174, 16, -8, -1.2); r.Turn(-80, 120, 76, -1, 0, 0.32, 0.34, 0.34).Pivot(1).Straight(30).CP().Launch(190);
                     // Silence, first lesson: four posts on a bridge. Weaving costs speed, the straight thread between them does not.
-                    r.Mark("silence").Tip("Engine off: every swerve costs speed", 16).Lanes(road).Speed(200).Width(12).Edges(kerb).Coast(16).Slope(-2.4, 300).Straight(34); double po = r.Length;
-                    for (int i = 0; i < 4; i++) b.Pillar(r, po + i * 32, i % 2 == 0 ? 1.95 : -1.95, 0.6, 4, i % 2 == 0 ? -1 : 1);
+                    r.Mark("silence").Tip("Engine off: every swerve costs speed", 16).Lanes(road).Speed(200).Width(13).Edges(kerb).Coast(16).Slope(-2.4, 300).Straight(34); double po = r.Length;
+                    for (int i = 0; i < 4; i++) b.Pillar(r, po + i * 32, i % 2 == 0 ? 1.7 : -1.7, 0.6, 4, i % 2 == 0 ? -1 : 1);
                     r.Straight(124).Edges(low, low).Width(16).Turn(-90, 84, 6, -2).Slope(0, 300).CP().Launch(180);
                     // Fountain: inside round the basin, outside round the basin, or straight through it.
                     r.Mark("fountain").Speed(280).Reset(14).Super(30, -3.5).Straight(24).Turn(13, 250).Turn(-13, 250).Width(27).Edges(glass, glass).Straight(20).Slope(0, 300).Pool(28, 112, -4.4, 4.2).Turn(170, 44, 0).CP().Launch(150);
                     r.Mark("turnover").Speed(260).Width(15).Straight(30).Pivot(0).Straight(48).Boost(0).Straight(42).Lanes(mag).Rise(20, 36, 8); r.Straight(46).Bank(0, 110).Pivot(1).Lanes(road).Straight(30).CP().Launch(210);
                     // The crown: once and a quarter round the tower, uphill, and the road has teeth on both sides.
-                    r.Mark("crown").Tip("The road has teeth: left, right, left, right", 70).Speed(220).Width(18).Slope(4.3, 320).Edges(kerb, low); r.Hole(84, 16, -9, -2.4).Hole(178, 16, 2.4, 9).Hole(272, 16, -9, -2.4).Hole(366, 16, 2.4, 9); r.Turn(-460, 54, 24, 4.3, 0, 0.1).CP().Launch(190);
+                    r.Mark("crown").Tip("The road has teeth: left, right, left, right", 70).Speed(220).Width(18).Slope(4.3, 320).Edges(kerb, low); r.Hole(84, 16, -9, -3.2).Hole(178, 16, 2.4, 9).Hole(272, 16, -9, -3.2).Hole(366, 16, 2.4, 9); r.Turn(-460, 54, 24, 4.3, 0, 0.1).CP().Launch(190);
                     // Silence. No engine from here to the finish.
                     r.Mark("descent").Tip("No engine from here: keep what you have", 18).Speed(260).Coast(18).Edges(glass).Straight(14).Slope(-13, 220).Straight(20).Slope(-5, 260).Jump(290, 150, 0.8, 2.5, 0.45, -9).Width(22).Now().Straight(66).Slope(-1.8, 300);
                     r.Mark("avenue").Width(20).Edges(glass).Straight(16).Moguls(4, 3, 0.9, 40, 6.6).Straight(124).CP().Launch(200);
