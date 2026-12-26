@@ -156,7 +156,7 @@ namespace Overcrest.Core
             Splits = new double[Math.Max(1, track.CheckpointCount)];
             // Settle on the suspension once so every attempt starts from the same rested state.
             Car.Reset(new Pose(track.Start.p + track.Start.q.Up * tuning.RideHeight, track.Start.q), 0);
-            for (int i = 0; i < 120; i++) Car.Step(new VehicleInput(0, false, true), -10);
+            for (int i = 0; i < 120; i++) Car.Step(new VehicleInput(0, false, true));
             _startState = Car.S;
             _startState.V = V3.Zero; _startState.W = V3.Zero; _startState.Tick = 0; _startState.Rpm = 0.2;
             Restart();
@@ -242,7 +242,7 @@ namespace Overcrest.Core
 
             V3 before = Car.S.P;
             ApplyVolumes();
-            if (Phase == RacePhase.Finished) { Car.Step(PullUp(), Tick * VehicleSim.Dt); if (Car.S.Ground > 0) Car.S.V *= 1 - 0.9 * VehicleSim.Dt; } else Car.Step(input, Tick * VehicleSim.Dt);
+            if (Phase == RacePhase.Finished) { Car.Step(PullUp()); if (Car.S.Ground > 0) Car.S.V *= 1 - 0.9 * VehicleSim.Dt; } else Car.Step(input);
             Tracker.Update(Car.S.P);
             if (Phase == RacePhase.Finished) return;
             CheckGates(before, Car.S.P);

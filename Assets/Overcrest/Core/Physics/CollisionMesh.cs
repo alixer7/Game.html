@@ -13,10 +13,6 @@ namespace Overcrest.Core
         public V3 FaceN;
         public Surf Surface;
         public int Tri;
-        /// <summary>Index into the mover list, or -1 for the static world.</summary>
-        public int Mover;
-        /// <summary>World velocity of the surface at the hit point.</summary>
-        public V3 Vel;
     }
 
     /// <summary>

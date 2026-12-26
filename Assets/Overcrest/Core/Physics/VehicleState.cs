@@ -69,6 +69,16 @@ namespace Overcrest.Core
         /// <summary>0..1 while high speed slip is adding thrust.</summary>
         public double Slipdrive;
         public double Roughness;
+        /// <summary>Tyre condition: 0 = clean and dry, 1 = just off the ice or out of the water. Fades with time.</summary>
+        public double Icy, Wet;
+        /// <summary>Aftermath of an impact, 0..1. While it lasts the engine is weak and the tyres are slow to correct the heading.</summary>
+        public double Shock;
+        /// <summary>Wall the car is leaning on, and how firmly (0..1, fades within a few ticks of the last touch).</summary>
+        public V3 WallN;
+        public double WallHold;
+        /// <summary>Clipping past an obstacle: ticks left, where it was, and the sidestep per substep.</summary>
+        public int Brush;
+        public V3 BrushP, BrushStep;
         public WheelState W0, W1, W2, W3;
 
         public double Speed { get { return V.Length; } }
@@ -97,6 +107,7 @@ namespace Overcrest.Core
             Mix(ref h, W.x); Mix(ref h, W.y); Mix(ref h, W.z);
             Mix(ref h, Q.x); Mix(ref h, Q.y); Mix(ref h, Q.z); Mix(ref h, Q.w);
             Mix(ref h, Steer); Mix(ref h, Slide); Mix(ref h, BoostTime); Mix(ref h, EngineCut); Mix(ref h, Shift); Mix(ref h, Gear);
+            Mix(ref h, Icy); Mix(ref h, Wet); Mix(ref h, Shock); Mix(ref h, WallHold); Mix(ref h, Brush);
             return h;
         }
 

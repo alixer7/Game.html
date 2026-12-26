@@ -267,33 +267,6 @@ namespace Overcrest.Core
             for (double y = ground + 16; y < top.y - 14; y += 24) { double t = (y - ground + 3) / (h + 3 - head); double x = DM.Lerp(spread, 1.0, t); V3 c = new V3(top.x, y, top.z); _m.Beam(Mat.PanelDark, c - rot * new V3(x, 0, 0), c + rot * new V3(x, 0, 0), V3.Up, 1.0, 1.3, Kit.W, 0.15); }
         }
 
-        // ---------------------------------------------------------------- moving obstacles need something to hang from
-
-        private void ObstacleFrames()
-        {
-            for (int i = 0; i < _d.Movers.Count; i++)
-            {
-                var mv = _d.Movers[i]; Pose p = mv.Base; _m.At(p.p);
-                if (_d.MoverVisuals[i] == ObstacleVisual.Hammer)
-                {
-                    double w = 7.4, foot = 13.5; V3 up = p.q.Up, r = p.q.Right, f = p.q.Forward;
-                    for (int s = -1; s <= 1; s += 2)
-                    {
-                        for (int k = -1; k <= 1; k += 2) _m.Beam(Mat.PanelLight, p.p + r * (s * (w + 1.6)) + f * (k * 3.2) - up * foot, p.p + r * (s * w) + f * (k * 0.5) + up * 0.6, f, 0.62, 0.5, Kit.W, 0.1);
-                        _m.Beam(Mat.PanelDark, p.p + r * (s * (w + 0.9)) - f * 2.0 - up * 7.6, p.p + r * (s * (w + 0.9)) + f * 2.0 - up * 7.6, up, 0.4, 0.4, Kit.W); Kit.Prism(_m, Mat.PanelDark, new Pose(p.p + r * (s * (w + 1.6)) - up * (foot + 0.4), p.q), 0.9, 4.0, 0.8, 3.8, 0.9, 0.2, Kit.W);
-                        // the frame stands on an outrigger so that nothing touches the lane
-                        _m.Beam(Mat.PanelDark, p.p + r * (s * (w + 1.6)) - up * (foot + 0.1), p.p + r * (s * 5.4) - up * (foot - 0.4), up, 1.0, 0.6, Kit.W);
-                    }
-                    _m.Beam(Mat.PanelLight, p.p - r * (w + 0.5) + up * 0.5, p.p + r * (w + 0.5) + up * 0.5, up, 1.3, 1.1, Kit.W, 0.16); _m.Beam(Mat.LightAccent, p.p - r * w - f * 0.68 + up * 0.5, p.p + r * w - f * 0.68 + up * 0.5, up, 0.05, 0.16, Kit.W);
-                    Kit.Board(_m, Mat.Screen, new Pose(p.p + up * 2.4, p.q * Qd.AxisAngle(V3.Up, DM.PI)), 7.6, 1.9, Signs.Banner(4 + i), Kit.W, 0.3);
-                }
-                else if (_d.MoverVisuals[i] == ObstacleVisual.GateBlock && mv.Kind == MoverKind.Slide)
-                {
-                    V3 ax = p.q * mv.Axis; double tr = mv.Amplitude + 3.9; V3 c = p.p - p.q.Up * 1.52; _m.Beam(Mat.PanelDark, c - ax * tr, c + ax * tr, p.q.Up, 1.0, 0.05, Kit.W); _m.Beam(Mat.LightAccent, c - ax * tr - p.q.Forward * 0.56 + p.q.Up * 0.02, c + ax * tr - p.q.Forward * 0.56 + p.q.Up * 0.02, p.q.Up, 0.08, 0.05, Kit.W); _m.Beam(Mat.LightAccent, c - ax * tr + p.q.Forward * 0.56 + p.q.Up * 0.02, c + ax * tr + p.q.Forward * 0.56 + p.q.Up * 0.02, p.q.Up, 0.08, 0.05, Kit.W);
-                }
-            }
-        }
-
         // ---------------------------------------------------------------- people and light
 
         /// <summary>Stand for spectators. The pose is the front edge at ground level, forward points at the road.</summary>

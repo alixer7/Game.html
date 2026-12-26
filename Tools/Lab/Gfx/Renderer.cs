@@ -321,8 +321,7 @@ void main(){ vec3 c = texture(a, uv).rgb + texture(b, uv).rgb*k.x; vec2 d = abs(
         /// <summary>Everything that moves, at a moment in time.</summary>
         public List<Draw> Moving(TrackData t, Theme th, double time)
         {
-            var l = new List<Draw>(); foreach (var p in t.Props) l.AddRange(Object(p.Mesh, p.At(time), th));
-            for (int i = 0; i < t.Movers.Count; i++) if (t.MoverMeshes[i] != null) l.AddRange(Object(t.MoverMeshes[i], t.Movers[i].PoseAt(time), th)); return l;
+            var l = new List<Draw>(); foreach (var p in t.Props) l.AddRange(Object(p.Mesh, p.At(time), th)); return l;
         }
 
         public List<Draw> Track(LoadedTrack t) => t.Meshes.Select(p => new Draw { Mesh = GpuMesh.From(p), Mat = t.Theme.Material(p.Material), Range = p.Detail ? 260 : 1e9f }).ToList();

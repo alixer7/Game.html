@@ -23,9 +23,6 @@ namespace Overcrest.Core
         public TrackInfo Info;
         public MeshSet Mesh;
         public CollisionMesh Collision;
-        public List<Mover> Movers;
-        public List<ObstacleVisual> MoverVisuals;
-        public List<MeshSet> MoverMeshes;
         public List<Gate> Gates;
         public int CheckpointCount;
         public List<Pad> Pads;
@@ -41,13 +38,13 @@ namespace Overcrest.Core
         /// <summary>Lights that only the bake sees.</summary>
         public readonly List<Lamp> Lamps = new List<Lamp>();
         public Terrain Terrain;
-        /// <summary>Things that move but never touch the car: rotors, boats, gondolas.</summary>
+        /// <summary>Things that move but never touch the car: boats, gondolas, flags.</summary>
         public readonly List<Prop> Props = new List<Prop>();
         /// <summary>Tree crowns for the bake: centre, radii and how much light they swallow.</summary>
         public readonly List<Crown> Crowns = new List<Crown>();
         public V3 Min, Max;
 
-        public CollisionWorld NewWorld() { return new CollisionWorld(Collision, Movers); }
+        public CollisionWorld NewWorld() { return new CollisionWorld(Collision); }
     }
 
     /// <summary>A light source for the bake: a spot when Cone is below 180 degrees, otherwise a point.</summary>
@@ -99,9 +96,6 @@ namespace Overcrest.Core
         public readonly List<Pad> Pads = new List<Pad>();
         public readonly List<WindZone> Winds = new List<WindZone>();
         public readonly List<Route> Routes = new List<Route>();
-        public readonly List<Mover> Movers = new List<Mover>();
-        public readonly List<ObstacleVisual> MoverVisuals = new List<ObstacleVisual>();
-        public readonly List<MeshSet> MoverMeshes = new List<MeshSet>();
         public readonly MeshSet Mesh = new MeshSet();
         public readonly CollisionMesh.Builder Collision = new CollisionMesh.Builder();
         /// <summary>Scenery placed by the track itself, run after the roads exist.</summary>
@@ -325,60 +319,6 @@ namespace Overcrest.Core
 
         public void Wind(in Pose pose, in V3 half, in V3 accel) { Winds.Add(new WindZone { Pose = pose, Half = half, Accel = accel }); }
 
-        // ---------------------------------------------------------------- moving obstacles
-
-        private Mover AddMover(Mover m, ObstacleVisual v, CollisionMesh.Builder shape, MeshSet mesh)
-        {
-            m.Shape = shape.Build(); m.Visual = Movers.Count; m.FinishShape();
-            Movers.Add(m); MoverVisuals.Add(v); MoverMeshes.Add(mesh);
-            return m;
-        }
-
-        /// <summary>Horizontal arms turning about the pose's up axis.</summary>
-        public Mover Rotor(in Pose pose, int arms, double length, double height, double period, double phase = 0)
-        {
-            Posts.Add(new KeyValuePair<V3, double>(pose.p, 1.0));
-            var col = new CollisionMesh.Builder(); var mesh = new MeshSet(); mesh.At(V3.Zero);
-            mesh.Lathe(Mat.PanelDark, new Pose(new V3(0, -height, 0), Qd.Identity), new[] { 0.95, 0, 0.95, 0.25, 0.55, 0.5, 0.5, height + 0.55, 0.62, height + 0.62, 0.62, height + 0.9, 0.3, height + 1.0, 0, height + 1.0 }, 24, MeshSet.White);
-            col.Box(new Pose(new V3(0, -height * 0.5 + 0.3, 0), Qd.Identity), new V3(0.5, height * 0.5 + 0.3, 0.5), Surf.Barrier);
-            for (int i = 0; i < arms; i++)
-            {
-                Qd q = Qd.AxisAngle(V3.Up, i * DM.TAU / arms);
-                var arm = new Pose(q * new V3(0, 0, length * 0.5), q);
-                mesh.Bevel(Mat.Hazard, arm, new V3(0.26, 0.30, length * 0.5), 0.1, MeshSet.White);
-                mesh.Bevel(Mat.Rubber, new Pose(q * new V3(0, 0, length), q), new V3(0.36, 0.42, 0.30), 0.14, MeshSet.White);
-                mesh.Box(Mat.LightAccent, new Pose(q * new V3(0, 0.32, length * 0.55), q), new V3(0.05, 0.03, length * 0.38), MeshSet.White, false);
-                col.Box(arm, new V3(0.28, 0.34, length * 0.5 + 0.25), Surf.Bumper);
-            }
-            return AddMover(new Mover { Kind = MoverKind.Spin, Base = pose, Axis = V3.Up, Period = period, Phase = phase }, ObstacleVisual.Rotor, col, mesh);
-        }
-
-        /// <summary>Pendulum hanging from the pose, swinging across the pose's right axis.</summary>
-        public Mover Hammer(in Pose pose, double length, double headRadius, double angleDeg, double period, double phase = 0)
-        {
-            var col = new CollisionMesh.Builder(); var mesh = new MeshSet(); mesh.At(V3.Zero);
-            mesh.Tube(Mat.Steel, V3.Zero, new V3(0, -length + headRadius * 0.6, 0), 0.22, 0.18, 14, MeshSet.White);
-            mesh.Bevel(Mat.PanelDark, Pose.Identity, new V3(0.7, 0.45, 0.45), 0.12, MeshSet.White);
-            var head = new Pose(new V3(0, -length, 0), Qd.AxisAngle(V3.Forward, DM.HALF_PI));
-            double hw = headRadius * 0.95;
-            mesh.Lathe(Mat.Hazard, new Pose(head.p - head.q.Up * hw, head.q), new[] { 0, 0, headRadius * 0.7, 0, headRadius * 0.9, 0.12, headRadius, 0.3, headRadius, hw * 2 - 0.3, headRadius * 0.9, hw * 2 - 0.12, headRadius * 0.7, hw * 2, 0, hw * 2 }, 28, MeshSet.White);
-            mesh.Lathe(Mat.LightAccent, new Pose(head.p - head.q.Up * 0.12, head.q), new[] { headRadius * 1.01, 0, headRadius * 1.025, 0.02, headRadius * 1.025, 0.22, headRadius * 1.01, 0.24 }, 28, MeshSet.White);
-            col.Box(new Pose(head.p, Qd.Identity), new V3(hw, headRadius * 0.93, headRadius * 0.93), Surf.Bumper);
-            col.Box(new Pose(new V3(0, -length * 0.5, 0), Qd.Identity), new V3(0.2, length * 0.5, 0.2), Surf.Barrier);
-            return AddMover(new Mover { Kind = MoverKind.Swing, Base = pose, Axis = V3.Forward, Period = period, Phase = phase, Amplitude = angleDeg * DM.DEG }, ObstacleVisual.Hammer, col, mesh);
-        }
-
-        /// <summary>Block that slides from side to side (or pushes out and retracts) across a road.</summary>
-        public Mover Slider(in Pose pose, in V3 half, in V3 axis, double travel, double period, double phase = 0, bool piston = false)
-        {
-            var col = new CollisionMesh.Builder(); var mesh = new MeshSet(); mesh.At(V3.Zero);
-            mesh.Bevel(Mat.Hazard, Pose.Identity, half, 0.14, MeshSet.White);
-            mesh.Bevel(Mat.PanelDark, new Pose(new V3(0, -half.y + 0.16, 0), Qd.Identity), new V3(half.x + 0.06, 0.16, half.z + 0.06), 0.06, MeshSet.White);
-            mesh.Box(Mat.LightAccent, new Pose(new V3(0, half.y * 0.45, 0), Qd.Identity), new V3(half.x + 0.012, 0.05, half.z + 0.012), MeshSet.White, false);
-            col.Box(Pose.Identity, half, Surf.Bumper);
-            return AddMover(new Mover { Kind = piston ? MoverKind.Piston : MoverKind.Slide, Base = pose, Axis = axis, Period = period, Phase = phase, Amplitude = travel }, ObstacleVisual.GateBlock, col, mesh);
-        }
-
         // ---------------------------------------------------------------- finish
 
         public TrackData Build(ITrackDresser dresser = null)
@@ -389,7 +329,7 @@ namespace Overcrest.Core
 
             var data = new TrackData
             {
-                Info = Info, Mesh = Mesh, Movers = Movers, MoverVisuals = MoverVisuals, MoverMeshes = MoverMeshes, Gates = Gates, Pads = Pads, Winds = Winds, Routes = Routes, Roads = Roads, Posts = Posts
+                Info = Info, Mesh = Mesh, Gates = Gates, Pads = Pads, Winds = Winds, Routes = Routes, Roads = Roads, Posts = Posts
             };
 
             foreach (var q in _pads)

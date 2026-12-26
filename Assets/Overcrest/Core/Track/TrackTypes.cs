@@ -137,8 +137,6 @@ namespace Overcrest.Core
         public V3 Accel;
     }
 
-    public enum ObstacleVisual : byte { Rotor, Hammer, GateBlock, Piston, Drum }
-
     public sealed class RouteLeg
     {
         public Road Road;

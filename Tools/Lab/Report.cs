@@ -48,7 +48,7 @@ namespace Overcrest.Lab
         /// <summary>Looks for land or buildings inside the space cars drive and fly through.</summary>
         public static int Intruders(TrackData t)
         {
-            var w = new CollisionWorld(t.Collision, null); int total = 0;
+            var w = new CollisionWorld(t.Collision); int total = 0;
             foreach (var r in t.Roads)
             {
                 double from = -1, last = -1; string what = "";

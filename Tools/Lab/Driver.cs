@@ -284,7 +284,7 @@ namespace Overcrest.Lab
             else if (ci >= 0 && !slide && s.Ground > 0.8 && lead <= _l.Corners[ci].Lead && v > 18 && !sp.Loose)
             {
                 var c = _l.Corners[ci]; int m = Math.Min(_l.N - 1, Math.Max(_i, Math.Min(c.Apex, _i + (int)(v * 0.22 / Line.Step))));
-                bool fast = v > _l.Tune.SlipdriveFrom;
+                bool fast = v > sp.SlipFrom;
                 if (fast ? Math.Abs(_l.K[m]) > 1 / 380.0 : v > _l.VG[m] * 1.03 && Math.Abs(_l.K[m]) > 1 / 140.0) { _kick = fast ? 7 : 14; steer = c.Sign * 0.7; brake = true; }
             }
             steer = DM.Clamp(steer, -1, 1); if (s.Airborne) { steer = 0; gas = true; brake = s.AirTicks > 6 && V3.Dot(s.W, s.W) > 0.05; }

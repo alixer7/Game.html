@@ -85,7 +85,7 @@ namespace Overcrest.Core
         /// <summary>Camera of one shot: beside and above the road, drifting forward, on whichever side has a clear view.</summary>
         public static void Place(TrackData t, int shot, double k, out Pose pose, out double fov)
         {
-            var road = t.Roads[0]; double u = DM.Frac(0.11 + shot * 0.381966), s = 20 + u * (road.Length - 160); var w = new CollisionWorld(t.Collision, null); V3 best = V3.Zero, tgt = V3.Zero; double bestScore = -1; var a = road.Sample(s); var b = road.Sample(Math.Min(road.Length, s + 62));
+            var road = t.Roads[0]; double u = DM.Frac(0.11 + shot * 0.381966), s = 20 + u * (road.Length - 160); var w = new CollisionWorld(t.Collision); V3 best = V3.Zero, tgt = V3.Zero; double bestScore = -1; var a = road.Sample(s); var b = road.Sample(Math.Min(road.Length, s + 62));
             for (int i = 0; i < 6; i++)
             {
                 double side = (i & 1) == 0 ? 1 : -1, off = 13 + 7 * (i >> 1), h = 5.5 + 5 * (i >> 1); V3 flat = new V3(a.R.x, 0, a.R.z).Normalized; if (flat.LengthSq < 0.5) flat = V3.Right; V3 e = a.P + flat * (side * off) + V3.Up * h, d = b.P + V3.Up * 1 - e; double l = d.Length, clear = w.Raycast(e, d / l, l, out RayHit hit) ? hit.T / l : 1; if (w.Raycast(e, V3.Up, 14, out _)) clear *= 0.4; if (w.Raycast(e + V3.Up * 0.1, -V3.Up, 2.5, out _)) clear *= 0.2; clear -= i * 0.02; if (clear > bestScore) { bestScore = clear; best = e; tgt = b.P + V3.Up * 1; }

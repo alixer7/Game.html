@@ -13,8 +13,10 @@ namespace Overcrest.Core
     /// Two regimes share the tyres. While gripping, steering asks for a curvature and costs a little speed. While sliding,
     /// steering asks for a slip angle: the path is bent by friction instead, which is tighter but burns speed. Braking
     /// while turning (or a loose surface) starts a slide; straightening the car ends it.
+    ///
+    /// What the body does when it touches something is in VehicleContacts.cs.
     /// </summary>
-    public sealed class VehicleSim
+    public sealed partial class VehicleSim
     {
         public const int TickRate = 100;
         public const double Dt = 0.01;
@@ -28,9 +30,9 @@ namespace Overcrest.Core
         public readonly SurfaceParams[] Surfaces;
         public readonly VehicleEvents Events = new VehicleEvents();
 
-        private readonly V3[] _skip = new V3[4];
+        private readonly V3[] _foundN = new V3[3], _foundP = new V3[3];
         private readonly V3[] _mount = new V3[4];
-        private readonly double _kGripRise, _angDamp;
+        private readonly double _kGripRise, _angDamp, _landCos, _landSin;
         private readonly double[] _comp = new double[4];
         private bool _wallThisTick;
 
@@ -40,6 +42,7 @@ namespace Overcrest.Core
             for (int i = 0; i < 4; i++) _mount[i] = T.Mount(i);
             _kGripRise = DM.Damp(T.DriftEngage, H);
             _angDamp = DM.Damp(T.GroundAngularDamp, H);
+            _landCos = DM.Cos(T.LandAngle * DM.DEG); _landSin = DM.Sin(T.LandAngle * DM.DEG);
         }
 
         public void Reset(in Pose pose, double speed)
@@ -52,11 +55,10 @@ namespace Overcrest.Core
             for (int i = 0; i < 4; i++) VehicleState.WheelRef(ref S, i).Length = len;
         }
 
-        /// <summary>Advances one tick. raceTime is the time at the end of the tick and positions the moving obstacles.</summary>
-        public void Step(in VehicleInput input, double raceTime)
+        /// <summary>Advances one tick.</summary>
+        public void Step(in VehicleInput input)
         {
             Events.Clear();
-            World.SetTime(raceTime, Dt, S.P);
 
             double target = input.SteerF;
             double rate = Math.Abs(target) > Math.Abs(S.Steer) && target * S.Steer >= 0 ? T.SteerIn : T.SteerOut;
@@ -87,8 +89,33 @@ namespace Overcrest.Core
 
             S.BoostTime = Math.Max(0, S.BoostTime - Dt);
             S.EngineCut = Math.Max(0, S.EngineCut - Dt);
+            S.Shock = Math.Max(0, S.Shock - Dt / T.ShockTime);
+            S.WallHold = _wallThisTick ? 1 : Math.Max(0, S.WallHold - Dt * 12);
+            if (S.Brush > 0) { S.Brush--; if (S.Brush <= 8) S.BrushStep = V3.Zero; }
+            Tyres();
             UpdateGear();
             S.Tick++;
+        }
+
+        /// <summary>
+        /// Tyres remember: they come off the ice icy and out of the water wet, and need a moment to recover. The first corner
+        /// after such a surface still belongs to it.
+        /// </summary>
+        private void Tyres()
+        {
+            double ice = 0, wet = 0, dry = 1, touching = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                ref WheelState w = ref VehicleState.WheelRef(ref S, i);
+                if (!w.Contact) continue;
+                touching++;
+                if (w.Surface == Surf.Ice) ice++;
+                else if (w.Surface == Surf.Wet || w.Surface == Surf.Water) wet++;
+                else if (w.Surface == Surf.Dirt || w.Surface == Surf.Sand) dry = 3;
+            }
+            ice *= 0.25; wet *= 0.25;
+            S.Icy = ice > 0 ? DM.MoveTowards(S.Icy, Math.Max(S.Icy, ice), Dt * 5) : Math.Max(0, S.Icy - Dt / T.IcyTime);
+            S.Wet = wet > 0 ? DM.MoveTowards(S.Wet, Math.Max(S.Wet, wet), Dt * 8) : Math.Max(0, S.Wet - Dt * dry / T.WetTime);
         }
 
         public void Boost(bool super)
@@ -123,10 +150,10 @@ namespace Overcrest.Core
             V3 tau = V3.Zero;
 
             // ------------------------------------------------------------ suspension
-            double load = 0, wSum = 0, contactAmount = 0;
-            V3 nSum = V3.Zero, surfVel = V3.Zero;
+            double load = 0, wSum = 0, contactAmount = 0, near = 0;
+            V3 nSum = V3.Zero;
             double drive = 0, brake = 0, grip = 0, slideLat = 0, stiff = 0, sStiff = 0, steerK = 0, yawG = 0, yawS = 0, sAngle = 0, sLoss = 0;
-            double regA = 0, regR = 0, roll = 0, drag = 0, scrub = 0, adhesion = 0, loose = 0, rough = 0;
+            double regA = 0, regR = 0, roll = 0, drag = 0, scrub = 0, adhesion = 0, loose = 0, rough = 0, sdFrom = 0, sdGain = 0, dryer = 0;
             double v0 = S.V.Length;
             double staticLoad = T.Gravity * 0.25;
             double kw = T.Spring * 0.25;
@@ -138,7 +165,7 @@ namespace Overcrest.Core
                 V3 mount = S.P + S.Q * _mount[i];
                 V3 o = mount + up * CastUp;
                 w.Contact = false; w.Load = 0; _comp[i] = 0;
-                if (!World.Raycast(o, -up, CastUp + T.SpringMax + T.WheelRadius, out RayHit hit) || V3.Dot(hit.N, up) < 0.35)
+                if (!World.Raycast(o, -up, CastUp + T.SpringMax + T.WheelRadius + T.DownReach, out RayHit hit) || V3.Dot(hit.N, up) < 0.35)
                 {
                     w.Length = DM.MoveTowards(w.Length, T.SpringMax, 2.6 * H);
                     continue;
@@ -151,15 +178,17 @@ namespace Overcrest.Core
                 }
                 double len = hit.T - CastUp - T.WheelRadius - bump;
                 double comp = T.SpringMax - len;
+                near += comp >= 0 ? 0.25 : 0.25 * Math.Max(0, 1 + comp / T.DownReach);
                 if (comp <= 0) { w.Length = T.SpringMax; continue; }
                 V3 r = hit.P - S.P;
-                V3 vp = S.V + V3.Cross(S.W, r) - hit.Vel;
+                V3 vp = S.V + V3.Cross(S.W, r) ;
                 double closing = -V3.Dot(vp, hit.N);
                 double c = (closing > 0 ? T.DampBump : T.DampRebound) * 0.25 * sp.Damping;
                 double f = kw * comp + c * closing;
                 if (comp > range)
                 {
-                    f += T.StopSpring * 0.25 * (comp - range);
+                    // The bump stop swallows a landing: it pushes back hard on the way in and hardly at all on the way out.
+                    f += T.StopSpring * 0.25 * (comp - range) * (closing > 0 ? 1.0 : T.StopReturn);
                     if (closing > 0) f += T.StopDamp * 0.25 * closing;
                 }
                 _comp[i] = comp;
@@ -168,6 +197,12 @@ namespace Overcrest.Core
 
                 acc += hit.N * f;
                 tau += V3.Cross(r, hit.N * f);
+                double askew = V3.Dot(hit.N, up);
+                if (f > staticLoad * 2.5 && askew < _landCos && v0 > 5)
+                {
+                    V3 slip = V3.Reject(S.V, hit.N); double ls = slip.Length;
+                    if (ls > 5) acc -= slip * (Math.Min(f * T.LandDrag * (Math.Sqrt(1 - askew * askew) - _landSin), ls * 12) / ls);
+                }
 
                 w.Length = DM.Clamp(len, T.SpringMin, T.SpringMax);
                 w.Load = f / staticLoad;
@@ -176,11 +211,12 @@ namespace Overcrest.Core
                 double k = Math.Min(w.Load, 3.0) + 0.05;
                 wSum += k; load += f;
                 contactAmount += Math.Min(1.0, w.Load / 0.30);
-                nSum += hit.N * k; surfVel += hit.Vel * k;
+                nSum += hit.N * k;
                 drive += sp.Drive * k; brake += sp.Brake * k; grip += sp.GripLat.Eval(v0) * k; slideLat += sp.SlideLat.Eval(v0) * k;
                 stiff += sp.Stiffness * k; sStiff += sp.SlideStiffness * k; steerK += sp.Steer * k; yawG += sp.YawGrip * k; yawS += sp.YawSlide * k;
                 sAngle += sp.SlideAngle * k; sLoss += sp.SlideLoss * k; regA += sp.RegripAngle * k; regR += sp.RegripRate * k;
                 roll += sp.Roll * k; drag += sp.Drag * k; scrub += sp.Scrub * k; adhesion += sp.Adhesion * k; loose += (sp.Loose ? 1 : 0) * k; rough += sp.Rough * k;
+                sdFrom += sp.SlipFrom * k; sdGain += sp.SlipGain * k; dryer += (hit.Surface == Surf.Ice || hit.Surface == Surf.Wet || hit.Surface == Surf.Water ? 0 : 1) * k;
             }
 
             // Anti-roll bars keep the body flat without stiffening the ride.
@@ -203,14 +239,14 @@ namespace Overcrest.Core
             if (ground > 0)
             {
                 double inv = 1.0 / wSum;
-                n = nSum.Normalized; surfVel = surfVel * inv;
+                n = nSum.Normalized;
                 drive *= inv; brake *= inv; grip *= inv; slideLat *= inv; stiff *= inv; sStiff *= inv; steerK *= inv; yawG *= inv; yawS *= inv;
-                sAngle *= inv; sLoss *= inv; regA *= inv; regR *= inv; roll *= inv; drag *= inv; scrub *= inv; adhesion *= inv; loose *= inv; rough *= inv;
+                sAngle *= inv; sLoss *= inv; regA *= inv; regR *= inv; roll *= inv; drag *= inv; scrub *= inv; adhesion *= inv; loose *= inv; rough *= inv; sdFrom *= inv; sdGain *= inv; dryer *= inv;
                 S.GroundN = n; S.Roughness = rough;
 
                 V3 f = V3.Reject(fwd, n).Normalized;
                 V3 s = V3.Cross(n, f);
-                V3 vr = V3.Reject(S.V - surfVel, n);
+                V3 vr = V3.Reject(S.V, n);
                 double vl = V3.Dot(vr, f), vt = V3.Dot(vr, s);
                 double sp = Math.Sqrt(vl * vl + vt * vt);
                 double beta = sp > 1.5 ? DM.Atan2(vt, Math.Abs(vl) + 0.01) : 0;
@@ -221,6 +257,13 @@ namespace Overcrest.Core
                 // Load sensitivity: compressions grip harder, crests go light.
                 double lf = DM.Clamp(Math.Sqrt(load / T.Gravity), 0.25, 1.45);
                 grip *= lf; slideLat *= Math.Min(lf, 1.2);
+
+                // Tyres that are still icy or wet from the last surface bring some of it along.
+                if (dryer > 0 && (S.Icy > 0 || S.Wet > 0))
+                {
+                    double keep = (1 - T.IcyGrip * S.Icy * dryer) * (1 - T.WetGrip * S.Wet * dryer * DM.InvLerp(25, 80, sp));
+                    grip *= keep; slideLat *= keep; brake *= keep; drive *= 1 - T.IcyDrive * S.Icy * dryer;
+                }
 
                 // ---------------------------------------------------- slide state
                 double speedGate = DM.InvLerp(T.DriftMinSpeed, T.DriftFullSpeed, vl);
@@ -247,6 +290,8 @@ namespace Overcrest.Core
                 double k = DM.Lerp(stiff, sStiff, sl);
                 if (sp < 6) k = Math.Max(k, 30);
                 double aLat = -DM.Clamp(vt * k, -limit, limit) * Math.Min(1.0, ground * 1.15);
+                // A wall carries the car: the tyres do not press it in any further.
+                if (S.WallHold > 0 && aLat * V3.Dot(s, S.WallN) < 0) aLat *= 1 - 0.8 * S.WallHold;
 
                 // ---------------------------------------------------- longitudinal force
                 double aLong = 0;
@@ -261,9 +306,10 @@ namespace Overcrest.Core
                     double deg = absBeta * DM.RAD2DEG;
                     double window = deg < T.SlipdrivePeakA ? DM.InvLerp(T.SlipdriveMin, T.SlipdrivePeakA, deg)
                                                          : 1.0 - DM.InvLerp(T.SlipdrivePeakB, T.SlipdriveMax, deg);
-                    double sd = window * DM.InvLerp(T.SlipdriveFrom, T.SlipdriveFull, vl) * DM.Clamp01(1.4 - loose) * DM.InvLerp(0.15, 0.6, sl);
+                    double sd = sdGain > 0 ? window * DM.InvLerp(sdFrom, sdFrom * 1.2, vl) * DM.InvLerp(0.15, 0.6, sl) : 0;
                     S.Slipdrive += (sd - S.Slipdrive) * 0.04;
-                    eng *= 1.0 + T.SlipdriveGain * S.Slipdrive;
+                    eng *= 1.0 + sdGain * S.Slipdrive;
+                    eng *= 1.0 - T.ShockDrive * S.Shock;
                     aLong += eng;
                 }
                 else S.Slipdrive *= 0.96;
@@ -275,7 +321,7 @@ namespace Overcrest.Core
                     if (vl > 0.5) aLong -= Math.Min(brake * DM.Lerp(1.0, T.DriftBrake, thrown) * ground * Math.Min(1.0, lf), vl / H);
                     else if (S.EngineCut <= 0) aLong -= T.ReverseAccel * drive * ground * DM.Clamp01(1.0 + vl / T.ReverseMax);
                 }
-                else if (!input.Gas && Math.Abs(vl) > 0.02) aLong -= DM.Sign(vl) * Math.Min(T.EngineBrake * ground, Math.Abs(vl) / H);
+                else if (!input.Gas && S.EngineCut <= 0 && Math.Abs(vl) > 0.02) aLong -= DM.Sign(vl) * Math.Min((T.CoastBase + T.CoastSpeed * Math.Abs(vl)) * drive * ground, Math.Abs(vl) / H);
 
                 double resist = (roll + drag * Math.Abs(vl) + scrub * Math.Abs(aLat) * (1.0 - sl)) * ground;
                 if (!input.Gas || input.Brake || vl > 1.0) aLong -= DM.Sign(vl) * Math.Min(resist, Math.Abs(vl) / H);
@@ -295,24 +341,28 @@ namespace Overcrest.Core
                 // ---------------------------------------------------- yaw
                 double radius = T.TurnRadius.Eval(Math.Abs(vl));
                 double yawRateNow = V3.Dot(S.W, n);
-                double rGrip = st * vl * steerK / radius;
+                // Lifting or braking loads the front wheels: the car turns in tighter.
+                double rGrip = st * vl * steerK / radius * (1 + T.TrailSteer * DM.Clamp01(-aLong / T.TrailFull) * (1 - sl));
                 double rSlide = rGrip;
                 if (sl > 0)
                 {
                     double perp = sp > 3 ? aLat * DM.Cos(beta) / sp : 0;
                     double maxB = sAngle * DM.DEG * T.DriftAngleScale.Eval(sp);
                     double betaTarget = -st * maxB;
-                    rSlide = perp + DM.Lerp(T.DriftExit, T.DriftHold, asking) * (beta - betaTarget);
+                    rSlide = perp + DM.Lerp(T.DriftExit, T.DriftHold, asking) * DM.Clamp(beta - betaTarget, -T.DriftReach, T.DriftReach) * (1 - 0.85 * S.Shock);
                     if (vl < 0) rSlide = rGrip;
                 }
                 double rTarget = DM.Lerp(rGrip, rSlide, sl);
-                double ky = DM.Lerp(yawG, yawS, sl);
+                double ky = DM.Lerp(yawG, yawS, sl) * (1 - T.ShockYaw * S.Shock);
+                if (S.WallHold > 0) { rTarget = AlongWall(rTarget, n); ky = DM.Lerp(ky, yawG, S.WallHold); }
                 yawDelta = (rTarget - yawRateNow) * Math.Min(1.0, ky * H) * DM.Clamp01(ground * 1.1);
                 yawControl = true;
 
                 // ---------------------------------------------------- downforce and surface attraction
-                double down = Math.Min(T.DownBase + T.DownSpeed * sp * sp, T.DownMax) * ground;
-                if (adhesion > 0) down += adhesion * (1.0 - 0.62 * Math.Max(0, n.y)) * ground;
+                // On a wall or a ceiling only speed holds the car.
+                // It depends on being near the road, not on the load, so a car that goes light is drawn back rather than let go.
+                double down = Math.Min(T.DownBase * DM.Clamp01(n.y * 2) + T.DownSpeed * sp * sp, T.DownMax) * near;
+                if (adhesion > 0) down += adhesion * (1.0 - 0.62 * Math.Max(0, n.y)) * near;
                 acc -= n * down;
 
                 // ---------------------------------------------------- weight transfer
@@ -367,93 +417,15 @@ namespace Overcrest.Core
         private void AirControl(in VehicleInput input, in V3 up, in V3 fwd)
         {
             double speed = S.V.Length;
-            double damp = input.Brake ? T.AirBrakeDamp : T.AirDamp;
+            double damp = (input.Brake ? T.AirBrakeDamp : T.AirDamp) + T.AirShockDamp * S.Shock;
             S.W = S.W * (1.0 - damp * H);
+            if (S.WallHold > 0) { double yaw = V3.Dot(S.W, up); S.W += up * ((AlongWall(yaw, up) - yaw) * 6 * H); }
             if (S.Steer != 0) S.W += up * (S.Steer * T.AirYaw * H) - fwd * (S.Steer * T.AirRoll * H);
             if (!input.Brake && speed > 10)
             {
                 V3 axis = V3.Cross(fwd, S.V / speed);
                 S.W += axis * (T.AirAlign * Math.Min(1.0, speed / T.AirAlignSpeed) * H);
             }
-        }
-
-        private void BodyContacts()
-        {
-            if (World.CandidateCount == 0) return;
-            var body = T.Body;
-            for (int b = 0; b < body.Length; b += 4)
-            {
-                V3 local = new V3(body[b], body[b + 1], body[b + 2]);
-                double r = body[b + 3];
-                int skips = 0;
-                for (int iter = 0; iter < 3; iter++)
-                {
-                    V3 c = S.P + S.Q * local;
-                    if (!World.SphereContact(c, r, skips, _skip, out V3 n, out double depth, out V3 point, out Surf surf, out V3 sv, out int mover)) break;
-                    _skip[skips++] = n;
-                    var sp = Surfaces[(int)surf];
-                    V3 up = S.Q.Up;
-                    bool wall = Math.Abs(V3.Dot(n, up)) < 0.6;
-
-                    V3 rr = point - S.P;
-                    V3 vp = S.V + V3.Cross(S.W, rr) - sv;
-                    double vn = V3.Dot(vp, n);
-                    if (vn < 0)
-                    {
-                        V3 rn = S.Q.InverseRotate(V3.Cross(rr, n));
-                        double ang = (rn.x * rn.x / T.InertiaPitch + rn.y * rn.y / T.InertiaYaw + rn.z * rn.z / T.InertiaRoll) * T.BodySpin;
-                        double e = -vn > T.BounceMinSpeed ? sp.Bounce : 0;
-                        double j = -(1 + e) * vn / (1 + ang);
-                        S.V += n * j;
-                        S.W += S.Q * new V3(rn.x / T.InertiaPitch, rn.y / T.InertiaYaw, rn.z / T.InertiaRoll) * (j * T.BodySpin);
-
-                        V3 tan = vp - n * vn;
-                        double tl = tan.Length;
-                        if (tl > 0.01) S.V -= tan * (Math.Min(sp.BodyFriction * j, tl) / tl);
-                        if (-vn > 1.0) Record(point, n, -vn, tl, surf, wall);
-                    }
-                    if (depth > 0.0005) S.P += n * Math.Min(depth, 0.6);
-
-                    if (wall)
-                    {
-                        _wallThisTick = true;
-                        AlignToWall(n, up);
-                    }
-                }
-            }
-        }
-
-        /// <summary>Glancing contacts turn the nose along the wall so the car slides off instead of digging in.</summary>
-        private void AlignToWall(in V3 n, in V3 up)
-        {
-            V3 along = V3.Reject(S.V, n);
-            along = V3.Reject(along, up);
-            double sp = along.Length;
-            if (sp < 4) return;
-            along = along / sp;
-            V3 fwd = S.Q.Forward;
-            double into = -V3.Dot(fwd, n);
-            if (into < -0.02) return;
-            double ang = DM.Asin(DM.Clamp(into, -1, 1));
-            if (ang > T.WallAlignMaxAngle * DM.DEG) return;
-            double side = V3.Dot(V3.Cross(fwd, along), up);
-            double want = DM.Asin(DM.Clamp(side, -1, 1)) * T.WallAlign;
-            double now = V3.Dot(S.W, up);
-            S.W += up * ((want - now) * 0.06);
-        }
-
-        private void Record(in V3 p, in V3 n, double speed, double slide, Surf s, bool wall)
-        {
-            var l = Events.Impacts;
-            for (int i = 0; i < l.Count; i++)
-            {
-                if (V3.Dot(l[i].Normal, n) > 0.9)
-                {
-                    if (speed > l[i].Speed) l[i] = new Impact { Point = p, Normal = n, Speed = speed, Slide = slide, Surface = s, Wall = wall };
-                    return;
-                }
-            }
-            if (l.Count < 8) l.Add(new Impact { Point = p, Normal = n, Speed = speed, Slide = slide, Surface = s, Wall = wall });
         }
     }
 }

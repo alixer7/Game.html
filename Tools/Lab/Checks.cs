@@ -16,7 +16,7 @@ namespace Overcrest.Lab
         {
             var t = new TrackBuilder(Proving.Ground()).Build();
             var line = Optimiser.Improve(t, Line.Create(t, t.Routes[0]), 3, 1, null);
-            Speed(t, line); Determinism(t, line); Restart(t, line); Respawn(t, line); Order(t); Noise(t); DM_(); Walls(); Rest(); LoopHold(); Fingers();
+            Speed(t, line); Determinism(t, line); Restart(t, line); Respawn(t, line); Order(t); Noise(t); DM_(); Walls(); Rest(); LoopHold(); Fingers(); Console.WriteLine("impacts"); Ok(Crash.Run(new[] { "quiet" }) == 0, "every requirement of the collision model (lab crash)");
             Console.WriteLine(_bad == 0 ? "all checks passed" : _bad + " checks FAILED");
             return _bad == 0 ? 0 : 1;
         }
@@ -209,7 +209,7 @@ namespace Overcrest.Lab
                     var car = new VehicleSim(t.NewWorld(), new VehicleTuning(), SurfaceTable.Default());
                     car.Reset(new Pose(new V3(0, 10 + car.T.RideHeight, 200), Qd.FromYawPitchRoll(ang * DM.DEG, 0, 0)), kmh / 3.6);
                     double vmin = 1e9; bool flip = false, outside = false; int k = 0;
-                    for (int i = 0; i < 260; i++) { car.Step(new VehicleInput(0, true, false), i * 0.01); if (car.S.WallTicks > 0) k++; vmin = Math.Min(vmin, car.S.Kmh); if (car.S.Q.Up.y < 0.4) flip = true; if (Math.Abs(car.S.P.x) > 10.2) outside = true; }
+                    for (int i = 0; i < 260; i++) { car.Step(new VehicleInput(0, true, false)); if (car.S.WallTicks > 0) k++; vmin = Math.Min(vmin, car.S.Kmh); if (car.S.Q.Up.y < 0.4) flip = true; if (Math.Abs(car.S.P.x) > 10.2) outside = true; }
                     double hd = DM.Atan2(car.S.V.x, car.S.V.z) * DM.RAD2DEG;
                     Ok(!flip && !outside && !(car.S.P.y < 9), $"{kmh:0} km/h into a wall at {ang:0} deg: lowest speed {vmin:0}, after 2.6 s {car.S.Kmh:0} km/h heading {hd:0}, contact ticks {k}");
                 }
@@ -224,10 +224,10 @@ namespace Overcrest.Lab
                 var t = Flat(b => { var r = b.Road("main", new V3(0, 200, 0), 0, p); r.Width(20).Now().Straight(20).Start().Straight(400).Finish().Straight(20); });
                 var car = new VehicleSim(t.NewWorld(), new VehicleTuning(), SurfaceTable.Default());
                 var at = t.Roads[0].At(200); car.Reset(new Pose(at.p + at.q.Up * car.T.RideHeight, at.q), 0);
-                for (int i = 0; i < 300; i++) car.Step(new VehicleInput(0, true, false), i * 0.01);
+                for (int i = 0; i < 300; i++) car.Step(new VehicleInput(0, true, false));
                 Ok(car.S.V.y * p > 0 && car.S.Kmh > 60, $"pulls away on {p:0} degrees ({car.S.Kmh:0} km/h after 3 s)");
                 car.Reset(new Pose(at.p + at.q.Up * car.T.RideHeight, at.q), 0);
-                for (int i = 0; i < 300; i++) car.Step(new VehicleInput(0, false, true), i * 0.01);
+                for (int i = 0; i < 300; i++) car.Step(new VehicleInput(0, false, true));
                 Ok(car.S.Kmh < 160, $"reverses on {p:0} degrees ({car.S.Kmh:0} km/h after 3 s)");
             }
         }

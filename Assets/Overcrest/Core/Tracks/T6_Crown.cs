@@ -20,21 +20,21 @@ namespace Overcrest.Core
                     r.Speed(170).Width(16).Now().Edges(rail).Straight(24).Start().Straight(50).Boost(-22, 0).Turn(64, 40, 8, -3).Turn(-128, 27, 11, -4, 0, 0.26).Straight(18).Turn(104, 34, 11, -4).Straight(14).CP();
                     // Quarry: dirt hairpin inside a quarter pipe. Tight and slow below, wide and fast on the wall.
                     r.Mark("quarry").Speed(230).Surface(Surf.Dirt).Edges(EdgeDef.Quarter(7, 62, 1.5, Surf.Dirt), rail).Deploy(0, 0).Now().Width(19).Deploy(1, 0).Straight(26).Turn(172, 44, 5, -4, 0, 0.24).Deploy(0, 0).Straight(26).CP();
-                    // Jaws: two blocks sliding in opposite directions. The gap is always in the same place at the same time.
+                    // Jaws: two blocks on opposite sides. The line between them is a quick left-right flick.
                     r.Mark("jaws").Speed(250).Surface(Surf.Asphalt).Edges(wall).Width(17).Boost(8, 0).Straight(58);
-                    b.Slider(new Pose(r.Cursor.p + r.Cursor.q.Up * 1.55, r.Cursor.q), new V3(3.6, 1.5, 0.7), V3.Right, 4.6, 3.4, 0.0);
-                    r.Straight(56); b.Slider(new Pose(r.Cursor.p + r.Cursor.q.Up * 1.55, r.Cursor.q), new V3(3.6, 1.5, 0.7), V3.Right, 4.6, 3.4, 0.5);
+                    b.Solid(new Pose(r.Cursor.p + r.Cursor.q.Up * 1.45 - r.Cursor.q.Right * 4.7, r.Cursor.q), new V3(3.6, 1.5, 0.7), Mat.Hazard, Surf.Bumper);
+                    r.Straight(56); b.Solid(new Pose(r.Cursor.p + r.Cursor.q.Up * 1.45 + r.Cursor.q.Right * 4.7, r.Cursor.q), new V3(3.6, 1.5, 0.7), Mat.Hazard, Surf.Bumper);
                     // Leap with a turn in it: take off pointing at the landing, not along the road.
                     r.Mark("leap").Edges(rail).Straight(24).Turn(-62, 92, 14, 0).Slope(5, 230).Straight(10).CP().Launch(230).Width(21).Jump(275, 175, 0.9, 2.5, 0.45, -5, -9).Width(21).Slope(-14, 420).Straight(20).Slope(-4, 230);
                     // Silence: the engine is cut. Only the line and the slope carry the car.
                     r.Mark("silence").Speed(220).Width(16).Straight(12).Coast(-4, 0, 15).Slope(-9, 200).Turn(76, 78, 12, -8).Turn(-104, 66, 15, -6).Surface(Surf.Ice).Straight(28).Surface(Surf.Polymer).Hill(1.3, 22).Hill(-1.3, 22).Hill(1.3, 22).Hill(-1.3, 22).Surface(Surf.Asphalt).Slope(0, 200).Reset(4, 0, 15).Straight(12).CP();
                     // Magnetic wall, all the way round.
                     r.Mark("wall").Speed(330).Super(10, 0).Slope(3, 220).Straight(26).Surface(Surf.Mag).Turn(-184, 64, 78, 3, 0, 0.28, 0.42, 0.42).Surface(Surf.Asphalt).Straight(20).CP();
-                    // Hammers over a narrow deck. One steady speed passes all three.
-                    r.Mark("hammers").Speed(200).Width(11).Slope(0, 240).Straight(24);
-                    for (int i = 0; i < 3; i++) { var c = r.Cursor; b.Hammer(new Pose(c.p + V3.Up * 11.6, c.q), 9.2, 1.9, 44, 2.6, i * 0.37); r.Straight(34); }
-                    // Rotor plaza.
-                    r.Mark("rotor").Edges(EdgeDef.Glass).Width(30).Straight(30).CP().Straight(26); { var c = r.Cursor; b.Rotor(new Pose(c.p + c.q.Up * 0.95, c.q), 2, 11.5, 0.95, 4.2); }
+                    // Pillars on a narrow deck, left, right, left.
+                    r.Mark("pillars").Speed(200).Width(11).Slope(0, 240).Straight(24);
+                    for (int i = 0; i < 3; i++) { b.Bollard(r.At(r.Length, i % 2 == 0 ? -1.9 : 1.9), 0.8, 3.2, Mat.Hazard); r.Straight(34); }
+                    // Plaza with a round pillar in the middle: either side, but decide early.
+                    r.Mark("plaza").Edges(EdgeDef.Glass).Width(30).Straight(30).CP().Straight(26); b.Bollard(r.At(r.Length, 0), 2.4, 4.0, Mat.Hazard);
                     r.Straight(26).Width(16).Straight(26).Edges(rail);
                     // Eye of the needle: weave between the posts, or thread the 60 cm that are straight.
                     r.Mark("needle").Speed(240).Straight(20);
