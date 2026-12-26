@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Overcrest.Core
 {
@@ -7,6 +8,10 @@ namespace Overcrest.Core
     {
         private readonly App _a; private int _tab; private bool _options; private double _resultAge;
         private static readonly string[] Steering = { "Slide", "Buttons", "Tilt" }, GhostNames = { "None", "My best", "Next medal", "Crest" }, Cameras = { "Near", "Far", "Nose" }, Qualities = { "Auto", "Fast", "Balanced", "High", "Ultra" }, Rates = { "60", "90", "120" }, Tabs = { "Controls", "Race", "Picture", "Sound" }, Icons = { "wheel", "flag", "camera", "speaker" };
+
+        // The track last looked at in each series, and every track's own colour.
+        private readonly string[] _last = new string[Campaign.Series.Length]; private readonly Dictionary<string, uint> _colours = new Dictionary<string, uint>();
+        private uint Colour(TrackInfo t) { if (!_colours.TryGetValue(t.Id, out uint c)) _colours[t.Id] = c = Theme.For(t).Accent; return c; }
 
         public Menus(App a) { _a = a; }
 
@@ -28,8 +33,9 @@ namespace Overcrest.Core
             var tracks = Campaign.Tracks; var sel = App.FindTrack(_a.Wanted); int at = Array.IndexOf(tracks, sel); double L = ui.Safe.X + 56, R = ui.Safe.R - 56; ui.Icon("mark", L + 40, 76, 86, Ink.White); ui.Text("OVERCREST", L + 104, 78, 56, Ink.White, Face.Bold, 0, 0.16, 0.10);
             int got = 0; foreach (var t in tracks) got += _a.MedalOf(t.Id); if (Widgets.Round(ui, "gear", R - 48, 76, 96, "gear")) { _tab = 0; _a.Go(Page.Options); } if (Widgets.Round(ui, "garage", R - 160, 76, 96, "car")) _a.Go(Page.Garage); double gw = ui.Text(got + " / " + tracks.Length * 4, R - 238, 76, 40, Ink.White, Face.Bold, 1); ui.Icon("trophy", R - 238 - gw - 40, 76, 50, Widgets.Medals(Medal.GoldTier));
             // the chosen track
-            double slide = ui.Anim("home", at, 14, at), k = 1 - Math.Min(1, Math.Abs(slide - at) * 2); ui.Alpha = 0.25 + 0.75 * k; double x = L + 6 + (1 - k) * 40 * Math.Sign(at - slide); uint accent = Theme.Get(sel.Theme).Accent; ui.Accent = accent;
-            ui.Rect(new Box(x + 2, 354, 10, 36), Ink.Hex(accent), 2, 0, 0, Widgets.Lean); ui.Halo("TRACK " + (at + 1) + "  ·  " + Theme.Names[sel.Theme].ToUpperInvariant(), x + 28, 372, 32, Ink.White, Face.Bold, 0, 0, 0.10); double big = 150; ui.Text(sel.Name.ToUpperInvariant(), x - 4, 470, big, Ink.White, Face.Bold, 0, 0.12, 0.01, ui.W * 0.46); ui.Halo(sel.Tagline, x, 574, 40, Ink.White.Fade(0.92), Face.Text, 0);
+            double slide = ui.Anim("home", at, 14, at), k = 1 - Math.Min(1, Math.Abs(slide - at) * 2); ui.Alpha = 0.25 + 0.75 * k; double x = L + 6 + (1 - k) * 40 * Math.Sign(at - slide); uint accent = Colour(sel); ui.Accent = accent;
+            ui.Rect(new Box(x + 2, 354, 10, 36), Ink.Hex(accent), 2, 0, 0, Widgets.Lean); int set = Campaign.SeriesOf(sel); var row0 = Array.FindAll(tracks, t => Campaign.SeriesOf(t) == set); _last[set] = sel.Id;
+            ui.Halo("TRACK " + (Array.IndexOf(row0, sel) + 1) + "  ·  " + Theme.Names[sel.Theme].ToUpperInvariant(), x + 28, 372, 32, Ink.White, Face.Bold, 0, 0, 0.10); double big = 150; ui.Text(sel.Name.ToUpperInvariant(), x - 4, 470, big, Ink.White, Face.Bold, 0, 0.12, 0.01, ui.W * 0.46); ui.Halo(sel.Tagline, x, 574, 40, Ink.White.Fade(0.92), Face.Text, 0);
             double cx = x; for (int i = 0; i < 5; i++) ui.Rect(new Box(cx + i * 40, 636, 30, 18), i < sel.Difficulty ? Ink.Hex(accent) : new Ink(1, 1, 1, 0.2f), 4, 0, 0, Widgets.Lean); cx += 5 * 40 + 26; foreach (string s in sel.Surfaces) { double w = ui.Measure(s, 27) + 36; ui.Rect(new Box(cx, 624, w, 42), new Ink(1, 1, 1, 0.14f), 21); ui.Text(s, cx + 18, 645, 27, Ink.White); cx += w + 12; } ui.Alpha = 1;
             // times
             double pw = 480; Box p = new Box(R - pw, 168, pw, 470); Widgets.Card(ui, p); double crest = _a.CrestTimes.TryGetValue(sel.Id, out double ct) ? ct : 0; _a.Profile.Records.TryGetValue(sel.Id, out Record rec); double best = rec != null ? rec.Best : 0; int have = _a.MedalOf(sel.Id); double y = p.Y + 62; ui.Text("BEST TIME", p.X + 34, y, 28, Widgets.Soft, Face.Bold, 0, 0, 0.06); ui.Text(best > 0 ? Fmt.Time(best) : "–", p.R - 34, y, 52, Ink.White, Face.Bold, 1, 0.08); y += 50; ui.Rect(new Box(p.X + 28, y, p.W - 56, 2), Widgets.Hair); y += 44;
@@ -37,12 +43,18 @@ namespace Overcrest.Core
             bool apex = have == 4 && _a.ApexTimes.ContainsKey(sel.Id); double row = apex ? 53 : 64; if (apex) { double at5 = _a.ApexTimes[sel.Id]; bool on = best <= at5; y -= 8; ui.Icon("star", p.X + 58, y, 46, Ink.Hex(ui.Accent, on ? 1 : 0.5)); ui.Text("Apex", p.X + 100, y, 34, on ? Ink.White : Widgets.Dim); ui.Text(Fmt.Time(at5), p.R - 34, y, 36, on ? Ink.White : Widgets.Dim, Face.Bold, 1); y += row; }
             for (int t = 4; t >= 1; t--) { bool on = have >= t; ui.Icon("medal", p.X + 58, y, 50, Widgets.Medals(t, on ? 1 : 0.38)); ui.Text(Medal.Names[t], p.X + 100, y, 34, on ? Ink.White : Widgets.Dim); ui.Text(crest > 0 ? Fmt.Time(Medal.Time(crest, t), t == 4 ? 3 : 1) : "–", p.R - 34, y, 36, on ? Ink.White : Widgets.Dim, Face.Bold, 1); y += row; } ui.Text(rec != null && rec.Starts > 0 ? rec.Starts + (rec.Starts == 1 ? " start" : " starts") + "  ·  " + rec.Runs + (rec.Runs == 1 ? " finish" : " finishes") : "Not raced yet", p.CX, p.B - 36, 27, Widgets.Dim, Face.Text, 0.5);
             bool busy = _a.Loading; if (Widgets.Primary(ui, "race", new Box(R - pw + 10, 668, pw - 20, 138), busy ? "LOADING" : "RACE", busy ? null : "play", true, busy ? 1 : -1)) _a.Go(Page.Race);
-            // all tracks
-            double gap = 18, cw = (R - L - gap * (tracks.Length - 1)) / tracks.Length, ch = 178, cy = ui.H - 44 - ch;
-            for (int i = 0; i < tracks.Length; i++)
+            // the two series, and all tracks of the one that is open
+            double gap = 18, cw = Math.Min(400, (R - L - gap * (row0.Length - 1)) / row0.Length), ch = 178, cy = ui.H - 44 - ch, tx = L;
+            for (int i = 0; i < Campaign.Series.Length; i++)
             {
-                var t = tracks[i]; bool on = i == at; double up = ui.Anim("card" + i, on ? 1 : 0, 16, on ? 1 : 0); Box c = new Box(L + i * (cw + gap), cy - up * 14, cw, ch + up * 14); if (ui.Press("track" + i, c, out double d)) { if (on) _a.Go(Page.Race); else _a.Select(t.Id); } c = c.Grow(-4 * d); Ink ac = Ink.Hex(Theme.Get(t.Theme).Accent); ui.Rect(c, Ink.Hex(0x0B111A, 0.86), 22); ui.Rect(c, ac.Fade(0.10 + 0.34 * up), ac.Fade(0), 22, 0, 0, 0, false); ui.Rect(c, on ? ac : Widgets.Hair, 22, on ? 4 : 2);
-                ui.Text((i + 1).ToString(), c.X + 28, c.Y + 44, 40, ac, Face.Bold, 0, 0.12); int m = _a.MedalOf(t.Id); if (m > 0) ui.Icon("medal", c.R - 42, c.Y + 44, 46, Widgets.Medals(m)); ui.Text(t.Name, c.X + 26, c.Y + 100, 36, Ink.White, Face.Bold, 0, 0.06, 0, cw - 48); double b = _a.Profile.Records.TryGetValue(t.Id, out Record r) ? r.Best : 0; ui.Text(b > 0 ? Fmt.Time(b) : "no time yet", c.X + 26, c.Y + 144, 29, b > 0 ? Widgets.Soft : Widgets.Dim);
+                bool on = i == set; int won = 0, all = 0; foreach (var t in tracks) if (Campaign.SeriesOf(t) == i) { won += _a.MedalOf(t.Id); all += 4; } string name = Campaign.Series[i].ToUpperInvariant(), count = won + "/" + all; double nw = ui.Measure(name, 34, Face.Bold, 0.08), w = nw + 22 + ui.Measure(count, 27); Box q = new Box(tx - 14, cy - 104, w + 28, 88);
+                if (ui.Press("series" + i, q, out double d) && !on) { string id = _last[i]; if (id == null) foreach (var t in tracks) if (Campaign.SeriesOf(t) == i) { id = t.Id; break; } _a.Select(id); }
+                double y1 = cy - 58; ui.Text(name, tx, y1, 34, on ? Ink.White : Widgets.Soft.Fade(0.75 + 0.25 * d), Face.Bold, 0, 0.12, 0.08); ui.Text(count, tx + nw + 22, y1 + 2, 27, on ? Ink.Hex(accent) : Widgets.Dim); double line = ui.Anim("series" + i, on ? 1 : 0, 14, on ? 1 : 0); if (line > 0.01) ui.Rect(new Box(tx, y1 + 26, w * line, 5), Ink.Hex(accent), 2); tx += w + 64;
+            }
+            for (int i = 0; i < row0.Length; i++)
+            {
+                var t = row0[i]; bool on = t == sel; double up = ui.Anim("card" + t.Id, on ? 1 : 0, 16, on ? 1 : 0); Box c = new Box(L + i * (cw + gap), cy - up * 14, cw, ch + up * 14); if (ui.Press("track" + t.Id, c, out double d)) { if (on) _a.Go(Page.Race); else _a.Select(t.Id); } c = c.Grow(-4 * d); Ink ac = Ink.Hex(Colour(t)); ui.Rect(c, Ink.Hex(0x0B111A, 0.86), 22); ui.Rect(c, ac.Fade(0.10 + 0.34 * up), ac.Fade(0), 22, 0, 0, 0, false); ui.Rect(c, on ? ac : Widgets.Hair, 22, on ? 4 : 2);
+                ui.Text((i + 1).ToString(), c.X + 24, c.Y + 44, 40, ac, Face.Bold, 0, 0.12); int m = _a.MedalOf(t.Id); if (m > 0) ui.Icon("medal", c.R - 38, c.Y + 44, 46, Widgets.Medals(m)); ui.Text(t.Name, c.X + 22, c.Y + 100, 36, Ink.White, Face.Bold, 0, 0.06, 0, cw - 38); double b = _a.Profile.Records.TryGetValue(t.Id, out Record r) ? r.Best : 0; ui.Text(b > 0 ? Fmt.Time(b) : "no time yet", c.X + 22, c.Y + 144, 29, b > 0 ? Widgets.Soft : Widgets.Dim, Face.Text, 0, 0, 0, cw - 38);
             }
         }
 

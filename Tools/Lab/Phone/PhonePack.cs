@@ -106,6 +106,9 @@ namespace Overcrest.Lab
             w.Flush(); byte[] all = body.ToArray(); using (var o = new BinaryWriter(File.Create(half ? a[1] : Path.Combine(dst, "shaders.bin")))) { o.Write(Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(all)).Substring(0, 12)); o.Write(n); o.Write(all); }
             if (half) { Console.WriteLine(n + " shader programs with 16 bit rounding, " + text / 1024 + " KB"); return 0; }
             int files = 0; long bytes = 0; foreach (string dir in new[] { "Ghosts", "Models", "Sky", "UI", "Light" }) { string from = Path.Combine(res, dir); if (!Directory.Exists(from)) continue; foreach (string f in Directory.GetFiles(from)) { string ext = Path.GetExtension(f); if (ext != ".bytes" && ext != ".txt") continue; string to = Path.Combine(dst, dir, Path.GetFileName(f)); Directory.CreateDirectory(Path.GetDirectoryName(to)); File.Copy(f, to, true); files++; bytes += new FileInfo(f).Length; } }
+            // Textures are converted by a script of their own; a forgotten one would only be noticed as a white wall on the phone.
+            string late = ""; foreach (string dir in new[] { "Textures", "UI", "Sky" }) foreach (string f in Directory.GetFiles(Path.Combine(res, dir))) { string ext = Path.GetExtension(f); if (ext != ".png" && ext != ".jpg") continue; string to = Path.Combine(dst, "tex", Path.GetFileNameWithoutExtension(f) + ".tex"); if (!File.Exists(to) || File.GetLastWriteTimeUtc(to) < File.GetLastWriteTimeUtc(f)) late += " " + Path.GetFileNameWithoutExtension(f); }
+            if (late != "") { Console.WriteLine("TEXTURES MISSING OR OUT OF DATE:" + late + "\n  run python3 Tools/Assets/phone.py Assets/Overcrest/Resources Tools/Phone/Assets/tex"); return 1; }
             Console.WriteLine($"{n} shader programs, {text / 1024} KB; {files} files, {bytes / 1048576.0:0.0} MB; {Sounds(Path.Combine(res, "Audio"), Path.Combine(dst, "Audio")) / 1048576.0:0.0} MB of sound"); return 0;
         }
 

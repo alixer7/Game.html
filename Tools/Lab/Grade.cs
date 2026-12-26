@@ -144,13 +144,17 @@ namespace Overcrest.Lab
             int way = 0, colon = id.IndexOf(':'); if (colon > 0) { way = int.Parse(id.Substring(colon + 1)); id = id.Substring(0, colon); }
             var info = Report.Find(id); var t = Report.Dress(info); var route = t.Routes[way]; var o = new StringBuilder(); int bad = 0; var line = Best.Load(t, info.Id, way, out _);
             bool drives = line != null && Driver.Run(Fresh(t), line, new Driver(line)).Finished;
-            if (!drives || secs > 0) { double was = drives ? Driver.Run(Fresh(t), line, new Driver(line)).Time : 1e9; line = Optimiser.Evolve(t, drives ? line : null, Math.Max(secs, 8), Environment.TickCount & 0xffff, x => { if (detail) o.AppendLine("  " + x); }, route: route); var q = Driver.Run(Fresh(t), line, new Driver(line)); if (q.Finished && q.Time < was) Best.Save(info.Id, way, line, q.Time); }
+            if (!drives || secs > 0) { double was = drives ? Driver.Run(Fresh(t), line, new Driver(line)).Time : 1e9; line = Optimiser.Evolve(t, line, Math.Max(secs, 8), Environment.TickCount & 0xffff, x => { if (detail) o.AppendLine("  " + x); }, route: route); var q = Driver.Run(Fresh(t), line, new Driver(line)); if (q.Finished && q.Time < was) Best.Save(info.Id, way, line, q.Time); }
             var best = Driver.Run(Fresh(t), line, new Driver(line), 150, true); o.Insert(0, $"=== {info.Name} ({info.Id}), {Theme.Names[info.Theme]}, difficulty {info.Difficulty}, {(t.Routes.Count > 1 ? route.Name + ", " : "")}{route.Length:0} m\n"); if (!best.Finished) { o.AppendLine("  THE DRIVER DOES NOT FINISH: " + best.Why); return new Result { Id = id, Bad = 1, Text = o.ToString() }; }
 
-            // cautious: the fastest of a few slower paces that reaches the finish without sliding on purpose
-            RunResult safe = null; double pace = 0; var paces = new[] { 0.86, 0.82, 0.78, 0.74, 0.70 }; var tries = new RunResult[paces.Length];
-            Parallel.For(0, paces.Length, i => { var l = line.Clone(); foreach (var c in l.Corners) { c.Scale = Math.Min(c.Scale, 1.05); if (!l.Surf[(int)l.Sf[c.Apex]].Loose) c.Drift = false; } l.Speeds(paces[i]); tries[i] = Driver.Run(Fresh(t), l, new Driver(l), 150, true); });
-            for (int i = 0; i < tries.Length && safe == null; i++) if (tries[i].Finished) { safe = tries[i]; pace = paces[i]; }
+            // cautious: slower paces on the fast line, on the plain racing line and halfway between, never sliding on purpose; the fastest that arrives counts
+            RunResult safe = null; double pace = 0; var paces = new[] { 0.86, 0.82, 0.78, 0.74, 0.70 }; var own = new[] { 1, 0.5, 0 }; var tries = new RunResult[paces.Length * own.Length];
+            Parallel.For(0, tries.Length, i =>
+            {
+                var l = line.Clone(); double mix = own[i % own.Length]; if (mix < 1) { for (int k = 0; k < l.Bias.Length; k++) l.Bias[k] *= mix; l.Place(); l.FindCorners(); }
+                foreach (var c in l.Corners) { c.Scale = Math.Min(c.Scale, 1.05); if (!l.Surf[(int)l.Sf[c.Apex]].Loose) c.Drift = false; } l.Speeds(paces[i / own.Length]); tries[i] = Driver.Run(Fresh(t), l, new Driver(l), 150, true);
+            });
+            for (int i = 0; i < tries.Length; i++) if (tries[i].Finished && (safe == null || tries[i].Time < safe.Time)) { safe = tries[i]; pace = paces[i / own.Length]; }
             var shaky = new RunResult[Runs]; Parallel.For(0, Runs, i => shaky[i] = Shaky(t, line, i));
 
             // what every metre of the route is made of
@@ -161,7 +165,7 @@ namespace Overcrest.Lab
                 var r = line.R[i]; double s = line.S[i]; var q = r.Sample(s); var sp = r.SpanAt(s, out bool gap); if (gap) { Tag(i, 5, 7, Part.Jump); continue; }
                 bool turned = q.U.y < 0.35, toRight = V3.Dot(r.Sample(Math.Min(s + 2, r.Length)).T, q.R) > 0; var outside = toRight ? sp.Left : sp.Right; bool slopes = outside.Kind == EdgeKind.Quarter && outside.Angle >= 34 && (toRight ? q.QL * q.KL : q.QR * q.KR) > 0.3; if (turned) Tag(i, 6, 6, Part.Loop); if (!turned && line.U[i].y < 0.60) Tag(i, 6, 6, Part.WallRide);
                 foreach (var e in r.Reliefs) { bool aside = e.Kind != ReliefKind.Basin && (e.X0 > -q.WL + 1 || e.X1 < q.WR - 1); if (s >= e.S0 - (aside ? 28 : 0) && s <= e.S1) all[i].Add(e.Kind == ReliefKind.Basin ? Part.Pool : Part.Uneven); } if (q.Dish > 1) all[i].Add(Part.Trough); if (sp.Body == BodyKind.Deck && (sp.Left.Kind == EdgeKind.Open || sp.Right.Kind == EdgeKind.Open)) all[i].Add(Part.Platform);
-                double kh = Math.Abs(q.Kh), roll = Math.Abs(DM.Asin(DM.Clamp(q.R.y, -1, 1))) * DM.RAD2DEG; if (sp.Left.Angle >= 34 && q.QL > 0.04 && (q.QL < 0.96 || q.KL < 0.96) || sp.Right.Angle >= 34 && q.QR > 0.04 && (q.QR < 0.96 || q.KR < 0.96)) all[i].Add(Part.Banked); if (sp.Lanes.Select(z => z.Surface).Distinct().Count() > 1) all[i].Add(Part.Strip); // What counts as a bend or a crest depends on the speed: more than 60 % of the lock, or a load change of 0.4 g.
+                double kh = Math.Abs(q.Kh), roll = Math.Abs(DM.Asin(DM.Clamp(q.R.y, -1, 1))) * DM.RAD2DEG; if (sp.Left.Angle >= 34 && q.QL > 0.04 && (q.QL < 0.96 || q.KL < 0.96) || sp.Right.Angle >= 34 && q.QR > 0.04 && (q.QR < 0.96 || q.KR < 0.96)) all[i].Add(Part.Banked); if (sp.Lanes.Select(z => z.Surface).Distinct().Count() > 1 || r.Zones.Any(z => !z.Hole && s >= z.S0 && s <= z.S1 && z.Surface != sp.Lanes[0].Surface)) all[i].Add(Part.Strip); // What counts as a bend or a crest depends on the speed: more than 60 % of the lock, or a load change of 0.4 g.
                 double fast = speed[i]; if (kh > 1 / Math.Max(260.0, 1.6 * line.Tune.TurnRadius.Eval(fast))) Tag(i, 4, 1, roll > 7 || slopes ? Part.Banked : Part.Bend); else if (roll > 15 && !turned) all[i].Add(Part.Loop); if (Math.Abs(q.Kv) > Math.Min(1 / 260.0, 10 / Math.Max(1, fast * fast))) Tag(i, 3, 3, Part.Crest); if (Math.Abs(q.T.y) > 0.10) all[i].Add(Part.Slope);
                 if (i > 0 && line.Sf[i] != line.Sf[i - 1]) Tag(i, 6, 8, Part.Surface); if (q.WL + q.WR < 7 || q.WL + q.WR < 10 && sp.Left.Kind == EdgeKind.Open && sp.Right.Kind == EdgeKind.Open) all[i].Add(Part.Gate);
             }

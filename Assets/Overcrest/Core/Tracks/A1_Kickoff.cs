@@ -32,9 +32,11 @@ namespace Overcrest.Core
                     // Platform with a hole: left is shorter, right has the better way out.
                     r.Mark("platform").Speed(230).Body(BodyKind.Deck).Lanes(new LaneDef(Surf.Asphalt, 1, true)).Width(26).Hole(40, 28, -5, 5).Slope(6, 260).Straight(66).Slope(-2, 220).Straight(24);
                     r.Body(BodyKind.Slab).Lanes(new LaneDef(Surf.Asphalt, 1)).Width(15).Edges(wall, low).Turn(140, 50, 5, -7).Fold(low, low).CP().Launch(190);
-                    // Last drop, under the clay, and the exam: the fastest bend of the track. Only its slope can hold it.
+                    // Last drop, under the clay, and the exam: the fastest bend of the track. Clay lies on the short way, and only the slope can hold a fast car.
                     r.Mark("last drop").Speed(300).Slope(-10, 240).Straight(84).Slope(0, 230).Straight(10);
-                    r.Mark("exam").Edges(low, EdgeDef.Bank(54, 8, EdgeKind.Glass, 2.4)).Straight(6).Turn(-118, 74, 6, 1).Fold(low, low).Finish().Straight(100);
+                    r.Mark("exam").Edges(low, EdgeDef.Bank(54, 8, EdgeKind.Glass, 2.4)).Straight(6).Patch(72, 92, -7.5, -0.5, Surf.Dirt).Turn(-118, 74, 6, 1).Fold(EdgeDef.Glass, EdgeDef.Glass);
+                    // And one leap to finish with: what the exam left in speed decides how long it is.
+                    r.Mark("last leap").Straight(46).Slope(3, 260).Jump(335, 215, 0.45, 1.5, 0.45, -4).Width(20).Now().Edges(EdgeDef.Glass).Straight(88).Finish().Straight(100);
                     b.Route("main", (r, 24, -1));
                 }
             };

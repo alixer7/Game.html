@@ -84,8 +84,18 @@ namespace Overcrest.Lab.Audio
 
         // ---------------------------------------------------------------- places, in stereo
 
+        /// <summary>The stands, and a little of the air above them: wind in winter, crickets when the sun is low.</summary>
+        static double[][] Stadium(int theme)
+        {
+            int n = Place; var o = Crowd.Stand(theme, n); double k = 1 / Math.Max(Rms(o[0]), Rms(o[1])); foreach (var c in o) Scale(c, k); var r = new Rng(700 + theme); var slow = Drift(n, r, 0.08, 0.5);
+            for (int c = 0; c < 2; c++) { var x = Noise(n, r, f => theme == 9 ? Band(f, 70, 420) + 0.5 * Hump(f, 620, 0.3) : Band(f, 60, 700) / Math.Pow(f, 0.5)); for (int i = 0; i < n; i++) o[c][i] += x[i] * (theme == 9 ? 0.45 : 0.22) * (0.4 + 0.6 * slow[i]); }
+            if (theme == 7) for (int c = 0; c < 2; c++) { var x = Noise(n, r, f => Hump(f, 4600 * (1 + 0.03 * c), 0.05)); double beat = Math.Round(19 * n / (double)Rate); for (int i = 0; i < n; i++) { double p = Math.Max(0, Math.Sin(Tau * beat * i / n + c)); o[c][i] += x[i] * p * p * 0.05; } }
+            return o;
+        }
+
         public static double[][] Ambience(int theme)
         {
+            if (theme >= Theme.ArenaFirst) return Stadium(theme);
             var r = new Rng(100 + theme); int n = Place; double seconds = n / (double)Rate; var o = new[] { new double[n], new double[n] };
             // the same slow movement on both sides, different noise
             void Layer(Func<double, double> curve, double level, double[] move, double least = 0.2) { for (int c = 0; c < 2; c++) { var x = Noise(n, r, curve); for (int i = 0; i < n; i++) o[c][i] += x[i] * level * (least + (1 - least) * (move == null ? 1 : move[i])); } }
@@ -165,6 +175,7 @@ namespace Overcrest.Lab.Audio
                 case Core.Hit.Restart: return New(0.36, 15).Air(0, 0.17, 4200, 900, 1.6, 0.8, u => Math.Sin(Math.PI * u)).Tone(0.02, 1250, 520, 0.004, 0.045, 0.45, 0.04).Tone(0.13, A5, A5, 0.002, 0.045, 0.6, 0.05, 1, 0.25).Space(0.4, 0.3, 0.2).Done(0.52);
                 case Core.Hit.Click: return New(0.11, 16).Tone(0, 2300, 1650, 0.0008, 0.010, 1, 0.006, 1, 0.3).Burst(0, 0.0025, 2500, 9000, 0.55).Done(0.46);
                 case Core.Hit.Back: return New(0.13, 17).Tone(0, 1250, 860, 0.0008, 0.015, 1, 0.010, 1, 0.3).Burst(0, 0.0025, 1500, 6000, 0.4).Done(0.46);
+                case Core.Hit.Cheer: return Crowd.Cheer();
                 default: return New(0.06, 18).Tone(0, 2900, 2600, 0.0005, 0.005, 1, 0.005).Done(0.34);
             }
         }

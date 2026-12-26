@@ -75,6 +75,8 @@ namespace Overcrest.Core
         /// <summary>Seconds until icy and wet tyres are normal again, and what they cost at their worst.</summary>
         public double IcyTime = 2.2, WetTime = 2.4;
         public double IcyGrip = 0.52, IcyDrive = 0.25, WetGrip = 0.34;
+        /// <summary>Below the first speed (m/s) tyres on a wall begin to let go, below the second they have lost this share of their grip.</summary>
+        public double HangFrom = 24, HangFull = 10, HangLoss = 0.65;
 
         // ------------------------------------------------------------------ drift
         /// <summary>Speed (m/s) from which braking while steering breaks traction.</summary>

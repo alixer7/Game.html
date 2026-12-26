@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Overcrest.Core
 {
     public enum Loop { EngineLow, EngineMid, EngineHigh, Whine, Wind, Squeal, Gravel, Powder, Water, Scrape, Flame, Ambient, Count }
-    public enum Hit { Beep, Go, Checkpoint, CheckpointLate, Finish, Medal, Record, Knock, Crash, Land, Shift, Boost, Super, Respawn, Restart, Click, Back, Tick, Count }
+    public enum Hit { Beep, Go, Checkpoint, CheckpointLate, Finish, Medal, Record, Knock, Crash, Land, Shift, Boost, Super, Respawn, Restart, Click, Back, Tick, Cheer, Count }
 
     public struct Shot { public Hit Sound; public float Volume, Pitch; }
 

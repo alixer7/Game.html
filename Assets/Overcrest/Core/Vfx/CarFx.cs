@@ -29,7 +29,7 @@ namespace Overcrest.Core
         {
             switch (s)
             {
-                case Surf.Dirt: return _theme.Id == 1 ? new F3(0.52f, 0.27f, 0.15f) : new F3(0.42f, 0.33f, 0.24f);
+                case Surf.Dirt: { string look = _theme.Material(Mat.Dirt).Textures["_ColorMap"]; return look == "Laterite_c" ? new F3(0.52f, 0.27f, 0.15f) : look == "Beach_c" ? new F3(0.55f, 0.46f, 0.33f) : new F3(0.42f, 0.33f, 0.24f); }
                 case Surf.Sand: return new F3(0.62f, 0.50f, 0.34f); case Surf.Snow: return new F3(0.90f, 0.93f, 0.97f); case Surf.Ice: return new F3(0.80f, 0.90f, 0.97f); case Surf.Grass: return new F3(0.30f, 0.30f, 0.17f); case Surf.Rock: return new F3(0.4f, 0.38f, 0.35f);
                 case Surf.Wild: return _theme.Id == 1 ? new F3(0.52f, 0.30f, 0.17f) : _theme.Id == 2 ? new F3(0.90f, 0.93f, 0.97f) : new F3(0.36f, 0.32f, 0.22f); default: return new F3(0.62f, 0.63f, 0.66f);
             }

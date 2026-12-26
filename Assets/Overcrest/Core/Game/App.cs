@@ -83,7 +83,7 @@ namespace Overcrest.Core
         private void Finish()
         {
             var r = Profile.For(Track.Info.Id); FinalTime = Race.Sim.FinishTime; PreviousBest = r.Best; PreviousMedal = MedalOf(Track.Info.Id); r.Runs++; FinalPlace = r.Add(FinalTime, Host.Today); NewRecord = FinalPlace == 0; if (NewRecord) { r.Splits = new double[Race.Sim.CheckpointsHit]; Array.Copy(Race.Sim.Splits, r.Splits, r.Splits.Length); } FinalMedal = Track.Crest > 0 ? Medal.For(FinalTime, Track.Crest) : 0; ResultAge = 0; Profile.Set.TipsDone = true; Touch(); _finishBlend = 0; _finishFrom = Race.Cam.Pose;
-            double v = Profile.Set.Master * Profile.Set.Effects; Sound.Play(Hit.Finish, v); if (FinalMedal > PreviousMedal) Sound.Play(Hit.Medal, v); else if (NewRecord) Sound.Play(Hit.Record, v); Buzz(1, 60);
+            double v = Profile.Set.Master * Profile.Set.Effects; Sound.Play(Hit.Finish, v); if (Track.Theme.Arena) Sound.Play(Hit.Cheer, v * (NewRecord ? 0.9 : 0.5)); if (FinalMedal > PreviousMedal) Sound.Play(Hit.Medal, v); else if (NewRecord) Sound.Play(Hit.Record, v); Buzz(1, 60);
         }
 
         /// <summary>Stores the ghost of a record once its recording is complete.</summary>

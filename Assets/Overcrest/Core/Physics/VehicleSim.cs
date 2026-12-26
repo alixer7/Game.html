@@ -152,7 +152,7 @@ namespace Overcrest.Core
             V3 tau = V3.Zero;
 
             // ------------------------------------------------------------ suspension
-            double load = 0, wSum = 0, contactAmount = 0, near = 0;
+            double load = 0, wSum = 0, contactAmount = 0, near = 0, level = -1;
             V3 nSum = V3.Zero;
             double drive = 0, brake = 0, grip = 0, slideLat = 0, stiff = 0, sStiff = 0, steerK = 0, yawG = 0, yawS = 0, sAngle = 0, sLoss = 0;
             double regA = 0, regR = 0, roll = 0, drag = 0, scrub = 0, adhesion = 0, loose = 0, rough = 0, sdFrom = 0, sdGain = 0, dryer = 0;
@@ -213,7 +213,7 @@ namespace Overcrest.Core
                 double k = Math.Min(w.Load, 3.0) + 0.05;
                 wSum += k; load += f;
                 contactAmount += Math.Min(1.0, w.Load / 0.30);
-                nSum += hit.N * k;
+                nSum += hit.N * k; level = Math.Max(level, hit.N.y);
                 drive += sp.Drive * k; brake += sp.Brake * k; grip += sp.GripLat.Eval(v0) * k; slideLat += sp.SlideLat.Eval(v0) * k;
                 stiff += sp.Stiffness * k; sStiff += sp.SlideStiffness * k; steerK += sp.Steer * k; yawG += sp.YawGrip * k; yawS += sp.YawSlide * k;
                 sAngle += sp.SlideAngle * k; sLoss += sp.SlideLoss * k; regA += sp.RegripAngle * k; regR += sp.RegripRate * k;
@@ -266,6 +266,10 @@ namespace Overcrest.Core
                     double keep = (1 - T.IcyGrip * S.Icy * dryer) * (1 - T.WetGrip * S.Wet * dryer * DM.InvLerp(25, 80, sp));
                     grip *= keep; slideLat *= keep; brake *= keep; drive *= 1 - T.IcyDrive * S.Icy * dryer;
                 }
+
+                // Speed holds a car on a wall. Once it is gone neither tyres nor engine can carry the weight, and the car comes down.
+                double hang = adhesion > 0 ? 0 : DM.InvLerp(0.62, 0.30, level) * DM.InvLerp(T.HangFrom, T.HangFull, sp) * DM.InvLerp(0.7, 1.0, ground);
+                if (hang > 0) { double keep = 1 - T.HangLoss * hang; grip *= keep; slideLat *= keep; brake *= keep; drive *= keep; }
 
                 // ---------------------------------------------------- slide state
                 double swift = sdGain > 0 ? (1.0 - loose) * DM.InvLerp(sdFrom * 0.9, sdFrom * 1.1, vl) : 0;

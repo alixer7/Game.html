@@ -25,11 +25,11 @@ namespace Overcrest.Core
                     // Whoops in a gully: brake to keep the wheels down, or take the pad at the edge and jump from crest to crest.
                     var gully = EdgeDef.Quarter(7, 62, 1.2, Surf.Dirt).With(EdgeKind.Glass, 1.4);
                     r.Mark("whoops").Speed(200).Edges(rail).Slope(0, 150).Straight(12).Edges(gully).Deploy(0, 0).Now().Deploy(1, 1).Straight(30).Boost(-10, 4.5, 4).CP();
-                    for (int i = 0; i < 3; i++) r.Hill(2.0, 27).Hill(-2.0, 27);
+                    for (int i = 0; i < 3; i++) r.Hill(1.8, 27).Hill(-1.8, 27);
                     r.Straight(34);
                     // Leap over the canyon from a paved ramp, onto clay that falls away.
-                    r.Mark("ramp").Surface(Surf.Asphalt).Fold(glass, glass).Body(BodyKind.Slab).Width(18).Straight(26).Slope(5, 170).Straight(6);
-                    r.Mark("leap").Surface(Surf.Dirt).Width(22).Jump(300, 222, 0.7, 1.5, 0.45, -9).Edges(low).Body(BodyKind.Ground).Slope(-13, 420).Straight(84).Slope(-3, 260).CP();
+                    r.Mark("ramp").Surface(Surf.Asphalt).Fold(glass, glass).Body(BodyKind.Slab).Width(18).Straight(26).Slope(4, 170).Straight(6);
+                    r.Mark("leap").Surface(Surf.Dirt).Width(22).Jump(300, 222, 0.66, 1.5, 0.45, -8).Edges(low).Body(BodyKind.Ground).Slope(-13, 420).Straight(84).Slope(-3, 260).CP();
                     // Two lanes: asphalt outside, clay inside. Grip or distance; boulders guard the short way.
                     r.Mark("two lanes").Speed(220).Width(20).Edges(berm, loose).Lanes(new LaneDef(Surf.Asphalt, 1), new LaneDef(Surf.Dirt, 0.9)).Straight(40); double lanes = r.Length; r.Turn(142, 64, 6, -3, 0, 0.22);
                     b.Boulder(r, lanes + 58, 4.6, 1.4, 2.8); b.Boulder(r, lanes + 122, 3.6, 1.4, 2.8);

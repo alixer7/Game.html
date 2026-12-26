@@ -30,7 +30,7 @@ namespace Overcrest.Lab.Audio
             var jobs = new List<Action>();
             if (All("loops")) jobs.Add(() => { foreach (var (name, x, level) in Effects.Loops()) Wav(Path.Combine(dir, name + ".wav"), Dsp.Rate, Master(x, level)); });
             if (All("hits")) jobs.Add(() => { for (int i = 0; i < (int)Hit.Count; i++) Wav(Path.Combine(dir, (Hit)i + ".wav"), Dsp.Rate, Effects.Hit((Hit)i)); });
-            if (All("places")) for (int i = 0; i < 6; i++) { int k = i; jobs.Add(() => { var x = Effects.Ambience(k); double g = Dsp.Db(-20) / Math.Max(Dsp.Rms(x[0]), Dsp.Rms(x[1])); foreach (var c in x) Dsp.Scale(c, g); Ogg("Ambience" + k, x, 3); }); }
+            if (All("places")) for (int i = 0; i < Theme.Names.Length; i++) { int k = i; jobs.Add(() => { var x = Effects.Ambience(k); double g = Dsp.Db(-20) / Math.Max(Dsp.Rms(x[0]), Dsp.Rms(x[1])); foreach (var c in x) Dsp.Scale(c, g); Ogg("Ambience" + k, x, 3); }); }
             if (All("music")) { jobs.Add(() => Song("MusicRace", Music.Race(), Ogg)); jobs.Add(() => Song("MusicMenu", Music.Menu(), Ogg)); }
             Parallel.ForEach(jobs, new ParallelOptions { MaxDegreeOfParallelism = 3 }, j => j()); Directory.Delete(tmp, true);
             long total = Directory.GetFiles(dir).Sum(f => new FileInfo(f).Length); Console.WriteLine($"{Directory.GetFiles(dir).Length} sounds, {total / 1048576.0:0.0} MB, {clock.Elapsed.TotalSeconds:0.0} s"); return 0;

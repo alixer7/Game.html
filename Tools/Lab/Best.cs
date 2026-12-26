@@ -29,7 +29,9 @@ namespace Overcrest.Lab
         {
             time = 0; string p = PathOf(track, route); if (!File.Exists(p)) return null; var rows = File.ReadAllLines(p).Select(x => x.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToArray(); string[] Row(string k) => rows.FirstOrDefault(r => r[0] == k);
             time = D(Row("time")[1]); int n = int.Parse(Row("stations")[1]); var pick = Row("pick").Skip(1).Select(int.Parse).ToArray(); var sides = Row("sides")?.Skip(1).Select(int.Parse).ToArray(); Line l = null; try { l = Line.Create(t, t.Routes[route], pick); if (sides != null && sides.Length == l.Sides.Length) l = Line.Create(t, t.Routes[route], pick, sides); } catch (IndexOutOfRangeException) { } if (l == null || l.Multi.Count != pick.Length) l = Line.Create(t, t.Routes[route]);
-            var bias = Row("bias").Skip(1).Select(D).ToArray(); for (int i = 0; i < Math.Min(bias.Length, l.Bias.Length); i++) l.Bias[i] = bias[i]; l.Place(); double k = l.N / (double)n;
+            var bias = Row("bias").Skip(1).Select(D).ToArray(); for (int i = 0; i < Math.Min(bias.Length, l.Bias.Length); i++) l.Bias[i] = bias[i]; l.Place();
+            // The track may have become longer at its end or anywhere else: take the reading under which more corners are where they were.
+            var marks = rows.Where(r => r[0] == "corner").Select(r => (at: int.Parse(r[1]), sg: int.Parse(r[2]))).ToArray(); int Fits(double q) => marks.Count(m => l.Corners.Any(c => c.Sign == m.sg && Math.Abs(c.Apex - m.at * q) < 4)); double k = l.N / (double)n; if (Fits(1) > Fits(k)) k = 1;
             foreach (var r in rows.Where(r => r[0] == "corner")) { double at = int.Parse(r[1]) * k; int sg = int.Parse(r[2]); var c = l.Corners.Where(q => q.Sign == sg && Math.Abs(q.Apex - at) < 14).OrderBy(q => Math.Abs(q.Apex - at)).FirstOrDefault(); if (c == null) continue; c.Drift = r[3] == "1"; c.Scale = D(r[4]); c.Lead = D(r[5]); }
             l.VG[0] = 1; l.Speeds(1); return l;
         }
@@ -44,7 +46,7 @@ namespace Overcrest.Lab
                 for (int r = 0; r < t.Routes.Count; r++)
                 {
                     var l = Load(t, info.Id, r, out double old); double was = 1e9; if (l != null) { var c = Driver.Run(new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()), l, new Driver(l)); was = c.Finished ? c.Time : 1e9; }
-                    var log = new List<string>(); var b = Optimiser.Evolve(t, was < 1e8 ? l : null, secs, Environment.TickCount & 0xffff, log.Add, threads, secs > 100 ? 6 : 4, t.Routes[r]); var res = Driver.Run(new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()), b, new Driver(b));
+                    var log = new List<string>(); var b = Optimiser.Evolve(t, l, secs, Environment.TickCount & 0xffff, log.Add, threads, secs > 100 ? 6 : 4, t.Routes[r]); var res = Driver.Run(new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()), b, new Driver(b));
                     if (res.Finished && res.Time < was) { string file = PathOf(info.Id, r), old0 = File.Exists(file) ? File.ReadAllText(file) : null; Save(info.Id, r, b, res.Time); var again = Load(t, info.Id, r, out _); var check = Driver.Run(new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()), again, new Driver(again)); if (!check.Finished || Math.Abs(check.Time - res.Time) > 1e-6) { Console.WriteLine($"{info.Id} {t.Routes[r].Name}: stored line does not repeat ({(check.Finished ? check.Time.ToString("0.000") : check.Why)}), keeping the old one"); if (old0 != null) File.WriteAllText(file, old0); } }
                     Console.WriteLine($"{info.Id} {t.Routes[r].Name}: stored {(old > 0 ? old.ToString("0.000") : "-")}, drives {(was < 1e8 ? was.ToString("0.000") : "-")}, now {(res.Finished ? res.Time.ToString("0.000") : "FAILED " + res.Why)}; {string.Join("; ", log)}");
                 }
