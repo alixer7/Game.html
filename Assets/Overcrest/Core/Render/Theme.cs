@@ -216,6 +216,8 @@ namespace Overcrest.Core
         // ---------------------------------------------------------------- the arena at different hours
 
         private static uint Or(uint a, uint b) { return a != 0 ? a : b; }
+        /// <summary>Turf on the track is as well kept as the lawn around it.</summary>
+        private void Turf(float r, float g, float b) { Material(Mat.Grass).Set("_Color", r, g, b).Set("_Color2", r * 0.27f, g * 0.29f, b * 0.14f); }
 
         private static Theme Midday(uint a, uint b)
         {
@@ -224,6 +226,7 @@ namespace Overcrest.Core
             e.Sky = "Coast"; e.SkyScale = 2.018f; e.SunDir = Dir(38, 52); e.Sun = Rgb(3.05f, 2.84f, 2.50f); e.AmbSky = Rgb(0.354f, 0.419f, 0.590f); e.AmbGround = Rgb(0.19f, 0.19f, 0.18f); e.Bounce = Rgb(0.20f, 0.20f, 0.16f);
             e.Fog = new F4(0.00022f, 0.0040f, 0, 0.9f); e.FogTint = Rgb(0.60f, 0.72f, 0.88f, 0.45f); e.FogSun = new F4(0.20f, 0.18f, 0.14f, 6); e.GroundTint = Rgb(0.22f, 0.28f, 0.30f); e.Exposure = 0.88f; e.Saturation = 1.14f; e.Contrast = 1.08f;
             t.Land("Grass", "Meadow", "Beach", "Limestone").Set("_TintA", 0.80f, 0.92f, 0.62f).Set("_TintB", 0.95f, 0.95f, 0.78f); t.Sea(0.045f, 0.36f, 0.36f, 0.010f, 0.085f, 0.13f).Set("_Waves", 0.045f, 0.040f, 0.16f, 0.6f);
+            t.Turf(0.42f, 0.66f, 0.34f);
             return t;
         }
 
@@ -236,6 +239,7 @@ namespace Overcrest.Core
             t.Material(Mat.Dirt).Set("_Color", 0.78f, 0.58f, 0.46f).Tex("_ColorMap", "Laterite_c").Tex("_DetailMap", "Laterite_n").Set("_Color2", 0.46f, 0.24f, 0.13f);
             t.Material(Mat.Lawn).Set("_Color", 0.105f, 0.150f, 0.032f).Set("_Color2", 0.23f, 0.20f, 0.060f);
             t.Land("Grass", "Meadow", "Beach", "Limestone").Set("_TintA", 0.95f, 0.90f, 0.58f).Set("_TintB", 1.05f, 0.95f, 0.72f); t.Sea(0.06f, 0.20f, 0.20f, 0.020f, 0.055f, 0.075f).Set("_Waves", 0.045f, 0.040f, 0.16f, 0.6f);
+            t.Turf(0.50f, 0.64f, 0.34f);
             return t;
         }
 
@@ -248,6 +252,7 @@ namespace Overcrest.Core
             e.Fog = new F4(0.00042f, 0.0045f, 0, 0.9f); e.FogTint = Rgb(0.13f, 0.135f, 0.20f, 0.8f); e.FogSun = new F4(0.03f, 0.035f, 0.045f, 4); e.GroundTint = Rgb(0.04f, 0.045f, 0.06f); e.Night = 1; e.Exposure = 1.18f; e.BloomIntensity = 0.55f; e.BloomThreshold = 1.0f; e.Contrast = 1.10f; e.Saturation = 1.12f;
             t.Material(Mat.Crowd).Set("_Look", 0, 3, 0, 3);
             t.Land("Grass", "Meadow", "Beach", "Limestone").Set("_TintA", 0.80f, 0.92f, 0.62f).Set("_TintB", 0.95f, 0.95f, 0.78f); t.Sea(0.02f, 0.07f, 0.09f, 0.005f, 0.018f, 0.030f).Set("_Waves", 0.045f, 0.022f, 0.16f, 0.9f).Set("_Foam", 0.5f, 0.55f, 0.6f, 0.15f);
+            t.Turf(0.42f, 0.64f, 0.36f);
             return t;
         }
 
