@@ -10,17 +10,18 @@ namespace Overcrest.Core
     /// Shape setters (Width, Dish, Deploy, Barriers) are targets: the next segment eases towards them.
     /// Topology setters (Lanes, Edges, Body, Tunnel) take effect at the cursor.
     /// </summary>
-    public sealed class Road
+    public sealed partial class Road
     {
         private struct Shape
         {
-            public double WL, WR, Dish, QL, QR, HL, HR;
+            public double WL, WR, Dish, QL, QR, HL, HR, KL, KR;
             public static Shape Lerp(in Shape a, in Shape b, double t)
             {
                 return new Shape
                 {
                     WL = a.WL + (b.WL - a.WL) * t, WR = a.WR + (b.WR - a.WR) * t, Dish = a.Dish + (b.Dish - a.Dish) * t,
-                    QL = a.QL + (b.QL - a.QL) * t, QR = a.QR + (b.QR - a.QR) * t, HL = a.HL + (b.HL - a.HL) * t, HR = a.HR + (b.HR - a.HR) * t
+                    QL = a.QL + (b.QL - a.QL) * t, QR = a.QR + (b.QR - a.QR) * t, HL = a.HL + (b.HL - a.HL) * t, HR = a.HR + (b.HR - a.HR) * t,
+                    KL = a.KL + (b.KL - a.KL) * t, KR = a.KR + (b.KR - a.KR) * t
                 };
             }
         }
@@ -63,7 +64,7 @@ namespace Overcrest.Core
         public Road(TrackBuilder b, string name, in V3 p, double yawDeg, double pitchDeg, double rollDeg)
         {
             B = b; Name = name; _p = p; _yaw = yawDeg * DM.DEG; _pitch = pitchDeg * DM.DEG; _roll = rollDeg * DM.DEG;
-            _cur = new Shape { WL = 8, WR = 8, HL = 1, HR = 1 };
+            _cur = new Shape { WL = 8, WR = 8, HL = 1, HR = 1, KL = 1, KR = 1 };
             _next = _cur;
         }
 
@@ -79,11 +80,6 @@ namespace Overcrest.Core
         public Road Width(double w) { _next.WL = _next.WR = w * 0.5; return this; }
         public Road Width(double left, double right) { _next.WL = left; _next.WR = right; return this; }
         public Road Dish(double h) { _next.Dish = h; return this; }
-        /// <summary>
-        /// Raises (1) or flattens (0) the slopes beside the road over the next segment. A slope that begins rises by itself; call
-        /// Deploy(0, 0) for the segment on which it should sink again.
-        /// </summary>
-        public Road Deploy(double left, double right) { _next.QL = left; _next.QR = right; return this; }
         public Road Barriers(double left, double right) { _next.HL = left; _next.HR = right; return this; }
         /// <summary>
         /// Which part of the road stays level when it banks: 1 = the inner edge (the outer edge climbs, nothing falls away under
@@ -103,8 +99,8 @@ namespace Overcrest.Core
         public Road Surface(Surf s) { return Lanes(new LaneDef(s, 1)); }
         public Road Edges(in EdgeDef left, in EdgeDef right)
         {
-            if (left.Kind != EdgeKind.Quarter) _cur.QL = _next.QL = 0; else if (_left.Kind != EdgeKind.Quarter) _next.QL = 1;
-            if (right.Kind != EdgeKind.Quarter) _cur.QR = _next.QR = 0; else if (_right.Kind != EdgeKind.Quarter) _next.QR = 1;
+            Begin(_left, left, ref _cur.QL, ref _next.QL, ref _cur.KL, ref _next.KL, ref _changeL);
+            Begin(_right, right, ref _cur.QR, ref _next.QR, ref _cur.KR, ref _next.KR, ref _changeR);
             _left = left; _right = right; _dirty = true; return this;
         }
         public Road Edges(in EdgeDef both) { return Edges(both, both); }
@@ -549,7 +545,7 @@ namespace Overcrest.Core
             V3 u = V3.Cross(t, r);
             Nodes.Add(new RNode
             {
-                S = _s, P = p, T = t, U = u, R = r, WL = sh.WL, WR = sh.WR, Dish = sh.Dish, QL = sh.QL, QR = sh.QR, HL = sh.HL, HR = sh.HR
+                S = _s, P = p, T = t, U = u, R = r, WL = sh.WL, WR = sh.WR, Dish = sh.Dish, QL = sh.QL, QR = sh.QR, HL = sh.HL, HR = sh.HR, KL = sh.KL, KR = sh.KR
             });
         }
 
@@ -581,7 +577,7 @@ namespace Overcrest.Core
             double ds = Math.Min(B.MaxStep, Math.Min(Math.Sqrt(8 * 0.0015 / kv), Math.Sqrt(8 * 0.010 / kh)));
             ds = DM.Clamp(Math.Min(ds, 0.035 / tw), 0.4, B.MaxStep);
             int n = Math.Max(1, (int)Math.Ceiling(len / ds - 1e-6));
-            const int Sub = 8; V3 p = _p; double s0 = _s, done = 0;
+            const int Sub = 8; V3 p = _p; double s0 = _s, done = 0; Shape sh = _cur;
             foreach (double u in Rows(s0, len, n))
             {
                 double du = (u - done) / Sub;
@@ -595,9 +591,11 @@ namespace Overcrest.Core
                 _yaw = yaw(u); _pitch = pitch(u); _roll = roll(u); _p = p; _s = s0 + len * u;
                 Qd q = Qd.FromYawPitchRoll(_yaw, _pitch, _roll);
                 _raw.Add(new Raw { P = _p, Yaw = _yaw, Pitch = _pitch, Roll = _roll, Pivot = _pivot, Sigma = _sigma });
-                Push(_p, q.Forward, q.Up, Shape.Lerp(_cur, _next, DM.Smooth(u)));
+                sh = Shape.Lerp(_cur, _next, DM.Smooth(u));
+                _changeL.Apply(_s, ref sh.QL, ref sh.KL, ref sh.HL); _changeR.Apply(_s, ref sh.QR, ref sh.KR, ref sh.HR);
+                Push(_p, q.Forward, q.Up, sh);
             }
-            _cur = _next;
+            _cur = _next; if (_changeL.S1 > _s + 1e-6) { _cur.QL = sh.QL; _cur.KL = sh.KL; _cur.HL = sh.HL; } else _changeL = default(Change); if (_changeR.S1 > _s + 1e-6) { _cur.QR = sh.QR; _cur.KR = sh.KR; _cur.HR = sh.HR; } else _changeR = default(Change);
             CloseSpan();
         }
 
@@ -734,6 +732,7 @@ namespace Overcrest.Core
                 S = a.S + d * t, P = V3.Lerp(a.P, b.P, t), T = tt, U = uu, R = V3.Cross(uu, tt),
                 WL = DM.Lerp(a.WL, b.WL, t), WR = DM.Lerp(a.WR, b.WR, t), Dish = DM.Lerp(a.Dish, b.Dish, t),
                 QL = DM.Lerp(a.QL, b.QL, t), QR = DM.Lerp(a.QR, b.QR, t), HL = DM.Lerp(a.HL, b.HL, t), HR = DM.Lerp(a.HR, b.HR, t),
+                KL = DM.Lerp(a.KL, b.KL, t), KR = DM.Lerp(a.KR, b.KR, t),
                 Kh = DM.Lerp(a.Kh, b.Kh, t), Kv = DM.Lerp(a.Kv, b.Kv, t)
             };
         }
@@ -787,7 +786,7 @@ namespace Overcrest.Core
                 var sp = SpanAt(s, out bool gap); var e = sp == null ? EdgeDef.Open : x < 0 ? sp.Left : sp.Right;
                 if (!gap && e.Kind == EdgeKind.Quarter && sp.Tunnel <= 0)
                 {
-                    e.OnSlope(Math.Min(over, e.Slope), x < 0 ? n.QL : n.QR, out double ex, out double ey, out double nx, out double ny);
+                    e.OnSlope(Math.Min(over, e.Slope * (x < 0 ? n.KL : n.KR)), x < 0 ? n.QL : n.QR, out double ex, out double ey, out double nx, out double ny);
                     double b = EdgeTilt(n, sg), h = HeightAt(n, sg * w); DM.SinCos(b, out double sb, out double cb);
                     double px = w + ex * cb - ey * sb, py = h + ex * sb + ey * cb, mx = nx * cb - ny * sb, my = nx * sb + ny * cb;
                     V3 u1 = (n.R * (sg * mx) + n.U * my).Normalized;

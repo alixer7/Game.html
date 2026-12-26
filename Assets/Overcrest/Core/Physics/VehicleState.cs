@@ -73,6 +73,8 @@ namespace Overcrest.Core
         public double Icy, Wet;
         /// <summary>Aftermath of an impact, 0..1. While it lasts the engine is weak and the tyres are slow to correct the heading.</summary>
         public double Shock;
+        /// <summary>1 after a real flight, fading within a fraction of a second on the ground.</summary>
+        public double Landing;
         /// <summary>Wall the car is leaning on, and how firmly (0..1, fades within a few ticks of the last touch).</summary>
         public V3 WallN;
         public double WallHold;
@@ -107,7 +109,7 @@ namespace Overcrest.Core
             Mix(ref h, W.x); Mix(ref h, W.y); Mix(ref h, W.z);
             Mix(ref h, Q.x); Mix(ref h, Q.y); Mix(ref h, Q.z); Mix(ref h, Q.w);
             Mix(ref h, Steer); Mix(ref h, Slide); Mix(ref h, BoostTime); Mix(ref h, EngineCut); Mix(ref h, Shift); Mix(ref h, Gear);
-            Mix(ref h, Icy); Mix(ref h, Wet); Mix(ref h, Shock); Mix(ref h, WallHold); Mix(ref h, Brush);
+            Mix(ref h, Icy); Mix(ref h, Wet); Mix(ref h, Shock); Mix(ref h, Landing); Mix(ref h, WallHold); Mix(ref h, Brush);
             return h;
         }
 

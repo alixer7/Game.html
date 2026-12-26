@@ -50,12 +50,14 @@ namespace Overcrest.Core
         /// Deepest contact between a sphere and the gathered triangles that the contacts found before do not already take
         /// care of. A point on or behind the plane of an earlier contact is out of reach once the sphere has been pushed out
         /// there; without this rule the seams inside a flat wall would act like steps and throw the car up.
-        /// Only front sides collide, with up to one radius of recovery behind the surface.
+        /// Only front sides collide. When a centre has slipped behind a surface, by up to one radius, it is pushed back out
+        /// through the nearest face, but faces it is still in front of always come first: a rail is a thin sheet with two
+        /// faces, and a car that leans on the near one is behind the far one all the time.
         /// </summary>
         public bool SphereContact(in V3 c, double r, int found, V3[] foundN, V3[] foundP, out V3 n, out double depth, out V3 point, out V3 face, out Surf surf)
         {
             n = V3.Zero; depth = 0; point = V3.Zero; face = V3.Up; surf = Surf.Wall;
-            bool any = false;
+            bool any = false, behind = false; double near = 1e9;
             for (int i = 0; i < _count; i++)
             {
                 ref Face t = ref _face[i];
@@ -64,8 +66,8 @@ namespace Overcrest.Core
                 if (c.x < t.Min.x - r || c.x > t.Max.x + r || c.y < t.Min.y - r || c.y > t.Max.y + r || c.z < t.Min.z - r || c.z > t.Max.z + r) continue;
                 V3 q = CollisionMesh.ClosestPoint(c, t.A, t.B, t.C);
                 V3 d = c - q; double dist = d.Length;
-                V3 cn; double pen;
-                if (side >= 0)
+                V3 cn; double pen; bool back = side < 0;
+                if (!back)
                 {
                     if (dist >= r) continue;
                     cn = dist > 1e-6 ? d / dist : t.N;
@@ -79,11 +81,11 @@ namespace Overcrest.Core
                     if (dist > -side + 1e-3) continue;
                     cn = t.N; pen = r - side;
                 }
-                if (pen <= depth) continue;
+                if (any && (back ? !behind || -side >= near : !behind && pen <= depth)) continue;
                 bool known = false;
                 for (int k = 0; k < found; k++) if (V3.Dot(foundN[k], q - foundP[k]) < 0.002) { known = true; break; }
                 if (known) continue;
-                any = true; depth = pen; n = cn; surf = (Surf)t.Surface; point = q; face = t.N;
+                any = true; behind = back; if (back) near = -side; depth = pen; n = cn; surf = (Surf)t.Surface; point = q; face = t.N;
             }
             return any;
         }

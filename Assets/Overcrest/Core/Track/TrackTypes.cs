@@ -136,6 +136,8 @@ namespace Overcrest.Core
         public double Dish;
         /// <summary>Deployment of the quarter pipe edges and barrier heights, 0..1.</summary>
         public double QL, QR, HL, HR;
+        /// <summary>Share of the width of a slope that is there, measured from the lane up.</summary>
+        public double KL, KR;
         /// <summary>Signed curvature in the road plane (1/m, positive = right), for signs, wear and the driver.</summary>
         public double Kh;
         /// <summary>Curvature towards the road normal (1/m, positive = compression).</summary>

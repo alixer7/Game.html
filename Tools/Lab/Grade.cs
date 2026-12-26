@@ -1,0 +1,156 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using Overcrest.Core;
+
+namespace Overcrest.Lab
+{
+    /// <summary>
+    /// Judges a track by the rules of Docs/TrackStudy.md. It is driven as fast as the searching driver can, cautiously, and
+    /// with unsteady hands; then every stretch is asked what it demands from the player.
+    /// </summary>
+    public static class Grade
+    {
+        /// <summary>What a stretch of road is made of. When several fit, the most special one counts, which is the first here.</summary>
+        enum Part { Loop, WallRide, Jump, Obstacle, Platform, Uneven, Trough, Surface, Gate, Banked, Crest, Bend, Slope, Pad, Idle }
+        static readonly string[] Names = { "loop/roll", "wall ride", "jump", "obstacle", "platform", "uneven", "trough", "surface change", "narrow", "banked bend", "crest/dip", "bend", "climb/drop", "pad", "idle" };
+
+        public sealed class Result { public string Id; public double Best, Safe; public int Bad; public string Text; }
+
+        /// <summary>grade track|new|all [seconds of search]</summary>
+        public static int Run(string[] a)
+        {
+            if (a.Length > 2 && a[1] == "falls") return Falls(a[0], double.Parse(a[2], CultureInfo.InvariantCulture), a.Length > 3 ? int.Parse(a[3]) : 70);
+            double secs = a.Length > 1 ? double.Parse(a[1], CultureInfo.InvariantCulture) : 0; bool brief = a.Length > 2;
+            var ids = a[0] == "all" ? Campaign.Tracks.Select(t => t.Id).ToArray() : a[0] == "new" ? Campaign.Tracks.Where(t => t.Theme >= Theme.ArenaFirst).Select(t => t.Id).ToArray() : a[0].Split(','); int bad = 0;
+            foreach (string id in ids) { var r = One(id, secs, !brief); Console.Write(r.Text); bad += r.Bad; }
+            return bad;
+        }
+
+        static RaceSim Fresh(TrackData t) => new RaceSim(t, new VehicleTuning(), SurfaceTable.Default());
+
+        /// <summary>Distance along the route of a place on one of its roads, or NaN.</summary>
+        static double Along(Route route, Road r, double s) { foreach (var l in route.Legs) if (l.Road == r && s >= l.S0 - 0.01 && s <= l.S1 + 0.01) return l.D0 + (s - l.S0) / Math.Max(1e-6, l.S1 - l.S0) * (l.D1 - l.D0); return double.NaN; }
+
+        /// <summary>Seconds at which a run passes each metre of the route.</summary>
+        static double[] Clock(RunResult r, double length)
+        {
+            var c = new double[(int)length + 2]; for (int i = 0; i < c.Length; i++) c[i] = double.NaN; int at = 0; for (int i = 0; i < r.TraceDist.Count; i++) { int d = (int)r.TraceDist[i]; while (at <= d && at < c.Length) c[at++] = i * 0.01; } return c;
+        }
+
+        /// <summary>A person on a good day: late by some hundredths, a bit off with every corner's speed, hands never quite still.</summary>
+        static RunResult Shaky(TrackData t, Line best, int seed, double hands, double nerve, double calm)
+        {
+            var g = new Random(seed); var l = best.Clone(); foreach (var c in l.Corners) c.Scale *= calm * (1 + (g.NextDouble() * 2 - 1) * nerve); for (int i = 0; i < l.Bias.Length; i++) l.Bias[i] += (g.NextDouble() * 2 - 1) * 0.35; l.Place(); l.Speeds(1);
+            var race = Fresh(t); var d = new Driver(l); race.Restart(true); d.Reset(); var r = new RunResult { Trace = new List<VehicleState>(), TraceDist = new List<double>() }; double f1 = 0.5 + g.NextDouble() * 0.7, f2 = 1.4 + g.NextDouble() * 1.3, p1 = g.NextDouble() * 6, p2 = g.NextDouble() * 6; var late = new Queue<VehicleInput>(); int lag = 2 + g.Next(4), stuck = 0; double far = 0;
+            for (int i = 0; i < 15000; i++)
+            {
+                double s = i * 0.01; var inp = d.Drive(race.Car.S); if (!race.Car.S.Airborne) inp = new VehicleInput(inp.SteerF + hands * (Math.Sin(s * f1 * DM.TAU + p1) * 0.6 + Math.Sin(s * f2 * DM.TAU + p2) * 0.4), inp.Gas, inp.Brake);
+                late.Enqueue(inp); var now = late.Count > lag ? late.Dequeue() : new VehicleInput(0, true, false); now.Steer = inp.Steer; race.Step(now); double dd = race.Tracker.Position.Distance; r.Trace.Add(race.Car.S); r.TraceDist.Add(dd);
+                if (race.Phase == RacePhase.Finished) { r.Finished = true; r.Time = race.FinishTime; break; } if (race.Respawns > 0 || race.Events.OutOfBounds) { r.Why = "fell"; break; } if (dd > far + 0.5) { far = dd; stuck = 0; } else if (++stuck > 300) { r.Why = "stuck"; break; }
+            }
+            r.Dist = far; return r;
+        }
+
+        const int Runs = 40;
+        static RunResult Shaky(TrackData t, Line line, int i) => Shaky(t, line, 100 + i, 0.07 + 0.05 * (i % 4) / 3.0, 0.04, 0.985 - 0.015 * (i % 3));
+
+        /// <summary>grade TRACK falls DIST [ticks]: tick by tick, the last moments of the first unsteady run that fails near a distance.</summary>
+        static int Falls(string id, double at, int ticks)
+        {
+            var info = Report.Find(id); var t = Report.Dress(info); var line = Best.Load(t, info.Id, 0, out _); if (line == null) return 1; var runs = new RunResult[Runs]; Parallel.For(0, Runs, i => runs[i] = Shaky(t, line, i));
+            var r = runs.Where(x => !x.Finished && Math.Abs(x.Dist - at) < 25).OrderBy(x => Math.Abs(x.Dist - at)).FirstOrDefault(); if (r == null) { Console.WriteLine("nobody fails there"); return 0; } if (ticks < 0) { int far0 = r.TraceDist.FindIndex(d => d > at + ticks); ticks = r.Trace.Count - Math.Max(0, far0); }
+            int k = r.Trace.Count - 1; while (k > 0 && (r.Trace[k].Ground <= 0 || Driver.OnLand(r.Trace[k]))) k--; V3 was = V3.Zero;
+            for (int i = Math.Max(0, k - ticks); i < Math.Min(r.Trace.Count, k + 25); i++)
+            {
+                var s = r.Trace[i]; int st = 0; double bd = 1e18; for (int j = 0; j < line.N; j++) { double d = (line.P[j] - s.P).LengthSq; if (d < bd) { bd = d; st = j; } }
+                var rd = line.R[st]; double sr = line.S[st]; var n = rd.Sample(sr); sr += V3.Dot(s.P - n.P, n.T); n = rd.Sample(sr); V3 q = s.P - n.P; double x = V3.Dot(q, n.R), y = V3.Dot(q, n.U); bool right = x > 0; double lane = right ? n.WR : n.WL, dep = right ? n.QR : n.QL; var sp = rd.SpanAt(sr, out _); var e = right ? sp.Right : sp.Left; double rx = lane, ry = 0; if (e.Kind == EdgeKind.Quarter) { e.OnSlope(e.Slope * (right ? n.KR : n.KL), dep, out rx, out ry, out _, out _); rx += lane; } double fence = e.FenceSize * (right ? n.HR : n.HL);
+                Console.WriteLine($"{i * 0.01:0.00} s {sr,7:0.0} x {x,6:0.00} y {y,5:0.00} v {s.Kmh,4:0} side {V3.Dot(s.V, n.R),6:0.0} up {V3.Dot(s.V, n.U),6:0.0} ground {s.Ground:0.0} air {s.AirTicks,3} wall {s.WallTicks,2} slide {s.Slide:0.0} tilt {s.Q.Up.y:0.00} nose {DM.Atan2(V3.Dot(s.Q.Forward, n.R), V3.Dot(s.Q.Forward, n.T)) * DM.RAD2DEG,5:0} | {e.Kind} rim x {rx:0.00} y {ry:0.00} fence {fence:0.00}{((s.V - was).Length > 3 ? "  HIT " + (s.V - was).Length.ToString("0") : "")}"); was = s.V;
+            }
+            return 0;
+        }
+
+        static string Head(double v, double lo, double hi) => v >= lo && v <= hi ? "ok " : "-- ";
+
+        public static Result One(string id, double secs, bool detail)
+        {
+            var info = Report.Find(id); var t = Report.Dress(info); var route = t.Routes[0]; var o = new StringBuilder(); int bad = 0; var line = Best.Load(t, info.Id, 0, out _);
+            bool drives = line != null && Driver.Run(Fresh(t), line, new Driver(line)).Finished;
+            if (!drives || secs > 0) { double was = drives ? Driver.Run(Fresh(t), line, new Driver(line)).Time : 1e9; line = Optimiser.Improve(t, drives ? line : Line.Create(t, route), Math.Max(secs, 8), 3, x => { if (detail) o.AppendLine("  " + x); }); var q = Driver.Run(Fresh(t), line, new Driver(line)); if (q.Finished && q.Time < was) Best.Save(info.Id, 0, line, q.Time); }
+            var best = Driver.Run(Fresh(t), line, new Driver(line), 150, true); o.Insert(0, $"=== {info.Name} ({info.Id}), {Theme.Names[info.Theme]}, difficulty {info.Difficulty}, {route.Length:0} m\n"); if (!best.Finished) { o.AppendLine("  THE DRIVER DOES NOT FINISH: " + best.Why); return new Result { Id = id, Bad = 1, Text = o.ToString() }; }
+
+            // cautious: the fastest of a few slower paces that reaches the finish without sliding on purpose
+            RunResult safe = null; double pace = 0; var paces = new[] { 0.86, 0.82, 0.78, 0.74, 0.70 }; var tries = new RunResult[paces.Length];
+            Parallel.For(0, paces.Length, i => { var l = line.Clone(); foreach (var c in l.Corners) { c.Scale = Math.Min(c.Scale, 1.05); if (!l.Surf[(int)l.Sf[c.Apex]].Loose) c.Drift = false; } l.Speeds(paces[i]); tries[i] = Driver.Run(Fresh(t), l, new Driver(l), 150, true); });
+            for (int i = 0; i < tries.Length && safe == null; i++) if (tries[i].Finished) { safe = tries[i]; pace = paces[i]; }
+            var shaky = new RunResult[Runs]; Parallel.For(0, Runs, i => shaky[i] = Shaky(t, line, i));
+
+            // what every metre of the route is made of
+            int n = line.N; double end = t.Gates.Where(g => g.Kind == GateKind.Finish).Select(g => Along(route, g.Road, g.S)).Where(d => !double.IsNaN(d)).DefaultIfEmpty(route.Length).Max(); n = Math.Min(n, (int)(end / route.Length * line.N) + 1); var part = new Part[n]; var all = new HashSet<Part>[n]; for (int i = 0; i < n; i++) all[i] = new HashSet<Part>(); void Tag(int i, int back, int fwd, Part p) { for (int j = Math.Max(0, i - back); j <= Math.Min(n - 1, i + fwd); j++) all[j].Add(p); }
+            for (int i = 0; i < n; i++)
+            {
+                var r = line.R[i]; double s = line.S[i]; var q = r.Sample(s); var sp = r.SpanAt(s, out bool gap); if (gap) { Tag(i, 5, 7, Part.Jump); continue; }
+                bool turned = q.U.y < 0.35, slopes = sp.Left.Kind == EdgeKind.Quarter && q.QL > 0.3 || sp.Right.Kind == EdgeKind.Quarter && q.QR > 0.3; if (turned) Tag(i, 6, 6, Part.Loop); if (!turned && line.U[i].y < 0.60) Tag(i, 6, 6, Part.WallRide);
+                foreach (var e in r.Reliefs) if (s >= e.S0 && s <= e.S1) all[i].Add(Part.Uneven); if (q.Dish > 1) all[i].Add(Part.Trough); if (sp.Body == BodyKind.Deck && (sp.Left.Kind == EdgeKind.Open || sp.Right.Kind == EdgeKind.Open)) all[i].Add(Part.Platform);
+                double kh = Math.Abs(q.Kh), roll = Math.Abs(DM.Asin(DM.Clamp(q.R.y, -1, 1))) * DM.RAD2DEG; if (q.QL > 0.04 && (q.QL < 0.96 || q.KL < 0.96) || q.QR > 0.04 && (q.QR < 0.96 || q.KR < 0.96)) all[i].Add(Part.Banked); if (kh > 1 / 260.0) Tag(i, 4, 1, roll > 7 || slopes ? Part.Banked : Part.Bend); if (Math.Abs(q.Kv) > 1 / 260.0) Tag(i, 3, 3, Part.Crest); if (Math.Abs(q.T.y) > 0.10) all[i].Add(Part.Slope);
+                if (i > 0 && line.Sf[i] != line.Sf[i - 1]) Tag(i, 6, 8, Part.Surface); if (q.WL + q.WR < 7) all[i].Add(Part.Gate);
+            }
+            foreach (var b in line.Blocks) Tag(b.i0, 14, b.i1 - b.i0 + 2, b.z != null ? Part.Platform : Part.Obstacle);
+            foreach (var pad in t.Pads) { int bi = 0; double bd = 1e9; for (int i = 0; i < n; i++) { double d = (line.P[i] - pad.Pose.p).LengthSq; if (d < bd) { bd = d; bi = i; } } if (bd < 60) Tag(bi, 8, 6, Part.Pad); }
+            var share = new double[Names.Length]; for (int i = 0; i < n; i++) { part[i] = Part.Idle; foreach (Part p in Enum.GetValues<Part>()) if (all[i].Contains(p)) { part[i] = p; break; } share[(int)part[i]] += 1.0 / n; } double road = end;
+            int StationAt(double d) { int lo = 0, hi = n - 1; while (lo < hi) { int m = (lo + hi) / 2; if (m / (double)(line.N - 1) * route.Length < d) lo = m + 1; else hi = m; } return lo; }
+            var clock = Clock(best, route.Length); var slow = safe == null ? null : Clock(safe, route.Length); double T(double[] c, double d) { int i = (int)DM.Clamp(d, 0, c.Length - 1); while (i > 0 && double.IsNaN(c[i])) i--; return double.IsNaN(c[i]) ? 0 : c[i]; }
+            double idle = 0, idleAt = 0; { double from = -1; for (int i = 0; i <= n; i++) { bool e = i < n && part[i] == Part.Idle; double d = i / (double)line.N * route.Length; if (e && from < 0) from = d; if (!e && from >= 0) { double sec = T(clock, d) - T(clock, from); if (sec > idle) { idle = sec; idleAt = from; } from = -1; } } }
+
+            void Rule(string name, string value, bool ok, string want) { if (!ok) bad++; o.AppendLine($"  {(ok ? "ok" : "--")} {name,-34} {value,-52} {want}"); }
+            double loss = safe == null ? double.NaN : safe.Time / best.Time; o.AppendLine($"  best {best.Time:0.000} s, average {best.Dist / best.Time * 3.6:0} km/h, top {best.TopSpeed:0}; cautious ({pace:0.00}) {(safe == null ? "DOES NOT FINISH: " + string.Join(", ", tries.Select(x => x.Why)) : safe.Time.ToString("0.000") + " s")}");
+            Rule("R2 idle road", $"{share[(int)Part.Idle] * 100:0} %, longest {idle:0.0} s at {idleAt:0} m", share[(int)Part.Idle] <= 0.15 && idle <= 2, "<= 15 %, <= 2 s");
+            var surf = line.Sf.Take(n).Where((x, i) => !line.Gap[i]).GroupBy(x => x).Select(g => (g.Key, k: g.Count() * Line.Step)).Where(x => x.k >= 20).OrderByDescending(x => x.k).ToArray(); Rule("R3 surfaces driven", string.Join(" ", surf.Select(x => $"{x.Key} {x.k / road * 100:0}%")), surf.Length >= (info.Difficulty <= 1 ? 2 : 3), ">= 3 (first track 2)");
+            var kinds = Enumerable.Range(0, (int)Part.Pad).Where(k => share[k] * road >= 15).OrderByDescending(k => share[k]).ToArray(); Rule("R4 components", $"{kinds.Length} kinds, most {Names[kinds[0]]} {share[kinds[0]] * 100:0} %", kinds.Length >= 6 && share[kinds[0]] <= 0.40, ">= 6, none above 40 %"); o.AppendLine("       " + string.Join(", ", kinds.Select(k => $"{Names[k]} {share[k] * 100:0}%")));
+            int cross = Crossings(line, out double below); double top = line.P.Max(p => p.y), low = line.P.Min(p => p.y); bool arena = info.Theme >= Theme.ArenaFirst; Rule("R5 levels", $"{cross} crossings, {top - low:0} m height difference", !arena || cross >= (info.Difficulty <= 1 ? 2 : 4) && top - low >= (info.Difficulty <= 1 ? 14 : 25), "arena: >= 4 crossings, >= 25 m (first: 2, 14)");
+            Rule("R6 cautious against best", safe == null ? "-" : $"+{(loss - 1) * 100:0.0} %", safe != null && loss >= 1.10 && loss <= 1.36, "+10 to +35 %");
+            var fin = shaky.Where(x => x.Finished).Select(x => x.Time).OrderBy(x => x).ToArray(); double share1 = fin.Length / (double)Runs, need = 0.9 - 0.1 * info.Difficulty; Rule("R7 unsteady runs", $"{share1 * 100:0} % finish without a fall" + (fin.Length > 4 ? $", +{(fin[fin.Length / 2] / best.Time - 1) * 100:0.0} % ({fin[fin.Length / 10]:0.00} to {fin[fin.Length * 9 / 10]:0.00} s)" : ""), share1 >= need, $">= {need * 100:0} %");
+            var fl = new List<(double at, double sec, double hit, double kmh)>(); for (int i = 1; i < best.Trace.Count; i++) if (best.Trace[i].AirTicks == 0 && best.Trace[i - 1].AirTicks > 30) { var s = best.Trace[i - 1]; int k = Math.Max(0, i - 1 - s.AirTicks); V3 up = best.Trace[Math.Min(best.Trace.Count - 1, i + 2)].Q.Up; fl.Add((best.TraceDist[k], s.AirTicks * 0.01, -V3.Dot(s.V, up), s.Kmh)); }
+            Rule("R8 flights", fl.Count == 0 ? "none" : string.Join(" ", fl.Select(x => $"{x.sec:0.00}s/{x.hit:0}")), fl.All(x => x.sec <= 1.85 && x.hit < 17), "<= 1.8 s, impact < 17 m/s"); var cps = new List<double> { 0 }; cps.AddRange(best.Splits.Take(t.CheckpointCount)); cps.Add(best.Time); double far = 0; for (int i = 1; i < cps.Count; i++) far = Math.Max(far, cps[i] - cps[i - 1]); Rule("   checkpoints", $"{t.CheckpointCount}, longest stretch {far:0.0} s", far <= 11, "<= 11 s");
+            if (detail)
+            {
+                // section by section: where the time is won, where people fall
+                var marks = new List<(double d, string name)> { (0, "start") }; foreach (var l in route.Legs) foreach (var m in l.Road.Marks) { double d = Along(route, l.Road, m.Value); if (!double.IsNaN(d)) marks.Add((d, m.Key)); } marks.Sort((x, y) => x.d.CompareTo(y.d)); marks.RemoveAll(x => x.d > end - 4); marks.Add((end, "end"));
+                o.AppendLine("       section          from  length  seconds  in > slowest > out km/h   cautious  unsteady  falls   made of");
+                for (int i = 0; i + 1 < marks.Count; i++)
+                {
+                    double d0 = marks[i].d, d1 = marks[i + 1].d; if (d1 - d0 < 4) continue; double t0 = T(clock, d0), t1 = T(clock, d1); int k0 = (int)(t0 * 100), k1 = Math.Min(best.Trace.Count - 1, (int)(t1 * 100)); double vmin = 1e9; for (int k = k0; k <= k1; k++) vmin = Math.Min(vmin, best.Trace[k].Kmh); double extra = slow == null ? 0 : T(slow, d1) - T(slow, d0) - (t1 - t0);
+                    int falls = shaky.Count(x => !x.Finished && x.Dist >= d0 && x.Dist < d1), a0 = StationAt(d0), a1 = Math.Max(a0 + 1, StationAt(d1)); var ok = shaky.Where(x => x.Finished).Select(x => { var c = Clock(x, route.Length); return T(c, d1) - T(c, d0) - (t1 - t0); }).ToArray(); var made = part.Skip(a0).Take(a1 - a0).GroupBy(x => x).OrderByDescending(g => g.Count()).Take(4).Select(g => $"{Names[(int)g.Key]} {g.Count() * 100 / (a1 - a0)}%");
+                    o.AppendLine($"       {marks[i].name,-14} {d0,6:0} {d1 - d0,6:0} m {t1 - t0,6:0.00}   {best.Trace[k0].Kmh,4:0} > {vmin,4:0} > {best.Trace[k1].Kmh,4:0}         +{extra,4:0.00}     +{(ok.Length > 0 ? ok.Average() : 0),4:0.00}  {(falls > 0 ? falls.ToString() : "."),4}    {string.Join(", ", made)}");
+                }
+                if (fl.Count > 0) o.AppendLine("       flights: " + string.Join("; ", fl.Select(x => $"{x.at:0} m: {x.sec:0.00} s, lands at {x.kmh:0} km/h with {x.hit:0.0} m/s")));
+                foreach (var x in shaky.Where(x => !x.Finished).OrderBy(x => x.Dist)) o.AppendLine("       " + How(t, line, x));
+            }
+            return new Result { Id = id, Best = best.Time, Safe = safe?.Time ?? 0, Bad = bad, Text = o.ToString() };
+        }
+
+        /// <summary>The last moment on the road before a run failed, and how the car got there.</summary>
+        static string How(TrackData t, Line l, RunResult r)
+        {
+            int k = r.Trace.Count - 1; while (k > 0 && (r.Trace[k].Ground <= 0 || Driver.OnLand(r.Trace[k]))) k--; string Place(int i)
+            {
+                var s = r.Trace[i]; int st = 0; double bd = 1e18; for (int j = 0; j < l.N; j++) { double d = (l.P[j] - s.P).LengthSq; if (d < bd) { bd = d; st = j; } } var n = l.R[st].Sample(l.S[st]); V3 q = s.P - n.P; double x = V3.Dot(q, n.R); return $"x {x,5:0.0} (lane {-n.WL:0.0}..{n.WR:0.0}, line {l.Off(st):0.0}) y {V3.Dot(q, n.U):0.0}, {s.Kmh:0} km/h, sideways {V3.Dot(s.V, n.R):0}, up {V3.Dot(s.V, n.U):0} m/s, tilt {s.Q.Up.y:0.00}, slide {s.Slide:0.0}";
+            }
+            int walls = 0; for (int i = Math.Max(0, k - 40); i <= k; i++) if (r.Trace[i].WallTicks > 0) walls++; return $"{r.Why} at {r.Dist,5:0} m, last contact {r.TraceDist[k],5:0} m: {Place(k)}{(walls > 0 ? ", wall " + walls : "")} | 0.4 s before: {Place(Math.Max(0, k - 40))}";
+        }
+
+        /// <summary>Places where the route passes above or below itself, counted once each.</summary>
+        static int Crossings(Line l, out double least)
+        {
+            var found = new List<(int i, int j)>(); least = 1e9; const int Q = 3;
+            for (int i = 0; i < l.N; i += Q) for (int j = i + 40; j < l.N; j += Q)
+            {
+                double dx = l.P[i].x - l.P[j].x, dz = l.P[i].z - l.P[j].z; if (dx * dx + dz * dz > 49) continue; double dy = Math.Abs(l.P[i].y - l.P[j].y); if (dy < 4) continue; if (found.Any(f => Math.Abs(f.i - i) + Math.Abs(f.j - j) < 40)) continue; found.Add((i, j)); least = Math.Min(least, dy);
+            }
+            return found.Count;
+        }
+    }
+}

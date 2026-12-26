@@ -31,6 +31,8 @@ namespace Overcrest.Lab
                 case "load": return Load.Run(rest);
                 case "layout": return LayoutReport.Run(rest);
                 case "best": return Best.Run(rest);
+                case "grade": return Grade.Run(rest);
+                case "ride": return Ride.Run(rest);
                 case "medals": return Best.Medals(rest);
                 case "ghosts": return Best.Ghosts(rest);
                 case "pace": return Best.PaceReport(rest);

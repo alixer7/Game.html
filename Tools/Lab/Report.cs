@@ -150,6 +150,13 @@ namespace Overcrest.Lab
                     if ((step > 0.03 * Math.Max(ds, 0.5) || ang > 0.12 || rol > 0.16) && b.S - last > 6) { bad++; last = b.S; log($"  KINK {r.Name}@{b.S:0}: step {step:0.000} m over {ds:0.00} m, direction {ang * 57.3:0.0} deg, roll {rol * 57.3:0.0} deg"); }
                 }
             }
+            // A slope that ends while it still stands leaves whoever rides it with nothing under the wheels.
+            foreach (var r in t.Roads) for (int i = 1; i < r.Spans.Count; i++)
+            {
+                var a = r.Spans[i - 1]; var b = r.Spans[i]; var na = r.Nodes[a.I1]; var nb = r.Nodes[b.I0]; if (na.S < 30 || na.S > r.Length - 30) continue;
+                void Side(string name, in EdgeDef p, in EdgeDef q, double wp, double wq, double qp, double kp) { double had = wp + (p.Kind == EdgeKind.Quarter ? p.Slope * kp : 0), has = wq + (q.Kind == EdgeKind.Quarter ? q.Slope : 0); if (p.Kind == EdgeKind.Quarter && had > has + 1.2) { bad++; log($"  SLOPE ENDS {r.Name}@{na.S:0} {name}: {had:0.0} m wide before, {has:0.0} m after, raised {qp:0.00}"); } }
+                Side("left", a.Left, b.Left, na.WL, nb.WL, na.QL, na.KL); Side("right", a.Right, b.Right, na.WR, nb.WR, na.QR, na.KR);
+            }
             return bad;
         }
 

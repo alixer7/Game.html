@@ -100,7 +100,13 @@ namespace Overcrest.Core
                 {
                     var pe = side == 0 ? prev.Left : prev.Right;
                     same = Barrier(pe) || prev.Tunnel > 0;
-                    if (pe.Kind == EdgeKind.Quarter) width = pe.Size * pe.Angle * DM.DEG + pe.Extend;
+                    if (pe.Kind == EdgeKind.Quarter)
+                    {
+                        // What the slope covers beyond the new lane. A lane that has taken in the slope begins with its barrier in place.
+                        var n0 = road.Nodes[prev.I1]; var n1 = road.Nodes[sp.I0];
+                        pe.OnSlope(pe.Slope * (side == 0 ? n0.KL : n0.KR), side == 0 ? n0.QL : n0.QR, out double reach, out _, out _, out _); width = reach + (side == 0 ? n0.WL - n1.WL : n0.WR - n1.WR);
+                        if (width < 0.4) same = true;
+                    }
                     else if (pe.Kind == EdgeKind.Shoulder) width = pe.Size + Math.Max(1.0, pe.Extend);
                     else if (pe.Kind == EdgeKind.None) width = 0.15; // a fork: the other road is right there, and a bumper covers the end
                 }
@@ -171,8 +177,13 @@ namespace Overcrest.Core
         private struct Knot { public double X, F; public int Rail; }
         private sealed class Row { public Knot[] K; public V3[] P, N; }
 
-        /// <summary>A strip of one surface, for paint along its edges.</summary>
-        private struct Strip { public double XL, XR; public Mat Mat; public Surf Surf; public bool Hole; }
+        /// <summary>A strip of one surface, for paint along its edges: a share of the road's width, or a zone at fixed offsets.</summary>
+        private struct Strip
+        {
+            public bool Zone; public double A, B; public Mat Mat; public Surf Surf; public bool Hole;
+            public double Left(in RNode n) { return Zone ? Math.Max(-n.WL, A) : LaneX(n, A); }
+            public double Right(in RNode n) { return Zone ? Math.Min(n.WR, B) : LaneX(n, B); }
+        }
 
         private void Surface(Road road, Span sp)
         {
@@ -255,18 +266,18 @@ namespace Overcrest.Core
         private static bool Steep(in V3 d, in RNode n) { return Math.Abs(V3.Dot(d, n.U)) > Math.Abs(V3.Dot(d, n.T)) * 1.2; }
 
         /// <summary>What the surface is between two neighbouring rails.</summary>
-        private static Strip Kind(Span sp, in RNode n, double f, double x, double s, List<Zone> zones)
+        private static Strip Kind(Span sp, double f, double x, double s, List<Zone> zones)
         {
             for (int z = zones.Count - 1; z >= 0; z--)
             {
                 var o = zones[z]; if (s < o.S0 || s > o.S1 || x < o.X0 || x > o.X1) continue;
-                return new Strip { Hole = o.Hole, XL = Math.Max(-n.WL, o.X0), XR = Math.Min(n.WR, o.X1), Surf = o.Surface, Mat = o.Tiles ? Mat.Plate : SurfaceMat(o.Surface) };
+                return new Strip { Zone = true, Hole = o.Hole, A = o.X0, B = o.X1, Surf = o.Surface, Mat = o.Tiles ? Mat.Plate : SurfaceMat(o.Surface) };
             }
             double total = 0, acc = 0; foreach (var l in sp.Lanes) total += l.Share;
             for (int i = 0; ; i++)
             {
                 double f0 = acc / total; acc += sp.Lanes[i].Share; double f1 = acc / total;
-                if (f <= f1 || i == sp.Lanes.Length - 1) return new Strip { XL = LaneX(n, f0), XR = LaneX(n, f1), Surf = sp.Lanes[i].Surface, Mat = sp.Lanes[i].Tiles ? Mat.Plate : SurfaceMat(sp.Lanes[i].Surface) };
+                if (f <= f1 || i == sp.Lanes.Length - 1) return new Strip { A = f0, B = f1, Surf = sp.Lanes[i].Surface, Mat = sp.Lanes[i].Tiles ? Mat.Plate : SurfaceMat(sp.Lanes[i].Surface) };
             }
         }
 
@@ -283,7 +294,7 @@ namespace Overcrest.Core
                 bool open = A.K[a1].X - A.K[a].X > 1e-4 || B.K[b1].X - B.K[b].X > 1e-4;
                 if (open)
                 {
-                    var k = Kind(sp, n0, f, x, sm, zones);
+                    var k = Kind(sp, f, x, sm, zones);
                     if (sp.Body == BodyKind.Deck && !k.Hole) Below(road, n0, n1, A, B, a, a1, b, b1);
                     if (!k.Hole)
                     {
@@ -314,12 +325,12 @@ namespace Overcrest.Core
         private static int Corner(MeshPart m, in Strip k, Road road, in RNode n, Row row, int r, int j, Dictionary<long, int> index)
         {
             // The same point has other distances to the edges in a neighbouring strip, so the strip is part of its name.
-            long key = ((long)r << 40) | ((long)(uint)(int)(k.XL * 64 + 8192) & 0xffff) << 24 | (long)j << 8 | (long)k.Mat;
+            double xl = k.Left(n), xr = k.Right(n); long key = ((long)r << 40) | ((long)(uint)(int)(xl * 64 + 8192) & 0xffff) << 24 | (long)j << 8 | (long)k.Mat;
             if (index.TryGetValue(key, out int at)) return at;
             double x = row.K[j].X, half = Math.Max(1, (n.WL + n.WR) * 0.5);
             // Rubbered line: where cars actually run, biased to the inside of the bend.
             double line = DM.Clamp(n.Kh * 95, -0.62, 0.62) * half, wear = DM.Exp(-DM.Sq((x - line) / 2.6));
-            at = MeshSet.V(m, row.P[j], row.N[j], n.R, -1f, x, n.S, new F4((float)Math.Max(0, x - k.XL), (float)Math.Max(0, k.XR - x), (float)(k.XR - k.XL), (float)wear), Contour(road, n, x));
+            at = MeshSet.V(m, row.P[j], row.N[j], n.R, -1f, x, n.S, new F4((float)Math.Max(0, x - xl), (float)Math.Max(0, xr - x), (float)(xr - xl), (float)wear), Contour(road, n, x));
             index[key] = at; return at;
         }
 
@@ -395,10 +406,10 @@ namespace Overcrest.Core
         {
             double oxR, oyR, oxL, oyL;
             _chain.Clear();
-            if (sp.Tunnel > 0) TunnelSide(sp, n.WR, out oxR, out oyR); else Side(sp.Right, sp, n.WR, n.QR, n.HR * _hsR, _flR, 1, ground, out oxR, out oyR);
+            if (sp.Tunnel > 0) TunnelSide(sp, n.WR, out oxR, out oyR); else Side(sp.Right, sp, n.WR, n.QR, n.KR, n.HR * _hsR, _flR, 1, ground, out oxR, out oyR);
             AddChain(n.WR, road.HeightAt(n, n.WR), road.EdgeTilt(n, 1), false, ref oxR, ref oyR);
             _chain.Clear();
-            if (sp.Tunnel > 0) TunnelSide(sp, n.WL, out oxL, out oyL); else Side(sp.Left, sp, n.WL, n.QL, n.HL * _hsL, _flL, 0, ground, out oxL, out oyL);
+            if (sp.Tunnel > 0) TunnelSide(sp, n.WL, out oxL, out oyL); else Side(sp.Left, sp, n.WL, n.QL, n.KL, n.HL * _hsL, _flL, 0, ground, out oxL, out oyL);
             int leftStart = _segs.Count;
                         // Underside first so the outline stays in order.
             var left = new List<Seg>(_segs.Count);
@@ -485,7 +496,7 @@ namespace Overcrest.Core
         }
 
         /// <summary>One side of the road from the lane edge outward and down. ox, oy: where the underside starts.</summary>
-        private void Side(in EdgeDef e, Span sp, double w, double deploy, double hScale, double flare, int side, Surf ground, out double ox, out double oy)
+        private void Side(in EdgeDef e, Span sp, double w, double deploy, double share, double hScale, double flare, int side, Surf ground, out double ox, out double oy)
         {
             double o = 0, top = 0, lane = w;
             // Everything past the lane edge moves out with the mouth; the strip in between is drivable.
@@ -518,14 +529,14 @@ namespace Overcrest.Core
                     break;
                 case EdgeKind.Quarter:
                 {
-                    double arc = e.Size * e.Angle * DM.DEG, ext = e.Extend, len = arc + ext, q = Math.Max(deploy, 0.0005);
+                    double arc = e.Size * e.Angle * DM.DEG, ext = e.Extend, len = (arc + ext) * share;
                     int cells = Math.Max(e.Angle < 50 ? 3 : 6, (int)Math.Ceiling(e.Angle / 7.5 - 1e-6)), extCells = ext > 0.1 ? Math.Max(1, (int)Math.Round(ext / 2.0)) : 0;
                     const double thick = 0.38;
                     var P = new List<V3>(); var Nn = new List<V3>();
                     for (int i = 0; i <= cells + extCells; i++)
                     {
                         double l = i <= cells ? arc * i / cells : arc + ext * (i - cells) / extCells;
-                        e.OnSlope(l, deploy, out double px, out double py, out double nx, out double ny);
+                        e.OnSlope(l * share, deploy, out double px, out double py, out double nx, out double ny);
                         P.Add(new V3(w + px, py, 0)); Nn.Add(new V3(nx, ny, 0));
                     }
                     Mat sm = e.Painted ? Mat.Bank : SurfaceMat(e.Surface);
@@ -783,7 +794,7 @@ namespace Overcrest.Core
         private static void Foot(Road road, in RNode n, int side, in EdgeDef e, ref double w, out double y)
         {
             y = road.HeightAt(n, side == 0 ? -n.WL : n.WR); if (e.Kind != EdgeKind.Quarter) return;
-            e.OnSlope(e.Slope, Math.Max(side == 0 ? n.QL : n.QR, 0.0005), out double x, out double up, out _, out _); w += x; y += up;
+            e.OnSlope(e.Slope * (side == 0 ? n.KL : n.KR), Math.Max(side == 0 ? n.QL : n.QR, 0.0005), out double x, out double up, out _, out _); w += x; y += up;
         }
 
         private void WallCaps(Road road, in RNode n, Span sp, bool start)

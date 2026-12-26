@@ -68,6 +68,8 @@ namespace Overcrest.Core
             V3 ext = new V3(2.45, 2.45, 2.45);
             World.Gather(V3.Min(S.P, S.P + travel) - ext, V3.Max(S.P, S.P + travel) + ext);
 
+            // Only a landing after a real flight can be crooked. Driving onto a slope is not one, however steep it is.
+            S.Landing = S.Ground <= 0 ? Math.Max(S.Landing, DM.InvLerp(8, 28, S.AirTicks)) : (S.GroundTicks < 12 ? S.Landing : Math.Max(0, S.Landing - Dt / T.LandTime));
             bool wasAir = S.Ground <= 0;
             int airTicks = S.AirTicks;
             V3 before = S.V;
@@ -198,10 +200,10 @@ namespace Overcrest.Core
                 acc += hit.N * f;
                 tau += V3.Cross(r, hit.N * f);
                 double askew = V3.Dot(hit.N, up);
-                if (f > staticLoad * 2.5 && askew < _landCos && v0 > 5)
+                if (S.Landing > 0 && f > staticLoad * 2.5 && askew < _landCos && v0 > 5)
                 {
                     V3 slip = V3.Reject(S.V, hit.N); double ls = slip.Length;
-                    if (ls > 5) acc -= slip * (Math.Min(f * T.LandDrag * (Math.Sqrt(1 - askew * askew) - _landSin), ls * 12) / ls);
+                    if (ls > 5) acc -= slip * (Math.Min(f * T.LandDrag * S.Landing * (Math.Sqrt(1 - askew * askew) - _landSin), ls * 12) / ls);
                 }
 
                 w.Length = DM.Clamp(len, T.SpringMin, T.SpringMax);

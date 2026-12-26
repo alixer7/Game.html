@@ -105,8 +105,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 100000}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.0846876, y: 0, z: -0, w: 0.9964076}
-  m_LocalPosition: {x: -0, y: 76.6856757, z: 12.7409148}
+  m_LocalRotation: {x: 0.0846876, y: -0, z: 0, w: 0.9964076}
+  m_LocalPosition: {x: 0, y: 34.6856757, z: 12.7409148}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -221,7 +221,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 200000}
   serializedVersion: 2
-  m_LocalRotation: {x: -0.1126464, y: 0.884271, z: -0.3572687, w: -0.2788096}
+  m_LocalRotation: {x: -0.1427197, y: 0.8498265, z: -0.4144881, w: -0.2926187}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -327,7 +327,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _camera: {fileID: 100002}
   _sun: {fileID: 200002}
-  _previewTrack: first-light
+  _previewTrack: kickoff
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

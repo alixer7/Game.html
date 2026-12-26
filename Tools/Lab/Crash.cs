@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Overcrest.Core;
 
 namespace Overcrest.Lab
@@ -24,6 +25,12 @@ namespace Overcrest.Lab
             public bool Through;
         }
 
+        /// <summary>A barrier as the road mesher builds it: a thin sheet with a face on either side, the front one by Cross(b-a, c-a).</summary>
+        static void Sheet(CollisionMesh.Builder b, V3 p0, V3 p1, V3 up, Surf surf)
+        {
+            V3 back = V3.Cross(p1 - p0, up).Normalized * -0.02; b.Quad(p0, p1, p1 + up, p0 + up, surf); b.Quad(p1 + back, p0 + back, p0 + back + up, p1 + back + up, surf);
+        }
+
         /// <summary>A pad with one obstacle. angle = between travel and wall, 90 is head-on.</summary>
         public static CollisionWorld Pad(double angle, Surf surf, double pillar = 0, double offset = 0)
         {
@@ -45,7 +52,7 @@ namespace Overcrest.Lab
                 double a = angle * DM.DEG; V3 along = new V3(DM.Sin(a), 0, DM.Cos(a)) * 160, mid = new V3(offset, 0, 60), up = new V3(0, 4, 0);
                 V3 p = mid - along, q = mid + along;
                 // The front side faces the car.
-                b.Quad(q, p, p + up, q + up, surf);
+                Sheet(b, q, p, up, surf);
             }
             return new CollisionWorld(b.Build());
         }
@@ -54,6 +61,8 @@ namespace Overcrest.Lab
         {
             var sim = new VehicleSim(w, new VehicleTuning(), SurfaceTable.Default());
             double v = kmh / 3.6; double run = Math.Max(3, v * 0.12);
+            // A wall that stands almost along the way is reached with the side: start clear of it.
+            double face = wall.LengthSq > 0 ? Math.Abs(wall.Normalized.z) : 1; if (face < 0.5) run += 1.9 / Math.Max(0.03, face);
             // Heading differs from travel for tail-out hits.
             sim.Reset(new Pose(new V3(x, sim.T.RideHeight, 60 - 3.2 - run), Qd.FromYawPitchRoll(heading, 0, 0)), 0);
             sim.S.V = new V3(0, 0, v);
@@ -103,7 +112,7 @@ namespace Overcrest.Lab
         public static Outcome Fly(double angle, double kmh)
         {
             var b = new CollisionMesh.Builder(); b.Quad(new V3(-200, 0, -300), new V3(-200, 0, 500), new V3(400, 0, 500), new V3(400, 0, -300), Surf.Asphalt);
-            double a = angle * DM.DEG; V3 along = new V3(DM.Sin(a), 0, DM.Cos(a)) * 160, mid = new V3(0, 0, 60), up = new V3(0, 14, 0); b.Quad(mid + along, mid - along, mid - along + up, mid + along + up, Surf.Wall);
+            double a = angle * DM.DEG; V3 along = new V3(DM.Sin(a), 0, DM.Cos(a)) * 160, mid = new V3(0, 0, 60), up = new V3(0, 14, 0); Sheet(b, mid + along, mid - along, up, Surf.Wall);
             var sim = new VehicleSim(new CollisionWorld(b.Build()), new VehicleTuning(), SurfaceTable.Default()); double v = kmh / 3.6; sim.Reset(new Pose(new V3(0, 5, 60 - 3.5 - v * 0.35), Qd.Identity), v); sim.S.V = new V3(0, 3, v); sim.S.Ground = 0;
             var o = new Outcome(); int hit = -1;
             for (int i = 0; i < 400; i++)
@@ -118,7 +127,7 @@ namespace Overcrest.Lab
         public static Outcome Around(double radius, double kmh)
         {
             var b = new CollisionMesh.Builder(); b.Quad(new V3(-200, 0, -300), new V3(-200, 0, 500), new V3(400, 0, 500), new V3(400, 0, -300), Surf.Asphalt); V3 c = new V3(radius - 4, 0, 0), up = new V3(0, 1.1, 0); V3 At(double deg) => c + new V3(-DM.Cos(deg * DM.DEG), 0, DM.Sin(deg * DM.DEG)) * radius;
-            for (int i = -10; i < 130; i += 2) { V3 p = At(i), q = At(i + 2); if (V3.Dot(V3.Cross(q - p, up), c - p) > 0) b.Quad(p, q, q + up, p + up, Surf.Barrier); else b.Quad(q, p, p + up, q + up, Surf.Barrier); }
+            for (int i = -10; i < 130; i += 2) { V3 p = At(i), q = At(i + 2); if (V3.Dot(V3.Cross(q - p, up), c - p) > 0) Sheet(b, p, q, up, Surf.Barrier); else Sheet(b, q, p, up, Surf.Barrier); }
             var sim = new VehicleSim(new CollisionWorld(b.Build()), new VehicleTuning(), SurfaceTable.Default()); double v = kmh / 3.6; sim.Reset(new Pose(new V3(0, sim.T.RideHeight, 0), Qd.Identity), v); var o = new Outcome();
             for (int i = 0; i < 700; i++)
             {
@@ -147,6 +156,32 @@ namespace Overcrest.Lab
                 o.Tilt = Math.Max(o.Tilt, tilt); if (h > was) low = true; was = h; if (low) o.Rise = Math.Max(o.Rise, h); if (i - hit == 120) { o.EndTilt = tilt; o.Kept = sim.S.V.z / v; break; }
             }
             return o;
+        }
+
+        /// <summary>
+        /// Cars that meet a real border at every angle and attitude, on the straight, where the road narrows and where a slope
+        /// folds away. Whatever happens, they stay on their side of it, and nothing moves them faster than they travel.
+        /// </summary>
+        static (int runs, int lost, string worst) Contain(EdgeDef e)
+        {
+            var info = new TrackInfo { Id = "contain", Name = "Contain", Theme = 0, Design = b => { var r = b.Road("main", new V3(0, 40, 0), 0); r.Speed(220).Edges(e).Width(16).Now().Straight(20).Start().Straight(150); if (e.Kind == EdgeKind.Quarter) r.Fold(EdgeDef.Rail, EdgeDef.Rail); else r.Width(24).Straight(30).Width(12).Straight(50); r.Straight(400).Finish().Straight(40); b.Route("main", (r, 20, -1)); } };
+            var t = new TrackBuilder(info).Build(); var road = t.Roads[0]; var cases = new List<(double s, double kmh, double angle, double nose, double roll, double lift)>();
+            foreach (double s in new double[] { 90, 150, 176, 190, 204 }) foreach (double kmh in new double[] { 90, 200, 300, 400 }) foreach (double angle in new double[] { 4, 11, 22, 40 }) foreach (double nose in new double[] { -25, 0, 25 }) foreach (double roll in new double[] { -30, 0, 30 }) cases.Add((s, kmh, angle, nose, roll, roll == 0 ? 0 : 0.7));
+            var res = new string[cases.Count];
+            System.Threading.Tasks.Parallel.For(0, cases.Count, i =>
+            {
+                var c = cases[i]; var sim = new VehicleSim(t.NewWorld(), new VehicleTuning(), SurfaceTable.Default()); double v = c.kmh / 3.6; Pose p = road.At(c.s, 2, sim.T.RideHeight + c.lift);
+                sim.Reset(new Pose(p.p, p.q * Qd.FromYawPitchRoll((c.angle + c.nose) * DM.DEG, 0, c.roll * DM.DEG)), 0); sim.S.V = p.q * new V3(DM.Sin(c.angle * DM.DEG) * v, 0, DM.Cos(c.angle * DM.DEG) * v); if (c.lift > 0) sim.S.Ground = 0;
+                for (int k = 0; k < 120; k++)
+                {
+                    V3 was = sim.S.P; double fast = sim.S.V.Length; sim.Step(new VehicleInput(0, true, false)); double step = (sim.S.P - was).Length - Math.Max(fast, sim.S.V.Length) * 0.01, z = (sim.S.P - road.Nodes[0].P).z; var n = road.Sample(z); var sp = road.SpanAt(z, out _); double reach = n.WR, top = 0; if (sp.Right.Kind == EdgeKind.Quarter) { sp.Right.OnSlope(sp.Right.Slope * n.KR, n.QR, out double rx, out top, out _, out _); reach += rx; }
+                    string at = $"{c.kmh} km/h {c.angle}°, nose {c.nose}°, roll {c.roll}°, from {c.s} m, after {k * 0.01:0.00} s"; if (step > 0.6) { res[i] = at + $": jumps {step:0.0} m"; break; }
+                    // Over the top is allowed, through the middle is not.
+                    if (sim.S.P.x > reach + 0.15 && sim.S.P.y - n.P.y < top + sp.Right.FenceSize * n.HR - 0.35) { res[i] = at + $": {sim.S.P.x - reach:0.0} m outside, {sim.S.P.y - n.P.y:0.0} m up, border {top + sp.Right.FenceSize * n.HR:0.0} m"; break; }
+                    if (sim.S.P.x > reach + 0.15) break;
+                }
+            });
+            var bad = res.Where(x => x != null).ToArray(); return (cases.Count, bad.Length, bad.Length > 0 ? bad[0] : "");
         }
 
         public static int Run(string[] a)
@@ -219,6 +254,11 @@ namespace Overcrest.Lab
                     var (drop, on) = Hang(surf, roll, kmh); if (!quiet) Console.WriteLine($"{surf} {roll}° {kmh} km/h: {drop,5:0.0} m {(on ? "holds" : "falls")}");
                     if (surf == Surf.Mag) Need(on, $"{surf} {roll}° {kmh}: falls off"); else if (roll == 90) { if (kmh <= 60) Need(!on || drop > 2, "a slow car sticks to a wall"); if (kmh >= 160) Need(on && drop < 1.5, $"wall ride at {kmh}: falls {drop:0.0} m"); } else { if (kmh <= 260) Need(!on, $"ceiling at {kmh}: sticks"); if (kmh >= 380) Need(on, $"ceiling at {kmh}: falls"); }
                 }
+            if (!quiet) Console.WriteLine("Real barriers: into the border of a road that narrows, straight ahead, rolled and drifting");
+            foreach (var e in new[] { ("rail", EdgeDef.Rail), ("glass", EdgeDef.Glass), ("wall", EdgeDef.Wall()), ("slope with rail", EdgeDef.Bank(30, 3.4, EdgeKind.Rail)), ("slope with glass", EdgeDef.Bank(40, 5.2, EdgeKind.Glass, 2)) })
+            {
+                var (runs, lost, worst) = Contain(e.Item2); if (!quiet) Console.WriteLine($"{e.Item1,-18} {runs} runs, {lost} left the road{(lost > 0 ? ": " + worst : "")}"); Need(lost == 0, $"{e.Item1}: {lost} of {runs} cars left the road, e.g. {worst}");
+            }
             Console.WriteLine(bad == 0 ? "crash tests: all requirements met" : $"crash tests: {bad} requirements missed"); return bad == 0 ? 0 : 1;
         }
     }

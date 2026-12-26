@@ -42,6 +42,8 @@ namespace Overcrest.Core
         /// against the direction of travel, in proportion to the sine. All four wheels together cost nothing.
         /// </summary>
         public double LandAngle = 7, LandDrag = 2.2;
+        /// <summary>Seconds after touchdown during which this applies.</summary>
+        public double LandTime = 0.30;
 
         // ------------------------------------------------------------------ engine, m/s2 against m/s
         /// <summary>Net acceleration on flat asphalt before aerodynamic drag is subtracted.</summary>

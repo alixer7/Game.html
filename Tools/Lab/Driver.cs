@@ -29,8 +29,8 @@ namespace Overcrest.Lab
                     rr.Add(leg.Road); ss.Add(s); gp.Add(gap); var sp = leg.Road.SpanAt(s, out _);
                     double Keep(in EdgeDef e, double up) => e.Kind == EdgeKind.Wall || e.Kind == EdgeKind.Rail || e.Kind == EdgeKind.Glass ? DM.Lerp(1.3, 2.1, DM.Clamp01(up)) : e.Kind == EdgeKind.Open ? 1.6 : 1.3;
                     // A slope beside the lane may be driven on, almost up to its rim.
-                    double Reach(in EdgeDef e, double w, double q, double up) => e.Kind == EdgeKind.Quarter && sp.Tunnel <= 0 ? w + Math.Max(-1.3, q * e.Slope - (e.Rim == EdgeKind.Wall || e.Rim == EdgeKind.Rail || e.Rim == EdgeKind.Glass ? 1.9 : 1.5)) : Math.Max(0.2, w - Keep(e, up));
-                    lo.Add(-Reach(sp.Left, node.WL, node.QL, node.HL)); hi.Add(Reach(sp.Right, node.WR, node.QR, node.HR));
+                    double Reach(in EdgeDef e, double w, double q, double k, double up) => e.Kind == EdgeKind.Quarter && sp.Tunnel <= 0 ? w + Math.Max(-1.3, q * k * e.Slope - (e.Rim == EdgeKind.Wall || e.Rim == EdgeKind.Rail || e.Rim == EdgeKind.Glass ? 1.9 : 1.5)) : Math.Max(0.2, w - Keep(e, up));
+                    lo.Add(-Reach(sp.Left, node.WL, node.QL, node.KL, node.HL)); hi.Add(Reach(sp.Right, node.WR, node.QR, node.KR, node.HR));
                 }
             }
             l.N = rr.Count; l.R = rr.ToArray(); l.S = ss.ToArray(); l.Gap = gp.ToArray(); l.Lo = lo.ToArray(); l.Hi = hi.ToArray(); int m = l.N;
@@ -210,6 +210,23 @@ namespace Overcrest.Lab
             }
         }
 
+        /// <summary>
+        /// Moves the line through corner c up the slope outside it, by a share of what the slope offers. Only the middle of the
+        /// bend is told where to run; the elastic band finds the way up and down again.
+        /// </summary>
+        public void RideSlope(int c, double share)
+        {
+            var q = Corners[c]; int far = 70, a = Math.Max(0, q.I0 - far), b = Math.Min(N - 1, q.I1 + far), n = q.I1 - q.I0, m0 = q.I0 + n / 6, m1 = q.I1 - n / 6;
+            var g = Clone(); g.Lo = (double[])Lo.Clone(); g.Hi = (double[])Hi.Clone(); for (int i = 0; i < N; i++) { g.X[i] = Off(i); if (i < a || i > b) g.Lo[i] = g.Hi[i] = g.X[i]; } Array.Clear(g.Bias, 0, g.Bias.Length);
+            for (int i = m0; i <= m1; i++)
+            {
+                var node = R[i].Sample(S[i]); double edge = q.Sign > 0 ? -node.WL : node.WR, lim = q.Sign > 0 ? Lo[i] : Hi[i], want = Math.Abs(lim) > Math.Abs(edge) ? edge + (lim - edge) * share : lim * 0.9;
+                g.Lo[i] = Math.Max(g.Lo[i], want - 0.7); g.Hi[i] = Math.Min(g.Hi[i], want + 0.7); if (g.Lo[i] > g.Hi[i]) g.Lo[i] = g.Hi[i] = DM.Clamp(want, Lo[i], Hi[i]); g.X[i] = DM.Clamp(g.X[i], g.Lo[i], g.Hi[i]);
+            }
+            g.Place(); g.Smooth(); for (int k = a / Ctl; k <= b / Ctl + 1 && k < Bias.Length; k++) { int i = Math.Min(N - 1, k * Ctl); if (i >= a && i <= b) Bias[k] = g.X[i] - X[i]; }
+            Place();
+        }
+
         double InvRadius(double r) { double lo = 2, hi = 280; for (int i = 0; i < 40; i++) { double m = (lo + hi) * 0.5; if (Tune.TurnRadius.Eval(m) < r) lo = m; else hi = m; } return lo; }
 
         void Curvature()
@@ -378,6 +395,20 @@ namespace Overcrest.Lab
             return r;
         }
 
+        /// <summary>Whether a run was clearly faster than the reference at a station.</summary>
+        static bool Ahead(Attempt a, Attempt cur, int station) => station < a.At.Length && a.At[station] < cur.At[station] - 0.06;
+
+        /// <summary>A change that brings more speed often spoils the next bend. Slows down where the run fails before the change is given up.</summary>
+        static (Line, Attempt) Repair(RaceSim sim, Line l, Attempt a, Attempt cur, int keep, int tries)
+        {
+            for (int k = 0; k < tries && !a.Ok; k++)
+            {
+                int near = l.Corners.FindLastIndex(q => q.I0 <= a.Reach + 6); if (near < 0 || l.Corners[near].I1 <= keep) return (l, a); var n = l.Clone(); n.Corners[near].Scale *= k < 3 ? 0.93 : 0.86; if (near > 0 && l.Corners[near - 1].I0 > keep) n.Corners[near - 1].Scale *= 0.96;
+                n.Speeds(1); int check = Resume(l, n, a); var b = Simulate(sim, n, check > 0 ? a : null, check, cur.At, 1.5); if (!b.Ok && b.Reach < keep) return (l, a); l = n; a = b;
+            }
+            return (l, a);
+        }
+
         /// <summary>Returns the improved line. Reports progress through log.</summary>
         public static Line Improve(TrackData t, Line start, double seconds, int seed, Action<string> log, bool drift = true, int threads = 4)
         {
@@ -416,6 +447,18 @@ namespace Overcrest.Lab
                 });
                 foreach (var q in set) if (q.a.Ok && q.a.Time < cur.Time) { best = q.l; cur = q.a; }
             }
+            // A slope outside a bend may carry more speed than the short way round. The band never finds it by itself.
+            for (int c = 0; c < best.Corners.Count; c++)
+            {
+                var q = best.Corners[c]; double turn = 0; for (int i = q.I0; i < q.I1; i++) turn += Math.Abs(best.K[i]) * Line.Step; double room = 0; for (int i = q.I0; i < q.I1; i++) { var node = best.R[i].Sample(best.S[i]); room = Math.Max(room, q.Sign > 0 ? -best.Lo[i] - node.WL : best.Hi[i] - node.WR); }
+                if (turn < 0.35 || room < 0.6) continue; var from = best; var set = new (Line l, Attempt a)[8];
+                Parallel.For(0, set.Length, new ParallelOptions { MaxDegreeOfParallelism = th }, w =>
+                {
+                    var l = from.Clone(); l.RideSlope(c, new[] { 0.25, 0.5, 0.75, 1.0 }[w % 4]); l.Corners[c].Drift = false; l.Corners[c].Scale = w < 4 ? 1.4 : 2.0; l.Speeds(1); var sim = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); var r = Simulate(sim, l, null, 0, cur.At, 1.5);
+                    set[w] = r.Ok || !Ahead(r, cur, q.I1 + 20) ? (l, r) : Repair(sim, l, r, cur, q.I1, 9);
+                });
+                foreach (var (l, a) in set) { tries++; if (a.Ok && a.Time < cur.Time - 0.0005) { best = l; cur = a; wins++; } }
+            }
             for (int m = 0; m < best.Multi.Count; m++) for (int p = -1; p < best.Multi[m].lanes; p++)
             {
                 if (p == best.Pick[m]) continue; var pk = (int[])best.Pick.Clone(); pk[m] = p; var set = new (Line l, Attempt a)[4]; var from = best;
@@ -445,7 +488,7 @@ namespace Overcrest.Lab
                     else
                     {
                         var c = l.Corners[g.Next(l.Corners.Count)];
-                        if (pick < 0.86) c.Scale = DM.Clamp(c.Scale * (1 + (g.NextDouble() * 2 - 1) * 0.16 * heat), 0.5, 1.8); else if (pick < 0.94) c.Lead = DM.Clamp(c.Lead + (g.NextDouble() * 2 - 1) * 0.12, 0, 0.34); else if (drift) c.Drift = !c.Drift;
+                        if (pick < 0.86) c.Scale = DM.Clamp(c.Scale * (1 + (g.NextDouble() * 2 - 1) * 0.16 * heat), 0.5, 2.6); else if (pick < 0.94) c.Lead = DM.Clamp(c.Lead + (g.NextDouble() * 2 - 1) * 0.12, 0, 0.34); else if (drift) c.Drift = !c.Drift;
                     }
                     l.Speeds(1);
                     cand[w] = (l, Simulate(sims[w], l, cur, Resume(best, l, cur), cur.At, 0.25));

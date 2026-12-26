@@ -150,7 +150,7 @@ namespace Overcrest.Core
         {
             var e = EdgeAt(r, s, side > 0, out Span sp); if (sp == null || sp.Tunnel > 0 || e.Kind == EdgeKind.None) return false;
             var n = r.Sample(s); if (n.U.y < 0.55 && face == Mat.Screen && lift < 6) return false;
-            if (e.Fence == EdgeKind.Glass) lift += 1.6; double rise = 0; if (e.Kind == EdgeKind.Quarter) e.OnSlope(e.Slope, side > 0 ? n.QR : n.QL, out _, out rise, out _, out _); if (rise > 6) return false;
+            if (e.Fence == EdgeKind.Glass) lift += 1.6; double rise = 0; if (e.Kind == EdgeKind.Quarter) e.OnSlope(e.Slope * (side > 0 ? n.KR : n.KL), side > 0 ? n.QR : n.QL, out _, out rise, out _, out _); if (rise > 6) return false;
             double x = (side > 0 ? n.WR : -n.WL) + side * (Reach(e, sp) + extra + w * 0.25); V3 up = V3.Lerp(V3.Up, n.U, 0.35).Normalized;
             V3 basePt = n.Point(x, n.Dish + Math.Max(0, rise - 0.4)), p = basePt + up * (lift + h * 0.5), look = (-n.T - n.R * (side * turnIn)).Normalized;
             if (!_field.Clear(p.x, p.z, w * 0.5, p.y - 1, p.y + h, 0.2, r, s - 30, s + 30)) return false;
