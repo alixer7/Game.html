@@ -26,19 +26,59 @@ namespace Overcrest.Core
             House(p + new V3(9, 0, 3), 0.4, 4.2, 3.2, 3.6, new Rng(5));
         }
 
-        private void House(V3 p, double yaw, double hx, double hz, double h, Rng r)
+        private static readonly uint[] Shutters = { 0x3E6E8Cu, 0x55794Eu, 0x7A4B35u, 0x8FA6A0u, 0x2F4F6Bu };
+
+        /// <summary>A plastered house with a stone foot, rows of tiles, windows with shutters, a door, a chimney and sometimes a lower wing.</summary>
+        private void House(V3 p, double yaw, double hx, double hz, double h, Rng r, bool wing = true)
         {
             p.y = _land.At(p.x, p.z); double low = p.y; for (int i = 0; i < 4; i++) { V3 c = p + Qd.AxisAngle(V3.Up, yaw) * new V3((i & 1) == 0 ? -hx : hx, 0, i < 2 ? -hz : hz); low = Math.Min(low, _land.At(c.x, c.z)); }
-            _m.At(p); var q = Qd.AxisAngle(V3.Up, yaw); C32 wall = Kit.Paint(r.Chance(0.7) ? 0xF4EEE2u : r.Chance(0.5) ? 0xF0DDBFu : 0xE9C9A8u, 1.35), roof = Kit.Paint(r.Chance(0.6) ? 0xB9603Bu : 0xA8522Fu, 1.2); double y0 = low - 0.5, top = p.y + h; V3 c0 = new V3(p.x, 0, p.z);
+            _m.At(p); var q = Qd.AxisAngle(V3.Up, yaw); C32 wall = Kit.Paint(r.Chance(0.6) ? 0xEFE8DAu : r.Chance(0.5) ? 0xEBD9BAu : 0xE2BE9Bu, 1.3), stone = Kit.Paint(0xA89A84u, 1.1), wood = Kit.Paint(Shutters[(int)(r.Next() * Shutters.Length) % Shutters.Length], 1.15), frame = Kit.Paint(0xF6F2E8u, 1.35); uint tile = r.Chance(0.5) ? 0xA9583Bu : r.Chance(0.5) ? 0x9C5038u : 0xB26C48u;
+            double y0 = low - 0.5, top = p.y + h, ov = 0.38, rise = hz * r.Range(0.42, 0.56), slope = rise / hz;
             V3 P(double x, double y, double z) { return new V3(p.x, y, p.z) + q * new V3(x, 0, z); }
-            double ov = 0.35, rise = hz * r.Range(0.42, 0.6);
             for (int s = -1; s <= 1; s += 2)
             {
                 _m.Quad(Mat.Fabric, P(-hx * s, y0, -hz * s), P(-hx * s, top, -hz * s), P(hx * s, top, -hz * s), P(hx * s, y0, -hz * s), wall);
                 _m.Quad(Mat.Fabric, P(hx * s, y0, -hz * s), P(hx * s, top, -hz * s), P(hx * s, top, hz * s), P(hx * s, y0, hz * s), wall); _m.Tri(Mat.Fabric, P(hx * s, top, -hz * s), P(hx * s, top + rise, 0), P(hx * s, top, hz * s), wall);
-                _m.Quad(Mat.Fabric, P(-(hx + ov) * s, top - ov * rise / hz, -(hz + ov) * s), P(-(hx + ov) * s, top + rise + 0.08, 0), P((hx + ov) * s, top + rise + 0.08, 0), P((hx + ov) * s, top - ov * rise / hz, -(hz + ov) * s), roof);
-                // windows and shutters
-                int n = Math.Max(1, (int)(hx / 1.5)); for (int f = 0; f < (h > 5 ? 2 : 1); f++) for (int i = 0; i < n; i++) { double x = (-hx + (i + 0.5) * 2 * hx / n), y = p.y + 0.9 + f * 2.8, z = -(hz + 0.03) * s; if (r.Chance(0.15)) continue; _m.Quad(Mat.Facade, P((x - 0.45) * s, y, z), P((x - 0.45) * s, y + 1.3, z), P((x + 0.45) * s, y + 1.3, z), P((x + 0.45) * s, y, z), Kit.Grey(0.15), 0.35, 0.8); }
+                // the foot of the wall
+                double f0 = p.y + 0.55, o = 0.07; _m.Quad(Mat.Concrete, P(-(hx + o) * s, y0, -(hz + o) * s), P(-(hx + o) * s, f0, -(hz + o) * s), P((hx + o) * s, f0, -(hz + o) * s), P((hx + o) * s, y0, -(hz + o) * s), stone); _m.Quad(Mat.Concrete, P((hx + o) * s, y0, -(hz + o) * s), P((hx + o) * s, f0, -(hz + o) * s), P((hx + o) * s, f0, (hz + o) * s), P((hx + o) * s, y0, (hz + o) * s), stone);
+                // rows of tiles, each lying on the one below
+                const int rows = 7; double ex = hx + ov, ez = hz + ov, y1 = top - ov * slope;
+                for (int k = 0; k < rows; k++)
+                {
+                    double a = k / (double)rows, b = (k + 1) / (double)rows, za = ez * (1 - a), zb = ez * (1 - b), ya = y1 + (top + rise - y1) * a, yb = y1 + (top + rise - y1) * b; C32 col = Kit.Paint(tile, 1.12 * r.Range(0.88, 1.1));
+                    _m.Quad(Mat.Fabric, P(-ex * s, ya + 0.13, -za * s), P(-ex * s, yb + 0.03, -zb * s), P(ex * s, yb + 0.03, -zb * s), P(ex * s, ya + 0.13, -za * s), col);
+                    _m.Quad(Mat.Fabric, P(-ex * s, ya + 0.0, -za * s), P(-ex * s, ya + 0.13, -za * s), P(ex * s, ya + 0.13, -za * s), P(ex * s, ya + 0.0, -za * s), Kit.Paint(tile, 0.62));
+                }
+                // the edge of the roof over the gable, and the boards below the eaves
+                _m.Beam(Mat.Fabric, P(ex * s, y1, -ez), P(ex * s, top + rise, 0), V3.Up, 0.12, 0.2, frame); _m.Beam(Mat.Fabric, P(ex * s, y1, ez), P(ex * s, top + rise, 0), V3.Up, 0.12, 0.2, frame);
+                _m.Quad(Mat.Fabric, P(ex * s, y1, -ez * s), P(ex * s, y1, -(hz - 0.02) * s), P(-ex * s, y1, -(hz - 0.02) * s), P(-ex * s, y1, -ez * s), frame);
+                int floors = h > 5 ? 2 : 1, n = Math.Max(1, (int)(hx / 1.5)), door = s < 0 ? (int)(r.Next() * n) % n : -1;
+                for (int f = 0; f < floors; f++) for (int i = 0; i < n; i++)
+                {
+                    double x = -hx + (i + 0.5) * 2 * hx / n, y = p.y + 0.95 + f * 2.8; if (f == 0 && i == door) { Pane(x, p.y + 0.05, -(hz + 0.03), s, 0.52, 2.15, wood, frame); _m.Box(Mat.Concrete, new Pose(P(x * s, p.y - 0.1, -(hz + 0.6) * s), q), new V3(0.9, 0.16, 0.6), stone); continue; }
+                    if (r.Chance(0.12)) continue; Window(x, y, -(hz + 0.03), s);
+                }
+                if (r.Chance(0.75)) for (int f = 0; f < floors; f++) Gable(p.y + 0.95 + f * 2.8, s);
+            }
+            _m.Beam(Mat.Fabric, P(-hx - ov, top + rise + 0.06, 0), P(hx + ov, top + rise + 0.06, 0), V3.Up, 0.34, 0.2, Kit.Paint(tile, 0.95));
+            { double cx = hx * r.Range(-0.6, 0.6), cz = hz * 0.35 * (r.Chance(0.5) ? 1 : -1), cy = top + rise * 0.65; _m.Box(Mat.Fabric, new Pose(P(cx, cy + 0.75, cz), q), new V3(0.34, 0.95, 0.34), wall); _m.Box(Mat.Fabric, new Pose(P(cx, cy + 1.75, cz), q), new V3(0.44, 0.09, 0.44), Kit.Paint(tile, 0.9)); }
+            if (wing && r.Chance(0.5)) { double side = r.Chance(0.5) ? 1 : -1, wx = hx * r.Range(0.4, 0.55), wz = hz * r.Range(0.6, 0.78); V3 w = p + q * new V3(side * (hx + wx - 0.1), 0, r.Range(-0.2, 0.2) * hz); if (_field.Distance(w.x, w.z, 40) > 16) House(w, yaw, wx, wz, Math.Max(2.7, h - 2.6), new Rng((int)(r.Next() * 100000)), false); }
+
+            void Pane(double x, double y, double z, int s, double hw, double tall, C32 col, C32 rim)
+            {
+                double e = 0.09; _m.Quad(Mat.Fabric, P((x - hw - e) * s, y - e, z * s), P((x - hw - e) * s, y + tall + e, z * s), P((x + hw + e) * s, y + tall + e, z * s), P((x + hw + e) * s, y - e, z * s), rim); z -= 0.02;
+                _m.Quad(Mat.Fabric, P((x - hw) * s, y, z * s), P((x - hw) * s, y + tall, z * s), P((x + hw) * s, y + tall, z * s), P((x + hw) * s, y, z * s), col);
+            }
+            void Window(double x, double y, double z, int s)
+            {
+                double hw = 0.42, tall = 1.3, e = 0.09; _m.Quad(Mat.Fabric, P((x - hw - e) * s, y - e, z * s), P((x - hw - e) * s, y + tall + e, z * s), P((x + hw + e) * s, y + tall + e, z * s), P((x + hw + e) * s, y - e, z * s), frame); double g = z - 0.02;
+                _m.Quad(Mat.Facade, P((x - hw) * s, y, g * s), P((x - hw) * s, y + tall, g * s), P((x + hw) * s, y + tall, g * s), P((x + hw) * s, y, g * s), Kit.Grey(0.15), 0.35, 0.8);
+                for (int k = -1; k <= 1; k += 2) { double c = x + k * (hw + e + 0.24); _m.Quad(Mat.Fabric, P((c - 0.22) * s, y - 0.05, g * s), P((c - 0.22) * s, y + tall + 0.05, g * s), P((c + 0.22) * s, y + tall + 0.05, g * s), P((c + 0.22) * s, y - 0.05, g * s), wood); }
+            }
+            void Gable(double y, int s)
+            {
+                double hw = 0.4, tall = 1.2, e = 0.08, x = (hx + 0.03) * s, g = x + 0.02 * s; _m.Quad(Mat.Fabric, P(x, y - e, -(hw + e) * s), P(x, y + tall + e, -(hw + e) * s), P(x, y + tall + e, (hw + e) * s), P(x, y - e, (hw + e) * s), frame);
+                _m.Quad(Mat.Facade, P(g, y, -hw * s), P(g, y + tall, -hw * s), P(g, y + tall, hw * s), P(g, y, hw * s), Kit.Grey(0.15), 0.35, 0.8);
             }
         }
 
