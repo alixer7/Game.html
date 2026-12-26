@@ -153,6 +153,9 @@ namespace Overcrest.Core
         public double BoostAccel = 40, BoostTime = 0.36;
         public double SuperAccel = 62, SuperTime = 0.48;
 
+        /// <summary>How hard a car that lies on top of a border is pushed off it, m/s2 for each place it touches.</summary>
+        public double BorderSlide = 1.5;
+
         /// <summary>
         /// Body collision spheres in local space: x, y, z, radius. The corners sit high enough for the nose to clear any
         /// curve the wheels can follow, the middle ones keep thin posts from slipping in between.

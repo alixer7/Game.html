@@ -14,11 +14,12 @@ namespace Overcrest.Core
     ///   overlap stops the car.
     /// * After a hit the engine needs a moment (Shock), so walls are never the faster way round.
     ///
-    /// Ground, kerbs and roofs are solved physically, because a car that lands badly has to fall onto its wheels.
+    /// Ground, kerbs and roofs are solved physically, because a car that lands badly has to fall onto its wheels. The top of a
+    /// border holds nobody: a car that comes down on it slides off to the side it leans to.
     /// </summary>
     public sealed partial class VehicleSim
     {
-        private struct Touch { public V3 P, N; public double Depth; public Surf Surface; public bool Wall, Edge, Done; }
+        private struct Touch { public V3 P, N; public double Depth; public Surf Surface; public bool Wall, Edge, Done, Slip; }
         private readonly Touch[] _touch = new Touch[40];
         private int _touches;
 
@@ -28,6 +29,7 @@ namespace Overcrest.Core
             if (World.CandidateCount == 0) return;
             V3 up = S.Q.Up;
             Collect(up);
+            if (World.Borders && S.Ground < 0.99) Shell(up);
             if (_touches == 0) return;
             PushOut();
             Scrape();
@@ -46,7 +48,10 @@ namespace Overcrest.Core
             }
         }
 
-        /// <summary>All contacts of the body in its present pose.</summary>
+        /// <summary>
+        /// All contacts of the body in its present pose. What counts as a wall depends on how the car lies. In a loop the floor can be one,
+        /// but for a car that is not on its wheels the floor is always the floor.
+        /// </summary>
         private void Collect(in V3 up)
         {
             _touches = 0;
@@ -60,9 +65,51 @@ namespace Overcrest.Core
                     _foundN[k] = n; _foundP[k] = point;
                     // The face of an obstacle the car is just clipping past does not hold it.
                     if (S.Brush > 0 && (point - S.BrushP).LengthSq < 16 && V3.Dot(n, S.V) < -0.30 * S.V.Length) continue;
-                    _touch[_touches++] = new Touch { P = point, N = n, Depth = depth, Surface = surf, Wall = Math.Abs(V3.Dot(n, up)) < 0.6, Edge = V3.Dot(n, face) < 0.985 };
+                    _touch[_touches++] = new Touch { P = point, N = n, Depth = depth, Surface = surf, Wall = Math.Abs(V3.Dot(n, up)) < 0.6 && !(n.y > 0.7 && S.Ground < 0.5), Edge = V3.Dot(n, face) < 0.985 };
                 }
             }
+        }
+
+        private readonly CollisionWorld.Rim[] _rim = new CollisionWorld.Rim[6];
+
+        /// <summary>
+        /// The closed shell of the car. The spheres leave gaps, and a car that comes down on a fence would end up with the fence in
+        /// between them. Planes through the body in all three directions find it, whichever way the car lies on it.
+        /// </summary>
+        private void Shell(in V3 up)
+        {
+            const double Side = 0.86, Floor = -0.16, Roof = 0.42, Tail = -2.0, Nose = 2.05; V3 f = S.Q.Forward, r = S.Q.Right;
+            V3 e = new V3(Math.Abs(r.x) * Side + Math.Abs(up.x) * Roof + Math.Abs(f.x) * Nose, Math.Abs(r.y) * Side + Math.Abs(up.y) * Roof + Math.Abs(f.y) * Nose, Math.Abs(r.z) * Side + Math.Abs(up.z) * Roof + Math.Abs(f.z) * Nose);
+            World.NearBorders(S.P - e, S.P + e); bool rims = false; int through = -1; V3 pt = V3.Zero, nt = V3.Zero;
+            for (int k = 0; k < 12; k++)
+            {
+                // Seven slices from nose to tail, three from side to side, two from floor to roof.
+                V3 o, a, b; double a0, a1, b0, b1;
+                if (k < 7) { o = S.P + f * (1.9 - 0.61 * k); a = r; b = up; a0 = -Side; a1 = Side; b0 = Floor; b1 = Roof; }
+                else if (k < 10) { o = S.P + r * ((k - 8) * 0.6); a = f; b = up; a0 = Tail; a1 = Nose; b0 = Floor; b1 = Roof; }
+                else { o = S.P + up * (k == 10 ? 0.0 : 0.26); a = r; b = f; a0 = -Side; a1 = Side; b0 = Tail; b1 = Nose; }
+                int n = World.Cut(o, a, b, a0, a1, b0, b1, _rim);
+                for (int i = 0; i < n && _touches < _touch.Length; i++)
+                {
+                    ref CollisionWorld.Rim q = ref _rim[i]; V3 p = o + a * q.A + b * q.B;
+                    if (q.Through) { if (k < 7 && through < 0) { through = k; pt = p; nt = q.N; } continue; }
+                    // The car may slide along the rim, so the push must not have a part along it.
+                    V3 push = a * q.PushA + b * q.PushB, away = V3.Reject(push, q.Along.Normalized).Normalized; double share = V3.Dot(away, push); if (share < 0.3) continue; rims = true;
+                    _touch[_touches++] = new Touch { P = p, N = away, Depth = Math.Min(q.Depth / share, 0.06), Surface = Surf.Barrier, Edge = true, Slip = true };
+                    if (away.y > 0.5) Slide(q.N, p);
+                }
+            }
+            if (rims || through < 0 || _touches == _touch.Length) return;
+            // It stands right through the car: the car belongs on the side where its middle is.
+            V3 side = V3.Reject(nt, up).Normalized; if (V3.Dot(S.P - pt, side) < 0) side = side * -1;
+            _touch[_touches++] = new Touch { P = pt, N = side, Depth = 0.02, Surface = Surf.Barrier, Wall = true };
+        }
+
+        /// <summary>Nudges a car off a border it lies on, to the side its middle is on.</summary>
+        private void Slide(in V3 face, in V3 at)
+        {
+            V3 n = V3.Reject(face, V3.Up); double l = n.Length; if (l < 0.3) return; n = n / l; if (V3.Dot(S.P - at, n) < 0) n = n * -1;
+            S.V += n * (T.BorderSlide * H);
         }
 
         /// <summary>Moves the car out of everything it overlaps, without giving it any speed.</summary>
@@ -103,7 +150,8 @@ namespace Overcrest.Core
                     if (it == 0)
                     {
                         V3 tan = V3.Reject(S.V, n); double tl = tan.Length;
-                        if (tl > 0.01) S.V -= tan * (Math.Min(sp.BodyFriction * T.ScrapeFriction * j, tl * 0.25) / tl);
+                        double mu = sp.BodyFriction * T.ScrapeFriction; if (t.Surface == Surf.Barrier) mu *= DM.SmoothStep(4, 14, tl);
+                        if (tl > 0.01) S.V -= tan * (Math.Min(mu * j, tl * 0.25) / tl);
                         if (-vn > 1.0) Record(t.P, n, -vn, tl, t.Surface, false);
                     }
                 }

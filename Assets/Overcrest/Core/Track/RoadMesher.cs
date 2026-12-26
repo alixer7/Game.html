@@ -494,24 +494,30 @@ namespace Overcrest.Core
             }
         }
 
+        /// <summary>What a border is to the car, whatever it looks like: a thin sheet with a front and a back. Nobody comes to rest on top of it, and nothing gets caught in it.</summary>
+        private void Sheet(double x, double y, double h)
+        {
+            Line(x, y, x, y + h, Mat.PanelLight, Surf.Barrier, true, 0, false);
+            Line(x + 0.02, y + h, x + 0.02, y, Mat.PanelLight, Surf.Barrier, true, 0, false);
+        }
+
         /// <summary>A barrier standing at x, y in the cross-section. Returns its width.</summary>
         private double Barrier(EdgeKind kind, double x, double y, double h)
         {
             switch (kind)
             {
                 case EdgeKind.Wall:
-                    Line(x + 0.10, y, x + 0.10, y + h * 0.30, Mat.PanelDark, Surf.Barrier, true);
-                    Line(x + 0.10, y + h * 0.30, x + 0.10, y + h - 0.05, Mat.PanelLight, Surf.Barrier, true, 0.3);
-                    Line(x + 0.10, y + h - 0.05, x + 0.15, y + h, Mat.PanelAccent, Surf.Barrier, true);
-                    Line(x + 0.15, y + h, x + 0.45, y + h, Mat.PanelAccent, Surf.Barrier, true, 0.07);
-                    Line(x + 0.45, y + h, x + 0.50, y + h - 0.05, Mat.PanelAccent, Surf.Barrier, true, 0.4);
-                    Line(x + 0.50, y + h - 0.05, x + 0.50, y, Mat.PanelLight, Surf.Barrier, true);
+                    Line(x + 0.10, y, x + 0.10, y + h * 0.30, Mat.PanelDark, Surf.Barrier, false);
+                    Line(x + 0.10, y + h * 0.30, x + 0.10, y + h - 0.05, Mat.PanelLight, Surf.Barrier, false, 0.3);
+                    Line(x + 0.10, y + h - 0.05, x + 0.15, y + h, Mat.PanelAccent, Surf.Barrier, false);
+                    Line(x + 0.15, y + h, x + 0.45, y + h, Mat.PanelAccent, Surf.Barrier, false, 0.07);
+                    Line(x + 0.45, y + h, x + 0.50, y + h - 0.05, Mat.PanelAccent, Surf.Barrier, false, 0.4);
+                    Line(x + 0.50, y + h - 0.05, x + 0.50, y, Mat.PanelLight, Surf.Barrier, false);
+                    Sheet(x + 0.10, y, h);
                     return 0.50;
                 case EdgeKind.Rail:
                     Line(x + 0.10, y, x + 0.55, y, Mat.PanelDark, Surf.Curb, true);
-                    // collision sheet, both ways
-                    Line(x + 0.22, y, x + 0.22, y + h, Mat.Steel, Surf.Barrier, true, 0, false);
-                    Line(x + 0.24, y + h, x + 0.24, y, Mat.Steel, Surf.Barrier, true, 0, false);
+                    Sheet(x + 0.12, y, h);
                     // two beams
                     Line(x + 0.16, y + 0.42 * h, x + 0.12, y + 0.50 * h, Mat.Steel);
                     Line(x + 0.12, y + 0.50 * h, x + 0.12, y + 0.60 * h, Mat.Steel);
@@ -526,15 +532,16 @@ namespace Overcrest.Core
                 case EdgeKind.Glass:
                 {
                     double f = Math.Min(0.55, h * 0.4);
-                    Line(x + 0.10, y, x + 0.10, y + f, Mat.PanelLight, Surf.Barrier, true);
+                    Line(x + 0.10, y, x + 0.10, y + f, Mat.PanelLight, Surf.Barrier, false);
                     Line(x + 0.10, y + f, x + 0.20, y + f, Mat.PanelLight, Surf.Barrier, false);
-                    Line(x + 0.22, y + f, x + 0.22, y + h, Mat.Glass, Surf.Barrier, true);
-                    Line(x + 0.24, y + h, x + 0.24, y + f, Mat.Glass, Surf.Barrier, true);
+                    Line(x + 0.22, y + f, x + 0.22, y + h, Mat.Glass, Surf.Barrier, false);
+                    Line(x + 0.24, y + h, x + 0.24, y + f, Mat.Glass, Surf.Barrier, false);
                     Line(x + 0.18, y + h, x + 0.18, y + h + 0.08, Mat.PanelAccent);
                     Line(x + 0.18, y + h + 0.08, x + 0.28, y + h + 0.08, Mat.PanelAccent);
                     Line(x + 0.28, y + h + 0.08, x + 0.28, y + h, Mat.PanelAccent);
                     Line(x + 0.26, y + f, x + 0.42, y + f, Mat.PanelLight);
-                    Line(x + 0.42, y + f, x + 0.42, y, Mat.PanelLight, Surf.Barrier, true);
+                    Line(x + 0.42, y + f, x + 0.42, y, Mat.PanelLight, Surf.Barrier, false);
+                    Sheet(x + 0.10, y, h);
                     return 0.42;
                 }
                 default: // a soft lip with a light in it
@@ -796,7 +803,13 @@ namespace Overcrest.Core
                         V3 na0 = n.R * g.nx0 + n.U * g.ny0, nb0 = n.R * g.nx1 + n.U * g.ny1, na1 = o.R * h.nx0 + o.U * h.ny0, nb1 = o.R * h.nx1 + o.U * h.ny1;
                         _col.Tri(a0, a1, b1, na0, na1, nb1, g.Surf); _col.Tri(a0, b1, b0, na0, nb1, nb0, g.Surf);
                     }
-                    else { _col.Tri(a0, a1, b1, g.Surf); _col.Tri(a0, b1, b0, g.Surf); }
+                    else
+                    {
+                        // Split along the shorter diagonal: the two faces of a thin sheet stay together where it twists.
+                        double d = (a0 - b1).LengthSq - (a1 - b0).LengthSq;
+                        if (Math.Abs(d) < 1e-3 ? g.y0 <= g.y1 : d < 0) { _col.Tri(a0, a1, b1, g.Surf); _col.Tri(a0, b1, b0, g.Surf); }
+                        else { _col.Tri(a0, a1, b0, g.Surf); _col.Tri(a1, b1, b0, g.Surf); }
+                    }
                 }
             }
         }

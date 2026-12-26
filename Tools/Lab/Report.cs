@@ -152,7 +152,13 @@ namespace Overcrest.Lab
         public static int Near(string[] a)
         {
             var t = Dress(Find(a[0])); var r = t.Roads.First(q => q.Name == a[1]); double D(int i) => double.Parse(a[i], System.Globalization.CultureInfo.InvariantCulture); double s = D(2), x = D(3), y = D(4), rad = D(5);
-            var n = r.Sample(s); V3 c = n.P + n.R * x + n.U * y, e = V3.One * rad; var stack = new int[256]; var hit = new int[8192]; int count = t.Collision.Query(c - e, c + e, stack, hit, 0), shown = 0;
+            var n = r.Sample(s); return Near(t, n.P + n.R * x + n.U * y, rad, n);
+        }
+
+        /// <summary>The collision triangles around a point, in the frame of a road node.</summary>
+        public static int Near(TrackData t, V3 c, double rad, in RNode node)
+        {
+            var n = node; V3 e = V3.One * rad; var stack = new int[256]; var hit = new int[8192]; int count = t.Collision.Query(c - e, c + e, stack, hit, 0), shown = 0;
             V3 In(V3 p) { V3 q = p - n.P; return new V3(V3.Dot(q, n.R), V3.Dot(q, n.U), V3.Dot(q, n.T)); }
             for (int i = 0; i < count; i++)
             {

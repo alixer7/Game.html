@@ -33,18 +33,112 @@ namespace Overcrest.Core
         /// <summary>Gathers the triangles the body could touch during the coming tick. Reused by every substep.</summary>
         public void Gather(in V3 min, in V3 max)
         {
-            _count = Static.Query(min, max, _stack, _cand, 0);
+            _count = Static.Query(min, max, _stack, _cand, 0); Borders = false;
             for (int i = 0; i < _count; i++)
             {
                 ref Face f = ref _face[i];
                 Static.Triangle(_cand[i], out f.A, out f.B, out f.C);
                 f.N = V3.Cross(f.B - f.A, f.C - f.A).Normalized; f.D = V3.Dot(f.N, f.A);
                 f.Min = V3.Min(f.A, V3.Min(f.B, f.C)); f.Max = V3.Max(f.A, V3.Max(f.B, f.C));
-                f.Surface = Static.Surface[_cand[i]];
+                f.Surface = Static.Surface[_cand[i]]; if (f.Surface == (byte)Surf.Barrier) Borders = true;
             }
         }
 
         public int CandidateCount { get { return _count; } }
+
+        /// <summary>Is there a thin border or an obstacle among the gathered triangles?</summary>
+        public bool Borders { get; private set; }
+
+        /// <summary>
+        /// The rim of a border inside the body, seen in a plane through it: where it is, and which way and how far the body has to go to be
+        /// rid of it. N is the way the border faces, Along the direction of its rim.
+        /// </summary>
+        public struct Rim { public double A, B, PushA, PushB, Depth; public V3 N, Along; public bool Through; }
+
+        private struct Piece { public double A0, B0, A1, B1; public V3 N, E0, E1; public int S0, S1; public bool Used; }
+        private readonly Piece[] _piece = new Piece[48];
+        private readonly int[] _chain = new int[48], _near = new int[96];
+        private int _nears;
+
+        /// <summary>Picks the borders within a box for the cuts that follow.</summary>
+        public void NearBorders(in V3 min, in V3 max)
+        {
+            _nears = 0;
+            for (int i = 0; i < _count && _nears < _near.Length; i++)
+            {
+                ref Face t = ref _face[i]; if (t.Surface != (byte)Surf.Barrier) continue;
+                if (t.Max.x < min.x || t.Min.x > max.x || t.Max.y < min.y || t.Min.y > max.y || t.Max.z < min.z || t.Min.z > max.z) continue;
+                _near[_nears++] = i;
+            }
+        }
+
+        /// <summary>
+        /// Looks for borders in the plane through o spanned by a and b, inside the rectangle a0 to a1, b0 to b1 that the body covers there.
+        /// Spheres leave gaps that a thin fence can slip into; this finds it wherever it is. A border whose rim ends inside the body came
+        /// in through one of the four sides and leaves the same way. One that has no end in here stands right through the body.
+        /// </summary>
+        public int Cut(in V3 o, in V3 a, in V3 b, double a0, double a1, double b0, double b1, Rim[] into)
+        {
+            if (_nears == 0) return 0;
+            V3 m = V3.Cross(a, b); double md = V3.Dot(m, o); int n = 0, count = 0;
+            for (int i = 0; i < _nears && n < _piece.Length; i++)
+            {
+                ref Face t = ref _face[_near[i]]; if (Math.Abs(V3.Dot(t.N, m)) > 0.9) continue;
+                double da = V3.Dot(m, t.A) - md, db = V3.Dot(m, t.B) - md, dc = V3.Dot(m, t.C) - md; bool pa = da > 0, pb = db > 0, pc = dc > 0;
+                if (pa == pb && pb == pc) continue;
+                // The corner that is alone on its side of the plane, and the two edges that leave it.
+                V3 e, g, ee, ge;
+                if (pb == pc) { ee = t.B - t.A; ge = t.C - t.A; e = t.A + ee * (da / (da - db)) - o; g = t.A + ge * (da / (da - dc)) - o; }
+                else if (pa == pc) { ee = t.A - t.B; ge = t.C - t.B; e = t.B + ee * (db / (db - da)) - o; g = t.B + ge * (db / (db - dc)) - o; }
+                else { ee = t.A - t.C; ge = t.B - t.C; e = t.C + ee * (dc / (dc - da)) - o; g = t.C + ge * (dc / (dc - db)) - o; }
+                var p = new Piece { E0 = ee, E1 = ge, A0 = V3.Dot(e, a), B0 = V3.Dot(e, b), A1 = V3.Dot(g, a), B1 = V3.Dot(g, b), N = t.N };
+                if (Clip(ref p, a0, a1, b0, b1)) _piece[n++] = p;
+            }
+            // Pieces that meet at an end belong to the same border. An end that meets nothing is its rim.
+            for (int first = 0; first < n && count < into.Length; first++)
+            {
+                if (_piece[first].Used) continue; _piece[first].Used = true; int from = 0, to = 1, side = 0, sides = 0; bool tip = false; _chain[0] = first; double ta = 0, tb = 0; V3 along = V3.Zero;
+                while (from < to)
+                {
+                    Piece p = _piece[_chain[from++]];
+                    for (int end = 0; end < 2; end++)
+                    {
+                        double x = end == 0 ? p.A0 : p.A1, y = end == 0 ? p.B0 : p.B1; int cut = end == 0 ? p.S0 : p.S1; if (cut > 0) { side = cut; sides++; continue; }
+                        bool meets = false;
+                        for (int k = 0; k < n; k++)
+                        {
+                            if (k == _chain[from - 1]) continue; ref Piece q = ref _piece[k]; if (Math.Abs(x - q.A0) + Math.Abs(y - q.B0) > 0.004 && Math.Abs(x - q.A1) + Math.Abs(y - q.B1) > 0.004) continue;
+                            meets = true; if (!q.Used) { q.Used = true; _chain[to++] = k; }
+                        }
+                        if (!meets) { tip = true; ta = x; tb = y; along = end == 0 ? p.E0 : p.E1; }
+                    }
+                }
+                if (sides == 0) continue;
+                var r = new Rim { A = ta, B = tb, N = _piece[first].N, Along = along };
+                if (!tip) { ref Piece p = ref _piece[first]; r.Through = true; r.A = (p.A0 + p.A1) * 0.5; r.B = (p.B0 + p.B1) * 0.5; }
+                else if (side == 1) { r.PushA = 1; r.Depth = ta - a0; }
+                else if (side == 2) { r.PushA = -1; r.Depth = a1 - ta; }
+                else if (side == 3) { r.PushB = 1; r.Depth = tb - b0; }
+                else { r.PushB = -1; r.Depth = b1 - tb; }
+                into[count++] = r;
+            }
+            return count;
+        }
+
+        /// <summary>Cuts a piece down to the rectangle and remembers which side each end was cut at: 1 and 2 across, 3 and 4 below and above, 0 not at all.</summary>
+        private static bool Clip(ref Piece p, double a0, double a1, double b0, double b1)
+        {
+            double x = p.A0, y = p.B0, dx = p.A1 - x, dy = p.B1 - y, t0 = 0, t1 = 1;
+            if (!Clip(-dx, x - a0, 1, ref t0, ref t1, ref p) || !Clip(dx, a1 - x, 2, ref t0, ref t1, ref p) || !Clip(-dy, y - b0, 3, ref t0, ref t1, ref p) || !Clip(dy, b1 - y, 4, ref t0, ref t1, ref p)) return false;
+            p.A0 = x + dx * t0; p.B0 = y + dy * t0; p.A1 = x + dx * t1; p.B1 = y + dy * t1; return true;
+        }
+
+        private static bool Clip(double d, double q, int side, ref double t0, ref double t1, ref Piece p)
+        {
+            if (Math.Abs(d) < 1e-12) return q >= 0; double t = q / d;
+            if (d < 0) { if (t > t1) return false; if (t > t0) { t0 = t; p.S0 = side; } } else { if (t < t0) return false; if (t < t1) { t1 = t; p.S1 = side; } }
+            return true;
+        }
 
         /// <summary>
         /// Deepest contact between a sphere and the gathered triangles that the contacts found before do not already take
@@ -87,7 +181,14 @@ namespace Overcrest.Core
                 if (known) continue;
                 any = true; behind = back; if (back) near = -side; depth = pen; n = cn; surf = (Surf)t.Surface; point = q; face = t.N;
             }
-            return any;
+            if (!behind) return any;
+            // Seen from behind, but the other side of the same sheet is about as near: the centre stands in front of it, just out of touch.
+            for (int i = 0; i < _count; i++)
+            {
+                ref Face t = ref _face[i]; double side = V3.Dot(c, t.N) - t.D;
+                if (t.Surface == (byte)surf && side >= 0 && side < near + 0.12 && V3.Dot(t.N, face) < -0.7 && (c - CollisionMesh.ClosestPoint(c, t.A, t.B, t.C)).Length < near + 0.12) return false;
+            }
+            return true;
         }
     }
 }
