@@ -78,7 +78,7 @@ namespace Overcrest.Core
             Scatter(8.4, 180, 6, 1, (x, z, h, s, d) => s > 0.32 ? 0 : wood(x, z) * (d < 90 ? 0.52 : 0.34) * DM.Smooth((230 - d) / 60), (p, d, q) => { double h = q.Range(6, 17) * (q.Chance(0.2) ? 0.5 : 1); if (!Room(p, h * 0.22, h)) { h = q.Range(2.5, 4.5); if (!Room(p, h * 0.25, h)) return; } _m.At(p); Plants.Fir(_m, p, h, q, Quality(d * 0.9), 0.5); if (h > 5) Trunk(p, 0.35, d); Crowned(p + V3.Up * (h * 0.45), h * 0.17, h * 0.45, 0.9); });
             Scatter(16, 180, 5, 3, (x, z, h, s, d) => 0.14 + DM.Smooth((s - 0.10) / 0.25) * 0.45, (p, d, q) => { double s = q.Range(0.6, 2.6) * (q.Chance(0.15) ? 2.3 : 1); if (!Room(p, s, s * 1.5)) return; _m.At(p); Kit.Rock(_m, p, new V3(s, s * q.Range(0.6, 1.0), s * q.Range(0.7, 1.2)), q.Range(1, 99999), C32.From(q.Range(0, 0.4), 0, 0.15, 0)); });
             if (Site(new V3(-70, 0, 60), 70, 15, 16, 16, out V3 l)) Lodge(l, 1.9); if (Site(new V3(60, 0, 470), 80, 9, 9, 12, out V3 l2)) Lodge(l2, -2.2, 0.62); if (Site(new V3(-560, 0, 860), 120, 9, 9, 12, out V3 l3)) Lodge(l3, 0.8, 0.62);
-            CableCar(new V3(190, 0, 90), new V3(-620, 0, 720)); Fences();
+            CableCar(new V3(84, 0, 30), new V3(430, 0, 520)); Fences();
         }
 
         /// <summary>Timber mountain lodge with a deep snow roof and warm windows.</summary>

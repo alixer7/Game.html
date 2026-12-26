@@ -358,7 +358,7 @@ namespace Overcrest.Lab
     /// <summary>Follows a line with pure pursuit. Grips where it can and throws the car into a drift where the line asks for more.</summary>
     public sealed class Driver
     {
-        public double Look = 0.17, LookSlide = 0.27, LookBase = 5.5, Kd = 0.12, SteerNoise = 0, Reaction = 0;
+        public double Look = 0.17, LookSlide = 0.27, LookBase = 5.5, Far = 1.5, Kd = 0.12, SteerNoise = 0, Reaction = 0;
         readonly Line _l; int _i; int _kick; public double Skill = 1;
         public Driver(Line l) { _l = l; }
         public void Reset(int at = 0) { _i = at; _kick = 0; }
@@ -367,7 +367,9 @@ namespace Overcrest.Lab
         public VehicleInput Drive(in VehicleState s)
         {
             _i = _l.Nearest(s.P, _i); double v = s.Speed; var sp = _l.Surf[(int)_l.Sf[_i]];
-            bool slide = s.Slide > 0.45 && v > 12; double ld = LookBase + v * (slide ? LookSlide : Look); int j = _i; while (j < _l.N - 1 && _l.D[j] - _l.D[_i] < ld) j++;
+            bool slide = s.Slide > 0.45 && v > 12; // On a straight the eyes go further ahead: hands that correct every centimetre at 300 km/h begin to weave.
+            double bend = 0; for (int q = _i; q < _l.N && _l.D[q] - _l.D[_i] < v * 0.6; q += 2) bend = Math.Max(bend, Math.Abs(_l.K[q]));
+            double ld = LookBase + v * (slide ? LookSlide : Look) * (1 + Far * (1 - DM.Smooth(bend * v * v / 12))); int j = _i; while (j < _l.N - 1 && _l.D[j] - _l.D[_i] < ld) j++;
             V3 to = _l.P[j] - s.P, f = s.Q.Forward, u = s.Q.Up, vel = v > 6 ? s.V / v : f;
             V3 dir = slide ? vel : v > 6 ? V3.Lerp(f, vel, 0.35).Normalized : f;
             V3 flat = V3.Reject(to, u); double len = flat.Length; flat = flat.Normalized; dir = V3.Reject(dir, u).Normalized;

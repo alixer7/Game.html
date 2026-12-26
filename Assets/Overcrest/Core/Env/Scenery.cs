@@ -117,7 +117,7 @@ namespace Overcrest.Core
             int sd = _seed;
             return new LandSpec
             {
-                Cutting = 1.3, Cell = 8, Soft = 10,
+                Cutting = 1.3, Cell = 8, Soft = 10, Rough = 0.6,
                 Height = (x, z, g, d) =>
                 {
                     double follow = g - 3.5 - 12 * N01(x, z, 100, sd) * DM.Smooth((d - 2) / 26);

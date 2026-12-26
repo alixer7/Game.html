@@ -648,11 +648,11 @@ namespace Overcrest.Core
 
             if (sp.Body == BodyKind.Ground)
             {
-                // Skirt that disappears into the terrain, plus a strip of verge.
-                double x0 = w + o;
+                // Skirt that disappears into the terrain, plus a strip of verge. Behind a fence it is open ground like the rest: no way round the track.
+                double x0 = w + o; Surf verge = Barrier(e) ? Surf.Wild : ground;
                 Line(x0, top, x0, Math.Min(top, 0) - 0.06, Mat.Concrete, Surf.Curb, true);
-                Line(x0, Math.Min(top, 0) - 0.06, x0 + 2.6, -0.42, groundMat, ground, true);
-                Line(x0 + 2.6, -0.42, x0 + 4.0, -1.5, groundMat, ground, true, 2.6);
+                Line(x0, Math.Min(top, 0) - 0.06, x0 + 2.6, -0.42, groundMat, verge, true);
+                Line(x0 + 2.6, -0.42, x0 + 4.0, -1.5, groundMat, verge, true, 2.6);
                 ox = x0 + 4.0; oy = -1.5;
                 return;
             }

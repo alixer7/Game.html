@@ -14,6 +14,8 @@ namespace Overcrest.Core
         public double Clear = 3.6;
         /// <summary>Steepness of the cutting beside a road (rise per metre).</summary>
         public double Cutting = 1.15;
+        /// <summary>How much the slopes above and below a road vary, 0..1: ribs and gullies instead of one plane.</summary>
+        public double Rough = 0;
         /// <summary>(x, z, height of the roads around here, distance to the next road edge) to ground height.</summary>
         public Func<double, double, double, double, double> Height;
         /// <summary>(x, z, height, slope 0..1, distance to road) to layer weights: second ground, third ground, rock, special.</summary>
@@ -106,6 +108,7 @@ namespace Overcrest.Core
             Rows.Run(nz, j => { var near = new List<int>(); for (int i = 0; i < nx; i++)
             {
                 double x = l.X0 + i * l.Cell, z = l.Z0 + j * l.Cell, dist = Reach, top = 1e9, floor = -1e9; Field.Gather(x, z, Reach + 14, near);
+                double rib = Spec.Rough > 0 ? Math.Max(0.35, 1 + Spec.Rough * (1.7 * Noise.Fbm(x / 62, z / 62, 4, 77) + 0.5 * Noise.Fbm(x / 210, z / 210, 2, 78))) : 1;
                 foreach (int k in near)
                 {
                     ref readonly var s = ref all[k]; double dx = x - s.P.x, dz = z - s.P.z, flat = Math.Sqrt(s.R.x * s.R.x + s.R.z * s.R.z);
@@ -117,7 +120,7 @@ namespace Overcrest.Core
                     if (s.Ground)
                     {
                         // meet the verge, then fall away: gently at first, like a hillside further out
-                        double hi = ye - 0.95 + Math.Max(0, e - 4.6) * 0.62, lo = ye - 0.95 - Math.Max(0, Math.Min(e, 26) - 3.6) * 0.42 - Math.Max(0, e - 26) * 0.95;
+                        double hi = ye - 0.95 + Math.Max(0, Math.Min(e, 22) - 4.6) * 0.62 + Math.Max(0, Math.Min(e, 60) - 22) * 0.62 * rib + Math.Max(0, e - 60) * (Spec.Rough > 0 ? 1.8 : 0.62) * rib, lo = ye - 0.95 - Math.Max(0, Math.Min(e, 26) - 3.6) * 0.42 - Math.Max(0, e - 26) * 0.95 * rib;
                         if (hi < top) top = hi; if (lo > floor) floor = lo;
                     }
                     else { double hi = ye - (s.Flight ? 9 : Spec.Clear) + Math.Max(0, e - 2.5) * Spec.Cutting; if (hi < top) top = hi; }
@@ -144,12 +147,27 @@ namespace Overcrest.Core
             }
         }
 
-        /// <summary>Lowers whatever would be steeper than the grid can draw without teeth. Two sweeps find the exact envelope.</summary>
-        private static void Relax(Level l)
+        /// <summary>
+        /// Lowers whatever would be steeper than the grid can draw without teeth, in two sweeps. On rough land the limit itself varies,
+        /// so that a cliff breaks up into ribs and gullies instead of becoming a plane.
+        /// </summary>
+        private void Relax(Level l)
         {
-            int nx = l.NX, nz = l.NZ; float a = (float)(Steepest * l.Cell), b = a * 1.4142f; var h = l.H;
-            for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) { int q = j * nx + i; float v = h[q]; if (i > 0) v = Math.Min(v, h[q - 1] + a); if (j > 0) { v = Math.Min(v, h[q - nx] + a); if (i > 0) v = Math.Min(v, h[q - nx - 1] + b); if (i < nx - 1) v = Math.Min(v, h[q - nx + 1] + b); } h[q] = v; }
-            for (int j = nz - 1; j >= 0; j--) for (int i = nx - 1; i >= 0; i--) { int q = j * nx + i; float v = h[q]; if (i < nx - 1) v = Math.Min(v, h[q + 1] + a); if (j < nz - 1) { v = Math.Min(v, h[q + nx] + a); if (i < nx - 1) v = Math.Min(v, h[q + nx + 1] + b); if (i > 0) v = Math.Min(v, h[q + nx - 1] + b); } h[q] = v; }
+            int nx = l.NX, nz = l.NZ; float a = (float)(Steepest * l.Cell); var h = l.H; var lim = new float[nx * nz];
+            Rows.Run(nz, j => { for (int i = 0; i < nx; i++) lim[j * nx + i] = Spec.Rough <= 0 ? a : a * (float)DM.Clamp(1 - Spec.Rough * (0.28 + 1.1 * Noise.Fbm((l.X0 + i * l.Cell) / 44, (l.Z0 + j * l.Cell) / 44, 3, 79)), 0.5, 1); });
+            const float D = 1.4142f;
+            for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++)
+            {
+                int q = j * nx + i; float v = h[q], c = lim[q]; if (i > 0) v = Math.Min(v, h[q - 1] + c);
+                if (j > 0) { v = Math.Min(v, h[q - nx] + c); if (i > 0) v = Math.Min(v, h[q - nx - 1] + c * D); if (i < nx - 1) v = Math.Min(v, h[q - nx + 1] + c * D); }
+                h[q] = v;
+            }
+            for (int j = nz - 1; j >= 0; j--) for (int i = nx - 1; i >= 0; i--)
+            {
+                int q = j * nx + i; float v = h[q], c = lim[q]; if (i < nx - 1) v = Math.Min(v, h[q + 1] + c);
+                if (j < nz - 1) { v = Math.Min(v, h[q + nx] + c); if (i < nx - 1) v = Math.Min(v, h[q + nx + 1] + c * D); if (i > 0) v = Math.Min(v, h[q + nx - 1] + c * D); }
+                h[q] = v;
+            }
         }
 
         /// <summary>Height of the rendered surface, on the very triangle that is drawn.</summary>

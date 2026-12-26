@@ -56,6 +56,51 @@ namespace Overcrest.Core
                 double w = Math.Max(1.2, k * 1.1); Arrow(new Pose(p.p + p.q.Up * (1.05 + w * 0.43) - p.q.Forward * (k * 1.0 + 0.16), p.q), w, side);
             });
         }
+
+        /// <summary>
+        /// Block of glacier ice frozen into the road, in the same steel collar as a boulder. The clear faces show the cracks inside, the
+        /// edges are frosted, snow lies on top.
+        /// </summary>
+        public void Serac(Road r, double s, double x, double radius = 1.8, double height = 4.2, int side = 0)
+        {
+            Obstacles.Add(new Obstacle { Road = r, S0 = s, X0 = x, S1 = s, X1 = x, R = radius, Side = side }); var rng = new Rng(6271 * Obstacles.Count + (int)(s * 10));
+            Late.Add(() =>
+            {
+                Pose p = r.At(s, x); double k = radius; Mesh.At(p.p); const int N = 24, F = 7;
+                Mesh.Lathe(Mat.PanelDark, p, new[] { k * 1.02, -0.4, k * 1.02, 0.10, k, 0.16, k, 0.62, k * 1.03, 0.68, k * 1.03, 0.80, k * 0.98, 0.86, k * 0.62, 0.86 }, N, MeshSet.White);
+                Mesh.Lathe(Mat.LightAccent, p, new[] { k * 1.035, 0.69, k * 1.045, 0.71, k * 1.045, 0.77, k * 1.035, 0.79 }, N, MeshSet.White);
+                // Three rings of corners: foot, shoulder, crown. Each face is a pane of its own, so that the edges stay sharp.
+                var ring = new V3[3, F]; double turn = rng.Range(0, 1.0); V3 lean = new V3(rng.Range(-0.16, 0.16), 0, rng.Range(-0.16, 0.16)) * k;
+                for (int i = 0; i < F; i++)
+                {
+                    DM.SinCos((i + turn + rng.Range(-0.16, 0.16)) * DM.TAU / F, out double sn, out double cs); double w = rng.Range(0.88, 0.97), top = rng.Range(0.80, 1.06);
+                    ring[0, i] = p.TransformPoint(new V3(sn * k * w, 0.7, cs * k * w));
+                    ring[1, i] = p.TransformPoint(new V3(sn * k * w * rng.Range(0.90, 1.0), height * rng.Range(0.50, 0.68), cs * k * w * rng.Range(0.90, 1.0)) + lean * 0.5);
+                    ring[2, i] = p.TransformPoint(new V3(sn * k * w * 0.62, height * top, cs * k * w * 0.62) + lean);
+                }
+                V3 mid = V3.Zero; for (int i = 0; i < F; i++) mid += ring[2, i] * (1.0 / F); mid += p.q.Up * 0.12;
+                for (int i = 0; i < F; i++)
+                {
+                    int j = (i + 1) % F; for (int h = 0; h < 2; h++) Pane(Mat.Ice, ring[h, i], ring[h, j], ring[h + 1, j], ring[h + 1, i], p.p + p.q.Up * (height * 0.4), i * 3.1);
+                    // snow on the crown, hanging over a little
+                    V3 a = ring[2, i], b = ring[2, j], ao = a + (a - mid) * 0.10, bo = b + (b - mid) * 0.10, u = p.q.Up;
+                    Pane(Mat.Snow, ao - u * 0.10, bo - u * 0.10, bo + u * 0.16, ao + u * 0.16, mid - u * 2, i); Pane(Mat.Snow, ao + u * 0.16, bo + u * 0.16, mid + u * 0.24, mid + u * 0.24, mid - u * 2, i);
+                }
+                Round(p, k, -0.4, 1.0, height, Surf.Barrier);
+                double g = Math.Max(1.2, k * 1.1); Arrow(new Pose(p.p + p.q.Up * (1.05 + g * 0.43) - p.q.Forward * (k * 1.0 + 0.16), p.q), g, side);
+            });
+        }
+
+        /// <summary>One flat face with a road material: metres along and up it, and how far it is to its edges. Faces away from a point behind it.</summary>
+        private void Pane(Mat mat, in V3 a, in V3 b, in V3 c, in V3 d, in V3 behind, double u)
+        {
+            V3 n = V3.Cross(b - a, d - a); if (n.LengthSq < 1e-8) return; n = n.Normalized; bool flip = V3.Dot(n, a - behind) < 0; if (flip) n = n * -1;
+            V3 t = (b - a).Normalized; double w = V3.Distance(a, b), h = V3.Distance(a, d); var m = Mesh.Part(mat); int q = m.Pos.Count; float wide = (float)w; double along = V3.Dot(c - d, t), off = V3.Dot(d - a, t);
+            MeshSet.V(m, a, n, t, -1f, u, 0, new F4(0, wide, wide, 0), MeshSet.White); MeshSet.V(m, b, n, t, -1f, u + w, 0, new F4(wide, 0, wide, 0), MeshSet.White);
+            MeshSet.V(m, c, n, t, -1f, u + off + along, h, new F4((float)along, 0, (float)along, 0), MeshSet.White); MeshSet.V(m, d, n, t, -1f, u + off, h, new F4(0, (float)along, (float)along, 0), MeshSet.White);
+            if (flip) { MeshSet.T(m, q, q + 2, q + 1); MeshSet.T(m, q, q + 3, q + 2); } else { MeshSet.T(m, q, q + 1, q + 2); MeshSet.T(m, q, q + 2, q + 3); }
+        }
+
         /// <summary>Vertex colour of boulders, set from the landscape before the scenery is built.</summary>
         public C32 Stone = C32.From(0.2, 0, 1, 0);
 
