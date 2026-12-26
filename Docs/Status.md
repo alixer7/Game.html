@@ -9,7 +9,30 @@ look. In this order: track design and engineering, driving physics, modern graph
 play that makes one want to restart, and a stable 60 frames per second on a Snapdragon 8 Gen 3 with settings for weaker phones.
 It is not finished because it runs. It is finished when it feels and looks like a professional game.
 
-## Where it stands: first version to try
+## Under way: first major update (tracks and physics)
+
+The request is stored word for word in `Requirements.md`, the study behind it with the rules for tracks in `TrackStudy.md`.
+This table is the working memory of the update. Update it with every commit that finishes something.
+
+| Part | State |
+|---|---|
+| Study of modern Trackmania, 2026 campaigns above all | done: `TrackStudy.md`, rules R1 to R12 |
+| Collisions: heavy, little rebound, no needless spin | done, `lab crash` measures it |
+| Driving: grip, drift, wet and icy tyres, landing, uneven roads | done; still open: signs in the HUD, effects, `Driving.md` |
+| Road parts: slopes, tall walls, holes, humps, moguls, twist, teeth, patches, fins, gates | done; still open: water pool, ring checkpoints, better backs of tall walls |
+| Stadium "Crest Arena" at four times of day | first version done; still open: supports, infield, crowd sound, fewer draw calls |
+| New tracks | Kickoff, Clay Court, Patchwork pass all rules; five more planned (below) |
+| Old six tracks | to be reworked with the new parts, no moving obstacles |
+| Best lines, medals, ghosts | outdated by the new physics, renew at the end |
+| Baked light | shaders are ready for it, the baker is still missing |
+
+Planned arena tracks: 4 wall rides, missing floor and magnets (difficulty 3, night) · 5 ice and snow (3, winter) ·
+6 water, wet tyres, engine off (3) · 7 precision between pillars, gates and fins (4) · 8 the long one with loops and boosters (5).
+
+How a track is made: write it with the road vocabulary, then `lab grade TRACK 30` (best line, cautious run, 40 unsteady runs, all
+rules) and `lab report TRACK` (headroom, clearance, kinks) until both are clean, then look at pictures (`lab shot`).
+
+## The first version, as the user tried it
 
 | Part | State |
 |---|---|
