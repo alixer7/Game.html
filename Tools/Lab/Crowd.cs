@@ -45,7 +45,7 @@ namespace Overcrest.Lab
         /// <summary>Everybody can see where the road goes: people follow the known way, on the wall where the floor is missing. How well they do it is another matter.</summary>
         static Line[] Paths(TrackData t, TrackInfo info) => t.Routes.Select((r, i) => Best.Load(t, info.Id, i, out _) ?? Line.Create(t, r)).ToArray();
 
-        static Outcome Drive(TrackData t, Line geometry, double margin, double skill, int seed, Action<string> log = null)
+        static Outcome Drive(TrackData t, Line geometry, double margin, double skill, int seed, Action<string> log = null, Func<RaceSim, VehicleInput, bool> tick = null)
         {
             // Two ways of steering, since nobody knows how people do it: half of them follow the lane, the others aim at a point ahead.
             bool lane = seed % 2 == 0;
@@ -80,9 +80,9 @@ namespace Overcrest.Lab
             int lastI = 0; double noise = 0, lastS = 0, lastV = 0, lastX = 0; string lastPlace = ""; int slow = 0, wild = 0, respawns = 0; bool counting = false;
             for (int i = 0; i < 24000; i++)
             {
-                ref var s = ref race.Car.S; noise += (-noise * 2.5 + Bell(rnd) * shake * 14) * 0.01; var later = Ahead(s, delay * 0.01); var want = d.Drive(later); double shy = Shy(line, d.Station, later, skill); queue.Enqueue(new VehicleInput(DM.Clamp(want.SteerF + shy + noise, -1, 1), want.Gas, want.Brake)); race.Step(queue.Dequeue());
+                ref var s = ref race.Car.S; noise += (-noise * 2.5 + Bell(rnd) * shake * 14) * 0.01; var later = Ahead(s, delay * 0.01); var want = d.Drive(later); double shy = Shy(line, d.Station, later, skill); queue.Enqueue(new VehicleInput(DM.Clamp(want.SteerF + shy + noise, -1, 1), want.Gas, want.Brake)); var now = queue.Dequeue(); race.Step(now); if (tick != null && !tick(race, now)) return o;
                 if (log != null && i % 10 == 0) log($"{i * 0.01,6:0.00} d{race.Tracker.Position.Distance,5:0} v{s.Kmh,4:0} target{line.V[d.Station] * 3.6,4:0} x{Side(line, d.Station, s.P),6:0.0} of {line.Off(d.Station),5:0.0} ({line.R[d.Station].Sample(line.S[d.Station]).WL:0.0}/{line.R[d.Station].Sample(line.S[d.Station]).WR:0.0}) y{Above(line, d.Station, s.P),5:0.0} up{s.Q.Up.y,5:0.00} want {want.SteerF,5:0.00} {(want.Gas ? "G" : " ")}{(want.Brake ? "B" : " ")} steer {s.Steer,5:0.00} slip{s.Slip * 57.3,4:0} slide{s.Slide:0.0} gnd{s.Ground:0.0} cut{s.EngineCut:0.0} hold{race.Hold} resp{race.Respawns}");
-                if (race.Phase == RacePhase.Finished) { o.Finished = true; o.Time = race.FinishTime; break; }
+                if (race.Phase == RacePhase.Finished) { o.Finished = true; o.Time = race.FinishTime; for (int k = 0; k < 40 && tick != null; k++) { now = d.Drive(race.Car.S); race.Step(now); tick(race, now); } break; }
                 bool sent = race.Phase == RacePhase.Countdown && !counting; counting = race.Phase == RacePhase.Countdown; if (counting && !sent) continue;
                 int st = d.Station; bool onRoad = !sent && !s.Airborne && !Driver.OnLand(s) && s.Q.Up.y > -2 && race.Tracker.Position.Off < 0.5; if (onRoad) { lastI = st; lastS = race.Tracker.Position.Distance; lastV = s.Kmh; var road = line.R[st]; lastX = road.At(line.S[st], 0).InverseTransformPoint(s.P).x; double here = line.S[st]; lastPlace = road.Name + "@" + here.ToString("0") + " " + road.Marks.Where(m => m.Value <= here).OrderByDescending(m => m.Value).Select(m => m.Key).FirstOrDefault(); }
                 slow = s.Speed < 5 ? slow + 1 : 0; wild = Driver.OnLand(s) ? wild + 1 : 0;
@@ -92,6 +92,18 @@ namespace Overcrest.Lab
                 respawns = race.Respawns; o.Respawns++; slow = wild = 0; if (o.Respawns > 40) break; scars.Add(lastI); line = Plan(); d = Hands(); int best = 0; double bd = 1e18; for (int k = 0; k < line.N; k++) { double q = (line.P[k] - race.Car.S.P).LengthSq; if (q < bd) { bd = q; best = k; } } d.Reset(best); int hold = queue.Count; queue.Clear(); for (int k = 0; k < hold; k++) queue.Enqueue(new VehicleInput(0, true, false));
             }
             return o;
+        }
+
+        /// <summary>Clean runs of many different people (nobody who fell or got stuck), as ghosts.</summary>
+        public static List<(Ghost g, double skill)> Clean(TrackData t, TrackInfo info, int n)
+        {
+            var line = Paths(t, info)[0]; var all = new (Ghost, double)[n];
+            Parallel.For(0, n, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
+            {
+                double skill = 0.35 + 0.65 * ((i * 7) % n) / n, margin = DM.Lerp(0.42, 0.97, i / (double)n); var rec = new GhostRecorder(); RaceSim last = null;
+                var o = Drive(t, line, margin, skill, 5000 + i, null, (r, inp) => { rec.Step(r, inp); last = r; return r.Respawns == 0; }); if (o.Finished && o.Respawns == 0) all[i] = (rec.Finish(last, info.Id, "", 0), skill);
+            });
+            return all.Where(x => x.Item1 != null).ToList();
         }
 
         /// <summary>crowd [track...] [n=48] [seed=1] : how a crowd of imperfect drivers gets on.</summary>

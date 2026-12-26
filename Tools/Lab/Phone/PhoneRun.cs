@@ -24,7 +24,7 @@ namespace Overcrest.Lab
     /// <summary>Runs the phone player's game loop and renderer off screen, exactly as the app does.</summary>
     public static unsafe class PhoneRun
     {
-        /// <summary>phone out.png WxH cols command... : track:ID go wait:S bot[:skill] until:T finish tap:X,Y page:NAME set:key=value shot scan:S cost:S</summary>
+        /// <summary>phone out.png WxH cols command... : track:ID go wait:S bot[:skill] until:T finish tap:X,Y page:NAME set:key=value shot scan:S cost:S draw:S</summary>
         public static int Run(string[] a)
         {
             var wh = a[1].Split('x').Select(int.Parse).ToArray(); int w = wh[0], h = wh[1], cols = int.Parse(a[2]); string data = Path.Combine(Path.GetTempPath(), "overcrest-phone-" + Environment.ProcessId); var shots = new List<string>(); var clock = Stopwatch.StartNew(); Gl.Init();
@@ -85,6 +85,17 @@ namespace Overcrest.Lab
                                 Console.WriteLine($"  {app.Track.Info.Id} {app.Race.Clock:0.00} s: {n} bad values, first drawn by {who} at {first % sw},{sh - 1 - first / sw} of {sw}x{sh}: {value}");
                             }
                             Console.WriteLine($"{app.Track.Info.Id}: {frames} pictures, {bad} with bad values, brightest {peak:0}"); P.Check("scan"); break;
+                        }
+                        case "draw":
+                        {
+                            // What drawing costs, four pictures for every second of the race. Only good for comparing: here the processor plays the graphics chip.
+                            var ms = new List<double>(); var tris = new List<long>(); var calls = new List<int>(); var t1 = new Stopwatch(); var one = new byte[4];
+                            for (double t = 0; t < D(v) && app.Race.Sim.Phase != RacePhase.Finished; t += 0.25)
+                            {
+                                for (int q = 0; q < 15; q++) Step(); if (!drawn) { view.Draw(fb, w, h, true); view.Draw(fb, w, h, true); drawn = true; }
+                                t1.Restart(); view.Draw(fb, w, h, true); P.glBindFramebuffer(P.Framebuffer, fb); fixed (byte* p = one) P.glReadPixels(0, 0, 1, 1, P.Rgba, P.UByte, p); ms.Add(t1.Elapsed.TotalMilliseconds); tris.Add(view.Triangles); calls.Add(view.Calls);
+                            }
+                            Console.WriteLine($"{app.Track.Info.Id}: {ms.Count} pictures of {w}x{h}, {ms.Average():0} ms on average, the slowest tenth {ms.OrderByDescending(x => x).Take(Math.Max(1, ms.Count / 10)).Average():0} ms; {calls.Average():0} calls (at most {calls.Max()}), {tris.Average() / 1000:0} thousand triangles (at most {tris.Max() / 1000})"); break;
                         }
                         case "record": tape = new List<short>(); break;
                         case "wav": { var x = new double[2][]; for (int q = 0; q < 2; q++) { x[q] = new double[tape.Count / 2]; for (int j = 0; j < x[q].Length; j++) x[q][j] = tape[j * 2 + q] / 32768.0; } Audio.SoundFiles.Wav(v, 48000, x); tape = null; break; }

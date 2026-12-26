@@ -23,10 +23,10 @@ dotnet bin/Release/net8.0/lab.dll <command>
 | `grade <track> slow <from> <to>` | speed, place and slide angle of the best, the careful and the slowest runs side by side |
 | `ride <track> <metres>`, `grade <track> wall <metres>` | does the slope outside a bend pay? |
 | `trace`, `line`, `nodes`, `near`, `plan`, `land` | raw data: the car tick by tick, the planned line, the geometry, the collision triangles round a point, positions for scenery, height above ground |
-| `best <seconds> <threads> [track]` | searches a faster line and stores it in `Lines/` |
+| `best <seconds> <threads> [track]`, `best time [track…]` | searches a faster line and stores it in `Lines/`; drives the stored lines on the tracks as they are now |
 | `crowd [track…] [n=48] [seed=1]` | how beginners, average and good drivers get around with respawns, and where they lose it |
 | `crowd <track> show=<place> [skip=K] [rows=N]` | the last moments before the K-th driver fails at a named place, tick by tick |
-| `medals`, `ghosts` | records the medal ghosts, lists them |
+| `medals [track…]`, `ghosts` | records the medal ghosts, lists them. The apex is the best line; the others are the same line at a lower pace or, where that fails, a clean run by one of the crowd |
 | **Pictures and the whole game** | |
 | `shot neon-tide -1 out.png 960x432 s:260` | a picture from any point: `s:` the driver's view at a distance, `r:` beside a road, `e:` from anywhere |
 | `game out.png 1600x720 2 track:first-light go bot wait:5 shot` | plays the real game loop with menus and HUD, takes pictures or films |
@@ -39,6 +39,7 @@ dotnet bin/Release/net8.0/lab.dll <command>
 | `phonepack`, `phone` | packs data for the phone player (and says when a texture there is older than the project's), runs it without a phone |
 | `phonepack half <file>`, then `phone` with `OC_SHADERS=<file>` | shows the picture with the 16 bit arithmetic of phone chips |
 | `phone … cost:SECONDS` | what a frame costs the processor: game, scene, sound |
+| `phone … draw:SECONDS` | what drawing costs, with draw calls and triangles. The processor plays the graphics chip here, so the time is only good for comparing two versions |
 | `phone … scan:SECONDS` | drives on and searches the unfinished picture for impossible values (not a number, infinite, negative), then names the object that drew them |
 | `monkey SECONDS SEED` | plays the phone player at random: taps, drags, many fingers, back key, leaving the app, hitches, new starts; on a failure it prints the last events |
 

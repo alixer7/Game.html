@@ -131,6 +131,8 @@ namespace Overcrest.Lab
                 var clock = System.Diagnostics.Stopwatch.StartNew(); int runs = 0; var info = Report.Find(id); var t = Report.Dress(info); var lines = Enumerable.Range(0, t.Routes.Count).Select(r => Load(t, info.Id, r, out _)).Where(l => l != null).Select(l => (l, r: Record(t, info, l, Medal.Apex, 4))).Where(q => q.r.res.Finished).OrderBy(q => q.r.res.Time).ToList();
                 if (lines.Count == 0) { Console.WriteLine($"{info.Id}: no line finishes"); fail++; return; }
                 var apex = lines[0].r.g; double top = apex.Time; string note = "";
+                // Where even that fails, one of the crowd (see Crowd) who gets round without a mistake at that pace.
+                List<(Ghost g, double skill)> people = null;
                 // The slowest run that is still quicker than the time to beat. Where a careful pace fails, the run-up to that place is driven at full speed, as anybody would.
                 Ghost Pace(double want, string name, int look)
                 {
@@ -147,6 +149,11 @@ namespace Overcrest.Lab
                             if (r.res.Time <= want && (pick == null || r.res.Time > pick.Time)) pick = r.g; double off = want / r.res.Time - 1; if (off >= 0 && off < 0.004) break; m = Math.Min(0.998, m - (off > 0 ? DM.Clamp(off * 0.7, 0.003, 0.08) : DM.Clamp(off * 0.6, -0.05, -0.003)));
                         }
                         if (pick != null && want / pick.Time < 1.02) break;
+                    }
+                    if (pick == null || want / pick.Time > 1.03)
+                    {
+                        people ??= Crowd.Clean(t, info, 96); var fit = people.Where(x => x.g.Time <= want).OrderBy(x => Math.Max(1.012, want / x.g.Time)).ThenByDescending(x => x.skill).FirstOrDefault();
+                        if (fit.g != null && (pick == null || fit.g.Time > pick.Time)) { pick = fit.g; pick.Name = name; pick.Look = look; note += " (one of the crowd)"; }
                     }
                     if (pick == null) pick = lines[0].r.g; double factor = want / pick.Time; var g = pick.Stretched(factor); g.Name = name; g.Look = look; note += $"  {name} {want:0.000} (x{factor:0.000})"; return g;
                 }
