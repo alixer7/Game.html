@@ -20,14 +20,14 @@ namespace Overcrest.Core
                     var r = b.Road("a", new V(0, 66, 0), 0);
                     r.Speed(230).Width(17).Now().Edges(low).Straight(24).Start().Straight(20).Boost(0).Slope(-9, 190).Straight(18).Slope(-1, 240);
                     // Thread: each gate stands where a bend is best left for the next one. Whoever takes the first bend wide has to brake for the second gate.
-                    r.Mark("thread").Straight(26); b.Narrow(r, r.Length - 10, 7.5, -4, 14, 4);
+                    r.Mark("thread").Tip("Each gate stands where the next bend begins", 10).Straight(26); b.Narrow(r, r.Length - 10, 7.5, -4, 14, 4);
                     r.Edges(glass, low).Turn(70, 62, 0, -1); b.Narrow(r, r.Length + 10, 7, 3.8, 14, 4); r.Straight(30).Edges(low, glass).Turn(-140, 58, 0, -1); b.Narrow(r, r.Length + 14, 7, -4, 14, 4); r.Straight(30).CP().Launch(170);
                     // Twill: the road twists like cloth and a pillar stands in the middle of every third fold. The low side of the fold carries, the high side throws.
-                    r.Mark("twill").Speed(230).Surface(Surf.Grass).Width(18).Edges(glass).Slope(0, 260).Straight(14); double tw = r.Length; r.Twist(0, 5, 1.0, 46); for (int i = 0; i < 4; i++) b.Pillar(r, tw + 46 * (0.25 + 1.5 * i), 0, 0.9, 5, i % 2 == 0 ? -1 : 1);
+                    r.Mark("twill").Tip("The low side of each fold carries the car", 20).Speed(230).Surface(Surf.Grass).Width(18).Edges(glass).Slope(0, 260).Straight(14); double tw = r.Length; r.Twist(0, 5, 1.0, 46); for (int i = 0; i < 4; i++) b.Pillar(r, tw + 46 * (0.25 + 1.5 * i), 0, 0.9, 5, i % 2 == 0 ? -1 : 1);
                     r.Straight(232).Lanes(road).Straight(10).CP().Launch(180);
                     r.Mark("turn").Speed(230).Width(16).Edges(low, wall).Slope(-3, 260).Turn(-111, 62, 0, -3).Launch(180);
                     // Hem: three channels behind a crest, announced by the posts between them. Rough and short, narrow and clean, wide and soft.
-                    r.Mark("hem").Speed(240).Width(21).Edges(glass).Straight(10).Slope(3, 200).Slope(-3, 200); double he = r.Length + 6; r.Rollers(12, 4, 0.6, 20, -10.5, -4.2).Patch(8, 88, 1.4, 10.5, Surf.Grass); foreach (double x in new[] { -3.9, 0.9 }) { b.Fin(r, he, x, he + 90, x); b.Pillar(r, he, x, 0.45, 5.4); }
+                    r.Mark("hem").Tip("Left is rough, the middle narrow, the right soft", 40).Speed(240).Width(21).Edges(glass).Straight(10).Slope(3, 200).Slope(-3, 200); double he = r.Length + 6; r.Rollers(12, 4, 0.6, 20, -10.5, -4.2).Patch(8, 88, 1.4, 10.5, Surf.Grass); foreach (double x in new[] { -3.9, 0.9 }) { b.Fin(r, he, x, he + 90, x); b.Pillar(r, he, x, 0.45, 5.4); }
                     r.Straight(116).CP().Launch(180);
                     // Buttonhole: a clay hairpin whose apex is a gate.
                     r.Mark("buttonhole").Speed(170).Width(22).Straight(24).Surface(Surf.Dirt).Edges(Low(Surf.Dirt), glass).Straight(20); double bu = r.Length; r.Turn(-144, 44, 0, -2); b.Narrow(r, bu + 60, 8, -6, 24, 5); r.CP().Launch(130);
@@ -36,7 +36,7 @@ namespace Overcrest.Core
                     foreach (double x in new[] { -4.75, 3.05 }) b.Wedge(r, cr + 76, x); foreach (double x in new[] { -7.0, 0.8, 8.6 }) b.Wedge(r, cr + 126, x); r.Straight(20).Slope(0, 260).Straight(122).CP().Launch(200);
                     r.Mark("around").Speed(250).Width(16).Edges(wall, low).Turn(208, 68, 0, -2).Fold(glass, glass).Launch(200);
                     // Needle field: seven rows, each moved sideways a little. One line goes through all of them at two degrees to the road.
-                    r.Mark("needles").Speed(300).Lanes(tech).Width(24).Slope(-1, 300).Boost(0, -6, 6, 9).Straight(50); double ne = r.Length;
+                    r.Mark("needles").Tip("One straight line leads through all rows", 40).Speed(300).Lanes(tech).Width(24).Slope(-1, 300).Boost(0, -6, 6, 9).Straight(50); double ne = r.Length;
                     for (int k = 0; k < 7; k++) for (int j = -2; j <= 2; j++) { double x = 8 * j + 1.4 * k - 0.2; if (x > -11 && x < 11) b.Pillar(r, ne + 34 * k, x, 0.8, 5.5); }
                     r.Boost(51, -4.2 + 1.4 * 1.5, 3, 8).Boost(153, -4.2 + 1.4 * 4.5, 3, 8).Straight(224).CP().Launch(230);
                     r.Mark("sweep").Lanes(road).Speed(290).Width(16).Edges(low, wall).Turn(-178, 74, 0, -1).Fold(glass, glass).Launch(230);

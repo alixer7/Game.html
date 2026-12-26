@@ -14,7 +14,7 @@ not Unity's physics engine: 100 steps per second with five substeps each.
 - **Slopes beside the road are road.** Lean on them and a bend takes less speed. Steer gently against the slope and the car
   climbs it and comes back.
 - **Walls and ceilings.** An upright asphalt wall holds the car from about 155 km/h, a ceiling only from about 360 km/h.
-  Magnetic road holds it at any speed.
+  Magnetic road holds it at any speed. Below 85 km/h the car comes off a wall by itself instead of crawling along it.
 - **Tyres remember.** Ice stays on them for 2.2 seconds (half the grip), water for 2.4 (a third of the grip at high speed). Dirt
   and sand rub them dry three times as fast. The HUD shows it, and the wheels throw flakes or drops for as long as it lasts.
 - **Water carries fast cars and stops slow ones.** A pool of 26 metres costs 41 km/h at 160 km/h, but only 15 at 260.

@@ -30,6 +30,8 @@ namespace Overcrest.Core
         public List<Gate> Gates;
         public int CheckpointCount;
         public List<Pad> Pads;
+        /// <summary>Words of advice for the first runs, in the order of the track.</summary>
+        public List<Tip> Tips;
         public List<WindZone> Winds;
         public List<Route> Routes;
         public List<Road> Roads;
@@ -99,6 +101,7 @@ namespace Overcrest.Core
         public readonly List<Road> Roads = new List<Road>();
         public readonly List<Gate> Gates = new List<Gate>();
         public readonly List<Pad> Pads = new List<Pad>();
+        public readonly List<Tip> Tips = new List<Tip>();
         public readonly List<WindZone> Winds = new List<WindZone>();
         public readonly List<Route> Routes = new List<Route>();
         public readonly MeshSet Mesh = new MeshSet();
@@ -345,7 +348,7 @@ namespace Overcrest.Core
 
             var data = new TrackData
             {
-                Info = Info, Mesh = Mesh, Gates = Gates, Pads = Pads, Winds = Winds, Routes = Routes, Roads = Roads, Posts = Posts, Obstacles = Obstacles
+                Info = Info, Mesh = Mesh, Gates = Gates, Pads = Pads, Tips = Tips, Winds = Winds, Routes = Routes, Roads = Roads, Posts = Posts, Obstacles = Obstacles
             };
 
             foreach (var q in _pads)
@@ -377,6 +380,15 @@ namespace Overcrest.Core
             data.Collision = Collision.Build();
             Step?.Invoke("collision");
             return data;
+        }
+
+        /// <summary>Distance from the start of a place on a road, along the first route that leads over it. -1 if none does.</summary>
+        private double Along(Road road, double s)
+        {
+            foreach (var r in Routes)
+                foreach (var l in r.Legs)
+                    if (l.Road == road && s >= l.S0 - 0.5 && s <= l.S1 + 0.5) return l.D0 + (s - l.S0) / Math.Max(1e-6, l.S1 - l.S0) * (l.D1 - l.D0);
+            return -1;
         }
 
         private void FinishRoutes(TrackData d)
@@ -417,16 +429,9 @@ namespace Overcrest.Core
                 r.Length = 0;
                 foreach (var l in r.Legs) r.Length += l.S1 - l.S0;
             }
-            foreach (var g in Gates)
-            {
-                g.Progress = -1;
-                foreach (var r in Routes)
-                {
-                    foreach (var l in r.Legs)
-                        if (l.Road == g.Road && g.S >= l.S0 - 0.5 && g.S <= l.S1 + 0.5) { g.Progress = l.D0 + (g.S - l.S0) / Math.Max(1e-6, l.S1 - l.S0) * (l.D1 - l.D0); break; }
-                    if (g.Progress >= 0) break;
-                }
-            }
+            foreach (var g in Gates) g.Progress = Along(g.Road, g.S);
+            foreach (var t in Tips) t.Distance = Along(t.Road, t.S);
+            Tips.Sort((x, y) => x.Distance.CompareTo(y.Distance));
             var groups = new HashSet<int>();
             foreach (var g in Gates) if (g.Kind == GateKind.Checkpoint) groups.Add(g.Group);
             d.CheckpointCount = groups.Count;

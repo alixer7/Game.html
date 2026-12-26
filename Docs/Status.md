@@ -9,39 +9,25 @@ look. In this order: track design and engineering, driving physics, modern graph
 play that makes one want to restart, and a stable 60 frames per second on a Snapdragon 8 Gen 3 with settings for weaker phones.
 It is not finished because it runs. It is finished when it feels and looks like a professional game.
 
-## Under way: first major update (tracks and physics)
+## First major update (tracks and physics)
 
-The request is stored word for word in `Requirements.md`, the study behind it with the rules for tracks in `TrackStudy.md`.
-This table is the working memory of the update. Update it with every commit that finishes something.
+The request is stored word for word in `Requirements.md`, the study behind it with the rules for tracks in `TrackStudy.md`, the
+tracks themselves in `Tracks.md`, the car in `Driving.md`. This table is the working memory of the update.
 
-| Part | State |
+| Part of the request | State |
 |---|---|
-| Study of modern Trackmania, 2026 campaigns above all | done: `TrackStudy.md`, rules R1 to R12 |
-| Collisions: heavy, little rebound, no needless spin | done, `lab crash` measures it |
-| Driving: grip, drift, wet and icy tyres, landing, uneven roads | done; still open: signs in the HUD, effects, `Driving.md` |
-| Road parts: slopes, tall walls, holes, humps, moguls, twist, teeth, patches, fins, gates, wedges, pools, half loops | done |
-| Stadium "Crest Arena" at four times of day | first version done; still open: supports, infield, crowd sound, fewer draw calls |
-| New tracks | all eight arena tracks pass all rules (table below); still open: pictures from every corner, best lines with the longer search |
-| Old six tracks | to be reworked with the new parts, no moving obstacles |
-| Best lines, medals, ghosts | outdated by the new physics, renew at the end |
+| Study of modern Trackmania, 2026 campaigns above all | done: `TrackStudy.md`, rules R1 to R12, and what building the tracks taught |
+| Collisions: heavy, little rebound, no needless spin | done; `lab crash` measures it with several thousand impacts |
+| Driving: grip, drift, slipdrive, wet and icy tyres, water, walls, landing, uneven roads | done; `Driving.md` |
+| Road parts: slopes, tall walls, holes, humps, moguls, twist, teeth, patches, fins, gates, wedges, pools, half loops, engine gates | done |
+| Stadium "Crest Arena" at four times of day, with infield, supports, crowd (also to be heard) and evening sky | done |
+| Eight new tracks in the stadium | done, all rules pass |
+| Six old tracks rebuilt with the new parts, nothing moves any more | done, all rules pass |
+| Menu with two series, tyre states and slipdrive in the HUD, effects for them | done |
+| Best lines, medals, ghosts | renewed with the final physics |
 | Baked light | shaders are ready for it, the baker is still missing |
 
-The arena tracks, in the order of the campaign. "Steady" is the share of 40 unsteady artificial drivers that finish without a fall,
-"careful" how much longer a run without drifting and with early braking takes than the best line.
-
-| Track | Difficulty | Length | Best line | Careful | Steady | Theme of the track |
-|---|---|---|---|---|---|---|
-| Kickoff | 1 | 1982 m | 26.7 s | +34 % | 98 % | first drift, first boosters, first wall |
-| Clay Court | 2 | 2357 m | 35.0 s | +32 % | 73 % | clay: long drifts, humps, a giant clay wall |
-| Patchwork | 2 | 2162 m | 29.4 s | +28 % | 73 % | surfaces change under the car, plastic, strips of better ground |
-| Wallflower | 3 | 2160 m | 29.9 s | +24 % | 93 % | walls, missing floor, magnet road, night |
-| Cold Shoulder | 3 | 1990 m | 30.2 s | +21 % | 75 % | snow, ice channel, icy tyres |
-| Undertow | 3 | 2180 m | 31.4 s | +14 % | 93 % | water: fast cars skim, slow cars sink; engine off |
-| Needlework | 4 | 3200 m | 44.4 s | +16 % | 100 % | gates, pillars, fins at rising speed |
-| Zenith | 5 | 4400 m | 56.2 s | +17 % | 98 % | loops with missing road, magnet ceiling, everything learned before |
-
-How a track is made: write it with the road vocabulary, then `lab grade TRACK 30` (best line, cautious run, 40 unsteady runs, all
-rules) and `lab report TRACK` (headroom, clearance, kinks) until both are clean, then look at pictures (`lab shot`).
+The numbers of every track stand in `Tracks.md`. How a track is made and judged: `Tracks.md` and `Testing.md`.
 
 ## The first version, as the user tried it
 
@@ -90,9 +76,8 @@ These need a Unity editor or a real phone, which the development environment doe
 
 ## Known issues
 
-- First Light: the dirt cut is about one second faster than the road, half of that would be enough.
-- Azure Coast: the ground texture repeats visibly on some far hillsides.
-- The village houses on the coast are plain, grandstands have blank side walls.
+- Azure Coast: the ground texture repeats visibly on some far hillsides, the village houses are plain.
+- The crowd and the arena's sounds are synthesised and were only checked by measurement, not by ear.
 - Untested road parts, not used on any track yet: kicker, wind zone, Immelmann turn.
 
 ## Decisions

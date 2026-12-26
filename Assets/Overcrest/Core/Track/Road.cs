@@ -150,6 +150,8 @@ namespace Overcrest.Core
         public Road CP(int group = -1, bool visual = true) { B.AddGate(this, GateKind.Checkpoint, _s, _cur.WL, _cur.WR, group, visual); return Launch(_kmh * 0.6); }
         /// <summary>Speed (km/h) the last checkpoint gives to a car that starts from it.</summary>
         public Road Launch(double kmh) { B.Gates[B.Gates.Count - 1].Launch = kmh; return this; }
+        /// <summary>Advice for the first runs. It appears two and a half seconds before this place.</summary>
+        public Road Tip(string text, double ahead = 0, string icon = null) { B.Tips.Add(new Tip { Road = this, S = _s + ahead, Text = text, Icon = icon }); return this; }
         public Road Boost(double ahead = 0, double x = 0, double width = 5, double length = 9) { B.AddPad(this, PadKind.Boost, _s + ahead, x, width, length); return this; }
         public Road Super(double ahead = 0, double x = 0, double width = 5, double length = 9) { B.AddPad(this, PadKind.Super, _s + ahead, x, width, length); return this; }
         /// <summary>Gate across the road: behind it the engine is off, until a Reset gate turns it on again.</summary>

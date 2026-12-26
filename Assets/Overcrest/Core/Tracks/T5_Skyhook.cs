@@ -20,15 +20,15 @@ namespace Overcrest.Core
                     // Off the tower.
                     r.Speed(320).Width(18).Now().Edges(rail).Straight(24).Start().Straight(12).Slope(-26, 110).Straight(60).Super(-16, 0).Slope(0, 280);
                     // The lesson: one clean bend, too tight for tyres that grip at this speed. A tap of the brake, and then the slide is held to the end.
-                    r.Mark("first slide").Speed(410).Width(22).Edges(low, low).Turn(-136, 176, 8, -1, 0, 0.14).CP().Launch(350);
+                    r.Mark("first slide").Tip("Tap the brake, then hold the slide: it adds speed").Speed(410).Width(22).Edges(low, low).Turn(-136, 176, 8, -1, 0, 0.14).CP().Launch(350);
                     // Humps, left and right in turn, along a gentle S. A car that takes one flies for almost a second and turns nothing.
-                    r.Mark("humps").Speed(420).Width(20).Edges(glass); for (int i = 0; i < 5; i++) r.Hump(24 + i * 80, 1.2, 46, i % 2 == 0 ? -0.6 : -16, i % 2 == 0 ? 16 : 0.6); r.Turn(20, 430, 3).Turn(-20, 430, 3);
+                    r.Mark("humps").Tip("Slip past the humps: in the air you cannot steer", 30).Speed(420).Width(20).Edges(glass); for (int i = 0; i < 5; i++) r.Hump(24 + i * 80, 1.2, 46, i % 2 == 0 ? -0.6 : -16, i % 2 == 0 ? 16 : 0.6); r.Turn(20, 430, 3).Turn(-20, 430, 3);
                     r.Mark("loop").Width(15).Straight(46).Loop(24, 56, 26).CP().Launch(330).Straight(32);
                     // Wall: the road stands on its edge for half a circle. Pegs in it, low and high.
                     r.Mark("wall").Speed(470).Pivot(0).Lanes(mag).Edges(rail).Width(20).Boost(0, 0); double w = r.Length; r.Turn(176, 140, 78, -2, 0, 0.22, 0.3, 0.3).Pivot(1);
                     for (int i = 0; i < 4; i++) b.Pillar(r, w + 170 + i * 84, i % 2 == 0 ? 3.2 : -3.2, 1.0, 5, i % 2 == 0 ? -1 : 1);
                     // The gorge: the lip lies behind a bend. Who still slides there lands across the road.
-                    r.Mark("gorge").Lanes(road).Speed(460).Straight(20).CP().Launch(360).Super(0, 0, 13).Turn(37, 240, 9).Straight(62).Jump(480, 330, 0.85, 2.0, 0.45, -8, 5).Width(30).Now().Body(BodyKind.Deck).Lanes(new LaneDef(Surf.Asphalt, 1, true)).Straight(96).Slope(0, 700);
+                    r.Mark("gorge").Tip("Straighten up before the jump", 60).Lanes(road).Speed(460).Straight(20).CP().Launch(360).Super(0, 0, 13).Turn(37, 240, 9).Straight(62).Jump(480, 330, 0.85, 2.0, 0.45, -8, 5).Width(30).Now().Body(BodyKind.Deck).Lanes(new LaneDef(Surf.Asphalt, 1, true)).Straight(96).Slope(0, 700);
                     // Hanging gardens: lawn on the short way through an S, asphalt round it.
                     r.Mark("gardens").Speed(470).Patch(4, 84, -15, -3, Surf.Grass).Turn(-15, 320, 3, double.NaN, 0, 0.18).CP().Launch(400).Patch(24, 144, 3, 15, Surf.Grass).Turn(32, 300, 4, double.NaN, 0, 0.18).Patch(8, 84, -15, -3, Surf.Grass).Turn(-17, 300, 3, double.NaN, 0, 0.18);
                     // Needle: a ribbon in the wind, thirteen metres wide and without a border. It swings: tyres grow light and heavy in turn, and the lock has to follow.

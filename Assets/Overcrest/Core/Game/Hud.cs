@@ -32,7 +32,7 @@ namespace Overcrest.Core
             Speed(ui, race, s, dt, b); Start(ui, race, show, cx);
             if (_offAge < 0.7) { double k = DM.Smooth(_offAge / 0.12); ui.Halo("OFF TRACK", cx, 420, 96, Behind.Fade(k), Face.Bold, 0.5, 0.12, 0.06); }
             if (_missAge < 2.6) { double k = DM.Smooth(_missAge / 0.14) * DM.Smooth((2.6 - _missAge) / 0.35), grow = 1 + 0.18 * Math.Exp(-_missAge * 10); ui.Alpha = show * k; Box p = Box.At(cx, 206, 620 * grow, 92 * grow); ui.Rect(p, Behind.Fade(0.92), 14, 0, 0, Widgets.Lean); ui.Text("CHECKPOINT MISSED", cx, 206, 56 * grow, Ink.White, Face.Bold, 0.5, 0.12, 0.05); ui.Alpha = show; }
-            if (!s.TipsDone && race.Track.Info.Difficulty == 1) Tips(ui, race, s, dt, show); ui.Alpha = 1;
+            if (s.Tips && profile.For(race.Track.Info.Id).Runs < 3) Tips(ui, race, s, dt, show); ui.Alpha = 1;
         }
 
         private void Speed(Ui ui, Race race, Settings s, double dt, Span<char> b)
@@ -59,12 +59,25 @@ namespace Overcrest.Core
             else if (_goAge < 0.9) { double k = 1 - DM.Smooth((_goAge - 0.35) / 0.55), pop = 1 + 0.35 * Math.Exp(-_goAge * 9) + _goAge * 0.12; for (int i = 0; i < 3; i++) ui.Rect(Box.At(cx + (i - 1) * 118 * pop, 330, 96 * pop, 56 * pop), Ink.Hex(0x38E08C, k * 0.95), 10, 0, 0, Widgets.Lean); ui.Halo("GO", cx, 440, 120 * pop, Ink.White.Fade(k), Face.Bold, 0.5, 0.12, 0.05); }
         }
 
-        /// <summary>Short hints on the first track, each beside the control it is about and shown where it can be tried at once.</summary>
+        /// <summary>Advice on the first runs of a track. What is about a control stands beside it, everything else above the road, and always a moment before it is needed.</summary>
         private void Tips(Ui ui, Race race, Settings s, double dt, double show)
         {
-            double d = race.Sim.Tracker.Position.Distance; int want = race.Sim.Phase == RacePhase.Finished ? -1 : race.Sim.Phase != RacePhase.Running || d < 170 ? 0 : d > 230 && d < 560 ? 1 : d > 760 && d < 1100 ? 2 : -1; if (want != _tipAt) { _tip -= dt * 4; if (_tip <= 0) { _tipAt = want; _tip = 0; } } else _tip = Math.Min(1, _tip + dt * 3); if (_tipAt < 0 || _tip <= 0) return;
-            string a = _tipAt == 0 ? (s.Steer == SteerMode.Slide ? "Slide this thumb to steer" : s.Steer == SteerMode.Tilt ? "Turn the phone like a wheel" : "Steer with the arrows") : _tipAt == 1 ? "Steer and tap the brake to drift" : "Start over at any time", icon = _tipAt == 0 ? "slide" : _tipAt == 1 ? "brake" : "restart"; double size = 36, w = ui.Measure(a, size) + 122, pop = 1 - DM.Smooth(_tip); bool right = _tipAt == 2 || (_tipAt == 1) != s.Mirror;
-            double x = right ? ui.Safe.R - 40 - w : ui.Safe.X + 40, y = _tipAt == 2 ? 190 : 640; Box r = new Box(x, y + 26 * pop * (_tipAt == 2 ? -1 : 1), w, 78); ui.Alpha = show * DM.Smooth(_tip); ui.Rect(r, Ink.Hex(ui.Accent), 39); ui.Icon(icon, r.X + 48, r.CY, 40, Ink.Hex(0x06121A)); ui.Text(a, r.X + 86, r.CY, size, Ink.Hex(0x06121A), Face.Bold); ui.Alpha = show;
+            var tips = race.Track.Data.Tips; double d = race.Sim.Tracker.Position.Distance, v = race.Car.Speed; int want = -1; if (_tipAt >= tips.Count) _tipAt = -1;
+            if (race.Sim.Phase != RacePhase.Finished) for (int i = 0; i < tips.Count; i++) if (d > tips[i].Distance - Math.Max(60, v * 2.6) && d < tips[i].Distance + Math.Max(25, v * 0.9)) want = i;
+            if (want != _tipAt) { _tip -= dt * 5; if (_tip <= 0) { _tipAt = want; _tip = 0; } } else _tip = Math.Min(1, _tip + dt * 4);
+            if (_tipAt < 0 || _tip <= 0) return;
+            string icon = tips[_tipAt].Icon, a = tips[_tipAt].Text; double k = DM.Smooth(_tip), low = 1 - k; ui.Alpha = show * k; const double Size = 36;
+            if (icon == null)
+            {
+                double w = ui.Measure(a, Size) + 76; Box r = Box.At(ui.W * 0.5, 326 - 18 * low, w, 72); ui.Rect(r, Plate.Fade(1.25), 12, 0, 0, Widgets.Lean); ui.Rect(new Box(r.X + 4, r.Y + 14, 8, r.H - 28), Ink.Hex(ui.Accent), 3, 0, 0, Widgets.Lean); ui.Text(a, r.CX + 6, r.CY, Size, Ink.White, Face.Bold, 0.5);
+            }
+            else
+            {
+                if (icon == "slide") a = s.Steer == SteerMode.Slide ? "Slide this thumb to steer" : s.Steer == SteerMode.Tilt ? "Turn the phone like a wheel" : "Steer with the arrows";
+                bool top = icon == "restart", right = top || (icon == "brake") != s.Mirror; double w = ui.Measure(a, Size) + 122; Box r = new Box(right ? ui.Safe.R - 40 - w : ui.Safe.X + 40, (top ? 190 : 640) + 26 * low * (top ? -1 : 1), w, 78);
+                ui.Rect(r, Ink.Hex(ui.Accent), 39); ui.Icon(icon, r.X + 48, r.CY, 40, Ink.Hex(0x06121A)); ui.Text(a, r.X + 86, r.CY, Size, Ink.Hex(0x06121A), Face.Bold);
+            }
+            ui.Alpha = show;
         }
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using Overcrest.Core;
 
@@ -16,7 +17,7 @@ namespace Overcrest.Lab
         {
             var t = new TrackBuilder(Proving.Ground()).Build();
             var line = Optimiser.Improve(t, Line.Create(t, t.Routes[0]), 3, 1, null);
-            Speed(t, line); Determinism(t, line); Restart(t, line); Respawn(t, line); Order(t); Noise(t); DM_(); Walls(); Rest(); LoopHold(); Fingers(); Console.WriteLine("impacts"); Ok(Crash.Run(new[] { "quiet" }) == 0, "every requirement of the collision model (lab crash)");
+            Speed(t, line); Determinism(t, line); Restart(t, line); Respawn(t, line); Order(t); Noise(t); DM_(); Walls(); Rest(); LoopHold(); Fingers(); Records(); Tips(); Console.WriteLine("impacts"); Ok(Crash.Run(new[] { "quiet" }) == 0, "every requirement of the collision model (lab crash)");
             Console.WriteLine(_bad == 0 ? "all checks passed" : _bad + " checks FAILED");
             return _bad == 0 ? 0 : 1;
         }
@@ -26,6 +27,35 @@ namespace Overcrest.Lab
             var r = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); var res = Driver.Run(r, line, new Driver(line)); for (int i = 0; i < 2; i++) Replay(r, res.Inputs, out _);
             var sw = Stopwatch.StartNew(); Replay(r, res.Inputs, out _); double us = sw.Elapsed.TotalMilliseconds * 1000 / res.Inputs.Count;
             Console.WriteLine("speed"); Ok(us < 120, $"{us:0.0} us per tick on real track geometry");
+        }
+
+        /// <summary>Settings survive an update that changes the tracks. Times and ghosts of the old tracks do not, everything newer does.</summary>
+        static void Records()
+        {
+            Console.WriteLine("records");
+            string dir = Path.Combine(Path.GetTempPath(), "overcrest-check-" + Environment.ProcessId);
+            var host = new LabHost(dir);
+            host.WriteFile("profile.txt", System.Text.Encoding.UTF8.GetBytes("version 1\nsensitivity 0.8\nmirror 1\nlook 3\nlastTrack crown\nrecord first-light 5 9 33.5@100 34.1@99\nsplits first-light 5 10 20\n"));
+            host.WriteFile("ghost-first-light.bytes", new byte[] { 1, 2, 3 });
+            var p = new Profile(host); p.Load();
+            Ok(p.Set.Sensitivity == 0.8 && p.Set.Mirror && p.Set.Look == 3, "settings of an older version are kept");
+            Ok(p.Records.Count == 0 && host.ReadFile("ghost-first-light.bytes") == null && p.Set.LastTrack == Campaign.Tracks[0].Id, "times and ghosts of its tracks are not");
+            var r = p.For("kickoff"); r.Add(31.234, 200); r.Runs = 4; r.Splits = new[] { 5.5, 12.25 }; p.Set.LastTrack = "zenith"; p.Set.Tips = false; p.Save(); host.WriteFile("ghost-kickoff.bytes", new byte[] { 1 });
+            var q = new Profile(host); q.Load(); var k = q.For("kickoff");
+            Ok(k.Best == 31.234 && k.Runs == 4 && k.Splits.Length == 2 && k.Splits[1] == 12.25 && q.Set.LastTrack == "zenith" && !q.Set.Tips && q.Set.Mirror && host.ReadFile("ghost-kickoff.bytes") != null, "a profile of this version comes back unchanged");
+            Directory.Delete(dir, true);
+        }
+
+        /// <summary>Every word of advice belongs to a place that the main route leads over, and has time to be read before the next one.</summary>
+        static void Tips()
+        {
+            Console.WriteLine("tips"); int n = 0, lost = 0, long_ = 0; double close = 1e9; string where = "";
+            foreach (var info in Campaign.Tracks)
+            {
+                var t = new TrackBuilder(info).Build(); double last = -1e9;
+                foreach (var tip in t.Tips) { n++; if (tip.Distance < 0) lost++; if (tip.Text.Length > 52) long_++; double gap = tip.Distance - last; if (last > 0 && gap < close) { close = gap; where = info.Id + " '" + tip.Text + "'"; } last = tip.Distance; }
+            }
+            Ok(lost == 0 && long_ == 0, $"{n} tips, all of them on the road and short enough"); Ok(close > 120, $"the closest two are {close:0} m apart ({where})");
         }
 
         /// <summary>Random fingers on a random frame rate: the game must see every press and every release once, in order.</summary>

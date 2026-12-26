@@ -255,6 +255,12 @@ namespace Overcrest.Core
         public bool Visual = true;
     }
 
+    /// <summary>A word of advice at a place of the track, shown on the first runs. The icon says where: "slide", "brake" and "restart" stand beside the control they are about.</summary>
+    public sealed class Tip
+    {
+        public Road Road; public double S, Distance; public string Text, Icon;
+    }
+
     public enum PadKind : byte { Boost, Super, Coast, Reset }
 
     public sealed class Pad

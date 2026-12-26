@@ -81,7 +81,7 @@ namespace Overcrest.Core
             }
             else if (_tab == 1)
             {
-                int g = (int)s.Ghost; if (Widgets.Choice(ui, "o.ghost", Row(), "Race against", GhostNames, ref g)) { s.Ghost = (GhostChoice)g; ch = true; _a.Rivals(); } ch |= Widgets.Toggle(ui, "o.live", Row(), "Live time difference", ref s.LiveDelta); ch |= Widgets.Toggle(ui, "o.stand", Row(), "Respawn standing still", ref s.Standing); ch |= Widgets.Choice(ui, "o.cam", Row(), "Camera", Cameras, ref s.Camera); ch |= Widgets.Slider(ui, "o.shake", Row(), "Camera shake", ref s.Shake); ch |= Widgets.Toggle(ui, "o.mph", Row(), "Speed in mph", ref s.Mph);
+                int g = (int)s.Ghost; if (Widgets.Choice(ui, "o.ghost", Row(), "Race against", GhostNames, ref g)) { s.Ghost = (GhostChoice)g; ch = true; _a.Rivals(); } ch |= Widgets.Toggle(ui, "o.live", Row(), "Live time difference", ref s.LiveDelta); ch |= Widgets.Toggle(ui, "o.stand", Row(), "Respawn standing still", ref s.Standing); ch |= Widgets.Choice(ui, "o.cam", Row(), "Camera", Cameras, ref s.Camera); ch |= Widgets.Slider(ui, "o.shake", Row(), "Camera shake", ref s.Shake); ch |= Widgets.Toggle(ui, "o.mph", Row(), "Speed in mph", ref s.Mph); ch |= Widgets.Toggle(ui, "o.tips", Row(), "Tips on the first runs", ref s.Tips);
             }
             else if (_tab == 2)
             {

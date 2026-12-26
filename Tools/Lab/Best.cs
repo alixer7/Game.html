@@ -137,7 +137,7 @@ namespace Overcrest.Lab
                     }
                     if (pick == null) pick = lines[0].r.g; double factor = want / pick.Time; var g = pick.Stretched(factor); g.Name = name; g.Look = look; note += $"  {name} {want:0.000} (x{factor:0.000})"; return g;
                 }
-                double crest = Math.Floor(top * Medal.Crest * 1000) / 1000; var all = new List<Ghost> { Pace(crest, "Crest", 4) };
+                double crest = Math.Floor(top * Medal.Crest(info.Difficulty) * 1000) / 1000; var all = new List<Ghost> { Pace(crest, "Crest", 4) };
                 foreach (var (tier, look) in new[] { (Medal.GoldTier, 3), (Medal.SilverTier, 6), (Medal.BronzeTier, 7) }) all.Add(Pace(Medal.Time(crest, tier), Medal.Names[tier], look)); all.Add(apex);
                 var data = Ghost.WriteAll(all); File.WriteAllBytes(Path.Combine(dir, info.Id + ".bytes"), data); var back = Ghost.ReadAll(data); double worst = 0; for (int i = 0; i < back[0].Frames.Count; i++) worst = Math.Max(worst, (back[0].Frames[i].P - all[0].Frames[i].P).Length);
                 Console.WriteLine($"{info.Id}: apex {top:0.000}{note}, {data.Length / 1024} kB, {runs} runs, {clock.Elapsed.TotalSeconds:0} s, storage error {worst * 1000:0.0} mm");

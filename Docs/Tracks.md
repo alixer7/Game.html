@@ -1,46 +1,152 @@
 # Tracks
 
-Six tracks, one idea each. Quality before quantity: every section has to ask the driver something, or it goes.
+Fourteen tracks in two series. *Crest Arena* is one huge stadium at midday, at the golden hour, under floodlights and in
+winter; eight of the tracks are built in it. *World Tour* visits six places in the open. Every track has one idea of its own.
+The rules behind them and where they come from: [TrackStudy.md](TrackStudy.md). The design notes of every section stand in the
+code (`Assets/Overcrest/Core/Tracks/A*.cs` and `T*.cs`).
 
-## Rules every track follows
+## What every section has to answer
 
-1. **Speed is the currency.** A section is judged by the speed it hands to the next one. A good exit is always worth more
-   than a good entry, and long flat-out parts come after the corners that decide them.
-2. **Every section has a question.** Where to brake, how early to turn, how high on the banking, how long to hold a slide.
-   The design notes in the code name it (`Assets/Overcrest/Core/Tracks/T*.cs`).
-3. **Easy to finish, hard to finish fast.** The inside of a bend is ground that can be driven on, the outside is a rail.
-   A mistake costs time, not the run. Edges are open only where the line itself is the test.
-4. **More than one way.** Forks are built so that both ways are close in time; which one is quicker depends on how well each
-   is driven.
-5. **Jumps are calculated.** Take-off angle, speed window and landing curve are computed together. The landing falls away
-   along the flight path, so the car comes down softly over the whole range of speeds the jump can be reached with.
-6. **You can see it coming.** Chevrons, brake boards, kerb colours and gates announce what is ahead. Boosts are amber,
-   strong boosts red, engine-off zones violet.
-7. **A checkpoint every five to ten seconds**, and from each one the rest of the track can be driven from a rolling restart.
+1. **What does it ask?** Where to brake, how early to turn, how high on the wall, how long to hold a slide, which side of a hole.
+   A piece of road without a question is either cut or gets one.
+2. **What does it hand on?** Speed is the currency. A good exit is worth more than a good entry, so the fast parts come after
+   the corners that decide them.
+3. **What does a mistake cost?** Time, not the run. The inside of a bend can be driven on, the outside has a slope, a wall or
+   glass. Edges are open only where the line itself is the test, and every track has at least one such place.
+4. **Can it be seen coming?** Chevrons, brake boards, posts, one strong colour per track. Boosters are amber, strong ones red,
+   gates that cut the engine violet, gates that bring it back white.
+5. **Is it the same every time?** Nothing on any track moves. Equal input gives an equal run, to the last bit.
 
-## The tracks
+## The tracks in numbers
 
-| # | Name | Place | Surfaces | What it teaches | Reference |
-|---|---|---|---|---|---|
-| 1 | First Light | Azure Coast | asphalt, dirt | racing line, late apex, when a short cut pays | 0:32.955 |
-| 2 | Red Ribbon | Red Mesa | dirt, asphalt, water | sliding before the bend, linking slides, rollers | 0:39.728 |
-| 3 | Neon Tide | Night Harbor | wet asphalt, magnetic steel, polymer | speed limits of grip, banked walls, a real fork | 0:36.835 |
-| 4 | Whiteout | Glacier Pass | snow, ice, asphalt | patience, letting walls and slopes steer | 0:48.301 |
-| 5 | Skyhook | Cloudline | asphalt, magnetic steel | flat out: the held slide that adds thrust, double loop, driving upside down | 0:42.656 |
-| 6 | Crown | Dusk City | all of them | everything above, plus moving blocks, hammers, rotors and an engine-off zone | 0:52.060 |
+Measured by `lab grade`. *Best* is the fastest line the search program has found. *Careful* is how much longer a clean run
+takes that brakes early and never slides on purpose. *Unsteady* is the median loss of forty runs on the best line with a
+trembling hand, *finish* the share of them that get home without a fall.
 
-The reference is the best run of the search program (see [Testing.md](Testing.md)). It is also the hidden fifth medal.
+<!-- numbers: written by hand from lab grade -->
+| # | Crest Arena | Level | Length | Height | Crossings | Best | Careful | Unsteady | Finish |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | Kickoff | 1 | | | | | | | |
+
+## Crest Arena
+
+### 1 Kickoff: lean on the slopes
+Midday, blue. The painted slopes beside the road are part of the road. Whoever leans on them keeps the speed that others brake
+away; every bend has one, and each asks a little more than the one before.
+- *Drop and bend.* Down from the start tower. The first bend is flat out for those who use the slope outside.
+- *Clay.* Asphalt to brake on, clay to turn on. Then a washboard: straight across the waves, or round them on a smooth strip
+  beside the slope.
+- *The long wall*, as high as a house. At this speed it holds the car all the way round.
+- *Platform with a hole.* Left is shorter, right has the better way out.
+- *The exam* (signature): the fastest bend of the track. Clay lies on the short way, only the slope can hold a fast car. What is
+  left of the speed decides how long the last leap is.
+
+### 2 Clay Court: read the ground
+Golden hour, orange. Clay gives a third less grip than asphalt, and here it is never level.
+- *Canyon.* Three bends between slopes. The slope on one side sets the car up for the one on the other.
+- *Moguls* (signature). Over the tops costs speed; between them there is a dead straight line that is free.
+- *Strips.* A lawn with two bands of asphalt at the insides of an S: aim from the end of the first at the start of the second.
+- *Leap, pit, rollers.* A pit without a slope, with pillars on the line of a held slide; rollers that cost least at 200 km/h,
+  and a smooth ledge beside them, three metres wide.
+
+### 3 Patchwork: mind the gaps
+Midday, violet. Decks with pieces missing. The straight way is never there, and the short side is always the narrow one.
+- *Tilted lawns* with the floor missing on the lower side: aim uphill, and early, because grass forgives nothing late.
+- *Polymer hairpin.* It grips but does not slide: brake for this one, or run wide onto the slope.
+- *Hole slalom* (signature). Holes that overlap by five metres.
+- *Lawn in the braking zone*, and at the end two bridges over the missing floor: one where a good exit leads and five metres
+  wide, the other twice that.
+
+### 4 Wallflower: the floor is optional
+Floodlight, pink. First the walls help, then they are the wider half of the road, and in the great bend they are all that is left.
+- *Half a floor*, then a trough with holes: left wall or right wall, and the next hole wants the other one.
+- *A clay bend that keeps tightening*, without any wall.
+- *Magnet road*, upside down beneath the start.
+- *The floor ends, the wall does not* (signature). Then: choose a wall. The right one is nearer, the left one is where the next
+  bend begins.
+
+### 5 Cold Shoulder: let the walls steer
+Winter, cyan. On ice the walls do the steering, and the tyres stay cold for two seconds afterwards.
+- *Ice at the inside of the first bend:* round it, or across it without touching the wheel.
+- *Snow.* Slow to turn, slow to stop. The bank outside carries whoever dares to use it.
+- *The bob run* (signature), once around the start tower. Enter high and the wall does the rest.
+- *Off the ice:* the next bend begins earlier than it looks. Then short on snow or long on asphalt.
+
+### 6 Undertow: straight through or not at all
+Midday, coral. A fast car that goes straight skims across water, a slow one sinks in. Wet tyres belong to the next bend; dirt
+dries them three times as fast.
+- *A pool across the way into the first bend,* the dry strip outside.
+- *Steps and islands.* Three steps down, and behind each one the dry island lies somewhere else.
+- *Engine off* (signature). What the water takes here does not come back, and whoever gets too slow sinks in deeper.
+- *Round the pipe:* the floor is under water, the wall is dry.
+- *Ponds* where the apex and the exit should be, then dirt between two pools.
+
+### 7 Needlework: one line through everything
+Floodlight, emerald. Precision at rising speed. Twice the obstacles hide a dead straight line.
+- *Thread.* Gates where one bend is best left for the next.
+- *Twill.* The road twists like cloth, with a pillar in the middle of every third fold.
+- *Hem.* Three channels behind a crest, announced by the posts between them: rough and short, narrow and clean, wide and soft.
+- *Buttonhole.* A clay hairpin whose apex is a gate. *Cross stitch:* jump and land between blocks.
+- *Needle field* (signature). Seven rows, each moved sideways a little. One line goes through all of them at two degrees.
+- *Seam.* Teeth from edge to edge, but for a smooth strip hardly wider than the car.
+
+### 8 Zenith: up is a direction too
+Golden hour, gold. The finale. Three loops, each asking for more: the first only wants to be driven straight, the second has
+lost half of its roof, and in the great one (signature) the car has to change sides at the highest point, upside down.
+In between everything the other tracks have taught comes back: a clay hairpin that decides about an ice bridge without borders,
+stairs through a grass bend, a velodrome with pillars, a magnet ceiling, a flooded wall ride and the hardest braking of all.
+Speed that is lost anywhere is missing in the next loop.
+
+## World Tour
+
+### 1 First Light: turn where the car is heavy
+Azure Coast. In a dip the car is pressed down and bites, on a crest it is light and runs wide, in the air it does not turn at
+all. Swell (signature), old vineyard terraces, a great wall round the cove, a shelf over the sea that closes, a jump down to the
+beach, surf and boats, and a promenade that is reached with wet tyres.
+
+### 2 Red Ribbon: slide first, steer later
+Red Mesa. Rally through a canyon: two switchbacks that link into one long slide, whoops to brake for or to jump, a leap over the
+canyon, asphalt outside against clay inside, an arched bridge, a great wall, and then the dry river (signature): its bed is deep
+sand, only the walls are fast, and the art is to swing from one to the other.
+
+### 3 Neon Tide: high road or low road
+Night Harbor at spring tide. Wet asphalt, a crane wall of magnetic steel, then the split (signature): the low road is flooded, the
+high road runs over the container stacks and has three gaps. Behind it pontoons that carry the car from crest to crest at the
+right speed, a loop, a roll, a spiral, a gantry with missing plates, and a leap onto a ship.
+
+### 4 Whiteout: let the wall do the steering
+Glacier Pass. Snow slides like dirt but forgives less speed, ice hardly steers at all. Three linked slides along a cornice, a mogul
+field, a crevasse, a frozen lake where one steers on the snow and waits on the ice, a gallery with frozen insides, the bob run
+(signature) and a ski jump.
+
+### 5 Skyhook: never lift
+Cloudline. The bends are a little too tight for tyres that grip; a shallow slide held all the way round pays for itself with
+thrust (signature). Humps along a gentle S, a road that stands on its edge with pegs in it, a gorge behind a bend, hanging
+gardens, and a ribbon thirteen metres wide without a border. Nothing stops the car, everything costs speed that takes a kilometre
+to come back.
+
+### 6 Crown: silence is speed
+Dusk City, the final exam. Three roofs with three surfaces, a building site, a glass front driven on the wall, a fountain to go
+round or straight through, a climb round the tower whose road has teeth. At its top the engine dies (signature): down to the
+finish there is only the height and the speed that the car brought along. A bridge early on shows what that means.
 
 ## Medals
 
-*Crest* is about 2 % slower than the reference, *Gold* 6 % slower than Crest, *Silver* 19 %, *Bronze* 45 %. Each medal has a
-ghost that drives exactly to its time, so there is always somebody just ahead to follow.
+The reference is the best run of the search program; it is the hidden fifth medal, *Apex*, shown to whoever has the *Crest*.
+The Crest time leaves some room below it, 8.1 % on the easiest tracks and 4.5 % on the hardest. (In Trackmania the author times
+lie 8 to 18 % above the records.) *Gold* is 6 % slower than Crest, *Silver* 19 %, *Bronze* 45 %. Each medal has a ghost that
+drives exactly to its time, so there is always somebody just ahead to follow.
 
-## Building a track
+## Making a track
 
-Tracks are written with a small vocabulary of road pieces: `Straight`, `Turn`, `Compound`, `Slope`, `Hill`, `Loop`, `Barrel`,
-`Jump`, `Gap`, `Branch`, `Fork`, `Merge` and so on (`Core/Track/Road.cs`). Geometry, walls, kerbs, supports, signs, scenery and
-collision come from the same description, so what you see is what you hit.
+Tracks are written with a vocabulary of road pieces (`Core/Track/Road.cs`, `Road.Slopes.cs`, `Obstacles.cs`): `Straight`, `Turn`,
+`Compound`, `Slope`, `Hill`, `Bank`, `Loop`, `Rise`, `Barrel`, `Jump`, `Gap`; cross-sections with `Edges`, `Fold`, `Lanes`, `Dish`; ahead of the
+cursor `Rollers`, `Moguls`, `Hump`, `Twist`, `Ridge`, `Teeth`, `Hole`, `Patch`, `Pool`; and `Pillar`, `Fin`, `Wedge`, `Narrow`, `Cube`. The arena
+tracks share a kit of edges (`A0_Kit.cs`): a low slope, a berm and a wall. Geometry, supports, signs, scenery and collision come
+from the same description, so what you see is what you hit.
 
-After a change: `lab report <track>` checks clearances and curvature, `lab crowd <track>` sends 36 imperfect drivers around it,
-`lab best` looks for a new reference, `lab medals` records new ghosts.
+1. Write it, then `lab report <track>` until headroom, clearance and curvature are clean.
+2. `lab grade <track> 14` searches a line, drives it carefully and with an unsteady hand, and checks the rules.
+   `lab grade <track> falls <metres>` shows what happened to those who fell there.
+3. Look at it: `lab shot <track> -1 out.png 960x432 s:<metres> …`.
+4. In the end `lab best 240 4 <track>` for the reference, then `lab medals <track>` for new ghosts.

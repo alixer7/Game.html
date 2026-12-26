@@ -104,11 +104,11 @@ scenery, never inside a bend; let walls and platforms point the way.
 | R1 | One **signature** of 5–15 s per track, introduced earlier in an easier form | track sheet in `Docs/Tracks.md` |
 | R2 | **No idle road.** Flat, straight, single-surface road without a task is at most 15 % of the length, never longer than 2 s | `lab grade` |
 | R3 | At least **three surfaces** with different handling on every track after the first, changed where they matter | `lab grade` |
-| R4 | At least **six kinds of components** per track (banks, crests, uneven road, obstacles, jumps, wall rides, loops, platforms, troughs, gates …) and no kind more than a third | `lab grade` |
-| R5 | **Three-dimensional.** Roads cross above or below at least four times in the stadium; height differences of 25 m or more | `lab grade` |
-| R6 | **Depth.** A clean, safe run is 8–20 % slower than the best line of the searching driver | `lab grade` (cautious against best) |
-| R7 | **Consistency.** Small input errors cost little time: with disturbed inputs at least 80 % of runs finish without a crash, and the time spread stays small | `lab grade` (disturbed runs) |
-| R8 | **Flights are short:** 0.4–1.8 s, landing impact limited, landings long enough for ±12 % speed | `lab jumps`, `lab land` |
+| R4 | At least **six kinds of components** per track (banks, crests, uneven road, obstacles, jumps, wall rides, loops, platforms, troughs, patches of other ground …) and none on more than 40 % of the length | `lab grade` |
+| R5 | **Three-dimensional.** In the stadium roads cross above or below at least four times and span 25 m of height or more (first track: two and 14 m) | `lab grade` |
+| R6 | **Depth.** A careful run (early braking, no slides, the best of 15 combinations of pace and line) or a run with unsteady hands costs at least 10 % against the best line; the careful one never more than 36 %, or the track is a wall for beginners | `lab grade` |
+| R7 | **Consistency.** Of forty runs on the best line with unsteady hands at least 80 % (easiest tracks) to 40 % (hardest) finish without a single fall | `lab grade` |
+| R8 | **Flights are short:** up to 1.8 s, impact below 17 m/s, landings long enough for ±12 % speed | `lab grade`, `lab report` |
 | R9 | **Every checkpoint is drivable** after a restart from it, with its launch speed | `lab check` |
 | R10 | **No cuts** that skip a section | search driver, `lab check` |
 | R11 | **Everything is static** | no moving obstacle type exists any more |
@@ -126,3 +126,56 @@ scenery, never inside a bend; let walls and platforms point the way.
 | Air | brake stops the nose from dropping; steering keeps or stops the turn | the same two tools |
 | Tyres | icy and wet tyres echo on the next surface | the same |
 | Speedslide | pays above 400 km/h on road, 200 on dirt, grass, plastic | the same idea, own numbers |
+
+## 7. What building the tracks taught us
+
+Found by grading and regrading; every number comes from a run that failed first. Distances in metres, speeds in km/h.
+
+**Bends and walls**
+* Above about 250 a trembling hand leaves a bend with 25 to 34 m/s sideways. Such bends need a tall wall; slopes and berms of 26
+  to 40° belong to bends below 220.
+* A right turn throws the car to the left: wall on the left. The line out of a fast section ends on the *outer* side of the
+  next wall bend, so nothing may stand there.
+* A slope only pays when the bend is too tight for the approach speed. Clay or snow on the inside of a banked bend sends
+  drivers onto the slope by themselves.
+* Neighbouring walls need the same profile, and walls are folded down over a few metres, never cut off.
+* Every track needs one section without any wall, or the careful driver is hardly slower than the fast one.
+* Steep banks (40° and more) turn about the middle of the road, gentle ones about the inner edge.
+* Bends that reverse in a clay trough pump a car up the slopes: keep them slow, put a straight between, or turn one way only.
+
+**Holes, blocks and edges**
+* Holes for a slalom overlap by five metres and follow each other every 66 m at 200 to 280.
+* Around a hole on the inside of a bend stands a low wall with a corner, if a jump follows. Otherwise it swallows whoever cuts early.
+* A block close to a fence has to touch it. Blocks come 75 m or more behind a landing.
+* Two teeth of a comb leave at least 1.6 m on each side of the free lane, or the fastest line has no room to breathe.
+* Boulders and pillars belong on the short way, pipes and posts where a wide exit would lead.
+* Pools and patches need glass on both sides. A painted slope is a dry way round.
+
+**Uneven ground**
+* Rollers and moguls want flat edges with glass, 34 m to settle behind them, and 45 m between a drift and the first wave.
+* Between moguls the road is free: that straight line is the reward. A smooth strip beside rollers is three metres wide.
+* Direction changes on a crest of radius 150 turn an idle bridge into a task.
+* Humps on half the width run out under the fence, or cars catch their edge.
+
+**Jumps**
+* The runway is 45 m long, straight and between glass. Landings are 20 to 24 m wide, fall away at 5 to 11° (8° above 480) and
+  are longer than the longest flight. The finish line stands behind the point where the fastest car comes down.
+* To shorten a flight, lower the ramp, not the target time. A booster right before the lip makes flights of two seconds.
+* A gentle last jump: 3° ramp, half a second of flight, 82 m or more to the line.
+
+**Water, ice, magnets, silence**
+* A pool costs a slow car three times what it costs a fast one. It may follow a wall ride only after the car sits on the wall.
+* Tyres stay wet or icy for two seconds: the bend that comes then is part of the pool.
+* An upside-down magnet road is entered and left by a roll of 110 m about the middle of the road.
+* Without the engine a drop of 65 m keeps about 250 over a kilometre. A slope of two degrees is enough.
+
+**Speed levels**
+* Above 400 nearly every metre has to be a bend: S-curves of radius 300 to 430. A held slide is worth it at radius 160 for 390,
+  200 for 420, 240 for 450, 300 for 480.
+* A crest needs radius 50 at 145, 120 at 250, 190 at 360 for the wheels to stay down.
+* Loops: 48 m high from 215, 70 m from 235, and 30 m of sideways shift, or the way out meets the way in.
+
+**Fairness**
+* The driving surface never lies below the underside of anything else within reach: cars that fall must not be trapped.
+* Two outdoor roads keep 50 m between them in plan, or the ground between them becomes a wall.
+* A gate that cuts the engine stands 14 to 18 m behind a checkpoint and spans the whole road, slopes included.

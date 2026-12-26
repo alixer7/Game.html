@@ -18,13 +18,13 @@ namespace Overcrest.Core
                     var r = b.Road("a", new V3(0, 96, 0), 0);
                     // Mesa top: the first slide. Clay wants an early nose; the inside is sand and pays nobody.
                     r.Speed(230).Width(16).Now().Edges(rail).Straight(24).Start().Straight(48).Boost(-12, 3);
-                    r.Surface(Surf.Dirt).Edges(loose, berm).Body(BodyKind.Ground).Mark("dust").Slope(-5, 300).Turn(-66, 112, 6, -6).CP();
+                    r.Surface(Surf.Dirt).Edges(loose, berm).Body(BodyKind.Ground).Mark("dust").Tip("Slide first, steer later").Slope(-5, 300).Turn(-66, 112, 6, -6).CP();
                     // Switchbacks: the first one is flat and has to be braked for, the second leans on its berm. They link into one long
                     // slide if the first exit is kept narrow.
                     r.Mark("switchbacks").Speed(150).Edges(glass, loose).Slope(-9, 220).Straight(26).Width(18).Slope(-3, 160).Turn(162, 31, 7, -5, 0, 0.18).Straight(9).Edges(loose, berm).Straight(15).Turn(-150, 36, 10, -2, 0, 0.18).Width(16);
                     // Whoops in a gully: brake to keep the wheels down, or take the pad at the edge and jump from crest to crest.
                     var gully = EdgeDef.Quarter(7, 62, 1.2, Surf.Dirt).With(EdgeKind.Glass, 1.4);
-                    r.Mark("whoops").Speed(200).Edges(rail).Slope(0, 150).Straight(12).Edges(gully).Deploy(0, 0).Now().Deploy(1, 1).Straight(30).Boost(-10, 4.5, 4).CP();
+                    r.Mark("whoops").Tip("Brake for the waves, or jump them from the pad", 20).Speed(200).Edges(rail).Slope(0, 150).Straight(12).Edges(gully).Deploy(0, 0).Now().Deploy(1, 1).Straight(30).Boost(-10, 4.5, 4).CP();
                     for (int i = 0; i < 3; i++) r.Hill(1.8, 27).Hill(-1.8, 27);
                     r.Straight(34);
                     // Leap over the canyon from a paved ramp, onto clay that falls away.
@@ -39,7 +39,7 @@ namespace Overcrest.Core
                     r.Mark("great wall").Speed(210).Surface(Surf.Dirt).Body(BodyKind.Ground).Edges(cliff, low).Width(14).Straight(18).Turn(112, 44, 0, -2, 0, 0.24);
                     // Dry river: the bed is sand and swallows speed, the clay on both sides does not. Between the bends lies firm ground:
                     // swing across it, and the wheels never touch the sand.
-                    r.Mark("river").Speed(220).Width(10).Edges(canyon).Straight(30);
+                    r.Mark("river").Tip("Sand is slow: swing from wall to wall", 20).Speed(220).Width(10).Edges(canyon).Straight(30);
                     r.Surface(Surf.Sand).Turn(-70, 72, 0, -2.5).Surface(Surf.Dirt).Straight(44).Surface(Surf.Sand).Turn(104, 66, 0, -2.5).CP().Surface(Surf.Dirt).Straight(44).Surface(Surf.Sand).Turn(-64, 76, 0, -2.5).Surface(Surf.Dirt).Straight(26);
                     // Ford: the plank keeps the tyres dry but starts the hairpin from the wrong side.
                     r.Mark("ford").Speed(170).Fold(glass, glass).Width(15).Slope(0, 200).Straight(20).CP().Surface(Surf.Asphalt).Pool(6, 26, -7.5, 3.4).Straight(38);

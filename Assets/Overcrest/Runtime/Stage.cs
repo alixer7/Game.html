@@ -13,7 +13,7 @@ namespace Overcrest
     {
         [SerializeField] private Camera _camera;
         [SerializeField] private Light _sun;
-        [SerializeField] private string _previewTrack = "first-light";
+        [SerializeField] private string _previewTrack = "kickoff";
 
         private Game _game;
         private Preview _preview;

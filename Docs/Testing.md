@@ -11,23 +11,50 @@ dotnet bin/Release/net8.0/lab.dll <command>
 
 | Command | What it answers |
 |---|---|
-| `check` | Is the simulation deterministic? Do walls, loops, slopes, restart and recovery behave? |
-| `report <track>` | curvature, clearances, jumps, crossing roads |
+| **Driving** | |
+| `check` | Is the simulation deterministic? Do walls, loops, slopes, restart and recovery behave? Are fast taps never lost? |
+| `bench`, `bench slide <surface>`, `bench hold <surface> <km/h>` | acceleration, braking, turning circles; when a held slide pays; what it takes to hold one |
+| `crash`, `crash quiet`, `crash perch`, `crash contain` | several thousand collisions against requirements: rebound, spin, speed kept, cars stuck on borders, cars leaving the track |
+| `bumps`, `bumps walls` | what rollers, humps, moguls, teeth and dips cost at every speed; how high a car climbs on slopes |
+| **Tracks** | |
+| `report <track> [seconds]` | headroom, clearance, kinks, jumps, crossing roads |
+| `grade <track>[:route] <seconds>` | the rules of `TrackStudy.md`: searches a line, drives it carefully and with forty unsteady hands. With `0` seconds it checks the stored line only |
+| `grade <track> falls <metres> [ticks]` | the last moments of an unsteady run that fails near that place |
+| `grade <track> slow <from> <to>` | speed, place and slide angle of the best, the careful and the slowest runs side by side |
+| `ride <track> <metres>`, `grade <track> wall <metres>` | does the slope outside a bend pay? |
+| `trace`, `line`, `nodes`, `near`, `plan`, `land` | raw data: the car tick by tick, the planned line, the geometry, the collision triangles round a point, positions for scenery, height above ground |
 | `best <seconds> <threads> [track]` | searches a faster line and stores it in `Lines/` |
 | `crowd <track> [drivers]` | how beginners, average and good drivers get around, and where they lose it |
 | `medals`, `ghosts` | records the medal ghosts, lists them |
+| **Pictures and the whole game** | |
+| `shot neon-tide -1 out.png 960x432 s:260` | a picture from any point: `s:` the driver's view at a distance, `r:` beside a road, `e:` from anywhere |
 | `game out.png 1600x720 2 track:first-light go bot wait:5 shot` | plays the real game loop with menus and HUD, takes pictures or films |
-| `shot neon-tide -1 out.png 960x432 s:260` | a picture from any point of a track |
 | `stage out.png 1200x540` | runs the Unity layer against a stand-in engine |
 | `shaders <Graphics repository>/Packages` | compiles every shader variant with the real URP includes |
-| `unity` | writes all .meta files, pipelines, scene and settings, and checks them |
+| `unity` | writes all .meta files, pipelines, scene and settings, and checks them. Run it after adding or removing a file under `Assets` |
 | `audio` | synthesises all sounds and music |
-| `phonepack`, `phone` | packs data for the phone player and runs it without a phone |
+| `load [track…]` | how long a track takes to build, step by step, its memory, and a checksum of the finished world |
+| **Phone player** | |
+| `phonepack`, `phone` | packs data for the phone player (and says when a texture there is older than the project's), runs it without a phone |
 | `phonepack half <file>`, then `phone` with `OC_SHADERS=<file>` | shows the picture with the 16 bit arithmetic of phone chips |
 | `phone … cost:SECONDS` | what a frame costs the processor: game, scene, sound |
-| `load [track…]` | how long a track takes to build, step by step, its memory, and a checksum of the finished world |
-| `monkey SECONDS SEED` | plays the phone player at random: taps, drags, many fingers, back key, leaving the app, hitches, new starts; on a failure it prints the last events |
 | `phone … scan:SECONDS` | drives on and searches the unfinished picture for impossible values (not a number, infinite, negative), then names the object that drew them |
+| `monkey SECONDS SEED` | plays the phone player at random: taps, drags, many fingers, back key, leaving the app, hitches, new starts; on a failure it prints the last events |
+
+## How a track is judged
+
+`grade` prints one line per rule and `--` in front of every rule that is broken.
+
+- **The line** comes from a search: an elastic band for the first guess, then thousands of simulated runs that change offsets,
+  braking points, slides and the side of every hole. `best` runs four of them side by side, mixes their best parts and starts
+  from the line that is stored.
+- **The careful run** is what a sensible person drives: the fastest finishing one of fifteen combinations of pace (86 to 70 %) and
+  line (the searched one, half of its corrections, the plain racing line), without slides on purpose.
+- **Unsteady hands** are forty runs on the best line with late reactions, a wrong idea of every corner's speed and a hand that is
+  never still. A single fall ends the run.
+- The artificial driver never reverses. Standing in front of a block counts as stuck for it, a person would back out.
+
+Search and judgement need all cores. Run one track at a time; two at once find worse lines and hit time limits.
 
 `python3 Tools/Lab/sparkle.py picture...` counts single pixels that are much brighter than everything around them, and says where
 they gather. Such dots flicker while driving: usually a bright line or surf that has become thinner than a pixel.
