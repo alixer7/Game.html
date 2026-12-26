@@ -41,6 +41,7 @@ Shader "Overcrest/Glow"
 
             half4 Frag(Varyings i) : SV_Target
             {
+                OcTame(i.light, i.fog, i.color);
                 half3 c; half power = _Power.x * (1 + _Power.w * _OcWorld.y);
             #if defined(_GLOW_PAD)
                 // chevrons that run in driving direction; aux.xy = position inside the pad -1..1, aux.z = length in metres

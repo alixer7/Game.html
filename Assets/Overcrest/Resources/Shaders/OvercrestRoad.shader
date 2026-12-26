@@ -56,6 +56,7 @@ Shader "Overcrest/Road"
 
             half4 Frag(Varyings i) : SV_Target
             {
+                half4 none = 0; OcTame(i.light, i.fog, none);
                 half3 n = normalize(i.normalWS), v = normalize(_WorldSpaceCameraPos - i.positionWS);
                 float2 uv = i.uv * _Scale.x;
                 half4 col = SAMPLE_TEXTURE2D(_ColorMap, sampler_ColorMap, uv);

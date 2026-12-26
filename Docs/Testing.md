@@ -24,6 +24,7 @@ dotnet bin/Release/net8.0/lab.dll <command>
 | `audio` | synthesises all sounds and music |
 | `phonepack`, `phone` | packs data for the phone player and runs it without a phone |
 | `phonepack half <file>`, then `phone` with `OC_SHADERS=<file>` | shows the picture with the 16 bit arithmetic of phone chips |
+| `phone … scan:SECONDS` | drives on and searches the unfinished picture for impossible values (not a number, infinite, negative), then names the object that drew them |
 
 `Tools/Unity/ApiCheck` compiles the Unity scripts against Unity's published assemblies, for the editor, Android and iOS.
 `Tools/Unity/check_files.py` compares the generated settings with files written by Unity itself.

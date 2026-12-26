@@ -62,6 +62,15 @@ void OcVertexLight(half4 light, float3 n, out half4 o)
     o.a = lerp(1, light.a, _OcSkyParams.w);
 }
 
+// With multisampling, a triangle that covers only a corner of a pixel hands over values from beyond its own edge, and at
+// grazing angles from far beyond: single pixels then glow like the sun. Called first in every fragment program.
+void OcTame(inout half4 light, inout half4 fog, inout half4 colour)
+{
+    light = half4(clamp(light.rgb, 0, 4), saturate(light.a));
+    fog = half4(clamp(fog.rgb, 0, 12), saturate(fog.a));
+    colour = saturate(colour);
+}
+
 half OcSun(float3 p, half baked)
 {
 #if defined(MAIN_LIGHT_CALCULATE_SHADOWS)

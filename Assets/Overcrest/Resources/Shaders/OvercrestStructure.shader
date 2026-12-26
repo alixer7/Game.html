@@ -56,6 +56,7 @@ Shader "Overcrest/Structure"
 
             half4 Frag(Varyings i) : SV_Target
             {
+                OcTame(i.light, i.fog, i.color);
                 half3 n = normalize(i.normalWS), v = normalize(_WorldSpaceCameraPos - i.positionWS);
                 half4 det = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, i.uv * _Scale.x);
                 half4 grime = SAMPLE_TEXTURE2D(_OcNoise, sampler_OcNoise, i.uv * float2(0.043, 0.11));

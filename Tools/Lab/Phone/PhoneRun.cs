@@ -54,14 +54,24 @@ namespace Overcrest.Lab
                         case "scan":
                         {
                             // Looks at the raw picture every quarter of a second for values that are not numbers, infinite or absurd.
-                            int bad = 0, frames = 0; double peak = 0; float[] raw = null;
+                            int bad = 0, frames = 0; double peak = 0; float[] raw = null; Renderer r = view.Renderer; int sw = 0, sh = 0;
+                            int Bad(out int at)
+                            {
+                                view.Draw(fb, w, h, true); sw = r.SceneWidth; sh = r.SceneHeight; raw ??= new float[sw * sh * 4]; P.glBindFramebuffer(P.Framebuffer, r.SceneFrame); fixed (float* p = raw) P.glReadPixels(0, 0, sw, sh, P.Rgba, P.Float, p); int n = 0; at = 0;
+                                for (int q = 0; q < raw.Length; q++) { if ((q & 3) == 3) continue; float x = raw[q]; if (float.IsNaN(x) || float.IsInfinity(x) || x < 0 || x > 200) { n++; at = q / 4; } else if (x > peak) peak = x; }
+                                return n;
+                            }
                             for (double t = 0; t < D(v) && app.Race.Sim.Phase != RacePhase.Finished; t += 0.25)
                             {
                                 for (int q = 0; q < 15; q++) Step();
-                                view.Draw(fb, w, h, true); if (!drawn) { view.Draw(fb, w, h, true); drawn = true; }
-                                int sw = view.Renderer.SceneWidth, sh = view.Renderer.SceneHeight; raw ??= new float[sw * sh * 4]; P.glBindFramebuffer(P.Framebuffer, view.Renderer.SceneFrame); fixed (float* p = raw) P.glReadPixels(0, 0, sw, sh, P.Rgba, P.Float, p); frames++; int n = 0, at = 0;
-                                for (int q = 0; q < raw.Length; q++) { if ((q & 3) == 3) continue; float x = raw[q]; if (float.IsNaN(x) || float.IsInfinity(x) || x < 0 || x > 20000) { n++; at = q / 4; } else if (x > peak) peak = x; }
-                                if (n > 0) { bad++; if (bad <= 12) Console.WriteLine($"  {app.Track.Info.Id} {app.Race.Clock:0.00} s: {n} bad values, last at {at % sw},{at / sw} of {sw}x{sh}"); }
+                                if (!drawn) { view.Draw(fb, w, h, true); drawn = true; } frames++;
+                                int n = Bad(out int at); if (n == 0) continue;
+                                if (++bad > 12) continue;
+
+                                // which draw call was it
+                                int lo = 0, hi = 4096; while (hi - lo > 1) { r.Limit = (lo + hi) / 2; if (Bad(out _) > 0) hi = r.Limit; else lo = r.Limit; }
+                                r.Limit = hi; Bad(out int first); string who = r.Drawn, value = raw[first * 4] + " " + raw[first * 4 + 1] + " " + raw[first * 4 + 2]; r.Limit = int.MaxValue;
+                                Console.WriteLine($"  {app.Track.Info.Id} {app.Race.Clock:0.00} s: {n} bad values, first drawn by {who} at {first % sw},{sh - 1 - first / sw} of {sw}x{sh}: {value}");
                             }
                             Console.WriteLine($"{app.Track.Info.Id}: {frames} pictures, {bad} with bad values, brightest {peak:0}"); P.Check("scan"); break;
                         }

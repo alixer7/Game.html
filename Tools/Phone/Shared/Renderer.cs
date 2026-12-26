@@ -598,6 +598,8 @@ namespace Overcrest.Phone
 
         /// <summary>The finished scene before the last filters, for tests.</summary>
         public int SceneFrame { get { return _scene.Frame; } }
+        public int Limit = int.MaxValue;
+        public string Drawn { get { Item i = _order[System.Math.Min(Limit, _count) - 1]; return i.Material.Def.Name + ", " + i.Material.Def.Shader + " " + string.Join(" ", i.Material.Def.Keywords) + ", " + i.Mesh.Count / 3 + " triangles"; } }
         public int SceneWidth { get { return _w; } }
         public int SceneHeight { get { return _h; } }
 
@@ -781,7 +783,7 @@ void main(){
             glEnable(DepthTest);
             glClearColor(0, 0, 0, 1);
             glClear(ColourBit | DepthBit);
-            for (int i = 0; i < _count; i++)
+            for (int i = 0; i < _count && i < Limit; i++)
             {
                 Item item = _order[i];
                 Draw(item, _shadows ? item.Material.Shadowed : item.Material.Lit);

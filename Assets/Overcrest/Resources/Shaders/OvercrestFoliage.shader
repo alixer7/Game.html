@@ -63,6 +63,7 @@ Shader "Overcrest/Foliage"
 
             half4 Frag(Varyings i) : SV_Target
             {
+                OcTame(i.light, i.fog, i.color);
                 half4 t = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv);
                 half a = OcCut(i.uv, t.a); a = (a - _Look.x) / max(fwidth(a), 0.001) + 0.5;
                 clip(a - 0.2);

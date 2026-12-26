@@ -43,7 +43,6 @@ These need a Unity editor or a real phone, which the development environment doe
 ## Known issues
 
 - First Light: the dirt cut is about one second faster than the road, half of that would be enough.
-- Glacier Pass: fine vertical lines on the most distant mountains.
 - Azure Coast: the ground texture repeats visibly on some far hillsides.
 - The village houses on the coast are plain, grandstands have blank side walls.
 - Untested road parts, not used on any track yet: kicker, wind zone, Immelmann turn.
@@ -63,4 +62,6 @@ These need a Unity editor or a real phone, which the development environment doe
 - **The medal times come from a program**, not from taste: a search improves the driving line until nothing more is found.
 - **Shaders must survive 16 bit arithmetic.** Phone chips compute everything declared `half` with 16 bits, computers do not.
   Positions, distances and directions made of positions are `float`; `lab phonepack half` imitates a phone chip.
+  Values that come from the corners of a triangle are limited again in the pixel stage (`OcTame`): at the edge of a triangle
+  multisampling reads them slightly outside of it, where they can be negative or far too large.
 - **On touch screens the throttle is automatic** and braking always wins, so two thumbs are enough: one steers, one brakes.

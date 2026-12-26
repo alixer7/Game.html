@@ -32,6 +32,7 @@ Shader "Overcrest/Glass"
             }
             half4 Frag(Varyings i) : SV_Target
             {
+                OcTame(i.light, i.fog, i.color);
                 half3 n = normalize(i.normalWS), v = normalize(_WorldSpaceCameraPos - i.positionWS); half nv = saturate(dot(n, v));
                 half f = 0.04 + 0.96 * pow(1 - nv, 5);
                 half3 r = OcSkyLod(reflect(-v, n), 0.6) * _OcSkyParams.y;

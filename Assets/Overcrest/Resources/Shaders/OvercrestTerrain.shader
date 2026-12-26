@@ -61,9 +61,15 @@ Shader "Overcrest/Terrain"
 
             half4 Frag(Varyings i) : SV_Target
             {
+                OcTame(i.light, i.fog, i.color);
                 half3 n = normalize(i.normalWS); float3 p = i.positionWS; float3 toEye = _WorldSpaceCameraPos - p; float dist = length(toEye); half3 v = toEye / dist;
                 half4 macro = SAMPLE_TEXTURE2D(_OcNoise, sampler_OcNoise, p.xz * 0.0043), mid = SAMPLE_TEXTURE2D(_OcNoise, sampler_OcNoise, p.xz * 0.031);
-                half far = saturate(dist * 0.006 - 0.25);
+                half far = saturate(dist * 0.006 - 0.25), slope = 1 - n.y; half2 side = abs(n.xz) + 1e-3; side = side * side; side /= side.x + side.y;
+                // The noise that frays all borders comes from above, on steep faces from the side: it would run down them in stripes. Larger shapes take over with distance.
+                float2 wall = side.x > side.y ? p.zy : p.xy; half steep = saturate(slope * 5.0 - 0.6);
+                half4 fray = lerp(mid, SAMPLE_TEXTURE2D(_OcNoise, sampler_OcNoise, wall * 0.023 + 0.5), steep);
+                macro = lerp(macro, SAMPLE_TEXTURE2D(_OcNoise, sampler_OcNoise, wall * 0.0053 + 0.27), steep);
+                fray = 0.5 + (fray - 0.5) * (1 - 0.7 * far) + (macro - 0.5) * (0.8 * far);
 
                 half3 a = SAMPLE_TEXTURE2D(_LayerA, sampler_LayerA, p.xz * _Tile.x).rgb;
                 half3 aw = SAMPLE_TEXTURE2D(_LayerA, sampler_LayerA, (p.zx * 0.83 + p.xz * float2(0.55, -0.55)) * _Tile.x * 0.19).rgb;
@@ -71,24 +77,22 @@ Shader "Overcrest/Terrain"
                 half3 b = SAMPLE_TEXTURE2D(_LayerB, sampler_LayerB, (p.xz * 0.9 + p.zx * float2(0.44, -0.44)) * _Tile.y).rgb; b = lerp(b, aw * 0.5 + b * 0.5, far * 0.7) * _TintB.rgb;
                 half3 c = SAMPLE_TEXTURE2D(_LayerC, sampler_LayerC, p.xz * _Tile.z).rgb * _TintC.rgb;
                 // Height of each texture pushes the border around, so grounds interlock instead of cross fading.
-                half wb = saturate((i.color.r * 1.5 + (mid.g - 0.5) * 0.9 + (OcLuma(b) - OcLuma(a)) * 1.2 - 0.38) * 2.6 + 0.1) * step(0.02, i.color.r);
-                half wc = saturate((i.color.g * 1.5 + (mid.r - 0.5) * 0.7 + (OcLuma(c) - OcLuma(a)) * 0.8 - 0.38) * 2.6 + 0.1) * step(0.02, i.color.g);
+                half wb = saturate((i.color.r * 1.5 + (fray.g - 0.5) * 0.9 + (OcLuma(b) - OcLuma(a)) * 1.2 - 0.38) * 2.6 + 0.1) * step(0.02, i.color.r);
+                half wc = saturate((i.color.g * 1.5 + (fray.r - 0.5) * 0.7 + (OcLuma(c) - OcLuma(a)) * 0.8 - 0.38) * 2.6 + 0.1) * step(0.02, i.color.g);
                 half3 ground = lerp(lerp(a, b, wb), c, wc);
                 half4 na = SAMPLE_TEXTURE2D(_NormalA, sampler_NormalA, p.xz * _Tile.x);
                 half2 gn = (na.xy * 2 - 1) * _Slope.z;
 
                 // Rock is projected from the two sides that matter for a steep face.
-                half2 side = abs(n.xz) + 1e-3; side = side * side; side /= side.x + side.y;
                 float2 ux = p.zy * _Tile.w, uz = p.xy * _Tile.w;
                 half3 r = SAMPLE_TEXTURE2D(_Rock, sampler_Rock, ux).rgb * side.x + SAMPLE_TEXTURE2D(_Rock, sampler_Rock, uz).rgb * side.y;
                 half3 r2 = SAMPLE_TEXTURE2D(_Rock, sampler_Rock, (side.x > side.y ? ux : uz) * 0.23 + 0.37).rgb;
-                r = lerp(r, r * (r2 * 1.5 + 0.3), 0.6) * _TintR.rgb;
+                r = lerp(lerp(r, r * (r2 * 1.5 + 0.3), 0.6), r2, saturate(far * 1.6)) * _TintR.rgb; // far away the small pattern would show its repetition
                 half band = SAMPLE_TEXTURE2D(_OcNoise, sampler_OcNoise, float2(p.y * _Strata.w + macro.r * 0.12, 0.37 + macro.g * 0.04)).r;
                 r = lerp(r, r * lerp(_Strata.rgb, half3(1.12, 1.1, 1.06), smoothstep(0.32, 0.66, band)), _Slope.w);
                 half4 nx = SAMPLE_TEXTURE2D(_NormalR, sampler_NormalR, ux), nz = SAMPLE_TEXTURE2D(_NormalR, sampler_NormalR, uz);
 
-                half slope = 1 - n.y;
-                half wr = saturate((max(slope, i.color.b * 0.9) + (mid.b - 0.5) * 0.16 + (OcLuma(r) - 0.3) * 0.12 - _Slope.x) / ((_Slope.y - _Slope.x) * (1 + 0.5 * far)));
+                half wr = saturate((max(slope, i.color.b * 0.9) + (fray.b - 0.5) * 0.16 + (OcLuma(r) - 0.3) * 0.12 - _Slope.x) / ((_Slope.y - _Slope.x) * (1 + 0.5 * far)));
                 half top = saturate((n.y - 0.62) * 4.0 + (mid.r - 0.5)); wr *= 1 - top * (1 - i.color.b * 0.35) * step(0.5, i.color.b); // boulders wear the ground on top
 
                 OcSurface s; s.metallic = 0; s.emission = 0; s.specular = 1;
@@ -102,7 +106,7 @@ Shader "Overcrest/Terrain"
                 s.occlusion = lerp(1, saturate(OcLuma(r) / max(OcLuma(_TintR.rgb), 0.05) * 1.2 + 0.35), wr * 0.6);
             #if defined(_LAND_SNOW)
                 // Snow fills every ledge that is flat enough and scatters light through its skin.
-                half cover = saturate((s.normal.y - 0.70 + (mid.g - 0.5) * 0.35 + (macro.r - 0.5) * 0.2) * 5.0) * wr; s.albedo = lerp(s.albedo, half3(0.72, 0.76, 0.82), cover); s.rough = lerp(s.rough, 0.65, cover * 0.6);
+                half cover = saturate((s.normal.y - 0.70 + (fray.g - 0.5) * 0.35 + (macro.r - 0.5) * 0.2) * 5.0) * wr; s.albedo = lerp(s.albedo, half3(0.72, 0.76, 0.82), cover); s.rough = lerp(s.rough, 0.65, cover * 0.6);
                 half white = saturate(1 - wr + cover); s.emission = white * half3(0.02, 0.035, 0.055) * _MainLightColor.rgb * i.light.a * 0.5;
                 float2 cell = floor(p.xz * 22.0); half h0 = OcHash(cell); s.emission += step(0.985, h0) * white * _MainLightColor.rgb * i.light.a * saturate(1 - dist * 0.03) * pow(saturate(dot(reflect(-v, normalize(n + (OcHash(cell + 3.1) - 0.5) * 0.9)), _MainLightPosition.xyz)), 12) * 2.5;
             #endif

@@ -32,6 +32,7 @@ Shader "Overcrest/Cloud"
             }
             half4 Frag(Varyings i) : SV_Target
             {
+                OcTame(i.light, i.fog, i.color);
                 float3 p = i.positionWS, e = _WorldSpaceCameraPos - p; float dist = length(e); half3 v = e / dist; float d = _OcWorld.x * _Look.z;
                 half4 a = SAMPLE_TEXTURE2D(_OcNoise, sampler_OcNoise, (p.xz + float2(d, d * 0.4)) * 0.0061), b = SAMPLE_TEXTURE2D(_OcNoise, sampler_OcNoise, (p.zx + float2(-d, d * 0.7)) * 0.023);
                 half3 n = normalize(i.normalWS + half3(a.r - 0.5 + (b.g - 0.5) * 0.6, 0, a.g - 0.5 + (b.r - 0.5) * 0.6) * _Look.w);

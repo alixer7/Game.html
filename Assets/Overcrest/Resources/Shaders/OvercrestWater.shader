@@ -40,6 +40,7 @@ Shader "Overcrest/Water"
 
             half4 Frag(Varyings i) : SV_Target
             {
+                OcTame(i.light, i.fog, i.color);
                 float3 p = i.positionWS, e = _WorldSpaceCameraPos - p; float dist = length(e); half3 v = e / dist; float t = _OcWorld.x * _Waves.y;
                 half3 w0 = SAMPLE_TEXTURE2D(_WaveMap, sampler_WaveMap, p.xz * _Waves.x + float2(t, t * 0.35)).xyz;
                 half3 w1 = SAMPLE_TEXTURE2D(_WaveMap, sampler_WaveMap, p.zx * _Waves.x * 2.7 + float2(-t * 1.3, t * 0.9)).xyz;
