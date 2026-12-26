@@ -24,6 +24,7 @@ namespace Overcrest.Lab
         public static int Run(string[] a)
         {
             if (a.Length > 2 && a[1] == "falls") return Falls(a[0], double.Parse(a[2], CultureInfo.InvariantCulture), a.Length > 3 ? int.Parse(a[3]) : 70);
+            if (a.Length > 3 && a[1] == "slow") return Slow(a[0], double.Parse(a[2], CultureInfo.InvariantCulture), double.Parse(a[3], CultureInfo.InvariantCulture), a.Length > 4 ? double.Parse(a[4], CultureInfo.InvariantCulture) : 25);
             double secs = a.Length > 1 ? double.Parse(a[1], CultureInfo.InvariantCulture) : 0; bool brief = a.Length > 2;
             var ids = a[0] == "all" ? Campaign.Tracks.Select(t => t.Id).ToArray() : a[0] == "new" ? Campaign.Tracks.Where(t => t.Theme >= Theme.ArenaFirst).Select(t => t.Id).ToArray() : a[0].Split(','); int bad = 0;
             foreach (string id in ids) { var r = One(id, secs, !brief); Console.Write(r.Text); bad += r.Bad; }
@@ -73,7 +74,29 @@ namespace Overcrest.Lab
             return 0;
         }
 
-        static string Head(double v, double lo, double hi) => v >= lo && v <= hi ? "ok " : "-- ";
+        /// <summary>grade TRACK slow D0 D1 [step]: speed, place in the cross-section and slide angle of the best, the cautious and the three slowest finishing unsteady runs.</summary>
+        static int Slow(string id, double d0, double d1, double step)
+        {
+            var info = Report.Find(id); var t = Report.Dress(info); var line = Best.Load(t, info.Id, 0, out _); if (line == null) return 1; var runs = new RunResult[Runs]; Parallel.For(0, Runs, i => runs[i] = Shaky(t, line, i));
+            var safe = line.Clone(); foreach (var c in safe.Corners) { c.Scale = Math.Min(c.Scale, 1.05); if (!safe.Surf[(int)safe.Sf[c.Apex]].Loose) c.Drift = false; } safe.Speeds(0.86);
+            var list = new List<(string, RunResult)> { ("best", Driver.Run(Fresh(t), line, new Driver(line), 150, true)), ("careful", Driver.Run(Fresh(t), safe, new Driver(safe), 150, true)) };
+            double Took(RunResult r) { int i = r.TraceDist.FindIndex(d => d >= d0), j = r.TraceDist.FindIndex(d => d >= d1); return i < 0 || j < 0 ? -1 : (j - i) * 0.01; }
+            foreach (var r in runs.Where(r => Took(r) > 0).OrderByDescending(Took).Take(3)) list.Add(("unsteady", r)); double all = runs.Count(r => Took(r) > 0);
+            Console.WriteLine($"seconds from {d0:0} to {d1:0} m: best {Took(list[0].Item2):0.00}, careful {Took(list[1].Item2):0.00}, unsteady " + string.Join(" ", runs.Select(Took).Where(x => x > 0).OrderBy(x => x).Select(x => x.ToString("0.0"))));
+            foreach (var (name, r) in list)
+            {
+                Console.WriteLine($"  {name}: at | km/h | x, y in the cross-section | slide angle | touches"); double next = d0;
+                for (int i = 0; i < r.Trace.Count; i++)
+                {
+                    double d = r.TraceDist[i]; if (d < next || d > d1) continue; next = d + step; var q = r.Trace[i]; int st = 0; double bd = 1e18; for (int j = 0; j < line.N; j++) { double e = (line.P[j] - q.P).LengthSq; if (e < bd) { bd = e; st = j; } }
+                    var n = line.R[st].Sample(line.S[st]); V3 o = q.P - n.P; Console.Write($"  {d:0}|{q.Kmh:0}|{V3.Dot(o, n.R):0.0},{V3.Dot(o, n.U):0.0}|{q.Slip * DM.RAD2DEG:0}{(q.Airborne ? " air" : "")}{(q.WallTicks > 0 ? " WALL" : "")}");
+                }
+                Console.WriteLine();
+            }
+            return 0;
+        }
+
+                static string Head(double v, double lo, double hi) => v >= lo && v <= hi ? "ok " : "-- ";
 
         public static Result One(string id, double secs, bool detail)
         {
