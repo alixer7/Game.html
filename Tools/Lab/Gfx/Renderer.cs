@@ -211,14 +211,14 @@ namespace Overcrest.Lab
                 // snap to texels so the edges do not crawl
                 double texel = 2 * r / SM; double x = V3.Dot(ctr, lq.Right), y = V3.Dot(ctr, lq.Up), z = V3.Dot(ctr, lq.Forward); x = Math.Floor(x / texel) * texel; y = Math.Floor(y / texel) * texel; ctr = lq.Right * x + lq.Up * y + lq.Forward * z;
                 var eye = new Pose(ctr + l * 600, lq); var vp = M4.Ortho(r, r, 1, 1200) * M4.View(eye);
-                Glob["unity_MatrixVP"] = vp.Columns(); G("_LightDirection", l.x, l.y, l.z); G("_ShimSphere" + c, ctr.x, ctr.y, ctr.z, r * r * 0.94);
+                Glob["unity_MatrixVP"] = vp.Columns(); G("_LightDirection", l.x, l.y, l.z); G("_ShadowBias", -texel, -0.7 * texel, 0, 0); G("_ShimSphere" + c, ctr.x, ctr.y, ctr.z, r * r * 0.94);
                 int ox = c & 1, oy = c >> 1; glViewport(ox * SM, oy * SM, SM, SM);
                 foreach (var d in draws)
                 {
                     if (!d.Mat.CastShadows || d.Mat.Transparent) continue; Box(d, out V3 mn, out V3 mx); if (!Visible(vp, mn, mx)) continue;
-                    var p = Bank.Get(d.Mat.Shader, "ShadowCaster", d.Mat.Keywords); if (p != null) DrawOne(p, d);
+                    var p = Bank.Get(d.Mat.Shader, "ShadowCaster", d.Mat.Keywords); if (p != null) { p.OffsetF = 2.5f; p.OffsetU = 1; DrawOne(p, d); }
                 }
-                var bias = new M4 { E = new double[] { 0.25, 0, 0, 0.25 + ox * 0.5, 0, 0.25, 0, 0.25 + oy * 0.5, 0, 0, 0.5, 0.5 - 0.0004, 0, 0, 0, 1 } }; Glob["_ShimShadow" + c] = (bias * vp).Columns();
+                var bias = new M4 { E = new double[] { 0.25, 0, 0, 0.25 + ox * 0.5, 0, 0.25, 0, 0.25 + oy * 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1 } }; Glob["_ShimShadow" + c] = (bias * vp).Columns();
             }
             double far = CascadeRadius[2] * 1.75, b0 = 0.8 * far; G("_MainLightShadowParams", 1, 1 / (far * far - b0 * b0), -b0 * b0 / (far * far - b0 * b0), 0) ; Glob["_MainLightShadowParams"] = new[] { 1f, 0f, (float)(1 / (far * far - b0 * b0)), (float)(-b0 * b0 / (far * far - b0 * b0)) }; G("_ShimShadowSize", 1.0 / (SM * 2), 1.0 / (SM * 2), 0, 0);
         }

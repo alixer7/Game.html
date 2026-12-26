@@ -35,5 +35,6 @@ half MainLightRealtimeShadow(float4 c)
     return s / 9.0;
 }
 half GetMainLightShadowFade(float3 p) { float3 v = p - _WorldSpaceCameraPos; float d = dot(v, v); float f = saturate(d * _MainLightShadowParams.z + _MainLightShadowParams.w); return f * f; }
-float3 ApplyShadowBias(float3 p, float3 n, float3 l) { float inv = 1.0 - saturate(dot(l, n)); return p + l * 0.03 + n * (inv * 0.04); }
+float4 _ShadowBias; // depth and normal offset in metres, negative, as in URP
+float3 ApplyShadowBias(float3 p, float3 n, float3 l) { return p + l * _ShadowBias.x + n * ((1.0 - saturate(dot(l, n))) * _ShadowBias.y); }
 #endif

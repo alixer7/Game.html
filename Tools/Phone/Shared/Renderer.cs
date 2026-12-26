@@ -179,6 +179,9 @@ namespace Overcrest.Phone
             if (m.Lit == null) throw new Exception("the shader pack lacks " + def.Shader + " " + keywords);
             m.Shadowed = def.Transparent ? m.Lit : Programs.Find(def.Shader, "UniversalForward", Join(def.Keywords, "_MAIN_LIGHT_SHADOWS_CASCADE")) ?? m.Lit;
             if (def.CastShadows && !def.Transparent) m.Caster = Programs.Find(def.Shader, "ShadowCaster", keywords);
+
+            // Like URP: the flatter the light meets a surface, the further its shadow is pushed away, or it would shade itself.
+            if (m.Caster != null) { m.Caster.OffsetFactor = 2.5f; m.Caster.OffsetUnits = 1; }
             m.Queue = def.Queue >= 0 ? def.Queue : m.Lit.Queue;
             m.Layout = m.Lit.Material;
             m.Data = new byte[m.Layout != null ? m.Layout.Size : 16];
@@ -566,6 +569,7 @@ namespace Overcrest.Phone
                 Matrix.Orthographic(r, r, 1, SunDepth, _projection);
                 Matrix.Multiply(_projection, _view, _vp);
                 Set("unity_MatrixVP", _vp);
+                Set("_ShadowBias", -texel, -0.7 * texel, 0, 0);
                 Set("_ShimSphere" + c, centre.x, centre.y, centre.z, r * r * 0.94);
 
                 int ox = c & 1, oy = c >> 1;
@@ -577,7 +581,7 @@ namespace Overcrest.Phone
 
                 System.Array.Clear(_bias, 0, 16);
                 _bias[0] = _bias[5] = 0.25; _bias[10] = 0.5; _bias[15] = 1;
-                _bias[3] = 0.25 + ox * 0.5; _bias[7] = 0.25 + oy * 0.5; _bias[11] = 0.5 - (0.05 + texel * 1.4) / SunDepth;
+                _bias[3] = 0.25 + ox * 0.5; _bias[7] = 0.25 + oy * 0.5; _bias[11] = 0.5;
                 Matrix.Multiply(_bias, _vp, _temp);
                 Set("_ShimShadow" + c, _temp);
             }
