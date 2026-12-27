@@ -21,12 +21,32 @@ code (`Assets/Overcrest/Core/Tracks/A*.cs` and `T*.cs`).
 
 Measured by `lab grade`. *Best* is the fastest line the search program has found. *Careful* is how much longer a clean run
 takes that brakes early and never slides on purpose. *Unsteady* is the median loss of forty runs on the best line with a
-trembling hand, *finish* the share of them that get home without a fall.
+trembling hand, *Finish* the share of them that get home without a fall.
 
-<!-- numbers: written by hand from lab grade -->
-| # | Crest Arena | Level | Length | Height | Crossings | Best | Careful | Unsteady | Finish |
-|---|---|---|---|---|---|---|---|---|---|
-| 1 | Kickoff | 1 | | | | | | | |
+The last three columns come from `lab crowd`: 48 simulated people with slow reactions, wrong guesses and unsteady hands, a third
+of them beginners. They show the median time and how often a run had to go back to a checkpoint, on average. Every single one of
+them reached the finish on every track.
+
+<!-- numbers: written by a script from the results of lab grade and lab crowd -->
+| # | Crest Arena | Level | Length | Height | Crossings | Best | Careful | Unsteady | Finish | Beginners | Average | Good |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Kickoff | 1 | 2190 m | 58 m | 4 | 27.23 s | +33 % | +9 % | 80 % | 36 s, 0 | 33 s, 0 | 31 s, 0.1 |
+| 2 | Clay Court | 2 | 2357 m | 58 m | 4 | 34.77 s | +20 % | +9 % | 95 % | 45 s, 0 | 41 s, 0 | 38 s, 0.1 |
+| 3 | Patchwork | 2 | 2162 m | 41 m | 4 | 29.38 s | +22 % | +10 % | 98 % | 40 s, 0.1 | 36 s, 0.3 | 33 s, 0.1 |
+| 4 | Wallflower | 3 | 2337 m | 51 m | 4 | 26.03 s | +32 % | +10 % | 68 % | 39 s, 0.6 | 33 s, 0.1 | 32 s, 0 |
+| 5 | Cold Shoulder | 3 | 2088 m | 75 m | 4 | 29.65 s | +18 % | +7 % | 100 % | 37 s, 0 | 34 s, 0 | 32 s, 0 |
+| 6 | Undertow | 3 | 2269 m | 55 m | 4 | 30.15 s | +24 % | +15 % | 90 % | 43 s, 0.1 | 37 s, 0 | 34 s, 0 |
+| 7 | Needlework | 4 | 3297 m | 80 m | 8 | 41.35 s | +24 % | +10 % | 93 % | 61 s, 0.1 | 53 s, 0.1 | 48 s, 0 |
+| 8 | Zenith | 5 | 4547 m | 105 m | 15 | 53.62 s | +16 % | +12 % | 63 % | 81 s, 0.8 | 67 s, 0.4 | 62 s, 0.7 |
+
+| # | World Tour | Level | Length | Height | Crossings | Best | Careful | Unsteady | Finish | Beginners | Average | Good |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | First Light | 1 | 2299 m | 99 m | 0 | 29.76 s | +25 % | +11 % | 93 % | 42 s, 0.2 | 37 s, 0.1 | 33 s, 0 |
+| 2 | Red Ribbon | 2 | 2691 m | 131 m | 1 | 41.20 s | +17 % | +8 % | 98 % | 52 s, 0.1 | 48 s, 0.1 | 45 s, 0 |
+| 3 | Neon Tide | 3 | 2963 m | 35 m | 4 | 38.10 s | +19 % | +14 % | 100 % | 51 s, 0 | 48 s, 0.1 | 44 s, 0.1 |
+| 4 | Whiteout | 4 | 3602 m | 306 m | 0 | 51.84 s | +11 % | +15 % | 100 % | 68 s, 0 | 63 s, 0.2 | 57 s, 0.2 |
+| 5 | Skyhook | 4 | 5454 m | 185 m | 3 | 44.55 s | +10 % | +23 % | 58 % | 62 s, 0.3 | 56 s, 0.1 | 52 s, 0.4 |
+| 6 | Crown | 5 | 3682 m | 92 m | 14 | 52.78 s | +21 % | +10 % | 78 % | 81 s, 0.4 | 71 s, 0.6 | 62 s, 0.5 |
 
 ## Crest Arena
 

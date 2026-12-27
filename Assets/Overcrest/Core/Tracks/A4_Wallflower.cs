@@ -30,10 +30,10 @@ namespace Overcrest.Core
                     r.Mark("ceiling").Tip("Magnet road holds the car at any speed", 30).Speed(230).Body(BodyKind.Deck).Lanes(mag).Width(16).Edges(glass).Straight(20).Boost(0).Pivot(0).Slope(-1, 300).Bank(180, 110).Hole(20, 26, -8, 0.8).Hole(84, 26, -0.8, 8).Straight(128).Bank(0, 110).CP().Launch(230);
                     // The floor ends. The wall does not.
                     r.Mark("no floor").Tip("The floor ends: stay fast and ride the wall", 34).Speed(290).Lanes(tech).Width(14).Edges(low, EdgeDef.Quarter(8, 84, 5, Surf.Asphalt).Look(true).With(EdgeKind.Glass, 1.6)).Boost(6).Straight(34).Hole(30, 150, -7, 5.6).Turn(-224, 72, 0, -1.5).CP().Launch(240);
-                    r.Mark("last jump").Lanes(road).Body(BodyKind.Slab).Speed(260).Width(16).Edges(low).Straight(20).Slope(3, 260).Jump(320, 190, 0.5, 2, 0.45, -5).Straight(34);
+                    r.Mark("last jump").Lanes(road).Body(BodyKind.Slab).Speed(260).Width(16).Edges(glass).Straight(32).Slope(3, 260).Jump(320, 190, 0.5, 2, 0.45, -5).Straight(34);
                     // Choose a wall. The right one is nearer, the left one is where the next bend begins.
-                    r.Mark("chute").Body(BodyKind.Deck).Lanes(tech).Width(13).Edges(side, side).Slope(0, 260).Straight(26).Hole(0, 46, -5.1, 5.1).Straight(62).CP().Launch(230);
-                    r.Mark("last wall").Edges(side, low).Straight(16).Hole(36, 58, 0.9, 6.5).Turn(124, 62, 0, 0).Straight(30).Finish().Straight(90);
+                    r.Mark("chute").Body(BodyKind.Deck).Lanes(tech).Width(13).Edges(side, side).Slope(0, 260).Straight(38).Hole(0, 46, -4.6, 4.6).Straight(62).CP().Launch(230);
+                    r.Mark("last wall").Edges(side, low).Straight(16).Hole(36, 58, 1.9, 6.5).Turn(124, 62, 0, 0).Straight(30).Finish().Straight(90);
                     b.Route("main", (r, 24, -1));
                 }
             };

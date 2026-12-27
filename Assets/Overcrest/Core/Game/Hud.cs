@@ -59,11 +59,18 @@ namespace Overcrest.Core
             else if (_goAge < 0.9) { double k = 1 - DM.Smooth((_goAge - 0.35) / 0.55), pop = 1 + 0.35 * Math.Exp(-_goAge * 9) + _goAge * 0.12; for (int i = 0; i < 3; i++) ui.Rect(Box.At(cx + (i - 1) * 118 * pop, 330, 96 * pop, 56 * pop), Ink.Hex(0x38E08C, k * 0.95), 10, 0, 0, Widgets.Lean); ui.Halo("GO", cx, 440, 120 * pop, Ink.White.Fade(k), Face.Bold, 0.5, 0.12, 0.05); }
         }
 
-        /// <summary>Advice on the first runs of a track. What is about a control stands beside it, everything else above the road, and always a moment before it is needed.</summary>
+        /// <summary>
+        /// Advice on the first runs of a track. What is about a control stands beside it, everything else above the road, and always a moment
+        /// before it is needed. Advice for the next place waits until the last one is behind the car, as long as there is time left to read it.
+        /// </summary>
         private void Tips(Ui ui, Race race, Settings s, double dt, double show)
         {
             var tips = race.Track.Data.Tips; double d = race.Sim.Tracker.Position.Distance, v = race.Car.Speed; int want = -1; if (_tipAt >= tips.Count) _tipAt = -1;
-            if (race.Sim.Phase != RacePhase.Finished) for (int i = 0; i < tips.Count; i++) if (d > tips[i].Distance - Math.Max(60, v * 2.6) && d < tips[i].Distance + Math.Max(25, v * 0.9)) want = i;
+            if (race.Sim.Phase != RacePhase.Finished) for (int i = 0; i < tips.Count; i++)
+                {
+                    double at = tips[i].Distance, from = at - Math.Max(60, v * 2.6); if (i > 0) from = Math.Max(from, Math.Min(tips[i - 1].Distance + v * 0.9, at - v * 1.3));
+                    if (d > from && d < at + Math.Max(25, v * 0.9)) want = i;
+                }
             if (want != _tipAt) { _tip -= dt * 5; if (_tip <= 0) { _tipAt = want; _tip = 0; } } else _tip = Math.Min(1, _tip + dt * 4);
             if (_tipAt < 0 || _tip <= 0) return;
             string icon = tips[_tipAt].Icon, a = tips[_tipAt].Text; double k = DM.Smooth(_tip), low = 1 - k; ui.Alpha = show * k; const double Size = 36;

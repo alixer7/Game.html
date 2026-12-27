@@ -38,9 +38,9 @@ namespace Overcrest.Core
                     r.Mark("roll").Bank(0, 110).Pivot(1).Lanes(road).Straight(34).CP().Launch(220);
                     r.Mark("dive").Speed(260).Width(16).Edges(wall, low).Slope(-3.4, 420).Turn(146, 70, 0, -3.2).Slope(0, 260).Fold(glass, glass).CP().Launch(230);
                     // The great loop: up on the right, down on the left. The change happens at the top.
-                    r.Mark("great loop").Tip("Up on the right, down on the left", 90).Lanes(tech).Speed(360).Width(15).Super(0).Straight(54).Boost(0).Straight(56); { double p0 = Road.LoopAt(22, 52, 84), p1 = Road.LoopAt(22, 52, 158), q0 = Road.LoopAt(22, 52, 206), q1 = Road.LoopAt(22, 52, 290); r.Hole(p0, p1 - p0, -7.5, -0.6).Hole(q0, q1 - q0, 0.6, 7.5); } r.Loop(22, 52, -22).CP().Launch(240);
+                    r.Mark("great loop").Tip("Up on the right, down on the left", 215).Lanes(tech).Speed(360).Width(15).Super(0).Straight(54).Boost(0).Straight(56); { double p0 = Road.LoopAt(22, 52, 84), p1 = Road.LoopAt(22, 52, 158), q0 = Road.LoopAt(22, 52, 206), q1 = Road.LoopAt(22, 52, 290); r.Hole(p0, p1 - p0, -7.5, -0.6).Hole(q0, q1 - q0, 0.6, 7.5); } r.Loop(22, 52, -22).CP().Launch(240);
                     // Only the wall is dry.
-                    r.Mark("last wall").Tip("Only the wall is dry", 60).Body(BodyKind.Slab).Lanes(road).Speed(300).Width(16).Straight(50).Edges(wall, low).Pool(96, 210).Turn(208, 80, 0, 2.7).Fold(glass, glass).CP().Launch(240);
+                    r.Mark("last wall").Tip("Only the wall is dry", 146).Body(BodyKind.Slab).Lanes(road).Speed(300).Width(16).Straight(50).Edges(wall, low).Pool(96, 210).Turn(208, 80, 0, 2.7).Fold(glass, glass).CP().Launch(240);
                     // The hardest braking of the track. The dry strip is on the wrong side for the corner behind it.
                     r.Mark("last brake").Speed(230).Width(18).Slope(0, 300).Pool(14, 44, -3.6, 9).Straight(106).Lanes(tech).Width(20).Turn(-190, 42, 0, 0); b.Narrow(r, r.Length + 16, 8, 4, 16, 4); r.Straight(24).CP().Launch(140);
                     r.Mark("last leap").Speed(290).Lanes(road).Width(16).Super(0).Straight(58).Slope(2, 300).Jump(320, 215, 0.6, 1, 0.45, -5).Straight(82).Finish().Straight(16).Slope(0, 300).Straight(60);
