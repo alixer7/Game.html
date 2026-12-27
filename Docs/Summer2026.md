@@ -46,11 +46,11 @@ Speeds are what the car's display shows. "Loss" is time against the record at th
 | 18 | Summer 2026 - 18 | snow shore | 47.016 | 51.352 | 4,027 m | [x] |
 | 19 | Summer 2026 - 19 | green coast | 41.615 | 43.841 | 2,504 m | [x] |
 | 20 | Summer 2026 - 20 | stadium | 44.490 | 50.598 | 3,200 m | [x] |
-| 21 | Argentina 2026 | coast | 71.860 | 78.988 | | [ ] |
-| 22 | Saudi Arabia 2026 | desert island | 67.162 | 73.418 | | [ ] |
-| 23 | Norway 2026 | snow shore | 69.750 | 75.112 | | [ ] |
-| 24 | Poland 2026 | green coast | 68.612 | 72.708 | | [ ] |
-| 25 | Japan 2026 | stadium | 74.973 | 78.928 | | [ ] |
+| 21 | Argentina 2026 | coast | 71.860 | 78.988 | 5,838 m | [x] |
+| 22 | Saudi Arabia 2026 | desert island | 67.162 | 73.418 | 3,837 m | [x] |
+| 23 | Norway 2026 | snow shore | 69.750 | 75.112 | 4,729 m | [x] |
+| 24 | Poland 2026 | green coast | 68.612 | 72.708 | 4,596 m | [x] |
+| 25 | Japan 2026 | stadium | 74.973 | 78.928 | 6,394 m | [x] |
 
 ## The tracks
 
@@ -459,3 +459,91 @@ Speeds are what the car's display shows. "Loss" is time against the record at th
 * **Guidance.** Flags on the outside, arrow boards, one arch per level; the last gate is a ring that one flies through.
 * **Take away.** Many short scenes with different ground, held together by one architecture and one theme (flying). A complex network that
   crosses itself looks rich and is still clear, because each stretch has its own colour.
+
+### 21 Argentina (black, coast, noon)
+
+* **Space.** A tour through one country as a fair in a bay: obelisk, domed church, painted houses, a steel flower, a football player, a guanaco and
+  a condor as statues of 30 to 60 m height stand between the rocks. They are landmarks: each section has its statue, and it can be seen
+  from the section before. 41 % embankment, 16 % on buildings, 18 % pillars. 0.8 × 1.7 km, 13 to 115 m high.
+* **Geometry.** Seven chapters: ice wall bend (203°, 75° bank) → fast road over tilted chicanes → tight S on a fragile piece → grass bowl of 278°
+  falling 48 m → engine off, road → ice climb of 58 m, turn on the spot at its top, down again → dirt S → ice field → ice channel
+  straight of 700 m that ends as a ramp of 88 m. 27 bends, 16 flights.
+* **Surfaces.** Ice 34 %, road 33 %, grass 9 %, dirt 6 %, grooved 3 %. Ice in *channels with round walls* like a bobsleigh run: one steers by riding up the side.
+* **Open and closed.** 54 % borders, squares up to 128 m in the middle chapters.
+* **Obstacles.** Groups of three barrels, left and right by turns, in the ice channel and in the ice bend: with 12 of them a straight becomes a slalom
+  in which the round walls are the way out.
+* **Line and time.** The worst place is the turn at the top of the ice climb: from 400 to 12 km/h; good drivers lose 0.3 s there, place 9,900 loses 4.6.
+  The spread is huge: 100th +2.5, 1,000th +5.7, 9,900th +22.5 s.
+* **Jumps.** Mostly short, over the step from one ground to the next; one of 168 m along the final channel.
+* **Links.** Every chapter ends with the condition for the next: iced tyres on a tilted road, no engine before a jump.
+* **Take away.** Length needs chapters, each with its own idea, ground and landmark. Statues and buildings of a theme give orientation and pride.
+  A straight can be the hardest part if its walls are round and posts stand in it.
+
+### 22 Saudi Arabia (black, desert island, noon)
+
+* **Space.** A journey from the inner plateau of a red rock island down to its shore and across the sea to a small islet: 43 % of the way lies on the
+  natural ground itself, 34 % on embankments, only 6 % on pillars. Landmarks again: two people as statues of 60 m, a sword 90 m long above the road,
+  a rock tomb, a coffee pot and a tea glass as the gate to the last jump, a skyline at the finish. 90 m down to 2 m, 1.2 × 1.5 km.
+* **Geometry.** Tight and slow for a black track: average 206 km/h, 26 bends with 32 to 119 m radius, four of them over 150°. The terrain gives the
+  rhythm: up a dirt hill (jump), over its crest, down a cliff into a basin. Two quarter-loops serve as *brakes*: the car climbs 28 m up a wall, falls
+  back out of it turned round and lands 90° to the side.
+* **Surfaces.** Road 46 %, dirt 15 %, air 28 %, plus sand, metal, ice and grass in small doses: stripes of 0.3 to 2 s that change the tyre before a bend.
+* **Open and closed.** 27 % borders. Paved 8 to 128 m, drivable to 232 m: narrow bridges between open squares.
+* **Obstacles.** Groups of tall barrels on the inner side of bends and as gates before ramps; a hole of 24 m in a platform to be flown over.
+* **Line and time.** Each bend can be braked, slid or cut. 100th +1.2 s, spread evenly; 9,900th +15.9 s: the wall jump at 30 (+2), the ramp at 40
+  (+1.5), the hairpin at 46.
+* **Jumps.** 14 flights, 31 to 202 m. They start in bends, land across slopes, and twice end on a square where the next bend begins at once.
+* **Links.** What is brought into a flight decides the next bend; there is no straight to repair it.
+* **Take away.** A slow track is not an easy one. Terrain steps are the reason for each jump; a finish across the sea is a reward worth training for.
+
+### 23 Norway (black, snow shore, clear day)
+
+* **Space.** A winter sports region between fjord and mountain: helmet, ship, axes, shield and a timber hall as statues, a brick town hall, a ski jump tower.
+  The way starts on a terrace 82 m high, winds down to the shore at 10 m and climbs from there in two leaps to a platform at 146 m: the profile of the
+  landscape is the story. 60 % embankment, 16 % ground, 3 % pillars. 0.8 × 1.2 km.
+* **Geometry.** 20 bends, 2,464° in all. Ice basin with a full circle and a quarter (381°) *around a crater* as the first task; a hairpin of 257°, 25 m radius, half way up a
+  plastic wall; a road oval of 209° leaning 28° outward; ice slope of 167° at 145 m radius and 280 to 390 km/h.
+* **Surfaces.** Road 41 %, ice 30 %, plastic 9 %, grass and dirt as short joints of 0.6 to 2 s.
+* **Open and closed.** 17 % borders; paved width 24/64/112 m, drivable to 224 m.
+* **Obstacles.** Rows of buffers at the outer side of the two landing squares; posts only at tips.
+* **Line and time.** Steering 69 % of the time, brake 5 % in many short taps. The record saves about 2 s at 18 by turning earlier on the wall: 40 m beside
+  the line of all others. 100th +2.0, 1,000th +4.6, 9,900th +35 s (respawns).
+* **Jumps.** Ten. Two are the pillars of the track: 189 m far and 46 m *up*, 321 m far and 62 m up in 3.4 s, both with a rocket pad and engine cut in flight.
+  The task: point the nose, let go in time, land on a square and brake for a 120 to 185° bend that begins 1 s after the touch-down.
+* **Links.** Big flight → landing square → tight bend: the flight is only as good as the speed one can still get rid of.
+* **Take away.** Alternate a wide sliding part, a tight technical one, a flight; each is a rest from the last. Make the highest point the goal and show it
+  early. An outward lean turns an ordinary oval into a test.
+
+### 24 Poland (black, green coast, clear day)
+
+* **Space.** An archipelago as an open-air exhibition: a tower palace, a mermaid and a dragon as statues, painted chests, dancers, a giant tree as the finish
+  gate; between them cable cars and stands on the edges of the cliffs. The way leads from one island to the next over water, on roofs and squares
+  of concrete that have the shape of polygons, not of roads. 43 % embankment, 14 % buildings, 19 % air. 1.5 × 1.2 km, −1 to 97 m high.
+* **Geometry.** The most bends of all: 26, 2,653°, 48 changes of direction in 68 s, radii 39 to 144 m. Rarely a straight longer than one second. Bank
+  between −55 and +26°, two crests in the middle of bends.
+* **Surfaces.** Road 51 %, dirt 21 %, grass 12 %. The changes always lie *inside* bends: road into dirt under full lock.
+* **Open and closed.** 21 % borders; paved from 8 m (a board as wide as four cars) to 124 m. The narrow board after a wide square is the recurring test.
+* **Obstacles.** Holes of 24 m in the squares, a few walls standing across, barrels at tips.
+* **Line and time.** A track of technique: brake drifts of 0.4 to 0.9 s before five bends, the rest full throttle. The lines of the best stay within 1 to 4 m.
+  100th +1.2, 1,000th +3.3 evenly spread, 9,900th +19.7. Even the author's own run contains six respawns.
+* **Jumps.** 20 flights, most of them 17 to 50 m over gaps between two slabs *within* a bend: the car must already be turned to the next bend when it
+  leaves the edge.
+* **Links.** Exit of one bend = entry of the next, 26 times. An error at the first is still felt at the third.
+* **Take away.** Gaps, boards and holes need no rails: the emptiness is the border. Squares of free shape give wide and narrow within one second.
+
+### 25 Japan (black, stadium, noon)
+
+* **Space.** One stadium, four seasons: autumn garden with a pool at the start (235 m high), summer lawns, a snow quarter with a gate, blossoms, carp and
+  crane as statues, a city quarter of concrete, and a tree of light at the finish. 82 % embankment: the whole inside of the stadium is one terraced
+  landscape, 0.9 × 1.0 km, 190 m from top to bottom. Seasons are colours: each part is recognised at once.
+* **Geometry.** Longest and most winding of all: 6.4 km, 27 bends, 2,996°. Radii from 26 to 294 m, because speed runs from 11 to 567 km/h: fast bends
+  are drawn six times as wide as slow ones, so both feel alike.
+* **Surfaces.** Road 83 %, metal 8 %. Here the variety is speed, not ground.
+* **Open and closed.** 36 % borders, only on the snow bridge and in the city; paved 8/32/112 m, drivable to 240 m. The narrow bridge follows the
+  strongest push.
+* **Obstacles.** Walls standing across in the city quarter: one drives round their ends in a slalom at 280 to 400 km/h.
+* **Line and time.** Long bends of 101 to 211° at 390 to 500 km/h without a brake (it is switched off there), then 342° at 370 → 126 km/h with a trail brake.
+  Lifting (11 %) counts as much as braking (7 %). 100th +2.0, 1,000th +3.7, 9,900th +29 s.
+* **Jumps.** Three. One is a wall: into it at 430, up, 11 km/h at the top, back down 57 m on the other side.
+* **Links.** Every speed zone ends in a braking task; what was gained in one zone is worth nothing without the right exit.
+* **Take away.** Contrast of speed is as strong as contrast of ground. Scale bends with speed. One arena can hold several worlds if each has its own colour.
