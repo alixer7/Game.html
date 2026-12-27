@@ -82,7 +82,7 @@ These need a Unity editor or a real phone, which the development environment doe
 
 ## Known issues
 
-- Azure Coast: the ground texture repeats visibly on some far hillsides, the village houses are plain.
+- Azure Coast: the ground texture repeats visibly on some far hillsides.
 - The crowd and the arena's sounds are synthesised and were only checked by measurement, not by ear.
 - Untested road parts, not used on any track yet: kicker, wind zone, Immelmann turn.
 

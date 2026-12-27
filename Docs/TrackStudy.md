@@ -183,4 +183,8 @@ Found by grading and regrading; every number comes from a run that failed first.
 * A jump on a section without an engine has to work at the speed of the slowest arrival, not only at the speed of the restart.
 * On a wall every metre up costs twice: against the weight and against the bend. Windows that alternate low and high leave 8 m
   free, and the last one, where the wall already folds down, asks for less than the others.
+* Where the floor is missing, a ledge of 1.4 m stays at the foot of the wall. Without it the car falls before it has climbed.
+* Holes in a ceiling lie 38 m apart at 240. A loop and a roll after it need 90 m between them, or half the drivers enter the
+  roll while they are still straightening up.
+* A lane beside a pillar is 4.2 m wide where the engine is off: one metre on each side of the car.
 * Teeth on a road without a fence leave 11 m of 18 free. The hands need room on both sides of the line.
