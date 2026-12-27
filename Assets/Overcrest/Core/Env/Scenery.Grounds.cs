@@ -258,7 +258,12 @@ namespace Overcrest.Core
                         return floor - 0.4 + 15.5 * (k + DM.Smooth((f - 0.78) / 0.16)) + DM.Smooth((q - 380) / 700) * 110 * Noise.Ridged(x / 700, z / 700, 5, sd + 9) + 1.2 * Noise.Fbm(x / 24, z / 24, 2, sd + 1);
                     }; break;
                 case Vista.Peaks:
-                    spec.Height = (x, z, g, d) => { double q = Beyond(x, z); if (q < 5) return floor - 1.5; return floor - 0.4 + DM.Smooth((q - 30) / 260) * (6 + 40 * N01(x, z, 320, sd + 5, 4)) + DM.Smooth((q - 190) / 1100) * 560 * Noise.Ridged(x / 1050, z / 1050, 6, sd + 9) + canopy(x, z, q); }; break;
+                    spec.Band = 24;
+                    spec.Height = (x, z, g, d) =>
+                    {
+                        double q = Beyond(x, z); if (q < 5) return floor - 1.5; double wx = x + 150 * Noise.Fbm(x / 460, z / 460, 2, sd + 31), wz = z + 150 * Noise.Fbm(x / 460, z / 460, 2, sd + 37), c = Noise.Ridged(wx / 980, wz / 980, 6, sd + 9);
+                        return floor - 0.4 + DM.Smooth((q - 30) / 260) * (6 + 40 * N01(x, z, 320, sd + 5, 4)) + DM.Smooth((q - 170) / 1000) * (760 * c * Math.Sqrt(c) + 60 * Noise.Ridged(x / 210, z / 210, 3, sd + 13) * c) + canopy(x, z, q);
+                    }; break;
                 case Vista.Bay:
                     spec.Water = floor - 5;
                     spec.Height = (x, z, g, d) =>

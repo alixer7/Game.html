@@ -54,8 +54,8 @@ namespace Overcrest.Core
         private double _tunnel, _pivot = 1;
         private int _style;
         // Nodes from _run on are still provisional: their roll is filtered and their height corrected by Settle.
-        private struct Raw { public V3 P; public double Yaw, Pitch, Roll, Pivot, Sigma, Speed, Camber; }
-        private Raw Here { get { return new Raw { P = _p, Yaw = _yaw, Pitch = _pitch, Roll = _roll, Pivot = _pivot, Sigma = _sigma, Speed = _kmh / 3.6, Camber = _camber }; } }
+        private struct Raw { public V3 P; public double Yaw, Pitch, Roll, Pivot, Sigma, Speed, Camber, Sink; public Sheet On; }
+        private Raw Here { get { return new Raw { P = _p, Yaw = _yaw, Pitch = _pitch, Roll = _roll, Pivot = _pivot, Sigma = _sigma, Speed = _kmh / 3.6, Camber = _camber, Sink = DM.Lerp(_sink0, _sink1, DM.Smooth(DM.Clamp01((_s - _sinkS) / _sinkL))), On = _on }; } }
         private readonly List<Raw> _raw = new List<Raw>(1024);
         private int _run = -1;
         private double _sigma = 9.5, _kmh = 200;

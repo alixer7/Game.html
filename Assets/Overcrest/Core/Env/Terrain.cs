@@ -8,6 +8,8 @@ namespace Overcrest.Core
     {
         public Mat Material = Mat.Terrain;
         public double Cell = 6, Margin = 180, Far = 3600;
+        /// <summary>Squares from one level of detail to the next, whose squares are twice as long. More of them for sharp mountains far away.</summary>
+        public int Band = 12;
         /// <summary>Height of the water surface, NaN for none.</summary>
         public double Water = double.NaN;
         /// <summary>Room kept below a raised road.</summary>
@@ -66,7 +68,7 @@ namespace Overcrest.Core
             Levels.Add(new Level { X0 = x0, Z0 = z0, Cell = c, NX = (int)Math.Round((x1 - x0) / c) + 1, NZ = (int)Math.Round((z1 - z0) / c) + 1 }); double out0 = 0;
             while (out0 < spec.Far)
             {
-                c *= 2; a = c * 2; double w = c * 12, u0 = Math.Floor((x0 - w) / a) * a, u1 = Math.Ceiling((x1 + w) / a) * a, v0 = Math.Floor((z0 - w) / a) * a, v1 = Math.Ceiling((z1 + w) / a) * a;
+                c *= 2; a = c * 2; double w = c * spec.Band, u0 = Math.Floor((x0 - w) / a) * a, u1 = Math.Ceiling((x1 + w) / a) * a, v0 = Math.Floor((z0 - w) / a) * a, v1 = Math.Ceiling((z1 + w) / a) * a;
                 var l = new Level { X0 = u0, Z0 = v0, Cell = c, NX = (int)Math.Round((u1 - u0) / c) + 1, NZ = (int)Math.Round((v1 - v0) / c) + 1 };
                 l.HI0 = (int)Math.Round((x0 - u0) / c); l.HI1 = (int)Math.Round((x1 - u0) / c); l.HJ0 = (int)Math.Round((z0 - v0) / c); l.HJ1 = (int)Math.Round((z1 - v0) / c);
                 Levels.Add(l); out0 += w; x0 = u0; x1 = u1; z0 = v0; z1 = v1;

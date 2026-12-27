@@ -15,7 +15,7 @@ namespace Overcrest.Core
             get { Settle(); if (_plan == null || _planned != Nodes.Count) { _plan = new RoadPlan(this); _planned = Nodes.Count; } return _plan; }
         }
 
-        private Sheet _on; private bool _bare, _follow; private double _camber = 1, _soft = 0.05;
+        private Sheet _on; private bool _bare, _follow; private double _camber = 1, _soft = 0.05, _sink0, _sink1, _sinkS, _sinkL = 1;
         /// <summary>Roll of the land under a road that follows it, on top of the bank its segments ask for.</summary>
         private double _tilt;
 
@@ -43,6 +43,11 @@ namespace Overcrest.Core
             if (B.Ground == null) throw new InvalidOperationException($"{B.Info.Id}/{Name}: there is no land to follow");
             Settle(); _follow = true; _camber = camber; _soft = soft; return this;
         }
+        /// <summary>
+        /// From here on a road that follows the land lies deeper than it by so many metres, like a lane ploughed through snow; negative: on
+        /// a low dam. over: metres of road for the change. How steep the sides are follows from Blend.
+        /// </summary>
+        public Road Sink(double depth, double over = 40) { Settle(); double now = Here.Sink; _sink0 = now; _sink1 = depth; _sinkS = _s; _sinkL = Math.Max(1, over); return this; }
         /// <summary>The road sets its own height again.</summary>
         public Road Free() { Settle(); _follow = false; Absolute(); return this; }
         private void Own() { if (_follow) throw new InvalidOperationException($"{B.Info.Id}/{Name}: at {_s:0} the road still follows the land; it needs Free() before it can climb by itself"); }
@@ -50,19 +55,23 @@ namespace Overcrest.Core
 
         /// <summary>
         /// Jump onto the land. The slowest car that is meant to make it (min km/h) comes down where the road goes on, faster ones fly
-        /// further along it. The ground between is left to the land, which keeps below the flight.
+        /// further along it. The ground between is left to the land, which keeps below the flight. deck: a bridge deck it leads to,
+        /// if any; the solid ground is found without help.
         /// </summary>
-        public Road Leap(double kmh, double min, double turnDeg = 0)
+        public Road Leap(double kmh, double min, double turnDeg = 0, Sheet deck = null)
         {
-            Pose a = Cursor; V3 dir = a.q.Forward, p = a.p, v = dir * (min / 3.6), q = p, w = v; double time = 0; var g = B.Ground;
-            void Down(ref V3 pos, ref V3 vel, ref double t) { for (int i = 0; i < 4000; i++) { B.Ballistic(pos, vel, 0.004, out V3 p1, out V3 v1); t += 0.004; bool below = p1.y <= g.Raw(p1.x, p1.z) && t > 0.1; pos = p1; vel = v1; if (below) return; } throw new InvalidOperationException($"{B.Info.Id}/{Name}: nothing to land on at {_s:0}"); }
-            Down(ref p, ref v, ref time); double yaw = _yaw + turnDeg * DM.DEG; DM.SinCos(yaw, out double sy, out double cy); V3 n = g.RawNormal(p.x, p.z), f = V3.Reject(new V3(sy, 0, cy), n).Normalized;
+            Pose a = Cursor; V3 dir = a.q.Forward, p = a.p, v = dir * (min / 3.6), q = p, w = v; double time = 0; var g = B.Ground; double Floor(double x, double z) { return deck != null && deck.Area.Has(x, z) ? deck.Base(x, z) : g.Raw(x, z); } V3 Lies(double x, double z) { return new V3(Floor(x - 1, z) - Floor(x + 1, z), 2, Floor(x, z - 1) - Floor(x, z + 1)).Normalized; }
+            void Down(ref V3 pos, ref V3 vel, ref double t) { double pace = vel.Length; for (int i = 0; i < 4000; i++) { B.Ballistic(pos, vel, 0.004, out V3 p1, out V3 v1); t += 0.004; double floor = Floor(p1.x, p1.z); bool below = p1.y <= floor && t > 0.1; pos = p1; vel = v1; if (!below) continue; if (floor - p1.y > 0.35) throw new InvalidOperationException($"{B.Info.Id}/{Name}: the leap at {_s:0} with {pace * 3.6:0} km/h from {a.p.x:0},{a.p.y:0.0},{a.p.z:0} ends at a wall at {p1.x:0},{p1.z:0}, {floor - p1.y:0.0} m below its edge"); return; } throw new InvalidOperationException($"{B.Info.Id}/{Name}: nothing to land on at {_s:0}"); }
+            Down(ref p, ref v, ref time); double yaw = _yaw + turnDeg * DM.DEG; DM.SinCos(yaw, out double sy, out double cy); V3 n = Lies(p.x, p.z), f = V3.Reject(new V3(sy, 0, cy), n).Normalized;
             double pitch = DM.Asin(DM.Clamp(f.y, -1, 1)); V3 r0 = V3.Cross(V3.Up, f).Normalized, u0 = V3.Cross(f, r0); double roll = DM.Atan2(V3.Dot(n, r0), V3.Dot(n, u0));
-            w = dir * (kmh / 3.6); double air = 0; Down(ref q, ref w, ref air); V3 m = g.RawNormal(q.x, q.z); p.y = g.Raw(p.x, p.z);
+            w = dir * (kmh / 3.6); double air = 0; Down(ref q, ref w, ref air); V3 m = Lies(q.x, q.z); p.y = Floor(p.x, p.z);
             var info = new JumpInfo { S0 = _s, Kmh = kmh, MinKmh = min, Air = air, Early = V3.Distance(p, q), Lip = a.p, Touch = q, TakeoffPitch = PitchDeg, LandPitch = pitch * DM.RAD2DEG, TouchSpeed = -V3.Dot(w, m) };
             Flight(a, new Pose(p, Qd.FromYawPitchRoll(yaw, pitch, roll)), dir * (kmh / 3.6)); info.S1 = _s; Jumps.Add(info);
             _p = p; _yaw = yaw; _pitch = pitch; _roll = 0; _tilt = roll; if (!_follow) Absolute(); return this;
         }
+
+        /// <summary>The ground below a road: the terrace it belongs to, whose shape goes on beyond its edges, or whatever lies on top there.</summary>
+        private double Under(Sheet on, double x, double z) { return on != null ? on.Base(x, z) : B.Ground.Raw(x, z); }
 
         /// <summary>Lays the provisional nodes of a run onto the land. s: their distances. Fills in how much the land rolls them.</summary>
         private double[] Lie(int i0, int n, double[] s)
@@ -75,9 +84,9 @@ namespace Overcrest.Core
                 double q = s[0] + (i - side) * step; Raw r; double wl, wr;
                 if (q <= s[0]) { r = _raw[i0]; Ahead(ref r, q - s[0]); wl = Nodes[i0].WL; wr = Nodes[i0].WR; }
                 else if (q >= s[n - 1]) { r = _raw[i0 + n - 1]; Ahead(ref r, q - s[n - 1]); wl = Nodes[i0 + n - 1].WL; wr = Nodes[i0 + n - 1].WR; }
-                else { while (at < n - 2 && s[at + 1] < q) at++; double t = DM.Clamp01((q - s[at]) / Math.Max(1e-9, s[at + 1] - s[at])); r = _raw[i0 + at]; var o = _raw[i0 + at + 1]; r.P = V3.Lerp(r.P, o.P, t); r.Yaw += (o.Yaw - r.Yaw) * t; wl = DM.Lerp(Nodes[i0 + at].WL, Nodes[i0 + at + 1].WL, t); wr = DM.Lerp(Nodes[i0 + at].WR, Nodes[i0 + at + 1].WR, t); }
-                DM.SinCos(r.Yaw, out double sy, out double cy); wl *= 0.75; wr *= 0.75; double hl = g.Raw(r.P.x - cy * wl, r.P.z + sy * wl), hr = g.Raw(r.P.x + cy * wr, r.P.z - sy * wr), hc = g.Raw(r.P.x, r.P.z), mid = hl + (hr - hl) * wl / Math.Max(0.1, wl + wr);
-                h[i] = (hc + mid) * 0.5; c[i] = -DM.Atan((hr - hl) / Math.Max(0.1, wl + wr));
+                else { while (at < n - 2 && s[at + 1] < q) at++; double t = DM.Clamp01((q - s[at]) / Math.Max(1e-9, s[at + 1] - s[at])); r = _raw[i0 + at]; var o = _raw[i0 + at + 1]; r.P = V3.Lerp(r.P, o.P, t); r.Yaw += (o.Yaw - r.Yaw) * t; r.Sink += (o.Sink - r.Sink) * t; wl = DM.Lerp(Nodes[i0 + at].WL, Nodes[i0 + at + 1].WL, t); wr = DM.Lerp(Nodes[i0 + at].WR, Nodes[i0 + at + 1].WR, t); }
+                DM.SinCos(r.Yaw, out double sy, out double cy); wl *= 0.75; wr *= 0.75; double hl = Under(r.On, r.P.x - cy * wl, r.P.z + sy * wl), hr = Under(r.On, r.P.x + cy * wr, r.P.z - sy * wr), hc = Under(r.On, r.P.x, r.P.z), mid = hl + (hr - hl) * wl / Math.Max(0.1, wl + wr);
+                h[i] = (hc + mid) * 0.5 - r.Sink; c[i] = -DM.Atan((hr - hl) / Math.Max(0.1, wl + wr));
             }
             double Soft(double[] a, double x) { double sum = 0, wt = 0; const int K = 9; for (int k = -K; k <= K; k++) { double d = k * 2.4 / K, w = DM.Exp(-0.5 * d * d), p = DM.Clamp((x + d * sg - s[0]) / step + side, 0, m - 1.001); int j = (int)p; sum += w * (a[j] + (a[j + 1] - a[j]) * (p - j)); wt += w; } return sum / wt; }
             double Rise(double x) { return (Soft(h, x + 0.5) - Soft(h, x - 0.5)); }

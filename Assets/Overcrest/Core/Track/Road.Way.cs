@@ -83,18 +83,18 @@ namespace Overcrest.Core
                 double roll0 = r._roll, worst = 0; for (int i = 0; i < n; i++) { Look(where[i], out double x, out double z, out _); worst = Math.Max(worst, Math.Sqrt(DM.Sq(x - _stops[i].X) + DM.Sq(z - _stops[i].Z)) / _stops[i].Loose); } r.B.WayError = Math.Max(r.B.WayError, worst);
                 // ---- lay it, piece by piece between the points where something happens
                 double from = 0; bool free = !r._follow;
-                for (int i = 0; i < n; i++)
+                void Lay(double b)
                 {
-                    if (_stops[i].Do == null && i < n - 1) continue; double a = from, b = where[i] * h; from = b;
-                    if (b - a > 0.05)
-                    {
-                        const int Q = 48; var run = new double[Q + 1]; for (int q = 0; q < Q; q++) { double t = free ? Climb(a + (b - a) * (q + 0.5) / Q) : 0; run[q + 1] = run[q] + (b - a) / Q * Math.Sqrt(1 + t * t); }
-                        double Map(double u) { double d = u * run[Q]; int q = 0; while (q < Q - 1 && run[q + 1] < d) q++; return a + (b - a) * (q + (d - run[q]) / (run[q + 1] - run[q])) / Q; }
-                        r.Emit(run[Q], u => { double k = Map(u) / h; int j = Math.Min(M - 1, Math.Max(0, (int)k)); double v = k - j; return T[j] + f[j] * v + (f[j + 1] - f[j]) * v * v * 0.5; }, u => free ? DM.Atan(Climb(Map(u))) : 0,
-                            u => { double s = Map(u), k = s / h; return Lean0(k) * DM.DEG * DM.Clamp(Bend(k) * 110, -1, 1) + roll0 * (1 - DM.Smooth(DM.Clamp01(s / 40))); });
-                    }
-                    if (_stops[i].Do != null) _stops[i].Do(r);
+                    double a = from; if (b - a < 0.05) return; from = b;
+                    const int Q = 48; var run = new double[Q + 1]; for (int q = 0; q < Q; q++) { double t = free ? Climb(a + (b - a) * (q + 0.5) / Q) : 0; run[q + 1] = run[q] + (b - a) / Q * Math.Sqrt(1 + t * t); }
+                    double Map(double u) { double d = u * run[Q]; int q = 0; while (q < Q - 1 && run[q + 1] < d) q++; return a + (b - a) * (q + (d - run[q]) / (run[q + 1] - run[q])) / Q; }
+                    r.Emit(run[Q], u => { double k = Map(u) / h; int j = Math.Min(M - 1, Math.Max(0, (int)k)); double v = k - j; return T[j] + f[j] * v + (f[j + 1] - f[j]) * v * v * 0.5; }, u => free ? DM.Atan(Climb(Map(u))) : 0,
+                        u => { double s = Map(u), k = s / h; return Lean0(k) * DM.DEG * DM.Clamp(Bend(k) * 110, -1, 1) + roll0 * (1 - DM.Smooth(DM.Clamp01(s / 40))); });
                 }
+                // what a point asks for may need some metres of road, a slope that folds down for instance: it takes them from the course
+                r._go = len => { double b = Math.Min(L, from + len); if (from + len > L + 0.05) throw new InvalidOperationException($"{r.B.Info.Id}/{r.Name}: the course ends {from + len - L:0.0} m too early for what its last points ask"); Lay(b); };
+                for (int i = 0; i < n; i++) { if (_stops[i].Do == null && i < n - 1) continue; Lay(where[i] * h); if (_stops[i].Do != null) _stops[i].Do(r); }
+                r._go = null;
                 return r;
             }
 

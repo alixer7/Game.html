@@ -64,13 +64,17 @@ namespace Overcrest.Core
                 if (sa) { _changeL = Down(a, wa, back, len, _next.HL); _next.KL = wa / a.Slope; }
                 if (sb) { _changeR = Down(b, wb, back, len, _next.HR); _next.KR = wb / b.Slope; }
                 for (int i = Nodes.Count - 1; i >= 0 && Nodes[i].S > _s - back; i--) { var n = Nodes[i]; _changeL.Apply(n.S, ref n.QL, ref n.KL, ref n.HL); _changeR.Apply(n.S, ref n.QR, ref n.KR, ref n.HR); Nodes[i] = n; }
-                Straight(len - back);
+                Go(len - back);
             }
             if (!fa && !fb) return Set(left, right);
-            Set(fa ? a : left, fb ? b : right); if (fa) _next.QL = 0; if (fb) _next.QR = 0; Straight(Math.Max(8, v * 0.16));
+            Set(fa ? a : left, fb ? b : right); if (fa) _next.QL = 0; if (fb) _next.QR = 0; Go(Math.Max(8, v * 0.16));
             Set(fa ? Border(a) : left, fb ? Border(b) : right); Width(lane.WL + (fa ? wa : 0), lane.WR + (fb ? wb : 0)); _cur.WL = _next.WL; _cur.WR = _next.WR; _fresh = true;
-            return Width(lane.WL, lane.WR).Straight(Math.Max(12, Math.Max(fa ? wa : 0, fb ? wb : 0) * v * 0.085)).Set(left, right);
+            Width(lane.WL, lane.WR); Go(Math.Max(12, Math.Max(fa ? wa : 0, fb ? wb : 0) * v * 0.085)); return Set(left, right);
         }
+
+        /// <summary>The next metres of the course that is being laid, or straight on when there is none.</summary>
+        private void Go(double len) { if (_go != null) _go(len); else Straight(len); }
+        private Action<double> _go;
 
         private static bool Sinks(in EdgeDef was, in EdgeDef now, double q, double k) { return was.Kind == EdgeKind.Quarter && q > 0 && k > 0 && (now.Kind != EdgeKind.Quarter ? was.Angle >= 20 : now.Slope < was.Slope * k - 0.05); }
 

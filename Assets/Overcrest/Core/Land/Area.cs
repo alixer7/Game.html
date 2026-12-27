@@ -201,6 +201,20 @@ namespace Overcrest.Core
         }
         public static Area Disc(double x, double z, double radius) { return Round(x, z, radius * 2, radius * 2, radius); }
 
+        /// <summary>Part of a ring between two radii and two directions seen from its middle, clockwise in degrees: 0 = north, 90 = east.</summary>
+        public static Area Ring(double x, double z, double inner, double outer, double from, double to)
+        {
+            while (to < from) to += 360; int n = Math.Max(1, (int)Math.Ceiling((to - from) / 170)); var a = new Area();
+            for (int i = 0; i < n; i++)
+            {
+                double a0 = (from + (to - from) * i / n) * DM.DEG, a1 = (from + (to - from) * (i + 1) / n) * DM.DEG; DM.SinCos(a0, out double s0, out double c0); DM.SinCos(a1, out double s1, out double c1); var e = new List<Border> { new RoundBorder(x, z, outer * 2, outer * 2, outer, 0) };
+                if (inner > 0) e.Add(new ShiftBorder(new RoundBorder(x, z, inner * 2, inner * 2, inner, 0), 0, true));
+                if (to - from < 359.99 || n > 1) { e.Add(new LineBorder(x, z, -c0, s0) { Inner = i > 0 || to - from > 359.99 }); e.Add(new LineBorder(x, z, c1, -s1) { Inner = i < n - 1 || to - from > 359.99 }); }
+                a.Parts.Add(new Part { Edges = e.ToArray(), X0 = x - outer, Z0 = z - outer, X1 = x + outer, Z1 = z + outer });
+            }
+            return a;
+        }
+
         /// <summary>Smooth outline through points given as x, z, x, z...</summary>
         public static Area Blob(params double[] xz)
         {

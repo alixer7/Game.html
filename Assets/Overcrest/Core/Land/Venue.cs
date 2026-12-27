@@ -72,7 +72,7 @@ namespace Overcrest.Core
         /// </summary>
         public Ground Stadium(double halfX, double halfZ, Vista vista = Vista.None, double floor = 0, double square = 3)
         {
-            var v = Venue = new Venue { A = halfX, B = halfZ, Floor = floor, N = square, Tall = 1.2, Vista = vista }; var g = Shape((x, z) => floor); g.Surface = Surf.Grass;
+            var v = Venue = new Venue { A = halfX, B = halfZ, Floor = floor, N = square, Tall = 1.2, Vista = vista }; var g = Shape((x, z) => floor); g.Surface = Info.Theme == Theme.Snowbound ? Surf.Snow : Surf.Grass;
             g.Rim = (x, z, h) => { double d = v.Inside(x, z); return d >= 44 ? h : DM.Lerp(v.Foot(x, z), h, DM.Smooth((d - 14) / 30)); }; return g;
         }
     }

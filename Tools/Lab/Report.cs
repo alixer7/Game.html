@@ -80,7 +80,7 @@ namespace Overcrest.Lab
             if (a[1] == "stored")
             {
                 // trace TRACK stored FROM TO [every ticks]: the stored line, second by second
-                var l0 = Best.Load(t, a[0], 0, out _); var run = Driver.Run(Grade.Fresh(t), l0, new Driver(l0), 150, true); int every = a.Length > 4 ? int.Parse(a[4]) : 10; double f = double.Parse(a[2]), g = double.Parse(a[3]);
+                var l0 = Best.Load(t, Find(a[0]).Id, 0, out _) ?? Line.Create(t, t.Routes[0]); var run = Driver.Run(Grade.Fresh(t), l0, new Driver(l0), 150, true); int every = a.Length > 4 ? int.Parse(a[4]) : 10; double f = double.Parse(a[2]), g = double.Parse(a[3]);
                 for (int i = (int)(f * 100); i < Math.Min(run.Trace.Count, g * 100); i += every)
                 {
                     var q = run.Trace[i]; var u = run.Inputs[i]; double land = t.Ground != null ? t.Ground.At(q.P.x, q.P.z) : 0;
