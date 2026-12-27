@@ -46,13 +46,18 @@ namespace Overcrest.Core
         public double LandTime = 0.30;
 
         // ------------------------------------------------------------------ engine, m/s2 against m/s
-        /// <summary>Net acceleration on flat asphalt before aerodynamic drag is subtracted.</summary>
+        /// <summary>
+        /// Net acceleration on flat asphalt before aerodynamic drag is subtracted. Strong up to 100 km/h, then nearly even from 230 to 400:
+        /// speed that was lost comes back, but it takes a second for every 25 km/h.
+        /// </summary>
         public Curve Engine = new Curve(
-            0, 21.0, 8, 20.6, 16, 18.6, 28, 15.4, 42, 12.2, 56, 9.7, 70, 7.9, 84, 6.6, 98, 5.6, 112, 4.85, 126, 4.3, 140, 3.9,
-            170, 3.3, 200, 2.8, 260, 1.2, 300, 0.0);
+            0, 21.0, 8, 20.6, 16, 18.8, 28, 15.8, 42, 12.4, 49, 11.0, 56, 9.5, 63, 8.4, 70, 8.0, 84, 8.0, 98, 8.0, 112, 7.9, 126, 7.2, 140, 6.5,
+            170, 5.9, 200, 5.2, 260, 3.0, 300, 1.0);
         public double AeroDrag = 0.000125;
-        /// <summary>Slowing down with neither pedal held (m/s2, and per m/s of speed). Lifting is a tool of its own.</summary>
-        public double CoastBase = 1.5, CoastSpeed = 0.15;
+        /// <summary>Slowing down with neither pedal held (m/s2, and per m/s of speed). Lifting is a tool of its own: strong at speed, and the tyres keep their grip.</summary>
+        public double CoastBase = 1.0, CoastSpeed = 0.30;
+        /// <summary>Braking gets this much stronger with every m/s: the engine helps.</summary>
+        public double BrakeSpeed = 0.11;
         public double ReverseAccel = 9.0;
         public double ReverseMax = 14.0;
         /// <summary>Upshift speeds (m/s). Each shift cuts thrust for a moment.</summary>
@@ -63,7 +68,8 @@ namespace Overcrest.Core
         // ------------------------------------------------------------------ steering
         /// <summary>Full lock turning radius (m) against speed (m/s) while gripping.</summary>
         public Curve TurnRadius = new Curve(
-            0, 7.5, 8, 9.5, 16, 14.5, 28, 23.5, 42, 36, 56, 52, 70, 74, 84, 102, 98, 138, 112, 182, 126, 236, 140, 300, 170, 460, 220, 800, 300, 1500);
+            0, 7.5, 8, 9.5, 16, 13.8, 28, 21.5, 35, 26, 42, 32, 49, 39, 56, 47.5, 63, 57.5, 70, 68, 77, 80, 84, 92, 91, 104, 98, 116, 105, 128, 112, 140, 119, 152,
+            126, 164, 133, 177, 140, 191, 153, 220, 170, 290, 200, 470, 220, 640, 300, 1300);
         /// <summary>Lock per second when turning in and when returning to centre.</summary>
         public double SteerIn = 11.0;
         public double SteerOut = 18.0;
@@ -71,10 +77,13 @@ namespace Overcrest.Core
         /// <summary>Extra curvature while slowing down, reached at TrailFull m/s2: weight on the front wheels.</summary>
         public double TrailSteer = 0.10, TrailFull = 16;
 
+        /// <summary>Share of the drag of the front wheels that a gripping car really feels: the nose points a degree or two into the bend.</summary>
+        public double GripLoss = 0.25;
+
         // ------------------------------------------------------------------ tyre memory
         /// <summary>Seconds until icy and wet tyres are normal again, and what they cost at their worst.</summary>
         public double IcyTime = 2.2, WetTime = 2.4;
-        public double IcyGrip = 0.52, IcyDrive = 0.25, WetGrip = 0.34;
+        public double IcyGrip = 0.52, IcyDrive = 0.25, WetGrip = 0.34, WetDrive = 0.35;
         /// <summary>Below the first speed (m/s) tyres on a wall begin to let go, below the second they have lost this share of their grip.</summary>
         public double HangFrom = 24, HangFull = 10, HangLoss = 0.65;
 
@@ -90,18 +99,16 @@ namespace Overcrest.Core
         public double DriftExit = 6.5;
         /// <summary>Largest slip angle (radians) that still pulls the nose back: a car sliding broadside does not whip around.</summary>
         public double DriftReach = 0.85;
-        /// <summary>Slip angle scale at full lock against speed (m/s).</summary>
-        public Curve DriftAngleScale = new Curve(0, 0.7, 25, 1.0, 55, 1.0, 80, 0.72, 110, 0.42, 140, 0.34, 200, 0.28);
         /// <summary>Braking force left while the car is sideways.</summary>
-        public double DriftBrake = 0.38;
+        public double DriftBrake = 0.32;
         /// <summary>Share of the engine's thrust that is left when brake and throttle are both held in a slide.</summary>
-        public double DriftThrottle = 0.25;
+        public double DriftThrottle = 0.35;
 
         // ------------------------------------------------------------------ slipdrive: controlled slip at speed adds thrust
         // The speed from which it pays and how much it adds belong to the surface.
         /// <summary>Fast slides on firm ground: how surely they live on while they are steered (1/s), and the share of the cornering force that is left with little lock.</summary>
         public double SwiftHold = 5.0, SwiftWide = 0.62;
-        public double SlipdriveMin = 3.2, SlipdrivePeakA = 5.5, SlipdrivePeakB = 11.0, SlipdriveMax = 16.0;
+        public double SlipdriveMin = 2.4, SlipdrivePeakA = 4.2, SlipdrivePeakB = 9.0, SlipdriveMax = 14.0;
 
         // ------------------------------------------------------------------ aero grip
         public double DownBase = 4.0;

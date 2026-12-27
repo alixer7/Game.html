@@ -313,7 +313,7 @@ namespace Overcrest.Lab
             foreach (var kmh in new[] { 160, 220, 280 })
             {
                 var o = Around(70, kmh); if (!quiet) Console.WriteLine($"{kmh} km/h: leaves with {o.Kept * kmh:0} km/h, worst tilt {o.Tilt:0}°, hits {o.Impact:0}, highest yaw rate {o.YawRate:0.0}");
-                Need(o.Kept < (kmh < 200 ? 0.96 : 0.93) && o.Kept > 0.45,  $"riding the wall at {kmh}: keeps {o.Kept:0%}"); Need(o.Tilt < 10, $"riding the wall at {kmh}: tilt {o.Tilt:0}°");
+                Need(o.Kept < (kmh < 200 ? 0.99 : 0.93) && o.Kept > 0.45,  $"riding the wall at {kmh}: keeps {o.Kept:0%}"); Need(o.Tilt < 10, $"riding the wall at {kmh}: tilt {o.Tilt:0}°");
             }
             if (!quiet) Console.WriteLine("Driving along a vertical wall and under a ceiling: metres lost in a second, wheels still on it");
             foreach (var (surf, roll) in new[] { (Surf.Asphalt, 90.0), (Surf.Mag, 90), (Surf.Asphalt, 180), (Surf.Mag, 180) }) foreach (var kmh in new[] { 60, 100, 130, 160, 200, 260, 340, 380 })

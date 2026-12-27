@@ -38,6 +38,26 @@ namespace Overcrest.Lab
                 }
                 return 0;
             }
+            if (a.Length > 0 && a[0] == "tm") return BenchTm.Run();
+            if (a.Length > 0 && a[0] == "pillar")
+            {
+                // bench pillar OFFSET KMH: what happens tick by tick after clipping a pillar of 1 m radius.
+                double off = double.Parse(a[1]), v = double.Parse(a[2]); int n = 0;
+                Crash.Hit(Crash.Pad(0, Surf.Barrier, 1.0, off), v, 0, true, 0, 0, default, (i, c) => { if (c.Events.Impacts.Count > 0 || n > 0) { if (n++ < 30) Console.WriteLine($"  {i}: {c.S.Kmh:0.0} km/h yaw {DM.Atan2(c.S.Q.Forward.x, c.S.Q.Forward.z) * 57.3:0.0} rate {c.S.W.y:0.00} travel {DM.Atan2(c.S.V.x, c.S.V.z) * 57.3:0.0} hold {c.S.WallHold:0.00} brush {c.S.Brush} shock {c.S.Shock:0.00} slide {c.S.Slide:0.00} x {c.S.P.x:0.00} z {c.S.P.z:0.0}  {string.Join(" ", c.Events.Impacts.ConvertAll(m => $"[{m.Speed:0.0} n {m.Normal.x:0.00},{m.Normal.z:0.00} at {m.Point.x:0.00},{m.Point.z:0.0}]"))}"); } });
+                return 0;
+            }
+            if (a.Length > 0 && a[0] == "swing")
+            {
+                // bench swing SURFACE KMH: how a car goes into a slide at full lock, holds it and comes out of it again, every 0.2 s: angle, lateral m/s2, km/h.
+                var g = Plane(a.Length > 1 ? Enum.Parse<Surf>(a[1], true) : Surf.Ice); double v = a.Length > 2 ? double.Parse(a[2]) : 300;
+                foreach (double st in new[] { 0.25, 0.5, 1.0 })
+                {
+                    var c = Car(g, v / 3.6); Console.Write($"  {st:0.00}: ");
+                    for (int k = 0; k < 22; k++) { V3 d0 = c.S.V.Normalized; double v0 = c.S.Speed; for (int i = 0; i < 20; i++) c.Step(new VehicleInput(k < 14 ? st : 0, true, false)); double ang = DM.Acos(DM.Clamp(V3.Dot(d0, c.S.V.Normalized), -1, 1)); Console.Write($"{(k == 14 ? "| " : "")}{-c.S.Slip * 57.3:0}/{ang / 0.2 * v0:0}/{c.S.Kmh:0} "); }
+                    Console.WriteLine();
+                }
+                return 0;
+            }
             if (a.Length > 0 && a[0] == "slide") return Slides(a.Length > 1 ? Enum.Parse<Surf>(a[1], true) : Surf.Asphalt);
             foreach (Surf s in new[] { Surf.Asphalt, Surf.Wet, Surf.Dirt, Surf.Grass, Surf.Snow, Surf.Ice, Surf.Polymer, Surf.Mag, Surf.Sand })
             {

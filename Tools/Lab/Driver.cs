@@ -407,7 +407,7 @@ namespace Overcrest.Lab
             for (int i = N - 2; i >= 0; i--)
             {
                 // Brakes fade once the tyres are busy with cornering, and a slope helps or hurts.
-                var sp = Surf[(int)Sf[i]]; double ds = D[i + 1] - D[i], use = DM.Clamp01(V[i + 1] * V[i + 1] * Math.Abs(K[i]) / (sp.Loose ? sp.SlideLat.Eval(V[i + 1]) : sp.GripLat.Eval(V[i + 1]) * 1.1)), b = sp.Brake * 0.85 * (sp.Loose ? DM.Lerp(1, sp.Brake < 18 ? 0.42 : 0.85, DM.InvLerp(0.35, 0.95, use)) : 1) + Tune.Gravity * T[i].y + (sp.Loose ? 1.5 : 2.5);
+                var sp = Surf[(int)Sf[i]]; double ds = D[i + 1] - D[i], use = DM.Clamp01(V[i + 1] * V[i + 1] * Math.Abs(K[i]) / (sp.Loose ? sp.SlideLat.Eval(V[i + 1]) : sp.GripLat.Eval(V[i + 1]) * 1.1)), b = (sp.Brake + Tune.BrakeSpeed * V[i + 1] * sp.Drive) * 0.85 * (sp.Loose ? DM.Lerp(1, sp.Brake < 18 ? 0.42 : 0.85, DM.InvLerp(0.35, 0.95, use)) : 1) + Tune.Gravity * T[i].y + (sp.Loose ? 1.5 : 2.5);
                 if (Gap[i]) b = 0; V[i] = Math.Min(V[i], Math.Sqrt(V[i + 1] * V[i + 1] + 2 * Math.Max(0.3, b) * ds));
             }
         }
@@ -458,7 +458,7 @@ namespace Overcrest.Lab
             bool brake = false, gas = true; double target = _l.V[a];
             if (slide)
             {
-                double cap = 1.2 * sp.SlideLat.Eval(v) * (sp.Loose ? 1 : 1.25), need = DM.Clamp(k * v * v, -cap, cap), vt = DM.Clamp(need / Math.Max(1, sp.SlideStiffness), -v * 0.95, v * 0.95), beta = DM.Asin(vt / v), maxB = sp.SlideAngle * DM.DEG * _l.Tune.DriftAngleScale.Eval(v); steer = beta / maxB;
+                double cap = 1.2 * sp.SlideLat.Eval(v) * (sp.Loose ? 1 : 1.25), need = DM.Clamp(k * v * v, -cap, cap), vt = DM.Clamp(need / Math.Max(0.2, sp.SlideStiffness), -v * 0.95, v * 0.95), beta = DM.Asin(vt / v), maxB = sp.SlideAngle.Eval(v) * DM.DEG; steer = beta / maxB;
                 // damp towards the requested angle
                 steer += (beta + s.Slip) * 0.25;
                 // A fast slide on firm ground is steered with the lock: little of it runs wide, more of it runs tight.

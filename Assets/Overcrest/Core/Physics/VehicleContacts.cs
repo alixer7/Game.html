@@ -65,7 +65,7 @@ namespace Overcrest.Core
                     if (!World.SphereContact(c, body[b + 3], k, _foundN, _foundP, out V3 n, out double depth, out V3 point, out V3 face, out Surf surf)) break;
                     _foundN[k] = n; _foundP[k] = point;
                     // The face of an obstacle the car is just clipping past does not hold it.
-                    if (S.Brush > 0 && (point - S.BrushP).LengthSq < 16 && V3.Dot(n, S.V) < -0.30 * S.V.Length) continue;
+                    if (S.Brush > 0 && (point - S.BrushP).LengthSq < 16 && V3.Dot(n, S.V) < -0.10 * S.V.Length) continue;
                     _touch[_touches++] = new Touch { P = point, N = n, Depth = depth, Surface = surf, Wall = Math.Abs(V3.Dot(n, up)) < 0.6 && !(n.y > 0.7 && S.Ground < 0.5), Edge = V3.Dot(n, face) < 0.985 };
                 }
             }

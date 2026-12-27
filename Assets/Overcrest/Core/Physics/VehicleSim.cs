@@ -157,7 +157,7 @@ namespace Overcrest.Core
             // ------------------------------------------------------------ suspension
             double load = 0, wSum = 0, contactAmount = 0, near = 0, level = -1;
             V3 nSum = V3.Zero;
-            double drive = 0, brake = 0, grip = 0, slideLat = 0, stiff = 0, sStiff = 0, steerK = 0, yawG = 0, yawS = 0, sAngle = 0, sLoss = 0;
+            double drive = 0, brake = 0, grip = 0, slideLat = 0, stiff = 0, sStiff = 0, steerK = 0, yawG = 0, yawS = 0, swing = 0, edge = 0, sAngle = 0, sLoss = 0;
             double regA = 0, regR = 0, roll = 0, drag = 0, scrub = 0, adhesion = 0, loose = 0, rough = 0, sdFrom = 0, sdGain = 0, dryer = 0;
             double v0 = S.V.Length;
             double staticLoad = T.Gravity * 0.25;
@@ -218,8 +218,8 @@ namespace Overcrest.Core
                 contactAmount += Math.Min(1.0, w.Load / 0.30);
                 nSum += hit.N * k; level = Math.Max(level, hit.N.y);
                 drive += sp.Drive * k; brake += sp.Brake * k; grip += sp.GripLat.Eval(v0) * k; slideLat += sp.SlideLat.Eval(v0) * k;
-                stiff += sp.Stiffness * k; sStiff += sp.SlideStiffness * k; steerK += sp.Steer * k; yawG += sp.YawGrip * k; yawS += sp.YawSlide * k;
-                sAngle += sp.SlideAngle * k; sLoss += sp.SlideLoss * k; regA += sp.RegripAngle * k; regR += sp.RegripRate * k;
+                stiff += sp.Stiffness * k; sStiff += sp.SlideStiffness * k; steerK += sp.Steer * k; yawG += sp.YawGrip * k; yawS += sp.YawSlide * k; swing += sp.Swing * k; edge += sp.Edge * k;
+                sAngle += sp.SlideAngle.Eval(v0) * k; sLoss += sp.SlideLoss * k; regA += sp.RegripAngle * k; regR += sp.RegripRate * k;
                 double skim = sp.SkimTo > 0 ? 1 - (1 - sp.SkimLeft) * DM.SmoothStep(sp.SkimFrom, sp.SkimTo, v0) : 1; roll += sp.Roll * k * skim; drag += sp.Drag * k * skim; scrub += sp.Scrub * k; adhesion += sp.Adhesion * k; loose += (sp.Loose ? 1 : 0) * k; rough += sp.Rough * k;
                 sdFrom += sp.SlipFrom * k; sdGain += sp.SlipGain * k; dryer += (hit.Surface == Surf.Ice || hit.Surface == Surf.Wet || hit.Surface == Surf.Water ? 0 : 1) * k;
             }
@@ -245,7 +245,7 @@ namespace Overcrest.Core
             {
                 double inv = 1.0 / wSum;
                 n = nSum.Normalized;
-                drive *= inv; brake *= inv; grip *= inv; slideLat *= inv; stiff *= inv; sStiff *= inv; steerK *= inv; yawG *= inv; yawS *= inv;
+                drive *= inv; brake *= inv; grip *= inv; slideLat *= inv; stiff *= inv; sStiff *= inv; steerK *= inv; yawG *= inv; yawS *= inv; swing *= inv; edge *= inv;
                 sAngle *= inv; sLoss *= inv; regA *= inv; regR *= inv; roll *= inv; drag *= inv; scrub *= inv; adhesion *= inv; loose *= inv; rough *= inv; sdFrom *= inv; sdGain *= inv; dryer *= inv;
                 S.GroundN = n; S.Roughness = rough;
 
@@ -267,7 +267,7 @@ namespace Overcrest.Core
                 if (dryer > 0 && (S.Icy > 0 || S.Wet > 0))
                 {
                     double keep = (1 - T.IcyGrip * S.Icy * dryer) * (1 - T.WetGrip * S.Wet * dryer * DM.InvLerp(25, 80, sp));
-                    grip *= keep; slideLat *= keep; brake *= keep; drive *= 1 - T.IcyDrive * S.Icy * dryer;
+                    grip *= keep; slideLat *= keep; brake *= keep; drive *= (1 - T.IcyDrive * S.Icy * dryer) * (1 - T.WetDrive * S.Wet * dryer);
                 }
 
                 // Speed holds a car on a wall. Once it is gone neither tyres nor engine can carry the weight, and the car comes down.
@@ -332,7 +332,7 @@ namespace Overcrest.Core
 
                 if (input.Brake)
                 {
-                    if (vl > 0.5) aLong -= Math.Min(brake * DM.Lerp(1.0, T.DriftBrake, thrown) * ground * Math.Min(1.0, lf), vl / H);
+                    if (vl > 0.5) aLong -= Math.Min((brake + T.BrakeSpeed * vl * drive) * DM.Lerp(1.0, T.DriftBrake, thrown) * ground * Math.Min(1.0, lf), vl / H);
                     else if (S.EngineCut <= 0) aLong -= T.ReverseAccel * drive * ground * DM.Clamp01(1.0 + vl / T.ReverseMax);
                 }
                 else if (!input.Gas && S.EngineCut <= 0 && Math.Abs(vl) > 0.02) aLong -= DM.Sign(vl) * Math.Min((T.CoastBase + T.CoastSpeed * Math.Abs(vl)) * drive * ground, Math.Abs(vl) / H);
@@ -342,12 +342,14 @@ namespace Overcrest.Core
 
                 V3 force = f * aLong + s * aLat;
 
-                // Tyre scrub in a slide works against the direction of travel. Give most of it back.
-                if (sl > 0 && sp > 3)
+                // The tyres push along the axles, and a part of that works against the direction of travel. Give most of it back.
+                if (sp > 3)
                 {
                     V3 dir = vr / sp;
                     double along = V3.Dot(s, dir) * aLat;
-                    if (along < 0) force -= dir * (along * (1.0 - sLoss) * sl);
+                    if (along < 0) force -= dir * (along * (1.0 - DM.Lerp(T.GripLoss, sLoss, sl)));
+                    // On ice it is the edge of the tyre that holds: broadside it pushes just as hard across the path.
+                    if (edge > 0 && sl > 0) { V3 across = V3.Cross(n, dir); force += across * (aLat * (1.0 - V3.Dot(s, across)) * edge * sl); }
                 }
                 acc += force;
                 S.LatAcc = aLat; S.LongAcc = aLong;
@@ -361,9 +363,9 @@ namespace Overcrest.Core
                 if (sl > 0)
                 {
                     double perp = sp > 3 ? aLat * DM.Cos(beta) / sp : 0;
-                    double maxB = sAngle * DM.DEG * T.DriftAngleScale.Eval(sp);
+                    double maxB = sAngle * DM.DEG;
                     double betaTarget = -st * maxB;
-                    rSlide = perp + DM.Lerp(T.DriftExit, T.DriftHold, asking) * DM.Clamp(beta - betaTarget, -T.DriftReach, T.DriftReach) * (1 - 0.85 * S.Shock);
+                    rSlide = perp + swing * DM.Lerp(T.DriftExit, T.DriftHold, asking) * DM.Clamp(beta - betaTarget, -T.DriftReach, T.DriftReach) * (1 - 0.85 * S.Shock);
                     if (vl < 0) rSlide = rGrip;
                 }
                 double rTarget = DM.Lerp(rGrip, rSlide, sl);
