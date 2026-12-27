@@ -47,6 +47,7 @@ namespace Overcrest.Lab
                 case "nodes": return Report.Nodes(rest);
                 case "near": return Report.Near(rest);
                 case "land": return Report.Land(rest);
+                case "map": return MapPlan.Run(rest);
                 case "landcheck": return LandCheck.Run(rest);
                 case "plan": return Report.Plan(rest);
                 case "line": return Report.LineDump(rest);

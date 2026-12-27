@@ -15,6 +15,8 @@ namespace Overcrest.Core
         /// <summary>Metres between the arena's floor and the lowest road. More makes missing floors and open edges look as deep as they are.</summary>
         public double Above = 1.5;
         public int Seed = 1;
+        /// <summary>Belongs to the series whose stadiums are landscapes to drive on.</summary>
+        public bool Grounds;
         /// <summary>Medal times, best first: author, gold, silver, bronze.</summary>
         public int Author, Gold, Silver, Bronze;
         public string[] Surfaces = new string[0];
@@ -46,6 +48,8 @@ namespace Overcrest.Core
         public readonly List<Lamp> Lamps = new List<Lamp>();
         public Terrain Terrain;
         /// <summary>Land that belongs to the track, null when the roads merely stand in scenery.</summary>
+        public Venue Venue;
+        public double WayError;
         public Ground Ground;
         /// <summary>Things that move but never touch the car: boats, gondolas, flags.</summary>
         public readonly List<Prop> Props = new List<Prop>();
@@ -102,6 +106,8 @@ namespace Overcrest.Core
         public readonly TrackInfo Info;
         public readonly List<Road> Roads = new List<Road>();
         public readonly List<Gate> Gates = new List<Gate>();
+        /// <summary>How far the worst of the points of a Course lies off the road that was laid through them (m).</summary>
+        public double WayError;
         public readonly List<Pad> Pads = new List<Pad>();
         public readonly List<Tip> Tips = new List<Tip>();
         public readonly List<WindZone> Winds = new List<WindZone>();
@@ -356,7 +362,7 @@ namespace Overcrest.Core
 
             var data = new TrackData
             {
-                Info = Info, Mesh = Mesh, Gates = Gates, Pads = Pads, Tips = Tips, Winds = Winds, Routes = Routes, Roads = Roads, Posts = Posts, Obstacles = Obstacles, Ground = Ground
+                Info = Info, Mesh = Mesh, Gates = Gates, Pads = Pads, Tips = Tips, Winds = Winds, Routes = Routes, Roads = Roads, Posts = Posts, Obstacles = Obstacles, Ground = Ground, Venue = Venue, WayError = WayError
             };
 
             foreach (var q in _pads)
