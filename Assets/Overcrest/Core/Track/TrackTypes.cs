@@ -15,8 +15,8 @@ namespace Overcrest.Core
         Rock, Terrain, Foliage, Bark, Facade, Fabric, FoliageCard, Holo, Water, Cloud, Street, Corrugated, CarPaint, CarTrim, CarGlass, CarLight, CarDecal,
         /// <summary>Slope of a stand with its spectators, and the lawn of the arena.</summary>
         Crowd, Lawn,
-        /// <summary>Water in a basin of the road.</summary>
-        Pool,
+        /// <summary>Water in a basin of the road, and water that falls.</summary>
+        Pool, Fall,
         Count
     }
 

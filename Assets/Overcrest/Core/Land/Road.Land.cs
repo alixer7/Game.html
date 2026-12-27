@@ -23,14 +23,17 @@ namespace Overcrest.Core
         /// The road from here on is part of the ground. The land is carved to its lanes, which are painted onto it, and blends back
         /// into its own shape over the distance set by Blend. on: the terrace it runs on; null = the open land.
         /// </summary>
-        public Road Land(Sheet on = null) { _on = on; _bare = false; return Body(BodyKind.Land); }
+        public Road Land(Sheet on = null) { if (_follow && (on != _on || _body == BodyKind.Trace)) Settle(); _on = on; _bare = false; return Body(BodyKind.Land); }
         /// <summary>The road shapes the ground, but what lies there already stays visible: a grass track in a meadow, for instance.</summary>
         public Road Bare(bool bare = true) { _bare = bare; _dirty = true; return this; }
         /// <summary>
         /// Only a guide over open ground: nothing is built and nothing is painted, everybody chooses a line within the width.
         /// </summary>
         public Road Trace() { _on = null; return Body(BodyKind.Trace).Edges(EdgeDef.None).Follow(); }
-        /// <summary>Metres over which the land beside the road returns to its own shape.</summary>
+        /// <summary>
+        /// Metres over which the land beside the road returns to its own shape; more where the difference in height is large, unless the
+        /// distance is 4 metres or less, which means that a wall is wanted.
+        /// </summary>
         public Road Blend(double left, double right) { _next.BL = left; _next.BR = right; return this; }
         public Road Blend(double both) { return Blend(both, both); }
 
@@ -73,6 +76,9 @@ namespace Overcrest.Core
         /// <summary>The ground below a road: the terrace it belongs to, whose shape goes on beyond its edges, or whatever lies on top there.</summary>
         private double Under(Sheet on, double x, double z) { return on != null ? on.Base(x, z) : B.Ground.Raw(x, z); }
 
+        /// <summary>Whether the road starts anew at a node because only a guide led there: then there is no height and no tilt it could join.</summary>
+        private bool Guided(int node) { for (int k = 0; k < Spans.Count; k++) if (Spans[k].I1 == node && Spans[k].I0 < node && !SpanGap[k]) return Spans[k].Body == BodyKind.Trace; return false; }
+
         /// <summary>Lays the provisional nodes of a run onto the land. s: their distances. Fills in how much the land rolls them.</summary>
         private double[] Lie(int i0, int n, double[] s)
         {
@@ -80,17 +86,22 @@ namespace Overcrest.Core
             var h = new double[m]; var c = new double[m]; int at = 0;
             for (int i = 0; i < m; i++)
             {
-                // the land under the road, and straight on beyond both of its ends
-                double q = s[0] + (i - side) * step; Raw r; double wl, wr;
-                if (q <= s[0]) { r = _raw[i0]; Ahead(ref r, q - s[0]); wl = Nodes[i0].WL; wr = Nodes[i0].WR; }
-                else if (q >= s[n - 1]) { r = _raw[i0 + n - 1]; Ahead(ref r, q - s[n - 1]); wl = Nodes[i0 + n - 1].WL; wr = Nodes[i0 + n - 1].WR; }
+                // Only the land under the road counts. Beyond its ends the slope it has there goes on, because a road may well end at an edge.
+                double q = s[0] + (i - side) * step; Raw r; double wl, wr; if (q <= s[0] || q >= s[n - 1]) continue;
                 else { while (at < n - 2 && s[at + 1] < q) at++; double t = DM.Clamp01((q - s[at]) / Math.Max(1e-9, s[at + 1] - s[at])); r = _raw[i0 + at]; var o = _raw[i0 + at + 1]; r.P = V3.Lerp(r.P, o.P, t); r.Yaw += (o.Yaw - r.Yaw) * t; r.Sink += (o.Sink - r.Sink) * t; wl = DM.Lerp(Nodes[i0 + at].WL, Nodes[i0 + at + 1].WL, t); wr = DM.Lerp(Nodes[i0 + at].WR, Nodes[i0 + at + 1].WR, t); }
                 DM.SinCos(r.Yaw, out double sy, out double cy); wl *= 0.75; wr *= 0.75; double hl = Under(r.On, r.P.x - cy * wl, r.P.z + sy * wl), hr = Under(r.On, r.P.x + cy * wr, r.P.z - sy * wr), hc = Under(r.On, r.P.x, r.P.z), mid = hl + (hr - hl) * wl / Math.Max(0.1, wl + wr);
                 h[i] = (hc + mid) * 0.5 - r.Sink; c[i] = -DM.Atan((hr - hl) / Math.Max(0.1, wl + wr));
             }
+            Extend(h, s[0], s[n - 1]); Extend(c, s[0], s[n - 1]);
+            void Extend(double[] a, double from, double to)
+            {
+                int i1 = side + 1, i2 = i1; while (i2 + 1 < m && s[0] + (i2 + 1 - side) * step < to) i2++; if (i2 <= i1) { double only = i1 < m ? a[i1] : 0; for (int i = 0; i < m; i++) a[i] = only; return; }
+                double At(int i) { return a[Math.Max(i1, Math.Min(i2, i))]; }
+                for (int i = i1 - 1; i >= 0; i--) a[i] = 2 * a[i1] - At(2 * i1 - i); for (int i = i2 + 1; i < m; i++) a[i] = 2 * a[i2] - At(2 * i2 - i);
+            }
             double Soft(double[] a, double x) { double sum = 0, wt = 0; const int K = 9; for (int k = -K; k <= K; k++) { double d = k * 2.4 / K, w = DM.Exp(-0.5 * d * d), p = DM.Clamp((x + d * sg - s[0]) / step + side, 0, m - 1.001); int j = (int)p; sum += w * (a[j] + (a[j + 1] - a[j]) * (p - j)); wt += w; } return sum / wt; }
             double Rise(double x) { return (Soft(h, x + 0.5) - Soft(h, x - 0.5)); }
-            bool free = i0 == 0; double c0 = 0, m0 = 0, t0 = 0, camber = _raw[i0 + n - 1].Camber;
+            bool free = i0 == 0 || Guided(i0); double c0 = 0, m0 = 0, t0 = 0, camber = _raw[i0 + n - 1].Camber;
             if (!free) { var nd = Nodes[i0]; Vec(Qd.Look(nd.T, nd.U), out _, out double pitch, out double roll); c0 = nd.P.y - Soft(h, s[0]); m0 = DM.Tan(pitch) - Rise(s[0]); t0 = roll - _raw[i0].Roll - Soft(c, s[0]) * camber; }
             double ease = Math.Max(Math.Max(18, _raw[i0].Speed * 0.45), Math.Abs(c0) * 14 + Math.Abs(m0) * 90); var tilt = new double[n];
             for (int i = 0; i < n; i++)
@@ -100,7 +111,6 @@ namespace Overcrest.Core
             }
             return tilt;
         }
-        private static void Ahead(ref Raw r, double d) { DM.SinCos(r.Yaw, out double s, out double c); r.P += new V3(s * d, 0, c * d); }
 
         /// <summary>Lays guide lines onto the finished ground.</summary>
         internal void LieOn(Ground g)

@@ -675,7 +675,7 @@ namespace Overcrest.Core
             if (_run < 0) return;
             int i0 = _run, i1 = Nodes.Count - 1; _run = -1;
             if (i1 <= i0) { return; }
-            int n = i1 - i0 + 1;
+            int n = i1 - i0 + 1; if (_follow) { var a = _raw[i0]; var b = _raw[i0 + 1]; a.On = b.On; if (Guided(i0)) { a.Roll = b.Roll; a.Sink = b.Sink; } _raw[i0] = a; }
             var s = new double[n]; var r = new double[n]; var o = new double[n]; var lift = new double[n]; double[] tilt = null;
             for (int i = 0; i < n; i++) { s[i] = Nodes[i0 + i].S; r[i] = _raw[i0 + i].Roll; }
             if (_follow) tilt = Lie(i0, n, s);

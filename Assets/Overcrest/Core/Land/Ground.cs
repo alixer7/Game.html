@@ -132,6 +132,17 @@ namespace Overcrest.Core
         }
 
         /// <summary>A plane through a point that climbs by so many degrees towards yaw.</summary>
+        /// <summary>
+        /// How far the ground has fallen d metres behind an edge when it falls like a car that leaves the edge at a speed: first along its
+        /// flight, from a steepness in degrees on straight, and at last it runs out rounded, 'drop' metres below the edge. Fast cars touch
+        /// down further along the straight part at nearly the same small angle.
+        /// </summary>
+        public static double Fall(double d, double kmh, double deg, double drop, double radius = 150)
+        {
+            if (d <= 0) return 0; double v = kmh / 3.6, g = 24.8, k = g / (2 * v * v), s = DM.Tan(deg * DM.DEG), at = s / (2 * k), y = d < at ? k * d * d : k * at * at + s * (d - at), w = Math.Min(s * s * radius * 0.5, drop * 0.5);
+            return y < drop - w ? y : y > drop + w ? drop : y - DM.Sq(y - drop + w) / (4 * w);
+        }
+
         public static Func<double, double, double> Plane(double x, double z, double y, double degrees, double yaw)
         {
             DM.SinCos(yaw * DM.DEG, out double s, out double c); double k = DM.Tan(degrees * DM.DEG); return (px, pz) => y + k * ((px - x) * s + (pz - z) * c);
@@ -244,8 +255,8 @@ namespace Overcrest.Core
             if (near <= 0) return ta / sa; if (sq <= 0) return natural;
             double far = DM.Pow(2 / DM.PI * sq, -1 / 3.0), t = sh / sq, dist = far;
             if (sa > 0) { double k = DM.Smooth((near - 2) / (Exact - 2)); t = DM.Lerp(ta / sa, t, k); dist = DM.Lerp(near, far, k); }
-            // Slopes grow longer with the height they have to make up for, so that they stay drivable.
-            double wide = Math.Min(Math.Max(sb / sq, 2.3 * Math.Abs(natural - t)), Reach - 8); return DM.Lerp(t, natural, DM.Smooth(dist / wide));
+            // Slopes grow longer with the height they have to make up for, so that they stay drivable. Up to 4 metres means a wall.
+            double blend = sb / sq, wide = Math.Min(Math.Max(blend, 2.3 * DM.Smooth((blend - 4) / 4) * Math.Abs(natural - t)), Reach - 8); return DM.Lerp(t, natural, DM.Smooth(dist / wide));
         }
 
         private static bool Near(in RoadPlan.Line l, double x, double z) { return Math.Abs((x - l.X) * l.RX + (z - l.Z) * l.RZ) < Reach + 30 && Math.Abs((x - l.X) * l.FX + (z - l.Z) * l.FZ) < Reach + 30; }
@@ -291,7 +302,8 @@ namespace Overcrest.Core
                     if (s1 - s0 > 0.5)
                     {
                         var r = Sampled(road, s0, s1, on); on.Runs.Add(r);
-                        r.BreakEnd = j + 1 < road.Spans.Count && (road.SpanGap[j + 1] || road.Spans[j + 1].Body != BodyKind.Trace); r.BreakStart = i > 0 && !road.SpanGap[i - 1] && road.Spans[i - 1].Body != BodyKind.Trace;
+                        // Earth has to be piled up behind an edge in the open land; a roof simply ends, and keeps to the road until there.
+                        r.BreakEnd = on == Land && j + 1 < road.Spans.Count && (road.SpanGap[j + 1] || road.Spans[j + 1].Body != BodyKind.Trace); r.BreakStart = on == Land && i > 0 && !road.SpanGap[i - 1] && road.Spans[i - 1].Body != BodyKind.Trace;
                         for (int k = i; k <= j; k++) Lanes(road, road.Spans[k], on);
                     }
                     i = j;

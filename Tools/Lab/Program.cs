@@ -50,6 +50,7 @@ namespace Overcrest.Lab
                 case "paints": { var t = Report.Dress(Report.Find(rest[0])); foreach (var r in t.Roads) foreach (var sp in r.Spans) Console.WriteLine($"{r.Name} {r.Nodes[sp.I0].S,7:0.0}..{r.Nodes[sp.I1].S,7:0.0} {sp.Body} {string.Join("+", System.Linq.Enumerable.Select(sp.Lanes, l => l.Surface))} L {sp.Left.Kind} R {sp.Right.Kind}{(sp.Bare ? " bare" : "")}{(sp.On != null ? " on" : "")}"); foreach (var q in t.Ground.Paints) Console.WriteLine($"  {q.Surface}{(q.Road != null ? $" {q.S0:0.0}..{q.S1:0.0} {q.From:0.00}-{q.To:0.00}" : "")}"); return 0; }
                 case "map": return MapPlan.Run(rest);
                 case "landcheck": return LandCheck.Run(rest);
+                case "cut": return LandCheck.Cut(rest);
                 case "plan": return Report.Plan(rest);
                 case "line": return Report.LineDump(rest);
                 default:

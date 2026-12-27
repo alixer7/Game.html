@@ -107,9 +107,12 @@ namespace Overcrest.Core
             return Add(Mat.Pool, "Overcrest/Water", null).Set("_Shallow", sr, sg, sb, 0).Set("_Deep", dr, dg, db).Set("_Waves", 0.17f, 0.050f, 0.16f, 0.95f).Set("_Foam", 0.82f, 0.87f, 0.9f, 0.8f).Tex("_WaveMap", "Water_n").Alpha();
         }
 
+        /// <summary>Falling water in the colour of the basins.</summary>
+        private void Falls() { var s = Material(Mat.Water).Vectors["_Shallow"]; Add(Mat.Fall, "Overcrest/Fall", null).Set("_Body", 0.10f + s.x * 0.9f, 0.12f + s.y * 0.9f, 0.13f + s.z * 0.9f, 0.62f).Set("_Foam", 0.86f, 0.92f, 0.96f, 1).Set("_Look", 0.075f, 0.0125f, 13, 0.12f).Tex("_WaveMap", "Water_n").Alpha().NoShadow(); }
+
         private static F4 Rgb(float r, float g, float b, float a = 1) { return new F4(r, g, b, a); }
 
-        public static readonly string[] Names = { "Azure Coast", "Red Mesa", "Glacier Pass", "Night Harbor", "Cloudline", "Dusk City", "Crest Arena, Midday", "Crest Arena, Golden Hour", "Crest Arena, Floodlight", "Crest Arena, Winter", "Sundown" };
+        public static readonly string[] Names = { "Azure Coast", "Red Mesa", "Glacier Pass", "Night Harbor", "Cloudline", "Dusk City", "Crest Arena, Midday", "Crest Arena, Golden Hour", "Crest Arena, Floodlight", "Crest Arena, Winter", "Sundown", "Daybreak" };
         /// <summary>First of the themes that are set in the arena.</summary>
         public const int ArenaFirst = 6;
         /// <summary>The one whose land lies under snow.</summary>
@@ -124,7 +127,7 @@ namespace Overcrest.Core
 
         public static Theme Get(int id, uint accent = 0, uint accent2 = 0)
         {
-            var t = Make(id, accent, accent2);
+            var t = Make(id, accent, accent2); if (t._mats.ContainsKey(Mat.Water)) t.Falls();
 
             // Land beside a road borrows the look of the verge, whose texture is one of its own first two.
             var verge = t.Material(RoadMesher.SurfaceMat(t.Ground));
@@ -149,6 +152,7 @@ namespace Overcrest.Core
                 case 8: return Floodlit(accent, accent2);
                 case 9: return Winter(accent, accent2);
                 case 10: return Sundown(accent, accent2);
+                case 11: return Daybreak(accent, accent2);
                 default: return Coast();
             }
         }
@@ -300,6 +304,19 @@ namespace Overcrest.Core
             t.Material(Mat.Lawn).Set("_Color", 0.090f, 0.135f, 0.036f).Set("_Color2", 0.19f, 0.19f, 0.070f);
             t.Land("Grass", "Meadow", "Beach", "Limestone").Set("_TintA", 0.86f, 0.88f, 0.62f).Set("_TintB", 0.98f, 0.92f, 0.76f); t.Sea(0.10f, 0.16f, 0.22f, 0.030f, 0.045f, 0.085f).Set("_Waves", 0.045f, 0.036f, 0.16f, 0.6f);
             t.Turf(0.82f, 1.02f, 0.52f);
+            return t;
+        }
+
+        /// <summary>Early light, mist in the valleys, everything still a little wet.</summary>
+        private static Theme Daybreak(uint a, uint b)
+        {
+            var t = new Theme(11, Names[11], Or(a, 0x00B8A9), Or(b, 0xFFB02E)) { Ground = Surf.Grass };
+            var e = t.Env;
+            e.Sky = "Cloud"; e.SkyScale = 2.7f; e.SunDir = Dir(112, 24); e.Sun = Rgb(3.9f, 2.95f, 2.0f); e.SunDisc = new F4(1, 0.84f, 0.6f, 0.00006f); e.AmbSky = Rgb(0.40f, 0.49f, 0.60f); e.AmbGround = Rgb(0.22f, 0.22f, 0.20f); e.Bounce = Rgb(0.24f, 0.23f, 0.18f);
+            e.Fog = new F4(0.00062f, 0.0105f, 0, 0.92f); e.FogTint = Rgb(0.80f, 0.80f, 0.80f, 0.5f); e.FogSun = new F4(0.62f, 0.44f, 0.25f, 6); e.GroundTint = Rgb(0.34f, 0.38f, 0.36f); e.Exposure = 0.80f; e.BloomIntensity = 0.40f; e.Saturation = 1.12f; e.Contrast = 1.06f;
+            t.Material(Mat.Lawn).Set("_Color", 0.085f, 0.170f, 0.040f).Set("_Color2", 0.17f, 0.22f, 0.065f);
+            t.Land("Grass", "Meadow", "Beach", "Limestone").Set("_TintA", 0.78f, 0.95f, 0.60f).Set("_TintB", 0.92f, 0.98f, 0.76f).Set("_TintR", 1.02f, 0.98f, 0.92f); t.Sea(0.04f, 0.30f, 0.32f, 0.010f, 0.070f, 0.10f).Set("_Waves", 0.045f, 0.040f, 0.16f, 0.6f);
+            t.Turf(0.54f, 0.88f, 0.42f);
             return t;
         }
 
