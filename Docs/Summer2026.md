@@ -36,16 +36,16 @@ Speeds are what the car's display shows. "Loss" is time against the record at th
 | 08 | Summer 2026 - 08 | snow shore | 23.791 | 28.620 | 2,379 m | [x] |
 | 09 | Summer 2026 - 09 | green coast | 28.663 | 32.983 | 2,006 m | [x] |
 | 10 | Summer 2026 - 10 | stadium | 30.683 | 35.578 | 1,678 m | [x] |
-| 11 | Summer 2026 - 11 | coast | 35.952 | 38.371 | | [ ] |
-| 12 | Summer 2026 - 12 | desert island | 25.667 | 28.447 | | [ ] |
-| 13 | Summer 2026 - 13 | snow shore | 28.235 | 31.462 | | [ ] |
-| 14 | Summer 2026 - 14 | green coast | 29.356 | 34.752 | | [ ] |
-| 15 | Summer 2026 - 15 | stadium | 30.983 | 36.888 | | [ ] |
-| 16 | Summer 2026 - 16 | coast | 44.925 | 50.966 | | [ ] |
-| 17 | Summer 2026 - 17 | desert island | 42.842 | 44.891 | | [ ] |
-| 18 | Summer 2026 - 18 | snow shore | 47.016 | 51.352 | | [ ] |
-| 19 | Summer 2026 - 19 | green coast | 41.615 | 43.841 | | [ ] |
-| 20 | Summer 2026 - 20 | stadium | 44.490 | 50.598 | | [ ] |
+| 11 | Summer 2026 - 11 | coast | 35.952 | 38.371 | 5,308 m | [x] |
+| 12 | Summer 2026 - 12 | desert island | 25.667 | 28.447 | 1,404 m | [x] |
+| 13 | Summer 2026 - 13 | snow shore | 28.235 | 31.462 | 1,755 m | [x] |
+| 14 | Summer 2026 - 14 | green coast | 29.356 | 34.752 | 1,909 m | [x] |
+| 15 | Summer 2026 - 15 | stadium | 30.983 | 36.888 | 1,835 m | [x] |
+| 16 | Summer 2026 - 16 | coast | 44.925 | 50.966 | 6,827 m | [x] |
+| 17 | Summer 2026 - 17 | desert island | 42.842 | 44.891 | 2,913 m | [x] |
+| 18 | Summer 2026 - 18 | snow shore | 47.016 | 51.352 | 4,027 m | [x] |
+| 19 | Summer 2026 - 19 | green coast | 41.615 | 43.841 | 2,504 m | [x] |
+| 20 | Summer 2026 - 20 | stadium | 44.490 | 50.598 | 3,200 m | [x] |
 | 21 | Argentina 2026 | coast | 71.860 | 78.988 | | [ ] |
 | 22 | Saudi Arabia 2026 | desert island | 67.162 | 73.418 | | [ ] |
 | 23 | Norway 2026 | snow shore | 69.750 | 75.112 | | [ ] |
@@ -266,3 +266,196 @@ Speeds are what the car's display shows. "Loss" is time against the record at th
 * **Guidance.** Every quarter ends at a large screen with an arrow on the axis of the jump; the next quarter shows its colour behind it.
 * **Take away.** Quarters with an identity of their own make a stadium a world, and tell the driver at once which grip comes. Leave the
   ground between the quarters real (banks, terraces, water), then experts find ways that nobody planned.
+
+### 11 (blue, coast, day)
+
+* **Space.** A flight course through an archipelago of rock needles: 1.3 × 1.2 km, 160 m of height, between, round and over the islands.
+  Decks stand on slender concrete columns out of the jungle (41 %) or rest on hilltops (19 %). At this speed only a landscape of this size
+  still reads as one: the way runs three times through the same middle and shows itself on three levels.
+* **Geometry.** Average 531, top 811 km/h. Six long bends of 160 to 430 m radius, nearly all tilted 15 to 27° and lying over the crest of a hill, so
+  slope, tilt and direction change together. One vertical loop as a turning point (582 km/h), slopes of up to 27° as brakes.
+* **Surfaces.** Concrete, only the last wide bend is dirt: 240 m wide, at 650 km/h, just before the final booster.
+* **Open and closed.** Width follows speed: 64 to 128 m in the bends, funnels to 32 m before each jump. The edges carry *soft
+  mats*, low blue cushions with gaps between them. They mark the edge, they catch a grazing car, they do not make a corridor.
+* **Line and time.** The best tap the wheel instead of holding it, because full lock would slide away at 600 km/h. At second 14 the
+  record leaves the deck early and drops directly onto the lower road, 62 m beside the normal line: a gain of 2.1 s, of which 1.2 are
+  lost again afterwards, because it misses a booster. A real trade, not a gift.
+* **Jumps.** 76 to 276 m, up by 20 and 38 m, down by 48 and 34 m; the last one shoots the car up through the finish.
+* **Links.** Boosters stand before slopes: speed → height → speed. Six checkpoints, always before a jump.
+* **Guidance.** Big blue arrow boards in the axis, one per second of driving. Dark forest against light decks.
+* **Take away.** For very high speed: few, huge, smooth forms and a landscape in the same scale. Width grows with speed. Soft edges instead
+  of rails. A shortcut is good when it costs something.
+
+### 12 (blue, desert island, sunset)
+
+* **Space.** A classic dirt circuit laid over the hills of a dry island, round pools and red rock towers. 68 % ground, 15 % embankment. It fits on 640
+  × 420 m; the snake of six bends fills the clearing evenly, and floodlight masts and beams tie the place together. From the start you see
+  the whole track.
+* **Geometry.** Six bends of 68 to 203°, 61 to 97 m radius, right after one another, and almost each one lies on a slope: down into the
+  first, up out of it, a crest in the second, falling through the third. Outer half and inner half of a bend often have different heights.
+* **Surfaces.** Dirt, from the first to the last metre, on 24 m of width with borders. The variety comes from the ground alone.
+* **Open and closed.** Bordered (76 %), but low, set into the slope, with the painted shoulder 4 m wide on both sides as drivable reserve.
+* **Line and time.** On dirt speed counts more than distance: the record drives up to 16 m *further out* than the author, carries 20 to 40 km/h
+  more through every bend and slides 54 % of the way at a small angle. It lifts once, brakes three times for 0.1 s, always in the air to level
+  the car. Best 100: 0.4 s, 9,900th: 1.3 s behind; every bend costs the same small amount.
+* **Jumps.** Three drops of 7 to 8 m, 43 to 52 m, in the middle of a change of direction. The slide has to be ended before the edge or it goes on in the air.
+* **Links.** 22 changes of steering in 25 s; the end of each slide is the start of the next one to the other side.
+* **Guidance.** Yellow arrows outside, wide kerbs inside, a gate with an arch at each saddle.
+* **Take away.** A single surface and a single idea are enough if the ground lives. Bends on slopes have a high and a low line; that is where
+  drivers can choose. A bordered road looks natural when it follows the hill instead of flattening it.
+
+### 13 (blue, snow shore, low sun)
+
+* **Space.** A winter sports ground between ponds and firs, 700 × 600 m. The road starts in a square below a big roof, swings in and out of
+  snow hills, crosses itself on a viaduct next to a stand and ends in a second square at the lake shore that lies under the first loop.
+  33 % ground, 28 % embankment, 34 % pillars, and these only where the way crosses itself or water.
+* **Geometry.** Eight bends with 1,436° in 28 s, no straight at all: 206°, 216°, 205° and one double bend of 371°. Radii close *inside* the
+  bend (54 → 28, 67 → 40, 78 → 50 m), so a constant steering angle never fits. Hill of 16 m, dip into a cutting, twelve metres down
+  to the lake.
+* **Surfaces.** Clean road, to the end. The difficulty is only in the car.
+* **Open and closed.** Square 96 m wide → bordered road 24 m → square without borders. The squares take away the wall that the driver
+  has used until then; edge blocks (a low wall, a row of buffers) mark just the one inner corner that counts.
+* **Line and time.** Six real drifts: full lock, 0.5 to 0.9 s of brake, then throttle with the wheel still turned. Entry about 270, lowest 215 to
+  230 km/h, exit 240. The best 100 differ by 0.2 s and drive within 0.4 m of each other; the author drifts too, but later and longer, and
+  loses 0.2 to 0.3 s in each bend. Brake 15 % and slide 31 % of the time.
+* **Jumps.** None.
+* **Links.** The exit of each drift is the entry of the next to the other side: whoever ends it too late stands wrong for the next one.
+* **Guidance.** Arrows outside, light strips along the edges in the dusk, the low sun behind the finish.
+* **Take away.** The purest technical track of the campaign shows that depth comes from *radius that changes* and from bends without rest
+  between them. Two open squares at both ends make it feel free, although two thirds are bordered.
+
+### 14 (blue, green coast, evening storm light)
+
+* **Space.** A quarry turned into a stadium. Concrete terraces and retaining walls up to 134 m high, stands on every level, single road slabs on
+  one thick column each in front of them. The way starts high on such a slab, dives to the bottom (16 m), climbs the wall of the
+  quarry (134 m), runs over its terraces and falls back to the bottom. 51 % stands on the terraces themselves, 31 % is driven directly on them.
+* **Geometry.** Steep: 48 % of the time over 5°, up 44° and down 32°. The climb takes 170 km/h out of the car (274 → 106), the descent gives them back.
+  Bends of 46 to 85 m radius and 90 to 181°; one hangs outwards by 27°, another by 9°, on purpose, just when one would like to turn.
+* **Surfaces.** Grooved road 38 % and bare concrete 38 %. **The road ends at the edge of a terrace, the line painted on the ground goes on, and
+  the terrace around it is just as drivable**: 129 m of floor around a road of 16 m.
+* **Open and closed.** 21 % borders. Bordered on the slabs, open on the terraces, a dam as edge where a fall would be deep.
+* **Line and time.** Four short drifts, nine hops. The record leaves the painted road in every terrace bend (up to 13 m) and drives 60 km/h
+  faster through the last one. 9,900th: 3.2 s behind, twice as much as on the tracks before: here knowledge of the ground decides.
+* **Jumps.** Nine, 23 to 61 m, because the ground drops away under the car; at the end 151 m up onto the last slab: the record flies over
+  the last bend and hits the arch of the finish itself.
+* **Links.** The dive gives the speed for the climb, a turbo on its edge saves what is left; the terrace bends decide the speed for the
+  final leap.
+* **Guidance.** Road pattern on concrete, arrows on dams, ring round the edge of the climb, each gate visible from the last.
+* **Take away.** Paint a road on a square instead of building a trough. Then the road is advice, the square is freedom, and leaving the
+  advice is the skill. Terraces, stands and walls together are a stadium cut out of the landscape.
+
+### 15 (blue, stadium, day)
+
+* **Space.** A water park. Terracotta terraces with palms and sand dunes, pools on every level, waterfalls on the walls, and in the pools the
+  track: blue plastic slides, wide floats, a curled wave as a half pipe. 83 % embankment, 2 % pillars. The way climbs through the park
+  from the lowest pool (36 m) to the top edge (135 m), so the whole park lies below the finish.
+* **Geometry.** Never flat for long: a slide tilted 24 to 42°, a U-turn in a curled wave (up 65°, 180° round, down again in 1.4 s), a dirt
+  hill, a dune, a hole in the square, a tilted slide of 140° in a second curl (68° tilt), and a ramp that shoots the car 36 m up
+  through the finish.
+* **Surfaces.** Seven in 31 s: metal and plastic floats, dirt, sand, concrete, water, plastic. Order with sense: the wet car comes out of the canal
+  onto dirt, the dirty car onto the slide.
+* **Open and closed.** 19 % borders (only the canals). Everything else is a float in water: falling off costs a respawn, the water is
+  the border. Buffers only round the dirt island and at the wall of the dune.
+* **Line and time.** The curl decides: the record enters at 276 km/h, turns the car on the wall and leaves with 161; the author sticks at 68 km/h and
+  loses 1.2 s there. At the hole in the square the record drives close beside it, brakes 0.3 s and gains another second.
+* **Jumps.** Small ones between floats (20 to 41 m), each onto another surface.
+* **Links.** Ten sections, 30 changes of steering; speed is *slowly* earned and quickly lost, so the exits of the two curls count for half the track.
+* **Guidance.** Colour of the material alone: blue slide in turquoise water, orange island, grey square.
+* **Take away.** A theme makes a track unforgettable and tells the builder which forms belong there. Water as a border is clear, fair and
+  beautiful. Half pipes as U-turns are the best use of vertical ground: short, readable, with a large range between good and bad.
+
+### 16 (red, coast, dusk)
+
+* **Space.** A flooded concrete city between cliffs, 1.9 × 1.3 km. Towers, dams and halls are as large as the rocks, and the road is a part
+  of them: it runs on top of dams, along the wall of a tower, through a gap between two buildings. 51 % embankment, 7 % buildings, 15 % pillars.
+  The way crosses its own middle four times, each time one level lower: 140 m down to the sea in 45 s.
+* **Geometry.** Average 547 km/h without a brake. Four reversals of 120 to 215°, each solved in a different way: a wall ride of 78°, a tilted
+  bowl, a turn over the top of a half loop, a wall of 83° above the water. Between them straights that bend by 20 to 40°.
+* **Surfaces.** Dirt 62 %, road 28 %. On dirt at 600 km/h the car always slides a little (68 % of the time); road comes where the next wall needs
+  an exact entry.
+* **Open and closed.** 24 % borders; width 24 → 104 m; on the walls none.
+* **Line and time.** Everything is built from the entry of the walls: too low and the exit points down, too high and speed is gone. Steering is a series
+  of short taps (19 reversals in 45 s). The distance grows evenly by a tenth per second, from the first to the last: no single hard
+  place, but no rest either. 9,900th: +3.9 s.
+* **Jumps.** Seven short ones (45 to 134 m) with less than 3 m of drop: gaps between buildings, taken without landing shock.
+* **Links.** Wall exit → straight → next wall: 250 m of straight are just enough to correct one mistake.
+* **Guidance.** Red shoulder with white arrows, orange boards with arrows as large as a house in the axis, light in the towers.
+* **Take away.** Walls as bends are what makes high speed readable. Buildings carry the road and *are* the wall. A small height loss per
+  lap level keeps the speed up and stacks the way in one place.
+
+### 17 (red, desert island, morning)
+
+* **Space.** The descent of a table mountain. Start on its top (154 m), then from step to step down to a pond (2 m): square, dirt bowl,
+  dirt serpentine, road on the rim, a leap across a corner of the canyon, a lawn falling 76 m, a last round in the forest, a leap into the
+  finish. Each step is a place of its own with stand, retaining wall or rock tower. 47 % embankment, 19 % ground, 19 % pillars in the canyon.
+* **Geometry.** Bends for every speed: 32 m (start), 52, 94, a banked bowl of 169° (92 m, 24°), serpentine of 146° and 62° (96, 90 m), 276° with
+  tilt that turns over inside (64 m), 280° at the end (83 m). Slopes down to 34°.
+* **Surfaces.** Road 53 %, dirt 19 %, lawn 13 %, changing at each step. Lawn and dirt are always slopes, so the slide is held by the ground.
+* **Open and closed.** 32 % borders, squares and slopes 48 to 88 m, drivable to 173 m; rows of soft buffers draw the outer line of the dirt
+  bends and leave the inside free.
+* **Obstacles.** Posts at the tip of two bends and a hole of 24 m in the lawn: the ideal line runs right beside them.
+* **Line and time.** At second 21 the record cuts the bend over a sand strip *inside* the post (22 m from the author's line), loses 20 km/h and wins
+  0.3 s. Otherwise many equal parts: seven braking points, 39 % sliding. Author +2.0 s, 9,900th +1.9 s: the author medal is
+  the work of a very good driver here, not a gift.
+* **Jumps.** 63 m (−23), 64 m (−12), 135 m (−20), 140 m (−2): each leaves in the direction of the next bend, not straight on.
+* **Links.** The leaps separate the steps; whoever lands crooked has to drift the next bend from the wrong side.
+* **Guidance.** Red walls with one giant white arrow, flags along the rim, the next step always visible below.
+* **Take away.** A mountain is the best stadium: every step a new task and a new ground, always downwards, always a view of what comes.
+  Buffers outside, freedom inside.
+
+### 18 (red, snow shore, dusk with northern lights)
+
+* **Space.** A winter games resort by the sea, 900 × 900 m: speed-skating lakes, two enormous ice slopes with stands above and below them, and a
+  road through the wood that joins them. 62 % ground, 21 % embankment. The way crosses itself four times, over and under. The stands
+  are walls: 517 of them stand on 21 of the 25 tracks, here they shape the way.
+* **Geometry.** Four ice fields (up to 136 m wide, 256 m drivable) and four road sections in turn. Two fields are slopes of 27°, 28 and 16 m high,
+  which the car crosses *along* the slope: up the side, over a crest line, down to the next road. Road bends 113 to 125 m radius.
+* **Surfaces.** Ice 44 %, road 55 %. On ice the car stands across, 40 to 80° to its path, and still turns 300 km/h fast; the angle has to be built on the
+  road before and must be gone before the next road begins.
+* **Open and closed.** Ice always open, road always bordered: 34 %. Rows of buffers draw the funnel from the field into the road.
+* **Line and time.** On the first slope record and author lie 44 m apart: high and long, or low and short. The record brakes for 0.1 s only
+  to set the angle, five times, and holds one full lock for 8 s. 9,900th +3.8 s, spread over all four fields.
+* **Jumps.** One, 91 m, from road onto ice: the slide must begin in the air.
+* **Obstacles.** Two posts behind a gate on the ice, single posts at the tips.
+* **Links.** Ice → road → ice: tyres keep the ice for some time, so the road after a field is not yet a road.
+* **Guidance.** Snow is white, ice is blue, buffers and kerbs are red. Red signs with an arrow above each exit of a field.
+* **Take away.** Ice needs space and slope, not a trough. Put the exit so that the angle of the slide becomes the task. Stands can be the
+  retaining wall of a slope.
+
+### 19 (red, green coast, cloudy morning)
+
+* **Space.** A park of tilted lawns between concrete towers and rock pillars over a lake. The way is a mown strip with red edges, 32 m wide,
+  drawn over sloping meadows 64 to 100 m wide: beside the strip the same grass goes on, wilder and darker, and can be driven.
+  55 % embankment, 24 % ground, 11 % free. It winds down from 116 to 50 m and up again, and crosses itself twice.
+* **Geometry.** Nothing is level: 76 % of the time banked by more than 10°, mostly 20 to 25°, 62 % sloped. Eight bends of 142 to 409°, 67 to 115 m
+  radius. One of them is banked outwards by 24° (the first right). Between two bends the tilt changes sides within 30 to 60 m.
+* **Surfaces.** Grass 100 %.
+* **Open and closed.** No border at all. Outside each bend a row of soft buffers with gaps, inside an open edge.
+* **Obstacles.** A few posts beside the strip at the inner side: they keep the car from cutting over the meadow where that would be too good.
+* **Line and time.** Never a brake (0 %). Speed is decided by the *gear*: on a slope the engine cannot pull the next gear below a certain speed, so
+  whoever loses 10 km/h at the wrong place falls back a gear and loses half a second. The line is close to that of the best (0.7 m),
+  because the slope allows only one good height. Author +2.1 s, 9,900th +2.1 s.
+* **Jumps.** None; 16 checkpoints, one every 2.6 s, against cutting and for short respawns.
+* **Links.** Each change of tilt takes speed; the exit height of one lawn is the entry height of the next.
+* **Guidance.** Light strip on dark meadow, red edge, arches.
+* **Take away.** Tilted ground with a painted way is richer than any road: line, height, speed and gear are one decision. This is the
+  opposite of a trough, and it needs neither rails nor edges to be fair.
+
+### 20 (red, stadium, evening sun)
+
+* **Space.** Hanging gardens: pools, palms and lawn terraces, between them wooden decks on red steel trusses like the promenades of an
+  exhibition. 800 × 500 m, and inside it the way winds round itself three times on levels between 10 and 89 m. 85 % embankment, 3 % pillars.
+  Every flight crosses another part of the way or a pool, with the whole place in view.
+* **Geometry.** 19 bends and 12 flights in 44 s: 28 % of the time in the air. Radii 29 to 117 m. Long climbs on wood tilted 14 to 27°, one of them
+  hanging outwards.
+* **Surfaces.** Six: wood 27 %, road, metal, plastic, grass, dirt. A new one after nearly every flight, visible before the take-off by its colour.
+* **Open and closed.** 8 % borders, decks 32 to 40 m, squares up to 104 m, drivable up to 260 m.
+* **Line and time.** Record 60 m away from places 100 to 9,900 in the second flight: it uses the push of a rocket pad (88 → 345 km/h) to fly directly to
+  the dirt square. At second 23 it lifts for 1.4 s before the next pad to be turned when the push comes. 8 % of the time without throttle, more than on
+  any other track. 100th: +1.5 s, 9,900th: +5.8 s: the widest spread so far.
+* **Jumps.** 26 to 150 m, up to 2.6 s, down 33 m or up 13. In long ones the car is steered through the air by the rocket: direction of the nose =
+  direction of the push.
+* **Links.** Always the same question: with which angle and nose do I leave the edge? Landing on the next ground forgives little.
+* **Guidance.** Flags on the outside, arrow boards, one arch per level; the last gate is a ring that one flies through.
+* **Take away.** Many short scenes with different ground, held together by one architecture and one theme (flying). A complex network that
+  crosses itself looks rich and is still clear, because each stretch has its own colour.
