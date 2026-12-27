@@ -547,3 +547,111 @@ Speeds are what the car's display shows. "Loss" is time against the record at th
 * **Jumps.** Three. One is a wall: into it at 430, up, 11 km/h at the top, back down 57 m on the other side.
 * **Links.** Every speed zone ends in a braking task; what was gained in one zone is worth nothing without the right exit.
 * **Take away.** Contrast of speed is as strong as contrast of ground. Scale bends with speed. One arena can hold several worlds if each has its own colour.
+
+## Comparison of all 25
+
+Measured on the record runs, one sample every 0.05 s, the same definition for every track. "Event" = a bend, a take-off or landing, a
+bank or slope that begins or ends, a change of ground, the brake. "Ingredients" = what a bend is made of besides turning: change of
+ground, slope over 8°, bank over 10°, brake, take-off or landing close to it.
+
+| | White | Green | Blue | Red | Black | All | 10 % / 90 % of the tracks |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Record (s) | 21.8 | 26.3 | 30.1 | 44.1 | 70.5 | 38.5 | |
+| Length (km) | 1.62 | 1.89 | 2.44 | 3.89 | 5.08 | 2.98 | |
+| Average speed (km/h) | 269 | 263 | 280 | 315 | 258 | 277 | 209 / 351 |
+| Top speed (km/h) | 408 | 419 | 417 | 438 | 471 | 430 | 303 / 586 |
+| Height range (m) | 51 | 81 | 88 | 100 | 126 | 89 | 26 / 151 |
+| Climb + drop per km (m) | 77 | 152 | 120 | 114 | 117 | 116 | 48 / 177 |
+| Bends per minute | 17.7 | 18.1 | 19.0 | 18.7 | 22.3 | 19.2 | 15 / 25 |
+| Degrees turned per km | 302 | 496 | 549 | 487 | 506 | 468 | 256 / 639 |
+| Bends over 120° per track | 1.0 | 3.0 | 3.6 | 6.4 | 7.6 | 4.3 | 1 / 8 |
+| Wheel held over half its lock (% of the time) | 42 | 52 | 61 | 63 | 63 | 56 | 37 / 78 |
+| Braking (%) | 1.0 | 3.5 | 4.8 | 2.8 | 5.5 | 3.5 | 0.4 / 7 |
+| Off the throttle (%) | 0.2 | 0 | 0.4 | 2.1 | 4.8 | 1.5 | 0 / 3.7 |
+| Sliding (%) | 24 | 36 | 34 | 53 | 41 | 38 | 19 / 63 |
+| In the air (%) | 15 | 12 | 12 | 10 | 16 | 13 | 1 / 24 |
+| Flights per minute | 8.6 | 6.4 | 9.0 | 6.8 | 10.9 | 8.3 | 0.5 / 17 |
+| Bank over 10° (%) | 23 | 28 | 28 | 35 | 25 | 28 | 11 / 44 |
+| Slope over 5° (%) | 23 | 34 | 35 | 36 | 35 | 33 | 17 / 49 |
+| Different grounds | 2.0 | 2.0 | 2.4 | 2.8 | 4.4 | 2.7 | 1 / 5 |
+| Changes of ground per minute | 7.7 | 6.4 | 9.2 | 8.0 | 10.9 | 8.5 | 0 / 17 |
+| **Seconds from one event to the next** | 1.09 | 0.96 | 0.79 | 0.92 | 0.82 | 0.92 | 0.72 / 1.15 |
+| Longest pause (s) | 2.9 | 3.2 | 2.4 | 3.0 | 2.9 | 2.9 | 2.1 / 3.7 |
+| **Ingredients per bend** | 1.27 | 1.98 | 2.16 | 2.04 | 2.16 | 1.92 | 1.2 / 2.5 |
+| Bends that only turn (%) | 35 | 7 | 4 | 10 | 11 | 14 | 0 / 30 |
+| Between two borders (%) | 65 | 32 | 40 | 20 | 31 | 38 | 3 / 83 |
+| Changes of width per minute | 42 | 69 | 73 | 95 | 92 | 74 | 25 / 107 |
+| Speed valleys per minute | 1.1 | 3.8 | 4.8 | 6.0 | 6.4 | 4.4 | 0 / 7.7 |
+| Seconds per checkpoint | 5.2 | 4.6 | 4.0 | 4.4 | 4.9 | 4.6 | 3.6 / 5.4 |
+| Place 100 behind the record (%) | 0.7 | 1.1 | 1.7 | 2.0 | 2.6 | 1.6 | |
+| Place 1,000 (%) | 1.4 | 2.4 | 3.5 | 4.6 | 5.9 | 3.6 | |
+
+**What carries the road** (share of the time on wheels, all tracks): natural ground 25 %, embankment 43 %, building 5 %, pillars 14 %,
+free 6 %; the rest is the start and transitions. **Width:** paved 17 m / 40 m / 94 m at 10 / 50 / 90 % of the time, open to drive on
+29 m / 88 m / 198 m.
+
+**320 bends.** Angle 19 / 33 / 79 / 143 / 203° at 10 / 25 / 50 / 75 / 90 %. The radius follows the speed, and the car needs its full lock for it:
+
+| Lowest speed (km/h) | under 120 | 120–160 | 160–200 | 200–240 | 240–280 | 280–320 | 320–360 | 360–420 | over 420 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Radius, tight (m) | 28 | 31 | 45 | 67 | 56 | 82 | 63 | 143 | 137 |
+| Radius, usual (m) | 62 | 56 | 65 | 90 | 94 | 128 | 142 | 157 | 198 |
+| Radius, wide (m) | 103 | 122 | 119 | 144 | 150 | 193 | 160 | 292 | 312 |
+
+By ground: concrete 188 bends (usually 62°, braked in 19 %); dirt 50 (104°, braked in 6 %, banked in 40 %); grass 21 (119°, banked in
+71 %); ice 16 (114°, radius 134 m); plastic 16 (135°); wood 9 (101°, radius 61 m on walls). The less a ground holds, the longer and the
+more banked its bends are, and the less they are braked: the ground itself sets the speed.
+
+**142 flights.** 25 / 52 / 135 m and 0.3 / 0.7 / 1.75 s at 10 / 50 / 90 %. The speed after landing is 0.86 / 0.99 / 1.05 of the speed
+before take-off: the landing meets the path of the car. Height −18 / −2 / +17 m.
+
+## What they have in common: principles
+
+1. **The ground is the track.** Two thirds of all driving happens on earth, on embankments or on the roof of a building. Only one
+   part in five is held up by pillars or by nothing. A pillar is used where the design wants to say "bridge".
+2. **Space breathes.** A square 100 m wide, a 10 m neck, a hillside without an edge: the width changes 74 times a minute. Wide places give a
+   choice of line, narrow ones make the choice count.
+3. **The edge of the road means something.** It is water, a drop, a slope that lifts or drops the car, another ground, a building.
+   A barrier stands only where it is driven on, where it is part of a building, or to spare beginners a long fall.
+4. **Speed is kept, not taken.** The brake is used 3.5 % of the time, usually to turn the car and not to slow it. What slows the car is
+   ground, slope, width of the line and landing. Bends are as wide as full lock at full throttle allows (table above).
+5. **The wheel works.** It is held over half its lock for more than half of the time and is still for longer than a second only 8 % of the time.
+6. **A bend is never only a bend.** Two further things happen in it on average. The usual pairs: change of ground + slide, crest + exit,
+   bank + slope, landing + turn-in.
+7. **Something new every 0.9 s, never more than 3 s of nothing.** From white to black this shortens only from 1.1 to 0.8 s.
+8. **Height is an account.** 116 m up and down per km. Slopes pay for speed and charge for it; the highest point is seen early and is a goal.
+   Each terrace, hill or roof is a reason to climb or to jump.
+9. **Flights are commas.** Eight a minute, most under a second, landing surfaces along the path of the car. Direction and speed of the
+   take-off come from the bend before, the place of landing decides the bend after.
+10. **One section writes the next.** Exits are placed so that the fastest way out of one task is an awkward way into the next. That is where hundreds of
+    runs go.
+11. **One place, one thought, one colour.** Each track has one architectural idea and one landmark. Chapters differ in ground, light and
+    colour, so that nobody needs a sign to know where they are. Guidance comes from the shape of the land, light on edges, painted ground and
+    buildings on the axis of the view; arrows only confirm it.
+12. **Checkpoints after a task, never inside it,** every four to five seconds.
+13. **Depth is a free choice with a price.** Wide lines cost metres and save speed, short ones the other way round. The best thousand
+    drivers of the world are still spread over 1.4 % on the easiest and 5.9 % on the hardest tracks.
+14. **Difficulty is density and consequence, not traps.** White tracks forgive and are still fast; black tracks demand more per second and
+    contrast slow with fast. No track hides what is coming.
+
+## Rules for our tracks from here on
+
+They replace R1 to R12 of `TrackStudy.md` where they differ. `lab measure` compares a track with the range of the campaign, `lab grade` and
+`lab crowd` keep testing whether people get through.
+
+| Rule | Limit | Exceptions |
+| --- | --- | --- |
+| S1 Ground | at least 60 % of the driving on land, embankment or a building; at most 25 % on pillars or free | one track whose thought is height |
+| S2 Space | open to drive on: 90 % value at least 90 m, median at least 35 m; at least two squares, hillsides or basins over 80 m wide | an all-ice channel track |
+| S3 Borders | between two barriers at most 30 % of the time, and every barrier has a reason written in the design | first track of the series: 50 % |
+| S4 Speed | braking at most 8 % on the best line; bends sized by the table of radii | the technical track: 12 % |
+| S5 Wheel | still for more than a second at most 16 % of the time | |
+| S6 Bends | at least 1.7 further ingredients per bend, at most 20 % plain ones | first track: 1.2 |
+| S7 Density | an event every 1.1 s or less, no pause over 3.7 s | |
+| S8 Height | 50 to 180 m of climb and drop per km, 45 m of range or more | |
+| S9 Flights | landing keeps at least 90 % of the speed on the best line; 4 to 14 a minute | one track without flights |
+| S10 Order | each section names in the design what it inherits from the one before and what it hands on | |
+| S11 Place | one architectural idea, one landmark over 30 m seen from most places, own colour for each chapter | |
+| S12 Checkpoints | every 3.6 to 5.5 s, behind a task, on ground that allows a clean restart | |
+| S13 Depth | at least three places with two lines within 0.3 s of each other, checked by driving both | |
+| S14 Fairness | simulated beginners finish every track; at most 1.5 respawns per run on the hardest | |
