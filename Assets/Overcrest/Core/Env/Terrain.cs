@@ -28,6 +28,8 @@ namespace Overcrest.Core
         public double Solid = 46;
         /// <summary>When set, only cells for which it returns true are land; everything else is open water down to Floor.</summary>
         public Func<double, double, bool> Quay;
+        /// <summary>Cells for which it returns true are left out of the picture: something else lies there.</summary>
+        public Func<double, double, bool> Skip;
         public double Floor = -14;
         public bool Collide = true;
     }
@@ -210,7 +212,7 @@ namespace Overcrest.Core
                 for (int k = 0; k < map.Length; k++) map[k] = -1;
                 for (int j = bj; j < ej; j++) for (int i = bi; i < ei; i++)
                 {
-                    if (l.Hole(i, j) || !l.Dry(i, j)) continue; int q = j * nx + i; float a = l.H[q], b = l.H[q + nx], c = l.H[q + nx + 1], d = l.H[q + 1], hi = Math.Max(Math.Max(a, b), Math.Max(c, d)); if (wet && hi < Water - 9) continue;
+                    if (l.Hole(i, j) || !l.Dry(i, j)) continue; int q = j * nx + i; float a = l.H[q], b = l.H[q + nx], c = l.H[q + nx + 1], d = l.H[q + 1], hi = Math.Max(Math.Max(a, b), Math.Max(c, d)); if (wet && hi < Water - 9) continue; if (Spec.Skip != null && Spec.Skip(l.X0 + (i + 0.5) * l.Cell, l.Z0 + (j + 0.5) * l.Cell)) continue;
                     if (m == null) { set.At(new V3(l.X0 + (bi + ei) * 0.5 * l.Cell, 0, l.Z0 + (bj + ej) * 0.5 * l.Cell)); m = set.Fresh(Spec.Material); }
                     int q0 = Vert(l, m, map, B, bi, bj, i, j), q1 = Vert(l, m, map, B, bi, bj, i, j + 1), q2 = Vert(l, m, map, B, bi, bj, i + 1, j + 1), q3 = Vert(l, m, map, B, bi, bj, i + 1, j); bool flip = Math.Abs(a - c) > Math.Abs(b - d); // cut each cell along its flatter diagonal
                     if (flip) { MeshSet.T(m, q0, q1, q3); MeshSet.T(m, q1, q2, q3); } else { MeshSet.T(m, q0, q1, q2); MeshSet.T(m, q0, q2, q3); }
@@ -241,7 +243,7 @@ namespace Overcrest.Core
                 for (int j = bj; j < bj + B && j < l.NZ - 1; j += S) for (int i = bi; i < bi + B && i < nx - 1; i += S)
                 {
                     if (l.Hole(i, j)) continue; int i2 = Math.Min(nx - 1, i + S), j2 = Math.Min(l.NZ - 1, j + S); float low = 1e9f; if (l.Land != null) { bool dry = true; for (int b = j; b < j2; b++) for (int a = i; a < i2; a++) dry &= l.Land[b * nx + a]; if (dry) continue; low = -9; } else for (int b = j; b <= j2; b++) for (int a = i; a <= i2; a++) low = Math.Min(low, l.H[b * nx + a]);
-                    if (low > Water + 0.4) continue;
+                    if (low > Water + 0.4) continue; if (Spec.Skip != null && Spec.Skip(l.X0 + (i + i2) * 0.5 * l.Cell, l.Z0 + (j + j2) * 0.5 * l.Cell)) continue;
                     if (m == null) { set.At(new V3(l.X0 + (bi + Math.Min(nx - 1, bi + B)) * 0.5 * l.Cell, 0, l.Z0 + (bj + Math.Min(l.NZ - 1, bj + B)) * 0.5 * l.Cell)); m = set.Fresh(Mat.Water); }
                     int W(int a, int b)
                     {

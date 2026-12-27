@@ -3,6 +3,15 @@ using System;
 namespace Overcrest.Core
 {
     /// <summary>
+    /// What rises behind the wall of a stadium: the great bowl under its roof, a single stand with a wing over it, a grass bank with
+    /// people on it, the building with the garages, or nothing but the country.
+    /// </summary>
+    public enum Side : byte { Bowl, Stand, Bank, Pits, Open }
+
+    /// <summary>The country around a stadium.</summary>
+    public enum Vista : byte { None, Hills, Terraces, Peaks, Bay }
+
+    /// <summary>
     /// A stadium as a place that is there before the track: a closed curve of stands around land that belongs to the race. The
     /// track is designed into it, instead of a bowl being fitted around a finished road.
     /// </summary>
@@ -12,6 +21,26 @@ namespace Overcrest.Core
         public double X, Z, A = 300, B = 240, N = 3;
         /// <summary>Height of the field at the foot of the stands, and by how much stands and roof are stretched upwards.</summary>
         public double Floor, Tall = 1.2;
+
+        /// <summary>The country around it. None: the bowl is closed and hides everything.</summary>
+        public Vista Vista;
+        /// <summary>Side wherever nothing else is put.</summary>
+        public Side Rest = Side.Bank;
+        private readonly System.Collections.Generic.List<(double from, double to, Side side)> _sides = new System.Collections.Generic.List<(double, double, Side)>();
+        /// <summary>For a bay: directions of open water (x: compass degrees, z: half its width).</summary>
+        public readonly System.Collections.Generic.List<V3> Seaward = new System.Collections.Generic.List<V3>();
+        public Venue Sea(double towards, double half) { Seaward.Add(new V3(towards, 0, half)); return this; }
+        /// <summary>True when the ring is made of different sides.</summary>
+        public bool Shaped { get { return Vista != Vista.None; } }
+
+        /// <summary>Puts a side between two directions seen from the middle, clockwise in degrees: 0 = north, 90 = east.</summary>
+        public Venue Put(Side side, double from, double to) { while (to < from) to += 360; _sides.Add((from, to, side)); return this; }
+        /// <summary>The direction of a point seen from the middle. The corners lie at 45, 135 ... whatever the proportions.</summary>
+        public double Compass(double x, double z) { double a = DM.Atan2((x - X) / A, (z - Z) / B) * DM.RAD2DEG; return a < 0 ? a + 360 : a; }
+        public Side SideAt(double x, double z)
+        {
+            double a = Compass(x, z); for (int i = _sides.Count - 1; i >= 0; i--) { double q = a; while (q < _sides[i].from) q += 360; if (q <= _sides[i].to) return _sides[i].side; } return Rest;
+        }
 
         /// <summary>0 in the middle, 1 at the wall.</summary>
         public double Reach(double x, double z) { return DM.Pow(DM.Pow(Math.Abs(x - X) / A, N) + DM.Pow(Math.Abs(z - Z) / B, N), 1 / N); }
@@ -31,9 +60,9 @@ namespace Overcrest.Core
         /// Opens a stadium of its own size and begins the land in it. The first metres inside the wall stay level for the service
         /// road, whatever is formed further in.
         /// </summary>
-        public Ground Stadium(double halfX, double halfZ, double floor = 0, double square = 3, double tall = 1.2)
+        public Ground Stadium(double halfX, double halfZ, Vista vista = Vista.None, double floor = 0, double square = 3)
         {
-            var v = Venue = new Venue { A = halfX, B = halfZ, Floor = floor, N = square, Tall = tall }; var g = Shape((x, z) => floor); g.Surface = Surf.Grass;
+            var v = Venue = new Venue { A = halfX, B = halfZ, Floor = floor, N = square, Tall = 1.2, Vista = vista }; var g = Shape((x, z) => floor); g.Surface = Surf.Grass;
             g.Rim = (x, z, h) => { double d = v.Inside(x, z); return d >= 44 ? h : DM.Lerp(floor, h, DM.Smooth((d - 14) / 30)); }; return g;
         }
     }

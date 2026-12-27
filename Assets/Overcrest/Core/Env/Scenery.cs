@@ -21,11 +21,11 @@ namespace Overcrest.Core
             _b = b; _d = d; _m = b.Mesh; _seed = d.Info.Seed; _rng = new Rng(_seed); _field = new RoadField(b.Roads);
             var spec = Land();
             _land = new Terrain(spec, _field, d.Min, d.Max); d.Terrain = _land; d.Water = spec.Water; TrackBuilder.Step?.Invoke("land");
-            if (d.Ground != null) Field(d.Ground); else _land.Mesh(_m, b.Collision); TrackBuilder.Step?.Invoke("land mesh");
+            if (d.Ground != null) { Field(d.Ground); if (b.Venue != null && b.Venue.Shaped) _land.Mesh(_m, null); } else _land.Mesh(_m, b.Collision); TrackBuilder.Step?.Invoke("land mesh");
             if (_theme.Id == 5) CityBlocks();
             Pads(); Gates(); CornerBoards(); WallRibs(7.5, Mat.PanelDark); Girders(8, Mat.Steel); if (_theme.Arena) Stilts(44); else if (_theme.Id == 4) Supports(84, SkyMast); else Supports(30, Pier);
             TrackBuilder.Step?.Invoke("furniture"); Places(); TrackBuilder.Step?.Invoke("place");
-            if (!double.IsNaN(spec.Water)) d.KillY = spec.Water - 1.2; else d.KillY = d.Min.y - 40;
+            if (d.Ground != null) d.KillY = d.Min.y - 40; else if (!double.IsNaN(spec.Water)) d.KillY = spec.Water - 1.2; else d.KillY = d.Min.y - 40;
         }
 
         /// <summary>Land that belongs to the track: meshed exactly, and driven on.</summary>

@@ -13,10 +13,12 @@ namespace Overcrest.Core
         {
             public double X, Z, A, B, N = 3.0, Floor, Tall = 1;
             public int K; public V3[] P, O, T; public double[] L; public double Total;
+            /// <summary>Share of its height that the part being built has at each piece; null for all of it.</summary>
+            public double[] Rise;
             /// <summary>0 in the middle, 1 at the wall.</summary>
             public double Reach(double x, double z) { return DM.Pow(DM.Pow(Math.Abs(x - X) / A, N) + DM.Pow(Math.Abs(z - Z) / B, N), 1 / N); }
             /// <summary>A point beside piece i of the wall: metres outward and height above the floor.</summary>
-            public V3 At(int i, double u, double y) { i = (i % K + K) % K; V3 q = P[i] + O[i] * u; q.y = Floor + y * Tall; return q; }
+            public V3 At(int i, double u, double y) { i = (i % K + K) % K; V3 q = P[i] + O[i] * u; q.y = Floor + y * Tall * (Rise == null ? 1 : Rise[i]); return q; }
             /// <summary>The same between two pieces.</summary>
             public V3 Mid(double i, double u, double y) { int k = (int)Math.Floor(i); return V3.Lerp(At(k, u, y), At(k + 1, u, y), i - k); }
             public V3 Out(double i) { int k = (int)Math.Floor(i); return V3.Lerp(O[(k % K + K) % K], O[((k + 1) % K + K) % K], i - k).Normalized; }
@@ -77,26 +79,33 @@ namespace Overcrest.Core
 
         private void Arena()
         {
-            var w = _bowl; var th = _theme; double floor = w.Floor;
+            if (_b.Venue != null && _b.Venue.Shaped) { Grounds(); return; }
+            Great(0, _bowl.K, true); Hangings(); Infield(); Park();
+        }
+
+        /// <summary>The great bowl, or a part of it: wall with screens, two tiers, a gallery between them, the roof and its crown.</summary>
+        private void Great(int from, int n, bool closed)
+        {
+            var w = _bowl;
             // ---- wall around the field with a band of screens, the service road at its foot
-            Sweep(Mat.PanelDark, new[] { 0, -2.0, 0, 0.55 }); Sweep(Mat.PanelDark, new[] { 0.06, 0.5, 0.06, 2.75 }); Sweep(Mat.PanelLight, new[] { 0, 2.70, 0, WallTop, 0.9, WallTop }); Sweep(Mat.LightAccent, new[] { -0.05, 2.62, -0.05, 2.74 });
-            for (int i = 0; i < w.K; i++)
+            Sweep(Mat.PanelDark, new[] { 0, -2.0, 0, 0.55 }, null, 1, 1, from, n); Sweep(Mat.PanelDark, new[] { 0.06, 0.5, 0.06, 2.75 }, null, 1, 1, from, n); Sweep(Mat.PanelLight, new[] { 0, 2.70, 0, WallTop, 0.9, WallTop }, null, 1, 1, from, n); Sweep(Mat.LightAccent, new[] { -0.05, 2.62, -0.05, 2.74 }, null, 1, 1, from, n);
+            for (int i = from; i < from + n; i++)
             {
                 V3 a = w.At(i, 0, 0.62), b = w.At(i, 0, 2.60), c = w.At(i + 1, 0, 2.60), d = w.At(i + 1, 0, 0.62); _m.At(a); Kit.Sheet(_m, Mat.Screen, a, b, c, d, Signs.Banner(i / 3 * 5 + (i / 3 & 1) * 3), Kit.W);
                 _b.Collision.Quad(w.At(i, 0, -2), w.At(i, 0, WallTop), w.At(i + 1, 0, WallTop), w.At(i + 1, 0, -2), Surf.Barrier);
             }
-            Sweep(Mat.Concrete, new[] { -12.5, 0.07, -0.0, 0.07 }, i => Kit.Grey(0.40)); Sweep(Mat.PanelLight, new[] { -12.0, 0.10, -11.7, 0.10 }); Sweep(Mat.PanelLight, new[] { -1.4, 0.10, -1.1, 0.10 }); Sweep(Mat.LightAccent, new[] { -12.75, 0.12, -12.55, 0.12 });
+            Sweep(Mat.Concrete, new[] { -12.5, 0.07, -0.0, 0.07 }, i => Kit.Grey(0.40), 1, 1, from, n); Sweep(Mat.PanelLight, new[] { -12.0, 0.10, -11.7, 0.10 }, null, 1, 1, from, n); Sweep(Mat.PanelLight, new[] { -1.4, 0.10, -1.1, 0.10 }, null, 1, 1, from, n); Sweep(Mat.LightAccent, new[] { -12.75, 0.12, -12.55, 0.12 }, null, 1, 1, from, n);
 
             // ---- stands
             int tiles = w.K / 3; double us = tiles * 25.6 / w.Total; Func<int, int, C32> fans = (i, k) => { int q = (i / 3 * 7 + k * 5) % 13; return q < 6 ? Accent : q < 9 ? Accent2 : q < 11 ? Kit.Grey(0.9) : Kit.Grey(0.25); };
-            Sweep(Mat.Crowd, Line(TierA0, TierAY0, TierA1, TierAY1, 4), i => fans(i, 0), us); Sweep(Mat.Concrete, new[] { TierA1, TierAY1, 33.5, TierAY1 });
-            Sweep(Mat.Facade, new[] { 33.5, TierAY1, 33.5, 23.6 }, i => Kit.Grey(0.75 + 0.25 * (i / 6 & 1))); Sweep(Mat.PanelDark, new[] { 34, 23.45, 27.6, 23.45 }); Sweep(Mat.LightWhite, new[] { 31.2, 23.40, 30.7, 23.40 });
-            Sweep(Mat.PanelLight, new[] { 27.6, 23.45, 27.6, 24.2 }); Sweep(Mat.LightAccent, new[] { 27.52, 24.18, 27.52, 24.34 }); Sweep(Mat.PanelDark, new[] { 27.6, 24.2, 27.6, 25.9, 28.0, 25.9 });
-            for (int i = 0; i < w.K; i += 1) if ((i / 3) % 4 != 3) { V3 a = w.At(i, 27.52, 24.45), b = w.At(i, 27.52, 25.75), c = w.At(i + 1, 27.52, 25.75), d = w.At(i + 1, 27.52, 24.45); _m.At(a); Kit.Sheet(_m, Mat.Screen, a, b, c, d, Signs.Banner(i / 3 * 3 + 1), Kit.W); }
-            Sweep(Mat.Crowd, Line(TierB0, TierBY0, TierB1, TierBY1, 4), i => fans(i, 1), us); Sweep(Mat.PanelDark, new[] { TierB1, TierBY1, TierB1, 55.6 }); Sweep(Mat.LightWhite, new[] { 59.9, 54.2, 59.9, 54.7 }); Sweep(Mat.PanelLight, new[] { TierB1, 55.6, RoofBack, 58.2 });
-            for (int i = 1; i < w.K; i += 3) { Portal(i + 0.5, TierA0, TierAY0, TierA1, TierAY1, 0.52); if ((i / 3 & 1) == 0) Portal(i + 0.5, TierB0, TierBY0, TierB1, TierBY1, 0.40); }
+            Sweep(Mat.Crowd, Line(TierA0, TierAY0, TierA1, TierAY1, 4), i => fans(i, 0), us, 1, from, n); Sweep(Mat.Concrete, new[] { TierA1, TierAY1, 33.5, TierAY1 }, null, 1, 1, from, n);
+            Sweep(Mat.Facade, new[] { 33.5, TierAY1, 33.5, 23.6 }, i => Kit.Grey(0.75 + 0.25 * (i / 6 & 1)), 1, 1, from, n); Sweep(Mat.PanelDark, new[] { 34, 23.45, 27.6, 23.45 }, null, 1, 1, from, n); Sweep(Mat.LightWhite, new[] { 31.2, 23.40, 30.7, 23.40 }, null, 1, 1, from, n);
+            Sweep(Mat.PanelLight, new[] { 27.6, 23.45, 27.6, 24.2 }, null, 1, 1, from, n); Sweep(Mat.LightAccent, new[] { 27.52, 24.18, 27.52, 24.34 }, null, 1, 1, from, n); Sweep(Mat.PanelDark, new[] { 27.6, 24.2, 27.6, 25.9, 28.0, 25.9 }, null, 1, 1, from, n);
+            for (int i = from; i < from + n; i++) if ((i / 3) % 4 != 3) { V3 a = w.At(i, 27.52, 24.45), b = w.At(i, 27.52, 25.75), c = w.At(i + 1, 27.52, 25.75), d = w.At(i + 1, 27.52, 24.45); _m.At(a); Kit.Sheet(_m, Mat.Screen, a, b, c, d, Signs.Banner(i / 3 * 3 + 1), Kit.W); }
+            Sweep(Mat.Crowd, Line(TierB0, TierBY0, TierB1, TierBY1, 4), i => fans(i, 1), us, 1, from, n); Sweep(Mat.PanelDark, new[] { TierB1, TierBY1, TierB1, 55.6 }, null, 1, 1, from, n); Sweep(Mat.LightWhite, new[] { 59.9, 54.2, 59.9, 54.7 }, null, 1, 1, from, n); Sweep(Mat.PanelLight, new[] { TierB1, 55.6, RoofBack, 58.2 }, null, 1, 1, from, n);
+            for (int i = from + 1; i < from + n; i += 3) { Portal(i + 0.5, TierA0, TierAY0, TierA1, TierAY1, 0.52); if ((i / 3 & 1) == 0) Portal(i + 0.5, TierB0, TierBY0, TierB1, TierBY1, 0.40); }
 
-            Roof(); Pylons(); Hangings(); Infield(); Park();
+            Roof(from, n, closed); Pylons(from, n, closed);
         }
 
         /// <summary>Mouth of a stairway in the slope of a stand.</summary>
@@ -111,11 +120,11 @@ namespace Overcrest.Core
         /// <summary>
         /// Membrane between ribs. Every bay is a cushion that bulges upwards; the ring beam at its edge carries the floodlights.
         /// </summary>
-        private void Roof()
+        private void Roof(int from, int n, bool closed)
         {
             var w = _bowl; const int Bay = 3, Cells = 9; var no = new F4(0, 0, 0, 0);
             V3 Q(int i, int k, double lift) { double u = DM.Lerp(RoofFront, RoofBack, k / (double)Cells), puff = 2.6 * DM.Sin(DM.PI * ((i % Bay) / (double)Bay)) * DM.Sin(DM.PI * DM.Clamp01(k / (double)Cells)); return w.At(i, u, RoofY(u)) + V3.Up * (puff + lift); }
-            for (int i = 0; i < w.K; i++)
+            for (int i = from; i < from + n; i++)
             {
                 _m.At(w.At(i, 0, 0)); var m = _m.Part(Mat.Fabric);
                 for (int side = 0; side < 2; side++)
@@ -124,7 +133,7 @@ namespace Overcrest.Core
                     for (int e = 0; e < 2; e++) for (int k = 0; k <= Cells; k++)
                     {
                         int g = i + e, h0 = g % Bay == 0 && e == 0 ? g : g - 1; V3 p = Q(g, k, lift), ds = Q(g + (e == 0 || g % Bay != 0 ? 1 : 0), k, lift) - Q(g - (e == 1 || g % Bay != 0 ? 1 : 0), k, lift), du = Q(g, Math.Min(Cells, k + 1), lift) - Q(g, Math.Max(0, k - 1), lift);
-                        V3 n = V3.Cross(ds, du).Normalized; if (n.y > 0 == (side == 0)) n = n * -1; MeshSet.V(m, p, n, w.T[g % w.K], 1, w.L[i] + e * 8, k * 9, no, Kit.Grey(1.0));
+                        V3 nn = V3.Cross(ds, du).Normalized; if (nn.y > 0 == (side == 0)) nn = nn * -1; MeshSet.V(m, p, nn, w.T[g % w.K], 1, w.L[i % w.K] + e * 8, k * 9, no, Kit.Grey(1.0));
                     }
                     for (int k = 0; k < Cells; k++)
                     {
@@ -133,16 +142,16 @@ namespace Overcrest.Core
                     }
                 }
             }
-            for (int i = 0; i < w.K; i += Bay)
+            for (int i = from; i < from + n + (closed ? 0 : 1); i += Bay)
             {
                 // rib under the membrane, from the back wall to the ring
                 var c = new V3[7]; var s = new double[7 * 2]; for (int k = 0; k < 7; k++) { double u = DM.Lerp(RoofBack + 0.5, RoofFront, k / 6.0), d = DM.Lerp(3.4, 1.3, k / 6.0); c[k] = w.At(i, u, RoofY(u)) - V3.Up * (d * 0.5 + 0.05); s[k * 2] = 0.62; s[k * 2 + 1] = d; }
-                _m.At(w.At(i, 0, 0)); Kit.Loft(_m, Mat.PanelLight, c, w.T[i], s, Kit.W); Kit.Loft(_m, Mat.PanelLight, new[] { w.At(i, TierB1 - 1, 40), w.At(i, TierB1 + 0.5, 57.5) }, w.T[i], new[] { 1.1, 1.6, 1.1, 2.6 }, Kit.W);
+                _m.At(w.At(i, 0, 0)); Kit.Loft(_m, Mat.PanelLight, c, w.T[i % w.K], s, Kit.W); Kit.Loft(_m, Mat.PanelLight, new[] { w.At(i, TierB1 - 1, 40), w.At(i, TierB1 + 0.5, 57.5) }, w.T[i % w.K], new[] { 1.1, 1.6, 1.1, 2.6 }, Kit.W);
                 _m.Beam(Mat.LightWhite, w.At(i, 40, RoofY(40)) - V3.Up * 2.95, w.At(i, -8, RoofY(-8)) - V3.Up * 1.62, V3.Up, 0.14, 0.06, Kit.W);
             }
             // ring beam
-            Sweep(Mat.PanelLight, new[] { RoofFront + 0.4, 67.9, RoofFront - 0.7, 67.5, RoofFront - 1.5, 66.4, RoofFront - 1.3, 65.0, RoofFront - 0.2, 64.2, RoofFront + 1.6, 64.4 }.Reversed()); Sweep(Mat.PanelLight, new[] { RoofFront - 0.7, 67.5, RoofFront + 1.6, 67.6 }); Sweep(Mat.LightAccent, new[] { RoofFront - 1.62, 65.72, RoofFront - 1.66, 65.98 });
-            for (int i = 0; i < w.K; i += Bay) for (int k = 0; k < 2; k++)
+            Sweep(Mat.PanelLight, new[] { RoofFront + 0.4, 67.9, RoofFront - 0.7, 67.5, RoofFront - 1.5, 66.4, RoofFront - 1.3, 65.0, RoofFront - 0.2, 64.2, RoofFront + 1.6, 64.4 }.Reversed(), null, 1, 1, from, n); Sweep(Mat.PanelLight, new[] { RoofFront - 0.7, 67.5, RoofFront + 1.6, 67.6 }, null, 1, 1, from, n); Sweep(Mat.LightAccent, new[] { RoofFront - 1.62, 65.72, RoofFront - 1.66, 65.98 }, null, 1, 1, from, n);
+            for (int i = from; i < from + n; i += Bay) for (int k = 0; k < 2; k++)
             {
                 // floodlights: two banks per bay
                 double at = i + 0.75 + k * 1.5; V3 o = w.Out(at), t = V3.Cross(V3.Up, o), p = w.Mid(at, RoofFront + 0.9, 63.2); V3 dir = (o * -0.62 - V3.Up * 0.78).Normalized; var q = new Pose(p, Qd.Look(dir, V3.Up)); _m.At(p);
@@ -153,11 +162,12 @@ namespace Overcrest.Core
         }
 
         /// <summary>The crown: leaning blades above the roof that hold the ring with cables. The arena is recognised by them.</summary>
-        private void Pylons()
+        private void Pylons(int from, int n, bool closed)
         {
-            var w = _bowl; int step = 12; double tall = w.Tall;
-            for (int i = 6; i < w.K; i += step)
+            var w = _bowl;
+            for (int q = from; q <= from + n; q++)
             {
+                int i = q % w.K; bool end = !closed && (q == from || q == from + n); if (!end && (i % 12 != 6 || !closed && (q - from < 5 || from + n - q < 5))) continue; if (closed && q == from + n) continue;
                 V3 o = w.O[i], t = w.T[i]; _m.At(w.At(i, 0, 0)); V3 P(double u, double y) { return w.At(i, u, y); }
                 Kit.Loft(_m, Mat.PanelLight, new[] { P(60, 44), P(66, 62), P(74, 84), P(85, 108), P(90, 117) }, t, new[] { 3.4, 5.0, 3.2, 5.4, 2.6, 4.6, 1.5, 2.6, 0.9, 1.2 }, Kit.W); Kit.Loft(_m, Mat.PanelAccent, new[] { P(86.0, 109.9), P(90.4, 118.0) }, t, new[] { 1.62, 2.4, 1.0, 1.2 }, Kit.W);
                 Kit.Loft(_m, Mat.LightAccent, new[] { P(63.1, 63), P(71.7, 85), P(83.6, 108), P(89.3, 117) }, t, new[] { 0.35, 0.2, 0.35, 0.2, 0.3, 0.2, 0.25, 0.2 }, Kit.W);
@@ -196,6 +206,7 @@ namespace Overcrest.Core
 
         private LandSpec ArenaLand()
         {
+            if (_b.Venue != null && _b.Venue.Shaped) return Country();
             var w = _bowl = MakeBowl(); int sd = _seed; double floor = w.Floor, spare = Math.Max(w.A - (_d.Max.x - _d.Min.x) * 0.5, w.B - (_d.Max.z - _d.Min.z) * 0.5) + 14; bool snow = _theme.Env.Snow > 0;
             return new LandSpec
             {

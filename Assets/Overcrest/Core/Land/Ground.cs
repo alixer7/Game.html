@@ -73,6 +73,10 @@ namespace Overcrest.Core
         public Func<double, double, double, double> Rim;
 
         /// <summary>shape gives the height of the untouched land at (x, z).</summary>
+        /// <summary>What the scenery puts on the land: trees, rocks, landmarks, in the words of the track.</summary>
+        public readonly List<Action<Scenery>> Works = new List<Action<Scenery>>();
+        public Ground With(Action<Scenery> works) { Works.Add(works); return this; }
+
         public Ground(TrackBuilder b, Func<double, double, double> shape) { B = b; _shape = shape; Land.Base = Natural; Sheets.Add(Land); }
 
         // ---------------------------------------------------------------- forming the land
