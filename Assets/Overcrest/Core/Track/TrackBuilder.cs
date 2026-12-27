@@ -367,7 +367,7 @@ namespace Overcrest.Core
             }
             foreach (var g in Gates)
             {
-                g.Pose = g.Road.At(g.S); g.Wide = g.HalfWidth; g.Top = g.Height; Widen(g.Road, g.S, ref g.Wide, ref g.Top);
+                g.Pose = g.Road.At(g.S); g.Wide = g.HalfWidth; g.Top = g.Height; if (g.Left <= 0) Widen(g.Road, g.S, ref g.Wide, ref g.Top);
                 if (g.Kind == GateKind.Start) data.Start = g.Pose;
             }
             FinishRoutes(data);

@@ -21,14 +21,14 @@ namespace Overcrest.Lab
         public static void Save(string track, int route, Line l, double time)
         {
             Directory.CreateDirectory(Dir);
-            File.WriteAllLines(PathOf(track, route), new[] { "time " + F(time), "stations " + l.N, "pick " + string.Join(" ", l.Pick), "sides " + string.Join(" ", l.Sides), "bias " + string.Join(" ", l.Bias.Select(b => F(b))), "off " + string.Join(" ", l.Bias.Select((b, k) => F(Math.Round(l.Off(Math.Min(l.N - 1, k * Line.Ctl)), 4)))) }.Concat(l.Corners.Select(c => $"corner {c.Apex} {c.Sign} {(c.Drift ? 1 : 0)} {F(c.Scale)} {F(c.Lead)}")));
+            File.WriteAllLines(PathOf(track, route), new[] { "time " + F(time), "stations " + l.N, "shoulder " + F(l.Shoulder), "pick " + string.Join(" ", l.Pick), "sides " + string.Join(" ", l.Sides), "bias " + string.Join(" ", l.Bias.Select(b => F(b))), "off " + string.Join(" ", l.Bias.Select((b, k) => F(Math.Round(l.Off(Math.Min(l.N - 1, k * Line.Ctl)), 4)))) }.Concat(l.Corners.Select(c => $"corner {c.Apex} {c.Sign} {(c.Drift ? 1 : 0)} {F(c.Scale)} {F(c.Lead)}")));
         }
 
         /// <summary>The stored line laid onto the track as it is now. Corners are matched by place, so small edits of the track do not lose everything.</summary>
         public static Line Load(TrackData t, string track, int route, out double time)
         {
             time = 0; string p = PathOf(track, route); if (!File.Exists(p)) return null; var rows = File.ReadAllLines(p).Select(x => x.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToArray(); string[] Row(string k) => rows.FirstOrDefault(r => r[0] == k);
-            time = D(Row("time")[1]); int n = int.Parse(Row("stations")[1]); var pick = Row("pick").Skip(1).Select(int.Parse).ToArray(); var sides = Row("sides")?.Skip(1).Select(int.Parse).ToArray(); Line l = null; try { l = Line.Create(t, t.Routes[route], pick); if (sides != null && sides.Length == l.Sides.Length) l = Line.Create(t, t.Routes[route], pick, sides); } catch (IndexOutOfRangeException) { } if (l == null || l.Multi.Count != pick.Length) l = Line.Create(t, t.Routes[route]);
+            time = D(Row("time")[1]); int n = int.Parse(Row("stations")[1]); var pick = Row("pick").Skip(1).Select(int.Parse).ToArray(); var sides = Row("sides")?.Skip(1).Select(int.Parse).ToArray(); double sh = Row("shoulder") != null ? D(Row("shoulder")[1]) : 0; Line l = null; try { l = Line.Create(t, t.Routes[route], pick, null, sh); if (sides != null && sides.Length == l.Sides.Length) l = Line.Create(t, t.Routes[route], pick, sides, sh); } catch (IndexOutOfRangeException) { } if (l == null || l.Multi.Count != pick.Length) l = Line.Create(t, t.Routes[route], null, null, sh);
             var bias = Row("bias").Skip(1).Select(D).ToArray(); for (int i = 0; i < Math.Min(bias.Length, l.Bias.Length); i++) l.Bias[i] = bias[i];
             // Corrections are relative to the plain line. Where that has moved because a hole or a block has changed, the way itself is kept.
             var off = Row("off")?.Skip(1).Select(D).ToArray(); if (off != null) for (int c = 0; c < Math.Min(off.Length, l.Bias.Length); c++) { double d = off[c] - l.Off(Math.Min(l.N - 1, c * Line.Ctl)); if (Math.Abs(d) > 0.01) l.Bias[c] += d; }

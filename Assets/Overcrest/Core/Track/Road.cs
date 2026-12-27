@@ -147,8 +147,11 @@ namespace Overcrest.Core
 
         // ---------------------------------------------------------------- features
         public Road Start() { B.AddGate(this, GateKind.Start, _s, _cur.WL, _cur.WR); return this; }
-        public Road Finish() { B.AddGate(this, GateKind.Finish, _s, _cur.WL, _cur.WR); return this; }
-        public Road CP(int group = -1, bool visual = true) { B.AddGate(this, GateKind.Checkpoint, _s, _cur.WL, _cur.WR, group, visual); return Launch(_kmh * 0.6); }
+        public Road Finish() { B.AddGate(this, GateKind.Finish, _s, _cur.WL, _cur.WR); return _body == BodyKind.Trace ? Wide(_cur.WL, _cur.WR) : this; }
+        public Road CP(int group = -1, bool visual = true) { B.AddGate(this, GateKind.Checkpoint, _s, _cur.WL, _cur.WR, group, visual); Launch(_kmh * 0.6); return _body == BodyKind.Trace ? Wide(_cur.WL, _cur.WR) : this; }
+        /// <summary>Sets the posts of the last gate on the land, so far to either side.</summary>
+        public Road Wide(double left, double right) { var g = B.Gates[B.Gates.Count - 1]; g.Left = left; g.Right = right; g.HalfWidth = Math.Max(left, right); return this; }
+        public Road Wide(double both) { return Wide(both, both); }
         /// <summary>Speed (km/h) the last checkpoint gives to a car that starts from it.</summary>
         public Road Launch(double kmh) { B.Gates[B.Gates.Count - 1].Launch = kmh; return this; }
         /// <summary>Advice for the first runs. It appears two and a half seconds before this place.</summary>
@@ -797,7 +800,7 @@ namespace Overcrest.Core
                 WL = DM.Lerp(a.WL, b.WL, t), WR = DM.Lerp(a.WR, b.WR, t), Dish = DM.Lerp(a.Dish, b.Dish, t),
                 QL = DM.Lerp(a.QL, b.QL, t), QR = DM.Lerp(a.QR, b.QR, t), HL = DM.Lerp(a.HL, b.HL, t), HR = DM.Lerp(a.HR, b.HR, t),
                 KL = DM.Lerp(a.KL, b.KL, t), KR = DM.Lerp(a.KR, b.KR, t), BL = DM.Lerp(a.BL, b.BL, t), BR = DM.Lerp(a.BR, b.BR, t),
-                Kh = DM.Lerp(a.Kh, b.Kh, t), Kv = DM.Lerp(a.Kv, b.Kv, t)
+                Kh = DM.Lerp(a.Kh, b.Kh, t), Kv = DM.Lerp(a.Kv, b.Kv, t), Open = a.Open && b.Open
             };
         }
 
@@ -858,6 +861,7 @@ namespace Overcrest.Core
             Settle();
             var n = Sample(s);
             double w = x < 0 ? n.WL : n.WR, sg = x < 0 ? -1 : 1, over = Math.Abs(x) - w;
+            if (n.Open && over <= 0 && B.Ground.Ready) { var on = SpanAt(s, out bool no); if (!no && on.Body == BodyKind.Trace) return OnGround(n, x, lift); }
             if (over > 0)
             {
                 var sp = SpanAt(s, out bool gap); var e = sp == null ? EdgeDef.Open : x < 0 ? sp.Left : sp.Right; if (!gap && sp != null && e.Kind != EdgeKind.Quarter && B.Ground != null && B.Ground.Ready && (sp.Body == BodyKind.Land || sp.Body == BodyKind.Trace)) return OnGround(n, x, lift);

@@ -16,9 +16,22 @@ namespace Overcrest.Lab
         public Road[] R; public double[] S, D, X, Lo, Hi, V, K, VG, VD, Bias; public V3[] P, T, U, Rt; public bool[] Gap; public Surf[] Sf; public int[] CornerAt;
         public List<Corner> Corners = new List<Corner>(); public List<(int i0, int i1, int lanes, Zone patch, bool good)> Multi = new List<(int, int, int, Zone, bool)>(); public int[] Pick; public int N; public VehicleTuning Tune; public SurfaceParams[] Surf;
 
-        public static Line Create(TrackData t, Route route, int[] pick = null, int[] sides = null)
+        /// <summary>Limits the elastic band respects where the ground beside the road can be driven on: how far it goes there by itself. Corrections may go further, up to Lo and Hi.</summary>
+        double[] A, B;
+        /// <summary>Metres of open land beside the road that a new line may use from the beginning.</summary>
+        public double Shoulder;
+
+        /// <summary>How far from the middle one can drive to one side over open land: until a step, a steep slope or water.</summary>
+        static double Field(TrackData t, Road r, double s, in RNode n, int side, double from, double most)
         {
-            var l = new Line { Route = route, T0 = t, Tune = new VehicleTuning(), Surf = SurfaceTable.Default() };
+            var g = t.Ground; double f = Math.Max(1e-6, Math.Sqrt(n.R.x * n.R.x + n.R.z * n.R.z)), rx = n.R.x / f * side, rz = n.R.z / f * side; if (n.Kh * side > 1e-4) most = Math.Min(most, 0.72 / (n.Kh * side)); const double Go = 1.25; double x = from, last = g.At(n.P.x + rx * x, n.P.z + rz * x);
+            while (x + Go < most + 1.6) { double px = n.P.x + rx * (x + Go), pz = n.P.z + rz * (x + Go), h = g.At(px, pz); if (Math.Abs(h - last) > 0.62 || g.SurfaceAt(px, pz) == Overcrest.Core.Surf.Deep) break; x += Go; last = h; }
+            return x < from + Go ? from - 1.3 : x - 1.6;
+        }
+
+        public static Line Create(TrackData t, Route route, int[] pick = null, int[] sides = null, double shoulder = 0)
+        {
+            var l = new Line { Route = route, T0 = t, Tune = new VehicleTuning(), Surf = SurfaceTable.Default(), Shoulder = shoulder }; var soft = new List<(double a, double b)>();
             var rr = new List<Road>(); var ss = new List<double>(); var gp = new List<bool>(); var lo = new List<double>(); var hi = new List<double>();
             foreach (var leg in route.Legs)
             {
@@ -30,10 +43,18 @@ namespace Overcrest.Lab
                     double Keep(in EdgeDef e, double up) => e.Kind == EdgeKind.Wall || e.Kind == EdgeKind.Rail || e.Kind == EdgeKind.Glass ? DM.Lerp(1.3, 2.1, DM.Clamp01(up)) : e.Kind == EdgeKind.Open ? 1.6 : 1.3;
                     // A slope beside the lane may be driven on, almost up to its rim.
                     double Reach(in EdgeDef e, double w, double q, double k, double up) => e.Kind == EdgeKind.Quarter && sp.Tunnel <= 0 ? w + Math.Max(-1.3, q * k * e.Slope - (e.Rim == EdgeKind.Wall || e.Rim == EdgeKind.Rail || e.Rim == EdgeKind.Glass ? 1.9 : 1.5)) : Math.Max(0.2, w - Keep(e, up));
-                    lo.Add(-Reach(sp.Left, node.WL, node.QL, node.KL, node.HL)); hi.Add(Reach(sp.Right, node.WR, node.QR, node.KR, node.HR));
+                    double rl = Reach(sp.Left, node.WL, node.QL, node.KL, node.HL), rr0 = Reach(sp.Right, node.WR, node.QR, node.KR, node.HR), al = rl, ar = rr0;
+                    if (node.Open && !gap && t.Ground != null)
+                    {
+                        bool guide = sp.Body == BodyKind.Trace; bool Free(in EdgeDef e) => e.Kind == EdgeKind.None || e.Kind == EdgeKind.Open || e.Kind == EdgeKind.Curb;
+                        // A guide over open land has no road: all of its width has to be looked at.
+                        if (guide) { rl = Field(t, leg.Road, s, node, -1, 0, node.WL + 16); rr0 = Field(t, leg.Road, s, node, 1, 0, node.WR + 16); al = Math.Min(rl, node.WL - 1.3); ar = Math.Min(rr0, node.WR - 1.3); }
+                        else { if (Free(sp.Left)) { rl = Math.Max(rl, Field(t, leg.Road, s, node, -1, node.WL, node.WL + 28)); al = Math.Min(rl, al + shoulder); } if (Free(sp.Right)) { rr0 = Math.Max(rr0, Field(t, leg.Road, s, node, 1, node.WR, node.WR + 28)); ar = Math.Min(rr0, ar + shoulder); } }
+                    }
+                    lo.Add(-rl); hi.Add(rr0); soft.Add((-al, ar));
                 }
             }
-            l.N = rr.Count; l.R = rr.ToArray(); l.S = ss.ToArray(); l.Gap = gp.ToArray(); l.Lo = lo.ToArray(); l.Hi = hi.ToArray(); int m = l.N;
+            l.N = rr.Count; l.R = rr.ToArray(); l.S = ss.ToArray(); l.Gap = gp.ToArray(); l.Lo = lo.ToArray(); l.Hi = hi.ToArray(); int m = l.N; l.A = soft.Select(q => q.a).ToArray(); l.B = soft.Select(q => q.b).ToArray();
             l.X = new double[m]; l.P = new V3[m]; l.T = new V3[m]; l.U = new V3[m]; l.Rt = new V3[m]; l.V = new double[m]; l.K = new double[m]; l.D = new double[m]; l.VG = new double[m]; l.VD = new double[m]; l.Sf = new Surf[m]; l.CornerAt = new int[m]; l.Bias = new double[m / Ctl + 2];
             l.FindGates(); l.PickLanes(pick); l.Bowls(); l.Place(); l.Pads(); l.Steady(); l.Smooth(); l.Flights(); l.Dodge(sides); l.Smooth(); l.FindCorners(); l.Speeds(1); return l;
         }
@@ -83,7 +104,7 @@ namespace Overcrest.Lab
         /// <summary>The same drive with other lane choices: everything learnt outside the changed stretch is kept.</summary>
         public Line WithPick(int[] pick, int[] sides = null)
         {
-            var l = Create(T0, Route, pick, sides ?? Sides); l.Bias = (double[])Bias.Clone(); for (int m = 0; m < Multi.Count; m++) if (pick[m] != Pick[m]) for (int i = Multi[m].i0 / Ctl; i <= Multi[m].i1 / Ctl + 1 && i < l.Bias.Length; i++) l.Bias[i] = 0;
+            var l = Create(T0, Route, pick, sides ?? Sides, Shoulder); l.Bias = (double[])Bias.Clone(); for (int m = 0; m < Multi.Count; m++) if (pick[m] != Pick[m]) for (int i = Multi[m].i0 / Ctl; i <= Multi[m].i1 / Ctl + 1 && i < l.Bias.Length; i++) l.Bias[i] = 0;
             foreach (var c in l.Corners) { Corner b = null; foreach (var q in Corners) if (q.Sign == c.Sign && Math.Abs(q.Apex - c.Apex) < 12 && (b == null || Math.Abs(q.Apex - c.Apex) < Math.Abs(b.Apex - c.Apex))) b = q; if (b != null) { c.Scale = b.Scale; c.Drift = b.Drift; c.Lead = b.Lead; } }
             l.Place(); l.Speeds(1); return l;
         }
@@ -92,13 +113,14 @@ namespace Overcrest.Lab
         public Line Mix(Line b, int i0, int i1)
         {
             bool In(int i) => i >= i0 && i < i1; Line l;
-            if (Pick.SequenceEqual(b.Pick) && Sides.SequenceEqual(b.Sides)) l = Clone();
+            if (Pick.SequenceEqual(b.Pick) && Sides.SequenceEqual(b.Sides) && Shoulder == b.Shoulder) l = Clone();
             else
             {
                 var pk = (int[])Pick.Clone(); for (int m = 0; m < pk.Length; m++) if (In((Multi[m].i0 + Multi[m].i1) / 2)) pk[m] = b.Pick[m];
-                var sd = (int[])Sides.Clone(); for (int m = 0; m < sd.Length; m++) if (In((Blocks[m].i0 + Blocks[m].i1) / 2)) sd[m] = b.Sides[m]; l = Create(T0, Route, pk, sd);
+                var sd = (int[])Sides.Clone(); for (int m = 0; m < sd.Length; m++) if (In((Blocks[m].i0 + Blocks[m].i1) / 2)) sd[m] = b.Sides[m]; l = Create(T0, Route, pk, sd, Shoulder);
             }
-            for (int k = 0; k < l.Bias.Length; k++) l.Bias[k] = In(k * Ctl) ? b.Bias[k] : Bias[k];
+            // Lines that give the band different room start from different places: the way itself is what counts.
+            for (int k = 0; k < l.Bias.Length; k++) { bool of = In(k * Ctl); l.Bias[k] = of ? b.Bias[k] : Bias[k]; if (of && Shoulder != b.Shoulder) { int i = Math.Min(N - 1, k * Ctl); l.Bias[k] = b.Off(i) - l.X[i]; } }
             foreach (var c in l.Corners)
             {
                 Corner near = null; foreach (var q in (In(c.Apex) ? b : this).Corners) if (q.Sign == c.Sign && Math.Abs(q.Apex - c.Apex) < 12 && (near == null || Math.Abs(q.Apex - c.Apex) < Math.Abs(near.Apex - c.Apex))) near = q;
@@ -127,6 +149,7 @@ namespace Overcrest.Lab
         Surf SurfAt(int i, double x)
         {
             var node = R[i].Sample(S[i]); var sp = R[i].SpanAt(S[i], out _);
+            if (node.Open && T0.Ground != null && (sp.Body == BodyKind.Trace || sp.Bare || x > node.WR + 0.2 || x < -node.WL - 0.2)) { var q = R[i].At(S[i], x).p; return T0.Ground.SurfaceAt(q.x, q.z); }
             foreach (var z in R[i].Zones) if (!z.Hole && S[i] >= z.S0 && S[i] <= z.S1 && x >= z.X0 && x <= z.X1) return z.Surface;
             if (x > node.WR + 0.3 && sp.Right.Kind == EdgeKind.Quarter) return sp.Right.Surface; if (x < -node.WL - 0.3 && sp.Left.Kind == EdgeKind.Quarter) return sp.Left.Surface;
             double tot = 0, acc = 0, f = (x + node.WL) / Math.Max(0.1, node.WL + node.WR); foreach (var la in sp.Lanes) tot += la.Share;
@@ -228,6 +251,8 @@ namespace Overcrest.Lab
         /// <summary>Elastic band: relaxes lateral offsets towards minimum curvature inside the road, coarse to fine.</summary>
         public void Smooth()
         {
+            // The band keeps to the road and its shoulder, unless somebody has moved the limits past it.
+            var Lo = new double[N]; var Hi = new double[N]; for (int i = 0; i < N; i++) { Lo[i] = this.Lo[i] < A[i] ? Math.Min(A[i], this.Hi[i]) : this.Lo[i]; Hi[i] = this.Hi[i] > B[i] ? Math.Max(B[i], this.Lo[i]) : this.Hi[i]; if (Lo[i] > Hi[i]) Lo[i] = Hi[i] = (Lo[i] + Hi[i]) * 0.5; }
             foreach (int step in new[] { 24, 12, 6, 3, 1 })
             {
                 int iters = step >= 6 ? 400 : 200;
@@ -578,7 +603,7 @@ namespace Overcrest.Lab
         public static Line Evolve(TrackData t, Line saved, double seconds, int seed, Action<string> log, int threads = 4, int rounds = 4, Route route = null)
         {
             threads = Math.Max(1, Math.Min(threads, Environment.ProcessorCount)); route = route ?? (saved != null ? saved.Route : t.Routes[0]); int n = Math.Max(2, threads); var sims = Enumerable.Range(0, n).Select(_ => new RaceSim(t, new VehicleTuning(), SurfaceTable.Default())).ToArray();
-            var chain = new Line[n]; var run = new Attempt[n]; for (int i = 0; i < n; i++) chain[i] = i == 0 && saved != null ? saved : Line.Create(t, route); Line best = null; Attempt cur = null; var text = new List<string>();
+            var chain = new Line[n]; var run = new Attempt[n]; bool land = t.Ground != null; for (int i = 0; i < n; i++) chain[i] = i == 0 && saved != null ? saved : Line.Create(t, route, null, null, land ? new[] { 0.0, 7, 16, 0 }[i % 4] : 0); Line best = null; Attempt cur = null; var text = new List<string>();
             for (int r = 0; r < rounds; r++)
             {
                 Parallel.For(0, n, new ParallelOptions { MaxDegreeOfParallelism = threads }, i => { chain[i] = Improve(t, chain[i], seconds / rounds * threads / n, seed + r * 977 + i * 131, null, true, 1, r == 0 || r == rounds / 2, (i + r) % n, n); run[i] = Simulate(sims[i], chain[i], null, 0, null, 0); });

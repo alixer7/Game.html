@@ -13,8 +13,13 @@ namespace Overcrest.Core
         /// <summary>Reference distance along the main route.</summary>
         public double Distance;
         public double Lateral, Height;
-        /// <summary>Distance from what can be driven on, slopes and walls beside the lane included (m). Large values mean the car has left the track.</summary>
+        /// <summary>
+        /// Distance from what can be driven on, slopes and walls beside the lane included (m). Large values mean the car has left the
+        /// track. On open land everything within TrackTracker.Belt of the route belongs to it.
+        /// </summary>
         public double Off;
+        /// <summary>Here the route leads over open land.</summary>
+        public bool Open;
     }
 
     /// <summary>
@@ -26,6 +31,11 @@ namespace Overcrest.Core
         private readonly TrackData _t;
         private TrackPosition _pos;
         private int _since;
+
+        /// <summary>How far from the route one may roam where it leads over open land (m).</summary>
+        public const double Belt = 60;
+        /// <summary>The part of the route the car can be on: from the last checkpoint it took to a bit past the next one.</summary>
+        public double From = -1e9, To = 1e9;
 
         public TrackTracker(TrackData t) { _t = t; Reset(); }
         public TrackPosition Position { get { return _pos; } }
@@ -44,9 +54,9 @@ namespace Overcrest.Core
             double w = DM.Lerp(Math.Max(a.WL, a.WR), Math.Max(b.WL, b.WR), t);
             // Being above or beside the surface costs more than being anywhere on it.
             double side = Math.Max(0, Math.Abs(lat) - w);
-            double vert = h < -1.5 ? -h * 3 : Math.Max(0, h - 1.0);
+            double vert = a.Open ? Math.Max(0, Math.Abs(h) - 3) * 0.5 : h < -1.5 ? -h * 3 : Math.Max(0, h - 1.0);
             double along = Math.Abs(V3.Dot(off, V3.Lerp(a.T, b.T, t)));
-            return side + vert * 0.6 + along * 2;
+            return side + vert * 0.6 + along * (a.Open ? 1.2 : 2);
         }
 
         public void Update(in V3 p)
@@ -75,7 +85,7 @@ namespace Overcrest.Core
                     for (int li = 0; li < _t.Routes[ri].Legs.Count; li++)
                         Search(ri, li, _t.Routes[ri].Legs[li], _t.Routes[ri].Legs[li].S0, _t.Routes[ri].Legs[li].S1, p, ref best, ref bp);
             }
-            bp.Off = best;
+            bp.Open = _open; bp.Off = _open ? Math.Max(0, best - Belt) : best;
             _pos = bp;
         }
 
@@ -94,8 +104,12 @@ namespace Overcrest.Core
             return Math.Min(off, Math.Max(0, Math.Sqrt(near) - 1.0));
         }
 
+        private bool _open;
+
         private void Search(int ri, int li, RouteLeg leg, double s0, double s1, in V3 p, ref double best, ref TrackPosition bp)
         {
+            // Never beyond the stretch between two checkpoints: where the route comes back close to itself, the car has not moved on.
+            double per = (leg.S1 - leg.S0) / Math.Max(1e-6, leg.D1 - leg.D0); s0 = Math.Max(s0, leg.S0 + (From - leg.D0) * per); s1 = Math.Min(s1, leg.S0 + (To - leg.D0) * per);
             if (s1 <= s0) return;
             int i0 = leg.Road.NodeIndex(s0), i1 = Math.Min(leg.Road.NodeIndex(s1) + 1, leg.Road.Nodes.Count - 2);
             for (int i = i0; i <= i1; i++)
@@ -103,7 +117,7 @@ namespace Overcrest.Core
                 double c = Eval(leg.Road, i, p, out double s, out double lat, out double h);
                 if (c < best - 1e-9)
                 {
-                    best = c;
+                    best = c; _open = leg.Road.Nodes[i].Open;
                     double k = (s - leg.S0) / Math.Max(1e-6, leg.S1 - leg.S0);
                     bp = new TrackPosition { Route = ri, Leg = li, S = s, Lateral = lat, Height = h, Distance = leg.D0 + (leg.D1 - leg.D0) * k };
                 }
@@ -155,7 +169,12 @@ namespace Overcrest.Core
         public int Hold;
         /// <summary>Ticks on open ground after which a car counts as lost. Enough to come back from a slip over the verge, not enough for a cut.</summary>
         private const int WildTicks = 80;
-        private int _lost, _wild, _down;
+        /// <summary>Ticks in deep water.</summary>
+        private const int DeepTicks = 30;
+        private int _lost, _wild, _down, _deep;
+        private bool _past;
+        /// <summary>How far past the next checkpoint the tracker follows a car (m), and after how many metres the driver is told.</summary>
+        private const double Beyond = 90, Tell = 25;
 
         private VehicleState _cpState;
         private Pose _cpPose;
@@ -188,9 +207,9 @@ namespace Overcrest.Core
             Car.S = _startState;
             Phase = RacePhase.Countdown; Tick = skipCountdown ? 0 : -CountdownTicks;
             if (skipCountdown) Phase = RacePhase.Running;
-            FinishTime = 0; CheckpointsHit = 0; Respawns = 0; Hold = 0; _lost = 0; _wild = 0; _down = 0; _hasCp = false; _tries = 0;
+            FinishTime = 0; CheckpointsHit = 0; Respawns = 0; Hold = 0; _lost = 0; _wild = 0; _down = 0; _deep = 0; _hasCp = false; _tries = 0;
             Array.Clear(Hit, 0, Hit.Length); Array.Clear(Splits, 0, Splits.Length);
-            Tracker.Reset();
+            Tracker.Reset(); Window();
             Events.Clear(); Car.Events.Clear();
         }
 
@@ -221,8 +240,16 @@ namespace Overcrest.Core
             }
             else Car.S = _cpState;
             Car.S.Tick = tick;
-            Hold = RespawnHold; Respawns++; _tries++; _lost = 0; _wild = 0; _down = 0;
+            Hold = RespawnHold; Respawns++; _tries++; _lost = 0; _wild = 0; _down = 0; _deep = 0; _past = false;
             Events.Respawned = true;
+        }
+
+        /// <summary>Tells the tracker which stretch of the route the car can be on.</summary>
+        private void Window()
+        {
+            double from = -1e9, to = 1e9;
+            for (int i = 0; i < Track.Gates.Count; i++) { var g = Track.Gates[i]; if (g.Kind != GateKind.Checkpoint) continue; if (Hit[g.Group]) from = Math.Max(from, g.Progress - 30); else to = Math.Min(to, g.Progress + Beyond); }
+            Tracker.From = from; Tracker.To = to; _past = false;
         }
 
         /// <summary>Was the car on its wheels and heading down the road?</summary>
@@ -245,13 +272,16 @@ namespace Overcrest.Core
         private bool Lost()
         {
             ref VehicleState c = ref Car.S;
-            return c.P.y < Track.KillY || Tracker.Position.Off > LostOff || _down > DownTicks || _wild > WildTicks;
+            return c.P.y < Track.KillY || Tracker.Position.Off > LostOff || _down > DownTicks || _wild > WildTicks || _deep > DeepTicks;
         }
 
         /// <summary>Rolling over the open ground beside or below the track.</summary>
-        public static bool OnLand(in VehicleState s)
+        public static bool OnLand(in VehicleState s) { return On(s, Surf.Wild) >= 3; }
+
+        /// <summary>How many wheels stand on a surface.</summary>
+        public static int On(in VehicleState s, Surf f)
         {
-            int n = 0; if (s.W0.Contact && s.W0.Surface == Surf.Wild) n++; if (s.W1.Contact && s.W1.Surface == Surf.Wild) n++; if (s.W2.Contact && s.W2.Surface == Surf.Wild) n++; if (s.W3.Contact && s.W3.Surface == Surf.Wild) n++; return n >= 3;
+            int n = 0; if (s.W0.Contact && s.W0.Surface == f) n++; if (s.W1.Contact && s.W1.Surface == f) n++; if (s.W2.Contact && s.W2.Surface == f) n++; if (s.W3.Contact && s.W3.Surface == f) n++; return n;
         }
 
         public void Step(in VehicleInput input)
@@ -282,8 +312,11 @@ namespace Overcrest.Core
             CheckGates(before, Car.S.P);
 
             if (Phase != RacePhase.Running) return;
+            // On open land one can drive past a checkpoint. That is said at once, not only at the next one.
+            if (!_past && Tracker.Position.Open && Tracker.Position.Distance > Tracker.To - Beyond + Tell) { _past = true; Events.Missed = true; }
             if (Car.S.Ground > 0) _wild = OnLand(Car.S) ? _wild + 1 : 0;
             _down = Down(Car) ? _down + 1 : Math.Max(0, _down - 3);
+            _deep = On(Car.S, Surf.Deep) >= 2 ? _deep + 1 : Math.Max(0, _deep - 2);
             if (!Lost()) { _lost = 0; return; }
             if (_lost++ == 0) Events.OutOfBounds = true;
             if (_lost >= LostHold) Respawn(false);
@@ -326,14 +359,15 @@ namespace Overcrest.Core
                 if (!(la.z < 0 && lb.z >= 0)) continue;
                 double f = la.z / (la.z - lb.z);
                 double x = la.x + (lb.x - la.x) * f, y = la.y + (lb.y - la.y) * f;
-                if (Math.Abs(x) > g.Wide || y < -2.5 || y > g.Top) continue;
+                // Open gates stand on the land, which may rise and fall between their posts.
+                if (g.Left > 0 ? x < -g.Left - 1 || x > g.Right + 1 || Math.Abs(y) > g.Top + 6 : Math.Abs(x) > g.Wide || y < -2.5 || y > g.Top) continue;
                 double t = (Tick - 1 + f) * VehicleSim.Dt;
                 // Checkpoints count in order, so recovering always leads back to a place before the one that is missing.
                 if (Skipped(g)) { Events.Missed = true; continue; }
                 if (g.Kind == GateKind.Finish && CheckpointsHit < Track.CheckpointCount) continue;
                 if (g.Kind == GateKind.Checkpoint)
                 {
-                    Hit[g.Group] = true; Splits[CheckpointsHit] = t; CheckpointsHit++;
+                    Hit[g.Group] = true; Splits[CheckpointsHit] = t; CheckpointsHit++; Window();
                     _cpState = Car.S; _cpPose = g.Pose; _cpLaunch = g.Launch; _hasCp = true; _tries = 0;
                     Events.Checkpoint = true; Events.CheckpointIndex = CheckpointsHit - 1; Events.SplitTime = t;
                 }
@@ -361,7 +395,7 @@ namespace Overcrest.Core
         public sealed class Snapshot
         {
             public VehicleState Car, CpState; public Pose CpPose; public double CpLaunch; public bool HasCp;
-            public RacePhase Phase; public int Tick, CheckpointsHit, Respawns, Hold, Lost, Wild, Down, Tries; public double Finish;
+            public RacePhase Phase; public int Tick, CheckpointsHit, Respawns, Hold, Lost, Wild, Down, Deep, Tries; public double Finish;
             public bool[] Hit; public double[] Splits;
         }
 
@@ -370,15 +404,15 @@ namespace Overcrest.Core
             return new Snapshot
             {
                 Car = Car.S, CpState = _cpState, CpPose = _cpPose, CpLaunch = _cpLaunch, HasCp = _hasCp, Phase = Phase, Tick = Tick, CheckpointsHit = CheckpointsHit,
-                Respawns = Respawns, Hold = Hold, Lost = _lost, Wild = _wild, Down = _down, Tries = _tries, Finish = FinishTime, Hit = (bool[])Hit.Clone(), Splits = (double[])Splits.Clone()
+                Respawns = Respawns, Hold = Hold, Lost = _lost, Wild = _wild, Down = _down, Deep = _deep, Tries = _tries, Finish = FinishTime, Hit = (bool[])Hit.Clone(), Splits = (double[])Splits.Clone()
             };
         }
 
         public void Load(Snapshot s)
         {
             Car.S = s.Car; _cpState = s.CpState; _cpPose = s.CpPose; _cpLaunch = s.CpLaunch; _hasCp = s.HasCp; Phase = s.Phase; Tick = s.Tick; CheckpointsHit = s.CheckpointsHit;
-            Respawns = s.Respawns; Hold = s.Hold; _lost = s.Lost; _wild = s.Wild; _down = s.Down; _tries = s.Tries; FinishTime = s.Finish;
-            Array.Copy(s.Hit, Hit, Hit.Length); Array.Copy(s.Splits, Splits, Splits.Length);
+            Respawns = s.Respawns; Hold = s.Hold; _lost = s.Lost; _wild = s.Wild; _down = s.Down; _deep = s.Deep; _tries = s.Tries; FinishTime = s.Finish;
+            Array.Copy(s.Hit, Hit, Hit.Length); Array.Copy(s.Splits, Splits, Splits.Length); Window();
         }
     }
 }

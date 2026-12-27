@@ -99,7 +99,8 @@ namespace Overcrest.Core
             bool any = false;
             for (int i = 0; i < Spans.Count; i++)
             {
-                if (SpanGap[i] || Spans[i].Body != BodyKind.Trace) continue; any = true;
+                if (SpanGap[i]) continue; if (Spans[i].Body == BodyKind.Land || Spans[i].Body == BodyKind.Trace) for (int k = Spans[i].I0; k <= Spans[i].I1; k++) { var n = Nodes[k]; n.Open = true; Nodes[k] = n; }
+                if (Spans[i].Body != BodyKind.Trace) continue; any = true;
                 for (int k = Spans[i].I0; k <= Spans[i].I1; k++) { var n = Nodes[k]; n.P.y = g.At(n.P.x, n.P.z); V3 up = g.NormalAt(n.P.x, n.P.z, 2.5); n.T = V3.Reject(new V3(n.T.x, 0, n.T.z), up).Normalized; n.R = V3.Cross(up, n.T).Normalized; n.U = V3.Cross(n.T, n.R); Nodes[k] = n; }
             }
             if (any) { _plan = null; Plan.At(0); }

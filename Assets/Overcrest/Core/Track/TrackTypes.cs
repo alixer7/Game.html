@@ -146,6 +146,8 @@ namespace Overcrest.Core
         public double KL, KR;
         /// <summary>Metres over which the land on either side returns to its own shape.</summary>
         public double BL, BR;
+        /// <summary>Lies in the land: the ground beside the lane can be driven on.</summary>
+        public bool Open;
         /// <summary>Signed curvature in the road plane (1/m, positive = right), for signs, wear and the driver.</summary>
         public double Kh;
         /// <summary>Curvature towards the road normal (1/m, positive = compression).</summary>
@@ -259,6 +261,8 @@ namespace Overcrest.Core
         public double HalfWidth = 10, Height = 14;
         /// <summary>The space in which a car takes the gate: everything one can drive on beside the lane, up to the rim of the walls.</summary>
         public double Wide = 14, Top = 14;
+        /// <summary>A gate on open land: its posts stand on the ground, this far to either side of the route. 0 = as wide as the road.</summary>
+        public double Left, Right;
         public Road Road;
         public double S;
         /// <summary>Distance along the reference route.</summary>

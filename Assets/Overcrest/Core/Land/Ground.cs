@@ -195,6 +195,13 @@ namespace Overcrest.Core
 
         /// <summary>Height of the solid ground.</summary>
         public double At(double x, double z) { return Height(Top(x, z), x, z); }
+        /// <summary>What wheels find on the ground at a place (not on a deck above it): paint, the terrace, the land or the floor of a pond.</summary>
+        public Surf SurfaceAt(double x, double z)
+        {
+            var top = Top(x, z); var host = top.Host ?? top;
+            for (int i = Paints.Count - 1; i >= 0; i--) { var p = Paints[i]; if ((p.On == null || p.On == host) && p.Area.Has(x, z)) return p.Surface; }
+            return host.Surface;
+        }
         public V3 NormalAt(double x, double z, double e = 0.4) { var s = Top(x, z); return new V3(Height(s, x - e, z) - Height(s, x + e, z), 2 * e, Height(s, x, z - e) - Height(s, x, z + e)).Normalized; }
 
         /// <summary>Height of one sheet, also outside its area.</summary>

@@ -60,8 +60,10 @@ namespace Overcrest.Core
                 var n = g.Road.Sample(g.S); var el = EdgeAt(g.Road, g.S - 0.5, false, out Span sp); var er = EdgeAt(g.Road, g.S - 0.5, true, out _); var sp2 = g.Road.SpanAt(g.S + 0.5, out _);
                 bool tunnel = sp != null && sp.Tunnel > 0 || sp2 != null && sp2.Tunnel > 0; double l = n.WL + Reach(el, sp) + 0.75, rr = n.WR + Reach(er, sp) + 0.75, h = tunnel ? 9.6 : 7.6;
                 if (tunnel) { l += 0.6; rr += 0.6; }
-                if (g.Kind == GateKind.Checkpoint) CheckpointGate(g.Pose, l, rr, h, cp++);
-                else BigGate(g, l, rr, n.WL, n.WR);
+                bool open = g.Left > 0; if (open) { l = g.Left; rr = g.Right; }
+                if (g.Kind != GateKind.Checkpoint) BigGate(g, l, rr, open ? l : n.WL, open ? rr : n.WR);
+                else if (open) OpenGate(g, cp++);
+                else CheckpointGate(g.Pose, l, rr, h, cp++);
             }
         }
 
@@ -82,6 +84,34 @@ namespace Overcrest.Core
         }
 
         private void Solid(in Pose pose, in V3 half) { _b.Collision.Box(pose, half, Surf.Barrier); }
+
+        /// <summary>How far the land lies below or above a gate's own level at its side. 0 for gates on a road.</summary>
+        private double Drop(Gate gate, in Pose g, double x) { if (gate.Left <= 0) return 0; V3 p = g.TransformPoint(new V3(x, 0, 0)); return LandAt(p.x, p.z) - p.y; }
+
+        /// <summary>Two posts on the land, a slender arch between them and a line of light on the ground from one to the other.</summary>
+        private void OpenGate(Gate gate, int index)
+        {
+            Pose g = gate.Pose; double l = gate.Left, r = gate.Right, w = l + r; V3 f = new V3(g.q.Forward.x, 0, g.q.Forward.z).Normalized, side = new V3(f.z, 0, -f.x); _m.At(g.p);
+            V3 On(double x, double up) { V3 p = g.p + side * x; return new V3(p.x, LandAt(p.x, p.z) + up, p.z); }
+            V3 a = On(-l, 7.2), b = On(r, 7.2); double rise = 2.2 + w * 0.035, need = 0; int n = Math.Max(8, (int)(w / 5)); n += n & 1; V3 Arc(double t) { return V3.Lerp(a, b, t) + V3.Up * (4 * rise * t * (1 - t)); }
+            // Where the land swells between the posts the arch keeps its distance.
+            for (int i = 1; i < n; i++) { double t = i / (double)n; V3 q = Arc(t); need = Math.Max(need, (On(-l + w * t, 7.4).y - q.y) / Math.Max(0.3, 4 * t * (1 - t))); } rise += need;
+            for (int s = -1; s <= 1; s += 2)
+            {
+                V3 foot = On(s < 0 ? -l : r, 0), top = s < 0 ? a : b; var pose = new Pose(foot - V3.Up * 1.2, Qd.Look(f, V3.Up)); Kit.Prism(_m, Mat.PanelLight, pose, 0.62, 1.15, 0.36, 0.62, top.y - foot.y + 1.2, 0.2, Kit.W, true, false, -s * 0.0);
+                for (int e = -1; e <= 1; e += 2) _m.Beam(Mat.Holo, foot + V3.Up * 0.3 + f * (e * 1.06) , top - V3.Up * 0.3 + f * (e * 0.60), side, 0.30, 0.05, Kit.W);
+                _m.Beam(Mat.Holo, foot + V3.Up * 0.3 - side * (s * 0.60), top - V3.Up * 0.2 - side * (s * 0.35), f, 0.05, 0.5, Kit.W); Solid(new Pose(foot + V3.Up * 3, Qd.Look(f, V3.Up)), new V3(0.5, 3.4, 0.9));
+            }
+            for (int i = 0; i < n; i++)
+            {
+                V3 p = Arc(i / (double)n), q = Arc((i + 1) / (double)n), d = (q - p).Normalized; bool mid = Math.Abs(i + 0.5 - n * 0.5) < n * 0.22; _m.Beam(mid ? Mat.PanelDark : Mat.PanelLight, p - d * 0.05, q + d * 0.05, f, 0.5, 0.9, Kit.W, 0.1); V3 dn = V3.Cross(f, d).Normalized; if (dn.y > 0) dn = -dn;
+                _m.Beam(Mat.Holo, p + dn * 0.27, q + dn * 0.27, f, 0.05, 0.36, Kit.W); _m.Beam(Mat.Holo, p - f * 0.47, q - f * 0.47, dn, 0.10, 0.04, Kit.W);
+            }
+            double sw = Math.Min(w * 0.45, 15), sh = sw / 8.2; Kit.Board(_m, Mat.Screen, new Pose(Arc(0.5) + V3.Up * (0.45 + sh * 0.5) - f * 0.1, Qd.Look(-f, V3.Up)), sw, sh, Signs.Checkpoint, Accent2, 0.3);
+            var line = _m.Part(Mat.Holo); int first = line.Pos.Count, m = Math.Max(4, (int)(w / 1.6)); var no = new F4(0, 0, 0, 0);
+            for (int i = 0; i <= m; i++) for (int k = 0; k < 2; k++) { V3 p = g.p + side * (-l + 0.8 + (w - 1.6) * i / m) + f * (k * 0.45 - 0.225); p.y = LandAt(p.x, p.z) + 0.02; MeshSet.V(line, p, LandNormal(p.x, p.z), side, 1f, i * 0.5, k, no, Kit.W); }
+            for (int i = 0; i < m; i++) { int q = first + i * 2; MeshSet.T(line, q, q + 1, q + 3); MeshSet.T(line, q, q + 3, q + 2); }
+        }
 
         /// <summary>Angular arch with a light seam on the inside and a screen on top.</summary>
         private void CheckpointGate(in Pose g, double l, double r, double h, int index)
@@ -107,14 +137,14 @@ namespace Overcrest.Core
             l += 0.6; r += 0.6; double z = start ? 5.5 : 0; g = road.At(gate.S + z); Qd back = g.q * Qd.AxisAngle(V3.Up, DM.PI);
             for (int s = -1; s <= 1; s += 2)
             {
-                double x = s < 0 ? -l - 0.5 : r + 0.5;
-                Kit.Prism(_m, Mat.PanelDark, new Pose(g.TransformPoint(new V3(x, -2.6, 0)), g.q), 1.15, 1.75, 1.0, 1.5, 3.2, 0.35, Kit.W);
+                double x = s < 0 ? -l - 0.5 : r + 0.5, low = Math.Min(0, Drop(gate, g, x));
+                Kit.Prism(_m, Mat.PanelDark, new Pose(g.TransformPoint(new V3(x, low - 2.6, 0)), g.q), 1.15, 1.75, 1.0, 1.5, 3.2 - low, 0.35, Kit.W);
                 Kit.Prism(_m, Mat.PanelLight, new Pose(g.TransformPoint(new V3(x, 0.6, 0)), g.q), 0.85, 1.35, 0.62, 1.0, H + 1.6, 0.28, Kit.W, true, false, -s * 0.5);
                 _m.Beam(Mat.LightAccent, g.TransformPoint(new V3(x - s * 0.86, 0.9, -0.55)), g.TransformPoint(new V3(x - s * 1.13, H + 1.0, -0.45)), g.q.Forward, 0.05, 0.16, Kit.W);
                 _m.Beam(Mat.LightAccent, g.TransformPoint(new V3(x - s * 0.86, 0.9, 0.55)), g.TransformPoint(new V3(x - s * 1.13, H + 1.0, 0.45)), g.q.Forward, 0.05, 0.16, Kit.W);
                 // sponsor totems on the outside
                 Kit.Board(_m, Mat.Sign, new Pose(g.TransformPoint(new V3(x + s * 1.75, 4.6, -1.3)), back * Qd.AxisAngle(V3.Forward, DM.HALF_PI)), 7.4, 1.8, Signs.Banner(start ? (s < 0 ? 0 : 3) : (s < 0 ? 2 : 7)), Kit.W, 0.2);
-                Solid(new Pose(g.TransformPoint(new V3(x, H * 0.5, 0)), g.q), new V3(0.9, H * 0.5, 1.4));
+                Solid(new Pose(g.TransformPoint(new V3(x, (H + low) * 0.5, 0)), g.q), new V3(0.9, (H - low) * 0.5, 1.4));
             }
             V3 a = g.TransformPoint(new V3(-l - 0.4, H + 0.9, 0)), b = g.TransformPoint(new V3(r + 0.4, H + 0.9, 0));
             Kit.Truss(_m, Mat.Steel, a, b, g.q.Up, 1.9, 0.16, Kit.W);
