@@ -43,9 +43,11 @@ namespace Overcrest.Core
             _cx = (int)Math.Floor(p.x / Cell); _cz = (int)Math.Floor(p.z / Cell); _detail = detail;
         }
 
+        private long Key(Mat m) { return ((long)(_cx + 4096) << 32) | ((long)(_cz + 4096) << 12) | ((long)m << 1) | (_detail ? 1L : 0L); }
+
         public MeshPart Part(Mat m)
         {
-            long key = ((long)(_cx + 4096) << 32) | ((long)(_cz + 4096) << 12) | ((long)m << 1) | (_detail ? 1L : 0L);
+            long key = Key(m);
             if (!_map.TryGetValue(key, out MeshPart p) || p.Pos.Count > 60000)
             {
                 p = new MeshPart { Material = m, CellX = _cx, CellZ = _cz, Detail = _detail };
@@ -53,6 +55,18 @@ namespace Overcrest.Core
                 Parts.Add(p);
             }
             return p;
+        }
+
+        /// <summary>Adds everything that was collected elsewhere, for emitters that work on several threads.</summary>
+        public void Take(MeshSet o)
+        {
+            foreach (var q in o.Parts)
+            {
+                if (q.Idx.Count == 0) continue; _cx = q.CellX; _cz = q.CellZ; _detail = q.Detail; long key = Key(q.Material);
+                if (!_map.TryGetValue(key, out MeshPart p) || p.Pos.Count + q.Pos.Count > 60000) { Parts.Add(q); if (p == null || p.Pos.Count > q.Pos.Count) _map[key] = q; continue; }
+                int first = p.Pos.Count; p.Pos.AddRange(q.Pos); p.Nrm.AddRange(q.Nrm); p.Tan.AddRange(q.Tan); p.Uv.AddRange(q.Uv); p.Aux.AddRange(q.Aux); p.Col.AddRange(q.Col); foreach (int i in q.Idx) p.Idx.Add(first + i);
+                p.Min = new F3(Math.Min(p.Min.x, q.Min.x), Math.Min(p.Min.y, q.Min.y), Math.Min(p.Min.z, q.Min.z)); p.Max = new F3(Math.Max(p.Max.x, q.Max.x), Math.Max(p.Max.y, q.Max.y), Math.Max(p.Max.z, q.Max.z));
+            }
         }
 
         /// <summary>A part of its own in the selected cell, for emitters that keep their own index bookkeeping.</summary>

@@ -49,7 +49,7 @@ namespace Overcrest.Core
             switch (s)
             {
                 case Surf.Asphalt: return Mat.Asphalt;
-                case Surf.Wet: case Surf.Water: return Mat.Wet;
+                case Surf.Wet: case Surf.Water: case Surf.Deep: return Mat.Wet;
                 case Surf.Dirt: return Mat.Dirt;
                 case Surf.Grass: return Mat.Grass;
                 case Surf.Sand: return Mat.Sand;
@@ -70,7 +70,7 @@ namespace Overcrest.Core
             {
                 if (road.SpanGap[i]) continue;
                 var sp = road.Spans[i];
-                if (sp.I1 <= sp.I0) continue;
+                if (sp.I1 <= sp.I0 || sp.Body == BodyKind.Trace) continue;
                 bool openStart = i == 0 || road.SpanGap[i - 1] || !SameBody(road, road.Spans[i - 1], sp);
                 bool openEnd = i == road.Spans.Count - 1 || road.SpanGap[i + 1] || !SameBody(road, sp, road.Spans[i + 1]);
                 Ends(road, i);
@@ -150,7 +150,7 @@ namespace Overcrest.Core
         private void BuildSpan(Road road, Span sp, bool capStart, bool capEnd, Surf ground)
         {
             var nodes = road.Nodes;
-            Surface(road, sp);
+            if (sp.Body != BodyKind.Land) Surface(road, sp);
 
             // ------------------------------------------------ edges, sides, underside
             int count = sp.I1 - sp.I0 + 1;
@@ -383,7 +383,7 @@ namespace Overcrest.Core
         }
 
         /// <summary>Vertex colour from which the shader paints lines of equal height: height, up or down, steepness.</summary>
-        private static C32 Contour(Road road, in RNode n, double x)
+        internal static C32 Contour(Road road, in RNode n, double x)
         {
             double h = road.Lift(n, x); if (h == 0) return MeshSet.White;
             var a = n; var b = n; a.S -= 0.2; b.S += 0.2; double ds = (road.Lift(b, x) - road.Lift(a, x)) / 0.4, dx = (road.Lift(n, x + 0.2) - road.Lift(n, x - 0.2)) / 0.4;
@@ -466,7 +466,7 @@ namespace Overcrest.Core
             var left = new List<Seg>(_segs.Count);
             AddChain(n.WL, road.HeightAt(n, -n.WL), road.EdgeTilt(n, -1), true, ref oxL, ref oyL);
             if (hangs && oyL > low) { var g = _segs[_segs.Count - 1]; g.y0 = oyL = low; _segs[_segs.Count - 1] = g; }
-            if (sp.Body != BodyKind.Ground && sp.Body != BodyKind.Deck) Underside(road, sp, n, oxR, oyR, -oxL, oyL, n.WL + n.WR);
+            if (!sp.Grounded && sp.Body != BodyKind.Deck) Underside(road, sp, n, oxR, oyR, -oxL, oyL, n.WL + n.WR);
             if (sp.Tunnel > 0) TunnelRoof(sp, n);
         }
 
@@ -583,7 +583,7 @@ namespace Overcrest.Core
             switch (e.Kind)
             {
                 case EdgeKind.None:
-                    if (sp.Body == BodyKind.Ground) { ox = w; oy = 0; return; }
+                    if (sp.Grounded) { ox = w; oy = 0; return; }
                     Line(w, 0, w, -Bottom, Mat.PanelDark, Surf.Wall, false);
                     ox = w; oy = -Bottom;
                     return;
@@ -666,6 +666,7 @@ namespace Overcrest.Core
                 }
             }
 
+            if (sp.Body == BodyKind.Land) { Line(w + o, top, w + o, top - 0.4, Mat.Concrete, Surf.Curb, true); ox = w + o; oy = top - 0.4; return; }
             if (sp.Body == BodyKind.Ground)
             {
                 // Skirt that disappears into the terrain, plus a strip of verge. Behind a fence it is open ground like the rest: no way round the track.
@@ -747,8 +748,8 @@ namespace Overcrest.Core
             Line(w + 0.5, h * 0.62, w * 0.66, h, Mat.PanelDark, Surf.Wall, true);
             // outer shell, from roof down
             Line(w * 0.66, h + t, w + 0.5 + t, h * 0.62 + t * 0.5, Mat.PanelLight, Surf.Wall, true);
-            Line(w + 0.5 + t, h * 0.62 + t * 0.5, w + 0.5 + t, sp.Body == BodyKind.Ground ? -1.5 : -SideDrop, Mat.PanelLight, Surf.Wall, true);
-            if (sp.Body == BodyKind.Ground) { ox = w + 0.5 + t; oy = -1.5; return; }
+            Line(w + 0.5 + t, h * 0.62 + t * 0.5, w + 0.5 + t, sp.Grounded ? -1.5 : -SideDrop, Mat.PanelLight, Surf.Wall, true);
+            if (sp.Grounded) { ox = w + 0.5 + t; oy = -1.5; return; }
             Line(w + 0.5 + t, -SideDrop, w + 0.2, -Bottom, Mat.PanelDark, Surf.Wall, true);
             ox = w + 0.2; oy = -Bottom;
         }
@@ -837,7 +838,7 @@ namespace Overcrest.Core
         /// <summary>Closes the end of a slab, including the ends of barriers, so an undershot jump hits something real.</summary>
         private void Cap(Road road, in RNode n, Span sp, Seg[] seg, bool start)
         {
-            if (sp.Body == BodyKind.Ground && sp.Tunnel <= 0) { WallCaps(road, n, sp, start); return; }
+            if (sp.Grounded && sp.Tunnel <= 0) { WallCaps(road, n, sp, start); return; }
             _pts.Clear();
             const int Cells = 8;
             for (int j = 0; j <= Cells; j++) { double x = LaneX(n, j / (double)Cells); _pts.Add(new V3(x, Road.DishAt(n, x), 0)); }

@@ -22,7 +22,9 @@ namespace Overcrest.Core
         Water = 14,
         /// <summary>Open land beside the track. Safe to roll over, hopeless as a short cut.</summary>
         Wild = 15,
-        Count = 16
+        /// <summary>Water deeper than a car. Whoever ends up in it is taken back to the last checkpoint.</summary>
+        Deep = 16,
+        Count = 17
     }
 
     /// <summary>
@@ -193,6 +195,11 @@ namespace Overcrest.Core
                 GripLat = new Curve(0, 34, 25, 38, 45, 32, 65, 21, 90, 16, 140, 12), SlideLat = new Curve(0, 28, 25, 34, 45, 30, 65, 20, 90, 15, 140, 11),
                 Stiffness = 12, SlideStiffness = 4, Steer = 0.9, YawGrip = 10, YawSlide = 6, SlideAngle = new Curve(0, 18, 25, 26, 55, 24, 90, 16, 140, 10), SlideLoss = 0.6, RegripAngle = 7, RegripRate = 4,
                 Roll = 9, Drag = 0.30, SkimFrom = 50, SkimTo = 72, SkimLeft = 0.42, Loose = true, SlipGain = 0, Bounce = 0, BodyFriction = 0.4
+            };
+            t[(int)Surf.Deep] = new SurfaceParams
+            {
+                Name = "Deep water", Drive = 0.2, Brake = 14, GripLat = new Curve(0, 20, 140, 10), SlideLat = new Curve(0, 18, 140, 9), Stiffness = 8, SlideStiffness = 3, Steer = 0.6, YawGrip = 6, YawSlide = 4,
+                SlideAngle = new Curve(0, 18, 140, 10), SlideLoss = 0.6, RegripAngle = 7, RegripRate = 4, Roll = 14, Drag = 0.8, Loose = true, SlipGain = 0, Bounce = 0, BodyFriction = 0.5
             };
             t[(int)Surf.Wild] = new SurfaceParams
             {

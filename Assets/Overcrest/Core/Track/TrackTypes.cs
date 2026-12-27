@@ -48,7 +48,11 @@ namespace Overcrest.Core
         Ground,
         Thin,
         /// <summary>Flat plate, equally tidy from below. The only body that may have holes.</summary>
-        Deck
+        Deck,
+        /// <summary>The road is a painted part of the ground, which is shaped to it.</summary>
+        Land,
+        /// <summary>A way across open ground. Nothing is built.</summary>
+        Trace
     }
 
     [Serializable]
@@ -140,6 +144,8 @@ namespace Overcrest.Core
         public double QL, QR, HL, HR;
         /// <summary>Share of the width of a slope that is there, measured from the lane up.</summary>
         public double KL, KR;
+        /// <summary>Metres over which the land on either side returns to its own shape.</summary>
+        public double BL, BR;
         /// <summary>Signed curvature in the road plane (1/m, positive = right), for signs, wear and the driver.</summary>
         public double Kh;
         /// <summary>Curvature towards the road normal (1/m, positive = compression).</summary>
@@ -236,6 +242,10 @@ namespace Overcrest.Core
         /// <summary>Interior height of a tunnel cover, 0 = open sky.</summary>
         public double Tunnel;
         public int Style;
+        /// <summary>Roads in the ground: the terrace they run on, and whether their lanes are left unpainted.</summary>
+        public Sheet On; public bool Bare;
+        /// <summary>Lies on or in the land, with no space below it.</summary>
+        public bool Grounded { get { return Body == BodyKind.Ground || Body == BodyKind.Land || Body == BodyKind.Trace; } }
     }
 
     public enum GateKind : byte { Start, Checkpoint, Finish }

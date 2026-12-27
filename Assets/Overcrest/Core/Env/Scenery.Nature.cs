@@ -22,8 +22,8 @@ namespace Overcrest.Core
                 {
                     ref Spot p = ref spots[j * nx + i];
                     p.D = _field.Distance(p.X, p.Z, 200); if (p.D < nearest) continue;
-                    p.H = _land.At(p.X, p.Z); if (!double.IsNaN(_land.Water) && p.H < _land.Water + 0.6) continue;
-                    p.Taken = p.Roll < want(p.X, p.Z, p.H, 1 - _land.NormalAt(p.X, p.Z).y, p.D);
+                    p.H = LandAt(p.X, p.Z); if (!double.IsNaN(_land.Water) && p.H < _land.Water + 0.6) continue;
+                    p.Taken = p.Roll < want(p.X, p.Z, p.H, 1 - LandNormal(p.X, p.Z).y, p.D);
                 }
             });
             foreach (var p in spots) if (p.Taken) place(new V3(p.X, p.H, p.Z), p.D, new Rng(p.Seed));
@@ -46,8 +46,8 @@ namespace Overcrest.Core
             foreach (var road in _d.Roads) for (double s = 3; s < road.Length; s += step) for (int side = -1; side <= 1; side += 2)
             {
                 var e = EdgeAt(road, s, side > 0, out Span sp); if (sp == null) continue; var n = road.Sample(s); if (n.U.y < 0.8) continue;
-                double off = Reach(e, sp) + 0.5 + r.Next() * r.Next() * reach, x = (side > 0 ? n.WR : -n.WL) + side * off; V3 q = n.Point(x, 0); double h = _land.At(q.x, q.z); if (q.y - h > 9 || h > q.y + 6) continue; if (!double.IsNaN(_land.Water) && h < _land.Water + 0.8) continue;
-                if (Noise.Fbm(q.x / 22, q.z / 22, 2, _seed + seed) < thin + (r.Next() - 0.5) * 0.5) continue; if (_field.Distance(q.x, q.z, 3) < 0.45) continue; V3 nn = _land.NormalAt(q.x, q.z); if (nn.y < 0.75) continue;
+                double off = Reach(e, sp) + 0.5 + r.Next() * r.Next() * reach, x = (side > 0 ? n.WR : -n.WL) + side * off; V3 q = n.Point(x, 0); double h = LandAt(q.x, q.z); if (q.y - h > 9 || h > q.y + 6) continue; if (!double.IsNaN(_land.Water) && h < _land.Water + 0.8) continue;
+                if (Noise.Fbm(q.x / 22, q.z / 22, 2, _seed + seed) < thin + (r.Next() - 0.5) * 0.5) continue; if (_field.Distance(q.x, q.z, 3) < 0.45) continue; V3 nn = LandNormal(q.x, q.z); if (nn.y < 0.75) continue;
                 _m.At(q, true); Plants.Tuft(_m, new V3(q.x, h, q.z), height * r.Range(0.6, 1.35), r, r.Chance(wide), C32.Lerp(a, b, (float)r.Next()), V3.Lerp(V3.Up, nn, 0.5).Normalized);
             }
         }
@@ -58,8 +58,8 @@ namespace Overcrest.Core
             var r = new Rng(_seed * 31 + seed); const double Step = 2.6;
             for (int side = -1; side <= 1; side += 2) for (int k = 0; k < rows; k++) for (double s = s0 + r.Range(0, Step); s < s1; s += Step)
             {
-                var n = road.Sample(s); double x = side * ((side < 0 ? n.WL : n.WR) + 6.8 + k * 3.2); V3 p = n.P + n.R * x, along = new V3(n.T.x, 0, n.T.z).Normalized; if (_field.Distance(p.x, p.z, 12) < 5.5 || _land.NormalAt(p.x, p.z).y < 0.79) continue;
-                p.y = _land.At(p.x, p.z); _m.At(p); Plants.Vine(_m, p, along, r.Range(1.15, 1.5), r);
+                var n = road.Sample(s); double x = side * ((side < 0 ? n.WL : n.WR) + 6.8 + k * 3.2); V3 p = n.P + n.R * x, along = new V3(n.T.x, 0, n.T.z).Normalized; if (_field.Distance(p.x, p.z, 12) < 5.5 || LandNormal(p.x, p.z).y < 0.79) continue;
+                p.y = LandAt(p.x, p.z); _m.At(p); Plants.Vine(_m, p, along, r.Range(1.15, 1.5), r);
             }
         }
 

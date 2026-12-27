@@ -25,6 +25,8 @@ namespace Overcrest.Core
         public float[] V = new float[0];
         public float[] N = new float[0];
         public byte[] Surface = new byte[0];
+        /// <summary>1 where wheels feel a curved surface through the corners and their normals instead of the flat triangle.</summary>
+        public byte[] Bent = new byte[0];
         public int TriCount;
 
         // Flattened BVH. Leaves have Count > 0 and index into _order (triangles are reordered so First is direct).
@@ -39,7 +41,9 @@ namespace Overcrest.Core
         {
             public readonly List<float> V = new List<float>(1 << 16);
             public readonly List<float> N = new List<float>(1 << 16);
-            public readonly List<byte> S = new List<byte>(1 << 14);
+            public readonly List<byte> S = new List<byte>(1 << 14), B = new List<byte>(1 << 14);
+            /// <summary>Triangles added while this is set are parts of a curved surface.</summary>
+            public bool Soft;
 
             public int Count { get { return S.Count; } }
 
@@ -52,8 +56,10 @@ namespace Overcrest.Core
                 if (fn.LengthSq < 1e-12) return;
                 Push(V, a); Push(V, b); Push(V, c);
                 Push(N, na); Push(N, nb); Push(N, nc);
-                S.Add((byte)s);
+                S.Add((byte)s); B.Add(Soft ? (byte)1 : (byte)0);
             }
+
+            public void Take(Builder o) { V.AddRange(o.V); N.AddRange(o.N); S.AddRange(o.S); B.AddRange(o.B); }
 
             public void Tri(in V3 a, in V3 b, in V3 c, Surf s)
             {
@@ -80,7 +86,7 @@ namespace Overcrest.Core
 
             public CollisionMesh Build()
             {
-                var m = new CollisionMesh { V = V.ToArray(), N = N.ToArray(), Surface = S.ToArray(), TriCount = S.Count };
+                var m = new CollisionMesh { V = V.ToArray(), N = N.ToArray(), Surface = S.ToArray(), Bent = B.ToArray(), TriCount = S.Count };
                 m.BuildBvh();
                 return m;
             }
@@ -230,14 +236,14 @@ namespace Overcrest.Core
             }
 
             // Reorder triangle data so leaves reference contiguous memory.
-            var nv = new float[n * 9]; var nn = new float[n * 9]; var ns = new byte[n];
+            var nv = new float[n * 9]; var nn = new float[n * 9]; var ns = new byte[n]; var nb = new byte[n];
             for (int i = 0; i < n; i++)
             {
                 Array.Copy(V, order[i] * 9, nv, i * 9, 9);
                 Array.Copy(N, order[i] * 9, nn, i * 9, 9);
-                ns[i] = Surface[order[i]];
+                ns[i] = Surface[order[i]]; nb[i] = Bent[order[i]];
             }
-            V = nv; N = nn; Surface = ns;
+            V = nv; N = nn; Surface = ns; Bent = nb;
             Array.Resize(ref _bounds, _nodeCount * 6);
             Array.Resize(ref _first, _nodeCount);
             Array.Resize(ref _count, _nodeCount);
@@ -318,6 +324,21 @@ namespace Overcrest.Core
             return new V3(N[q] * w + N[q + 3] * u + N[q + 6] * v,
                           N[q + 1] * w + N[q + 4] * u + N[q + 7] * v,
                           N[q + 2] * w + N[q + 5] * u + N[q + 8] * v).Normalized;
+        }
+
+        /// <summary>
+        /// How far the curved surface that a triangle stands for lies above it at a point: half way to where the slopes at the three
+        /// corners would put it, which is exact for everything evenly curved. Wheels then roll over large triangles without a kink.
+        /// </summary>
+        public double Bulge(int tri, in V3 p, double u, double v, in V3 face)
+        {
+            int q = tri * 9; double w = 1 - u - v, sum = 0;
+            for (int k = 0; k < 3; k++)
+            {
+                int i = q + k * 3; double nx = N[i], ny = N[i + 1], nz = N[i + 2]; double off = (p.x - V[i]) * nx + (p.y - V[i + 1]) * ny + (p.z - V[i + 2]) * nz, up = nx * face.x + ny * face.y + nz * face.z;
+                sum -= (k == 0 ? w : k == 1 ? u : v) * off / Math.Max(0.5, up);
+            }
+            return sum * 0.5;
         }
 
         public V3 FaceNormal(int tri)

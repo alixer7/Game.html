@@ -204,7 +204,7 @@ namespace Overcrest.Core
 
         // ---------------------------------------------------------------- supports
 
-        private double Ground(double x, double z) { return _lots == null ? _land.At(x, z) : Math.Max(_land.At(x, z), RoofAt(x, z)); }
+        private double Ground(double x, double z) { return _lots == null ? LandAt(x, z) : Math.Max(LandAt(x, z), RoofAt(x, z)); }
 
         private void Supports(double spacing, Action<V3, double, double, double, double> pier)
         {
@@ -214,11 +214,11 @@ namespace Overcrest.Core
                 while (s < r.Length - 4)
                 {
                     double next = spacing; var sp = r.SpanAt(s, out bool gap);
-                    if (gap || sp == null || sp.Body == BodyKind.Ground) { s += 6; continue; }
+                    if (gap || sp == null || sp.Grounded) { s += 6; continue; }
                     double[] shifts = { 0, 5, -5, 10, -10, 15 }; bool done = false;
                     foreach (double d in shifts)
                     {
-                        double q = s + d; if (q < 2 || q > r.Length - 2) continue; var spq = r.SpanAt(q, out bool g2); if (g2 || spq != sp && (spq == null || spq.Body == BodyKind.Ground)) continue;
+                        double q = s + d; if (q < 2 || q > r.Length - 2) continue; var spq = r.SpanAt(q, out bool g2); if (g2 || spq != sp && (spq == null || spq.Grounded)) continue;
                         if (Support(r, q, sp, pier)) { done = true; next = spacing + d; break; }
                     }
                     s += done ? next : 12;

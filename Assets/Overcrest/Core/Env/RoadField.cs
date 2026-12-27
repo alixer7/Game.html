@@ -40,7 +40,7 @@ namespace Overcrest.Core
                         var n = r.Nodes[i];
                         if (n.S - last < 2.2 && i != sp.I1) continue;
                         last = n.S;
-                        Add(new Smp { P = n.P, R = n.R, U = n.U, T = n.T, WL = n.WL + Side(sp.Left, sp), WR = n.WR + Side(sp.Right, sp), Ground = sp.Body == BodyKind.Ground, Road = r, S = n.S });
+                        Add(new Smp { P = n.P, R = n.R, U = n.U, T = n.T, WL = n.WL + Side(sp.Left, sp), WR = n.WR + Side(sp.Right, sp), Ground = sp.Grounded, Road = r, S = n.S });
                     }
                 }
                 foreach (var j in r.Jumps)

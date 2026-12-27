@@ -21,12 +21,25 @@ namespace Overcrest.Core
             _b = b; _d = d; _m = b.Mesh; _seed = d.Info.Seed; _rng = new Rng(_seed); _field = new RoadField(b.Roads);
             var spec = Land();
             _land = new Terrain(spec, _field, d.Min, d.Max); d.Terrain = _land; d.Water = spec.Water; TrackBuilder.Step?.Invoke("land");
-            _land.Mesh(_m, b.Collision); TrackBuilder.Step?.Invoke("land mesh");
+            if (d.Ground != null) Field(d.Ground); else _land.Mesh(_m, b.Collision); TrackBuilder.Step?.Invoke("land mesh");
             if (_theme.Id == 5) CityBlocks();
             Pads(); Gates(); CornerBoards(); WallRibs(7.5, Mat.PanelDark); Girders(8, Mat.Steel); if (_theme.Arena) Stilts(44); else if (_theme.Id == 4) Supports(84, SkyMast); else Supports(30, Pier);
             TrackBuilder.Step?.Invoke("furniture"); Places(); TrackBuilder.Step?.Invoke("place");
             if (!double.IsNaN(spec.Water)) d.KillY = spec.Water - 1.2; else d.KillY = d.Min.y - 40;
         }
+
+        /// <summary>Land that belongs to the track: meshed exactly, and driven on.</summary>
+        private void Field(Ground g)
+        {
+            var w = _bowl; double r = 0; Func<double, double, bool> keep = null; double x0, z0, x1, z1;
+            if (w != null) { x0 = w.X - w.A - 2; x1 = w.X + w.A + 2; z0 = w.Z - w.B - 2; z1 = w.Z + w.B + 2; r = 1 + 8 / Math.Min(w.A, w.B); keep = (x, z) => w.Reach(x, z) < r; }
+            else { x0 = _d.Min.x - g.Margin; x1 = _d.Max.x + g.Margin; z0 = _d.Min.z - g.Margin; z1 = _d.Max.z + g.Margin; }
+            g.Mesh(_m, _b.Collision, x0, z0, x1, z1, keep, null);
+        }
+
+        /// <summary>Height of the land, whichever kind it is.</summary>
+        private double LandAt(double x, double z) { var g = _d.Ground; return g != null && g.Covers(x, z) ? g.At(x, z) : _land.At(x, z); }
+        private V3 LandNormal(double x, double z) { var g = _d.Ground; return g != null && g.Covers(x, z) ? g.NormalAt(x, z, 2) : _land.NormalAt(x, z); }
 
         /// <summary>Everything that belongs to one location only.</summary>
         private void Places()

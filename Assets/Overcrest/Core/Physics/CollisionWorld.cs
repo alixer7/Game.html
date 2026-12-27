@@ -23,9 +23,9 @@ namespace Overcrest.Core
         {
             hit = default(RayHit);
             if (!Static.Raycast(o, d, maxT, _stack, out int tri, out double t, out double u, out double v)) return false;
-            hit.T = t; hit.P = o + d * t; hit.Tri = tri;
-            hit.N = Static.SmoothNormal(tri, u, v);
-            hit.FaceN = Static.FaceNormal(tri);
+            hit.Tri = tri; hit.N = Static.SmoothNormal(tri, u, v); hit.FaceN = Static.FaceNormal(tri);
+            if (Static.Bent[tri] != 0) t += Static.Bulge(tri, o + d * t, u, v, hit.FaceN) / Math.Min(-0.2, V3.Dot(d, hit.FaceN));
+            hit.T = t; hit.P = o + d * t;
             hit.Surface = (Surf)Static.Surface[tri];
             return true;
         }

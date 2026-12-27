@@ -27,12 +27,17 @@ namespace Overcrest.Core
 
         private Bowl MakeBowl()
         {
-            const double Room = 34; V3 a = _d.Min, b = _d.Max; var w = new Bowl { X = (a.x + b.x) * 0.5, Z = (a.z + b.z) * 0.5, Floor = Math.Round(a.y - _d.Info.Above, 2) };
+            const double Room = 34; V3 a = _d.Min, b = _d.Max; if (_b.Venue != null) { var v = _b.Venue; return Curve(new Bowl { X = v.X, Z = v.Z, A = v.A, B = v.B, N = v.N, Floor = v.Floor, Tall = v.Tall }); } var w = new Bowl { X = (a.x + b.x) * 0.5, Z = (a.z + b.z) * 0.5, Floor = Math.Round(a.y - _d.Info.Above, 2) };
             double hx = (b.x - a.x) * 0.5 + Room, hz = (b.z - a.z) * 0.5 + Room; w.A = Math.Max(Math.Max(hx, hz * 0.70), 190); w.B = Math.Max(Math.Max(hz, hx * 0.70), 190);
             // The corners of a layout decide how far the curve has to go out.
             double most = 0; foreach (var r in _d.Roads) foreach (var n in r.Nodes) most = Math.Max(most, DM.Pow(DM.Pow((Math.Abs(n.P.x - w.X) + Room) / w.A, w.N) + DM.Pow((Math.Abs(n.P.z - w.Z) + Room) / w.B, w.N), 1 / w.N));
             if (most > 1) { w.A *= most; w.B *= most; }
-            w.Tall = DM.Clamp((b.y - w.Floor + 24) / 62, 1, 1.7);
+            w.Tall = DM.Clamp((b.y - w.Floor + 24) / 62, 1, 1.7); return Curve(w);
+        }
+
+        /// <summary>Divides the curve into pieces of equal length.</summary>
+        private static Bowl Curve(Bowl w)
+        {
             const int M = 7200; var q = new V3[M + 1]; var run = new double[M + 1];
             for (int i = 0; i <= M; i++) { DM.SinCos(i * DM.TAU / M, out double s, out double c); q[i] = new V3(w.X + w.A * Math.Sign(c) * DM.Pow(Math.Abs(c), 2 / w.N), 0, w.Z + w.B * Math.Sign(s) * DM.Pow(Math.Abs(s), 2 / w.N)); if (i > 0) run[i] = run[i - 1] + (q[i] - q[i - 1]).Length; }
             w.Total = run[M]; w.K = Math.Max(8, (int)Math.Round(w.Total / 8.4 / 12)) * 12; w.P = new V3[w.K]; w.O = new V3[w.K]; w.T = new V3[w.K]; w.L = new double[w.K + 1]; int at = 0;

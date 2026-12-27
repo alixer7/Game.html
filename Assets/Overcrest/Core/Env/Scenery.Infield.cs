@@ -51,11 +51,11 @@ namespace Overcrest.Core
                 double s = 9;
                 while (s < r.Length - 4)
                 {
-                    var sp = r.SpanAt(s, out bool gap); if (gap || sp == null || sp.Body == BodyKind.Ground) { s += 6; continue; }
+                    var sp = r.SpanAt(s, out bool gap); if (gap || sp == null || sp.Grounded) { s += 6; continue; }
                     double next = 0;
                     foreach (double d in StiltShifts)
                     {
-                        double q = s + d; if (q < 2 || q > r.Length - 2) continue; var spq = r.SpanAt(q, out bool g2); if (g2 || spq == null || spq.Body == BodyKind.Ground) continue;
+                        double q = s + d; if (q < 2 || q > r.Length - 2) continue; var spq = r.SpanAt(q, out bool g2); if (g2 || spq == null || spq.Grounded) continue;
                         bool upright = r.Sample(q).U.y > 0.62; if (upright ? Stilt(r, q, spq) : Support(r, q, spq, null)) { next = (upright ? spacing : 30) + d; break; }
                     }
                     s += next > 0 ? next : 10;

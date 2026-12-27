@@ -33,5 +33,22 @@ namespace Overcrest.Lab
                 b.Route("main", (r, 20, r.Length));
             }
         };
+
+        /// <summary>Everything the ground can do, in one stadium.</summary>
+        public static TrackInfo Land() => new TrackInfo
+        {
+            Id = "landtest", Name = "Land", Theme = 6, Seed = 5,
+            Design = b =>
+            {
+                var g = b.Stadium(300, 230); g.Hill(-120, 60, 110, 90, 22).Hill(120, 80, 90, 70, 14, 20, 0.3).Hill(40, -120, 80, 50, -7);
+                var pond = g.Pond(Area.Blob(30, -150, 90, -140, 100, -100, 50, -90, 10, -110), -5.2, 0.25);
+                g.Paint(Area.Round(170, -90, 90, 70, 16), Surf.Asphalt, true); g.Paint(Area.Blob(-200, -120, -120, -140, -90, -90, -130, -60, -210, -70), Surf.Dirt);
+                var block = g.Block(Area.Round(0, 60, 60, 50, 10, 20), 9, Surf.Asphalt).Look(true); g.Deck(Area.Box(0, 118, 26, 70), 12, Surf.Asphalt);
+                var r = b.Road("main", new V3(-250, 0, -60), 60); r.Speed(240).Width(16).Now().Land().Edges(EdgeDef.None).Follow().Straight(30).Start().Straight(60).Turn(-60, 90).Straight(40).CP();
+                r.Surface(Surf.Dirt).Width(22).Turn(150, 80, 8).Straight(50).CP().Surface(Surf.Asphalt).Turn(40, 120).Free().Slope(9, 90).Straight(14).Leap(240, 200).Follow().Straight(60).CP();
+                r.Width(18).Free().Body(BodyKind.Slab).Edges(EdgeDef.Curb).Slope(6, 120).Straight(30).Turn(100, 60, 10).Slope(-6, 120).Straight(20).Slope(0, 100).Land().Edges(EdgeDef.None).Follow().Straight(60).Turn(60, 100, 6).Straight(60).Finish().Straight(80);
+                b.Route("main", (r, 30, r.Length));
+            }
+        };
     }
 }

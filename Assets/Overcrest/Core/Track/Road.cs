@@ -14,14 +14,14 @@ namespace Overcrest.Core
     {
         private struct Shape
         {
-            public double WL, WR, Dish, QL, QR, HL, HR, KL, KR;
+            public double WL, WR, Dish, QL, QR, HL, HR, KL, KR, BL, BR;
             public static Shape Lerp(in Shape a, in Shape b, double t)
             {
                 return new Shape
                 {
                     WL = a.WL + (b.WL - a.WL) * t, WR = a.WR + (b.WR - a.WR) * t, Dish = a.Dish + (b.Dish - a.Dish) * t,
                     QL = a.QL + (b.QL - a.QL) * t, QR = a.QR + (b.QR - a.QR) * t, HL = a.HL + (b.HL - a.HL) * t, HR = a.HR + (b.HR - a.HR) * t,
-                    KL = a.KL + (b.KL - a.KL) * t, KR = a.KR + (b.KR - a.KR) * t
+                    KL = a.KL + (b.KL - a.KL) * t, KR = a.KR + (b.KR - a.KR) * t, BL = a.BL + (b.BL - a.BL) * t, BR = a.BR + (b.BR - a.BR) * t
                 };
             }
         }
@@ -54,7 +54,8 @@ namespace Overcrest.Core
         private double _tunnel, _pivot = 1;
         private int _style;
         // Nodes from _run on are still provisional: their roll is filtered and their height corrected by Settle.
-        private struct Raw { public V3 P; public double Yaw, Pitch, Roll, Pivot, Sigma; }
+        private struct Raw { public V3 P; public double Yaw, Pitch, Roll, Pivot, Sigma, Speed, Camber; }
+        private Raw Here { get { return new Raw { P = _p, Yaw = _yaw, Pitch = _pitch, Roll = _roll, Pivot = _pivot, Sigma = _sigma, Speed = _kmh / 3.6, Camber = _camber }; } }
         private readonly List<Raw> _raw = new List<Raw>(1024);
         private int _run = -1;
         private double _sigma = 9.5, _kmh = 200;
@@ -64,7 +65,7 @@ namespace Overcrest.Core
         public Road(TrackBuilder b, string name, in V3 p, double yawDeg, double pitchDeg, double rollDeg)
         {
             B = b; Name = name; _p = p; _yaw = yawDeg * DM.DEG; _pitch = pitchDeg * DM.DEG; _roll = rollDeg * DM.DEG;
-            _cur = new Shape { WL = 8, WR = 8, HL = 1, HR = 1, KL = 1, KR = 1 };
+            _cur = new Shape { WL = 8, WR = 8, HL = 1, HR = 1, KL = 1, KR = 1, BL = 22, BR = 22 };
             _next = _cur;
         }
 
@@ -72,9 +73,9 @@ namespace Overcrest.Core
         public V3 Position { get { Settle(); return _p; } }
         public double Heading { get { return _yaw * DM.RAD2DEG; } }
         public double PitchDeg { get { return _pitch * DM.RAD2DEG; } }
-        public double RollDeg { get { return _roll * DM.RAD2DEG; } }
+        public double RollDeg { get { return (_roll + _tilt) * DM.RAD2DEG; } }
         public double Length { get { return _s; } }
-        public Pose Cursor { get { Settle(); return new Pose(_p, Qd.FromYawPitchRoll(_yaw, _pitch, _roll)); } }
+        public Pose Cursor { get { Settle(); return new Pose(_p, Qd.FromYawPitchRoll(_yaw, _pitch, _roll + _tilt)); } }
 
         // ---------------------------------------------------------------- shape targets
         public Road Width(double w) { _next.WL = _next.WR = w * 0.5; return this; }
@@ -133,7 +134,7 @@ namespace Overcrest.Core
             {
                 var o = Spans[i];
                 if (SpanGap[i] || n <= o.I0 || n >= o.I1) continue;
-                Spans.Insert(i + 1, new Span { I0 = n, I1 = o.I1, Lanes = o.Lanes, Left = o.Left, Right = o.Right, Body = o.Body, Tunnel = o.Tunnel, Style = o.Style });
+                Spans.Insert(i + 1, new Span { I0 = n, I1 = o.I1, Lanes = o.Lanes, Left = o.Left, Right = o.Right, Body = o.Body, Tunnel = o.Tunnel, Style = o.Style, On = o.On, Bare = o.Bare });
                 SpanGap.Insert(i + 1, false); o.I1 = n;
                 break;
             }
@@ -254,7 +255,7 @@ namespace Overcrest.Core
         /// and heavy in turn while the car is cornering. The slopes (degrees) are reached one after the other at even distances.
         /// </summary>
         public Road Swell(double deg, double radius, double bank, double ease, params double[] slopes)
-        {
+        { Own();
             double a = deg * DM.DEG, len = Math.Abs(a) * radius / (1 - ease), y0 = _yaw, p0 = _pitch, r0 = _roll, rb = bank * DM.DEG * (deg < 0 ? -1 : 1); int n = slopes.Length;
             Emit(len, u => y0 + a * Ease(u, ease),
                  u => { double q = DM.Clamp01(u) * n; int i = Math.Min(n - 1, (int)q); return DM.Lerp(i == 0 ? p0 : slopes[i - 1] * DM.DEG, slopes[i] * DM.DEG, DM.Smooth(q - i)); },
@@ -298,7 +299,7 @@ namespace Overcrest.Core
 
         /// <summary>Vertical curve to an absolute slope (positive = climbing) at a minimum vertical radius.</summary>
         public Road Slope(double toDeg, double radius, double ease = 0.25)
-        {
+        { Own();
             double p0 = _pitch, p1 = toDeg * DM.DEG, y = _yaw, r = _roll;
             double len = Math.Max(0.5, Math.Abs(p1 - p0) * radius / (1 - ease));
             Emit(len, u => y, u => p0 + (p1 - p0) * Ease(u, ease), u => r);
@@ -307,7 +308,7 @@ namespace Overcrest.Core
 
         /// <summary>S-shaped change of height that starts and ends at the current slope.</summary>
         public Road Hill(double rise, double len, double turnDeg = 0)
-        {
+        { Own();
             double y0 = _yaw, p0 = _pitch, r = _roll, a = turnDeg * DM.DEG;
             Func<double, double> shape = u => { double k = u < 0.5 ? DM.Smoother(u * 2) : DM.Smoother((1 - u) * 2); return k; };
             double lo = -1.2, hi = 1.2;
@@ -357,12 +358,12 @@ namespace Overcrest.Core
         /// <summary>The cursor now describes the same frame with other angles; the last provisional node has to agree.</summary>
         private void Rebase()
         {
-            if (_raw.Count == Nodes.Count && _raw.Count > 0) _raw[_raw.Count - 1] = new Raw { P = _p, Yaw = _yaw, Pitch = _pitch, Roll = _roll, Pivot = _pivot, Sigma = _sigma };
+            if (_raw.Count == Nodes.Count && _raw.Count > 0) _raw[_raw.Count - 1] = Here;
         }
 
         /// <summary>General segment: turn, slope and roll together.</summary>
         public Road Arc(double len, double turnDeg, double pitchDeg, double rollDeg, double ease = 0.3)
-        {
+        { Own();
             double y0 = _yaw, p0 = _pitch, r0 = _roll, a = turnDeg * DM.DEG, p1 = pitchDeg * DM.DEG, r1 = rollDeg * DM.DEG;
             Emit(len, u => y0 + a * Ease(u, ease), u => p0 + (p1 - p0) * Ease(u, 0.45), u => DM.Lerp(r0, r1, DM.Smoother(u)));
             return this;
@@ -467,7 +468,7 @@ namespace Overcrest.Core
             V3 m0 = a.q.Forward * (dist * tension), m1 = b.q.Forward * (dist * tension);
             V3 p0 = a.p, p1 = b.p;
             Vec(b.q, out double yaw1, out double pitch1, out double roll1);
-            double r0 = _roll, r1 = roll1, mb = midBank * DM.DEG;
+            Absolute(); double r0 = _roll, r1 = roll1, mb = midBank * DM.DEG;
             // quintic with zero end curvature so joints stay smooth
             Func<double, V3> pos = u =>
             {
@@ -497,7 +498,7 @@ namespace Overcrest.Core
             V3 p1 = _p + f * forward + V3.Up * up + r * right;
             double y1 = _yaw + turnDeg * DM.DEG, pt = landPitchDeg * DM.DEG;
             Flight(a, new Pose(p1, Qd.FromYawPitchRoll(y1, pt, 0)));
-            _p = p1; _yaw = y1; _pitch = pt; _roll = 0;
+            _p = p1; _yaw = y1; _pitch = pt; _roll = _tilt = 0;
             return this;
         }
 
@@ -527,7 +528,7 @@ namespace Overcrest.Core
             Flight(a, new Pose(start, q1), dir * (kmh / 3.6));
             info.S1 = _s;
             Jumps.Add(info);
-            _p = start; _yaw = y1; _pitch = pt; _roll = 0;
+            _p = start; _yaw = y1; _pitch = pt; _roll = _tilt = 0;
             return this;
         }
 
@@ -584,7 +585,7 @@ namespace Overcrest.Core
             if (_fresh || Nodes.Count == 0) PushCursor();
             Spans.Add(new Span
             {
-                I0 = Nodes.Count - 1, I1 = Nodes.Count - 1, Lanes = _lanes, Left = _left, Right = _right, Body = _body, Tunnel = _tunnel, Style = _style
+                I0 = Nodes.Count - 1, I1 = Nodes.Count - 1, Lanes = _lanes, Left = _left, Right = _right, Body = _body, Tunnel = _tunnel, Style = _style, On = _on, Bare = _bare
             });
             SpanGap.Add(false);
             _dirty = false; _fresh = false;
@@ -597,7 +598,7 @@ namespace Overcrest.Core
 
         private void PushCursor()
         {
-            Qd q = Qd.FromYawPitchRoll(_yaw, _pitch, _roll);
+            Qd q = Qd.FromYawPitchRoll(_yaw, _pitch, _roll + _tilt);
             Push(_p, q.Forward, q.Up, _cur);
         }
 
@@ -607,7 +608,7 @@ namespace Overcrest.Core
             V3 u = V3.Cross(t, r);
             Nodes.Add(new RNode
             {
-                S = _s, P = p, T = t, U = u, R = r, WL = sh.WL, WR = sh.WR, Dish = sh.Dish, QL = sh.QL, QR = sh.QR, HL = sh.HL, HR = sh.HR, KL = sh.KL, KR = sh.KR
+                S = _s, P = p, T = t, U = u, R = r, WL = sh.WL, WR = sh.WR, Dish = sh.Dish, QL = sh.QL, QR = sh.QR, HL = sh.HL, HR = sh.HR, KL = sh.KL, KR = sh.KR, BL = sh.BL, BR = sh.BR
             });
         }
 
@@ -622,9 +623,9 @@ namespace Overcrest.Core
         private void Emit(double len, Func<double, double> yaw, Func<double, double> pitch, Func<double, double> roll)
         {
             if (len <= 0.01) return;
-            Begin();
+            Begin(); if (_follow) pitch = u => 0;
             if (_run < 0) _run = Nodes.Count - 1;
-            while (_raw.Count < Nodes.Count) _raw.Add(new Raw { P = _p, Yaw = _yaw, Pitch = _pitch, Roll = _roll, Pivot = _pivot, Sigma = _sigma });
+            while (_raw.Count < Nodes.Count) _raw.Add(Here);
             double kv = 1e-6, kh = 1e-6, tw = 1e-6, rMin = 1e9, rMax = -1e9;
             const int Q = 64;
             for (int i = 0; i < Q; i++)
@@ -652,7 +653,7 @@ namespace Overcrest.Core
                 done = u;
                 _yaw = yaw(u); _pitch = pitch(u); _roll = roll(u); _p = p; _s = s0 + len * u;
                 Qd q = Qd.FromYawPitchRoll(_yaw, _pitch, _roll);
-                _raw.Add(new Raw { P = _p, Yaw = _yaw, Pitch = _pitch, Roll = _roll, Pivot = _pivot, Sigma = _sigma });
+                _raw.Add(Here);
                 sh = Shape.Lerp(_cur, _next, DM.Smooth(u));
                 _changeL.Apply(_s, ref sh.QL, ref sh.KL, ref sh.HL); _changeR.Apply(_s, ref sh.QR, ref sh.KR, ref sh.HR);
                 Push(_p, q.Forward, q.Up, sh);
@@ -672,8 +673,9 @@ namespace Overcrest.Core
             int i0 = _run, i1 = Nodes.Count - 1; _run = -1;
             if (i1 <= i0) { return; }
             int n = i1 - i0 + 1;
-            var s = new double[n]; var r = new double[n]; var o = new double[n]; var lift = new double[n];
+            var s = new double[n]; var r = new double[n]; var o = new double[n]; var lift = new double[n]; double[] tilt = null;
             for (int i = 0; i < n; i++) { s[i] = Nodes[i0 + i].S; r[i] = _raw[i0 + i].Roll; }
+            if (_follow) tilt = Lie(i0, n, s);
             double sa = s[0], sb = s[n - 1];
             Func<double, double> at = x =>
             {
@@ -694,9 +696,9 @@ namespace Overcrest.Core
             }
             for (int i = 0; i < n; i++) { var nd = Nodes[i0 + i]; lift[i] = BankLift(o[i], 0.5 * (nd.WL + nd.WR), _raw[i0 + i].Pivot); }
             double l0 = lift[0];
-            for (int i = 1; i < n; i++)
+            for (int i = 0; i < n; i++)
             {
-                var q = _raw[i0 + i]; q.P += V3.Up * (lift[i] - l0); q.Roll = o[i]; _raw[i0 + i] = q;
+                var q = _raw[i0 + i]; q.P += V3.Up * (lift[i] - l0); q.Roll = o[i] + (tilt != null ? tilt[i] : 0); _raw[i0 + i] = q;
             }
             for (int i = 0; i < n; i++)
             {
@@ -709,7 +711,7 @@ namespace Overcrest.Core
                 nd.P = w.P; nd.T = t; nd.R = rr; nd.U = V3.Cross(t, rr);
                 Nodes[i0 + i] = nd;
             }
-            _p = _raw[i1].P;
+            _p = _raw[i1].P; if (tilt != null) { _tilt = tilt[n - 1]; _pitch = _raw[i1].Pitch; }
         }
 
         private static double Lookup(double[] s, double[] r, double x)
@@ -721,7 +723,7 @@ namespace Overcrest.Core
 
         private void EmitCurve(Func<double, V3> pos, Func<double, V3, V3> up, int n)
         {
-            Settle();
+            Settle(); Absolute();
             Begin();
             V3 prev = _p; double e = 0.25 / n, whole = 0;
             { V3 a = _p; for (int i = 1; i <= n; i++) { V3 b = pos(i / (double)n); whole += (b - a).Length; a = b; } }
@@ -794,7 +796,7 @@ namespace Overcrest.Core
                 S = a.S + d * t, P = V3.Lerp(a.P, b.P, t), T = tt, U = uu, R = V3.Cross(uu, tt),
                 WL = DM.Lerp(a.WL, b.WL, t), WR = DM.Lerp(a.WR, b.WR, t), Dish = DM.Lerp(a.Dish, b.Dish, t),
                 QL = DM.Lerp(a.QL, b.QL, t), QR = DM.Lerp(a.QR, b.QR, t), HL = DM.Lerp(a.HL, b.HL, t), HR = DM.Lerp(a.HR, b.HR, t),
-                KL = DM.Lerp(a.KL, b.KL, t), KR = DM.Lerp(a.KR, b.KR, t),
+                KL = DM.Lerp(a.KL, b.KL, t), KR = DM.Lerp(a.KR, b.KR, t), BL = DM.Lerp(a.BL, b.BL, t), BR = DM.Lerp(a.BR, b.BR, t),
                 Kh = DM.Lerp(a.Kh, b.Kh, t), Kv = DM.Lerp(a.Kv, b.Kv, t)
             };
         }
@@ -858,7 +860,7 @@ namespace Overcrest.Core
             double w = x < 0 ? n.WL : n.WR, sg = x < 0 ? -1 : 1, over = Math.Abs(x) - w;
             if (over > 0)
             {
-                var sp = SpanAt(s, out bool gap); var e = sp == null ? EdgeDef.Open : x < 0 ? sp.Left : sp.Right;
+                var sp = SpanAt(s, out bool gap); var e = sp == null ? EdgeDef.Open : x < 0 ? sp.Left : sp.Right; if (!gap && sp != null && e.Kind != EdgeKind.Quarter && B.Ground != null && B.Ground.Ready && (sp.Body == BodyKind.Land || sp.Body == BodyKind.Trace)) return OnGround(n, x, lift);
                 if (!gap && e.Kind == EdgeKind.Quarter && sp.Tunnel <= 0)
                 {
                     e.OnSlope(Math.Min(over, e.Slope * (x < 0 ? n.KL : n.KR)), x < 0 ? n.QL : n.QR, out double ex, out double ey, out double nx, out double ny);

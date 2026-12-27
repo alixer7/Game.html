@@ -45,6 +45,8 @@ namespace Overcrest.Core
         /// <summary>Lights that only the bake sees.</summary>
         public readonly List<Lamp> Lamps = new List<Lamp>();
         public Terrain Terrain;
+        /// <summary>Land that belongs to the track, null when the roads merely stand in scenery.</summary>
+        public Ground Ground;
         /// <summary>Things that move but never touch the car: boats, gondolas, flags.</summary>
         public readonly List<Prop> Props = new List<Prop>();
         /// <summary>Tree crowns for the bake: centre, radii and how much light they swallow.</summary>
@@ -110,6 +112,11 @@ namespace Overcrest.Core
         public readonly List<Action> Late = new List<Action>();
         /// <summary>Upright things standing on a road, as position and radius, so that a driver can plan around them.</summary>
         public readonly List<KeyValuePair<V3, double>> Posts = new List<KeyValuePair<V3, double>>();
+
+        /// <summary>The land of the track, when it is meant to be driven on. Null for roads that stand in mere scenery.</summary>
+        public Ground Ground { get; private set; }
+        /// <summary>Begins the land. shape: its height at (x, z), before hills, terraces and basins are added.</summary>
+        public Ground Shape(Func<double, double, double> shape = null) { return Ground = new Ground(this, shape); }
 
         private sealed class PadReq { public Road R; public PadKind K; public double S, X, W, L; }
         private readonly List<PadReq> _pads = new List<PadReq>();
@@ -344,11 +351,12 @@ namespace Overcrest.Core
         {
             Info.Design(this);
             foreach (var r in Roads) r.Finalise();
+            Ground?.Prepare(Roads);
             Step?.Invoke("design");
 
             var data = new TrackData
             {
-                Info = Info, Mesh = Mesh, Gates = Gates, Pads = Pads, Tips = Tips, Winds = Winds, Routes = Routes, Roads = Roads, Posts = Posts, Obstacles = Obstacles
+                Info = Info, Mesh = Mesh, Gates = Gates, Pads = Pads, Tips = Tips, Winds = Winds, Routes = Routes, Roads = Roads, Posts = Posts, Obstacles = Obstacles, Ground = Ground
             };
 
             foreach (var q in _pads)
