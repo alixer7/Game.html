@@ -15,7 +15,7 @@ namespace Overcrest.Lab
     public static class Crowd
     {
         sealed class Trouble { public double At, Kmh, X; public string Why, Place; public double Margin; public bool Lane; }
-        sealed class Outcome { public double Margin, Time; public bool Finished, Lane; public int Respawns; public List<Trouble> List = new List<Trouble>(); }
+        sealed class Outcome { public double Margin, Time; public bool Finished; public int Respawns; public List<Trouble> List = new List<Trouble>(); }
 
         static double Bell(Random r) => Math.Sqrt(-2 * Math.Log(1 - r.NextDouble())) * Math.Cos(2 * Math.PI * r.NextDouble());
 

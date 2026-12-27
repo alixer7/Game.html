@@ -9,7 +9,7 @@ look. In this order: track design and engineering, driving physics, modern graph
 play that makes one want to restart, and a stable 60 frames per second on a Snapdragon 8 Gen 3 with settings for weaker phones.
 It is not finished because it runs. It is finished when it feels and looks like a professional game.
 
-## First major update (tracks and physics)
+## First major update (tracks and physics): version 0.2, handed over for a trial on 27 December 2026
 
 The request is stored word for word in `Requirements.md`, the study behind it with the rules for tracks in `TrackStudy.md`, the
 tracks themselves in `Tracks.md`, the car in `Driving.md`. This table is the working memory of the update.
@@ -27,7 +27,7 @@ tracks themselves in `Tracks.md`, the car in `Driving.md`. This table is the wor
 | Tips during the first runs of a track, placed by the track itself (`Road.Tip`) | done |
 | Records of the first version are dropped, its settings kept (`Profile.Edition`) | done |
 | Menu with two series, tyre states and slipdrive in the HUD, effects for them | done |
-| Best lines, medals, ghosts | renewed with the final physics |
+| Best lines, medals, ghosts | renewed with the final physics; a second road through Neon Tide has its own line |
 | Baked light | shaders are ready for it, the baker is still missing |
 
 The numbers of every track stand in `Tracks.md`. How a track is made and judged: `Tracks.md` and `Testing.md`.
@@ -48,20 +48,25 @@ The numbers of every track stand in `Tracks.md`. How a track is made and judged:
 
 ## Verified so far
 
-- **Fairness of the tracks:** 48 simulated people with slow reactions, unsteady hands and wrong guesses finish every one of the
-  fourteen tracks. Two ways of steering are simulated, so that a weakness of the simulation is not mistaken for one of the track.
+- **Fairness of the tracks:** all fourteen pass every rule of `lab grade`. 48 simulated people with slow reactions, unsteady hands
+  and wrong guesses finish every one of them. Two ways of steering are simulated, so that a weakness of the simulation is not mistaken for one of the track.
   This found and fixed: humps that rolled the car over, cars that slid along on their belly for ten seconds, a jump without an
-  engine that slow drivers could not reach, windows in a wall that asked for more than the tyres can give.
-- **Phone player on an emulated Android phone:** installs, starts, shows menu and track, drives with touch steering, pauses when
-  the app is left, continues after returning, installs over an older version, no graphics errors in the log. The emulator has no
+  engine that slow drivers could not reach, windows in a wall that asked for more than the tyres can give, a landing with less
+  than a second to line up for what comes next.
+- **Phone player on an emulated Android phone** (version 0.2): installs over version 0.1, starts, shows menu and track, starts the
+  race by touch, pauses when the app is left, continues after returning, no graphics errors in the log. The emulator has no
   graphics chip, so it says nothing about speed.
+- **Drawing cost against the first version, whose speed the owner was happy with:** the heaviest place is now 1.41 million triangles
+  in 646 draw calls (Zenith), it was 1.36 million in 581 (Whiteout). On average the stadium tracks draw 0.24 to 0.98 million, the
+  old tracks drew 0.19 to 1.01. The night versions are the lightest, they have no sun shadows.
 - **Random play:** the phone player survives hours of game time with random taps, drags, many fingers, hitches, leaving and
   new starts (`monkey`). This found and fixed a crash after a finger that touched and lifted within one frame.
 - **Unity layer:** all scripts compile for editor, Android and iOS; every shader variant compiles with the real pipeline
   includes; `lab stage` runs the layer against a stand-in for the engine.
 - **Pictures:** no broken pixels while driving through the tracks (`scan`). With imitated 16 bit arithmetic they look the same.
 - **Computing time on the phone's runtime:** game, scene and sound need less than a millisecond of 16.6 per frame on the
-  development computer, tracks load there in one to two seconds.
+  development computer, tracks load there in one to two seconds, the big stadium ones no slower than the others. Both runtimes
+  build exactly the same tracks (checksums).
 
 ## Not verified yet
 
@@ -75,7 +80,7 @@ These need a Unity editor or a real phone, which the development environment doe
 
 ## Next
 
-1. Feedback from the first trial: controls, camera, difficulty, frame rate.
+1. Feedback from the trial of version 0.2: driving, collisions, difficulty of each track, controls, frame rate in the stadium.
 2. Baked light: soft shadows and bounced light in every place, computed by the lab and shipped with the game.
 3. Polish list below.
 4. More to come back for: daily goals, sharing ghosts, a track editor built on the same road vocabulary.

@@ -25,7 +25,8 @@ trembling hand, *Finish* the share of them that get home without a fall.
 
 The last three columns come from `lab crowd`: 48 simulated people with slow reactions, wrong guesses and unsteady hands, a third
 of them beginners. They show the median time and how often a run had to go back to a checkpoint, on average. Every single one of
-them reached the finish on every track.
+them reached the finish on every track. For Neon Tide the best time is the one on the high road (the low road takes 39.57 s), all
+other numbers are those of the low road.
 
 <!-- numbers: written by a script from the results of lab grade and lab crowd -->
 | # | Crest Arena | Level | Length | Height | Crossings | Best | Careful | Unsteady | Finish | Beginners | Average | Good |
