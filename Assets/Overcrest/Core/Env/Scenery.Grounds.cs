@@ -20,15 +20,26 @@ namespace Overcrest.Core
             for (int g = 0; g < K;)
             {
                 int i0 = (start + g) % K, n = 1; while (g + n < K && side[(i0 + n) % K] == side[i0]) n++; Side before = side[(i0 + K - 1) % K], after = side[(i0 + n) % K];
+                // stands on a terrace begin at its height
+                double keep = w.Floor, hi = -1e9, lo = 1e9; for (int k = 0; k <= n; k++) { V3 p = w.At(i0 + k, -1.5, 0); double h = LandAt(p.x, p.z); hi = Math.Max(hi, h); lo = Math.Min(lo, h); }
+                if (side[i0] == Side.Open || side[i0] == Side.Bank)
+                {
+                    // low walls and banks run along the land, up and down
+                    if (hi > keep + 0.3 || lo < keep - 0.3) { w.Lift = new double[K]; for (int i = 0; i < K; i++) { V3 p = w.At(i, -1.5, 0); p.y = LandAt(p.x, p.z); w.Lift[i] = p.y - keep; } }
+                    hi = lo = keep;
+                }
+                if (side[i0] != Side.Rock && hi - lo < 0.5) w.Floor = hi;
+                else if (side[i0] != Side.Rock) { w.Floor = hi; Sweep(Mat.Rock, new[] { 0, lo - hi - 2, 0, -1.0 }, null, 1, 1, i0, n); for (int i = i0; i < i0 + n; i++) _b.Collision.Quad(w.At(i, 0, lo - hi - 2), w.At(i, 0, -1), w.At(i + 1, 0, -1), w.At(i + 1, 0, lo - hi - 2), Surf.Barrier); }
                 switch (side[i0])
                 {
                     case Side.Bowl: Great(i0, n, closed); if (!closed) GreatEnds(i0, n); Screens(i0, n); break;
                     case Side.Stand: SmallStand(i0, n); break;
                     case Side.Bank: LowWall(i0, n); Rise(i0, n, before == Side.Open, after == Side.Open); Bank(i0, n); w.Rise = null; break;
                     case Side.Pits: Garages(i0, n); break;
+                    case Side.Rock: Quarry(i0, n); break;
                     default: LowWall(i0, n); Edge(i0, n); break;
                 }
-                if (!closed) Corner(i0);
+                w.Floor = keep; w.Lift = null; if (!closed) Corner(i0);
                 g += n;
             }
             if (closed) Hangings();
@@ -46,7 +57,7 @@ namespace Overcrest.Core
         /// <summary>A pillar where two sides meet.</summary>
         private void Corner(int i)
         {
-            var w = _bowl; V3 p = w.At(i, 0.5, -1); _m.At(p); Kit.Prism(_m, Mat.PanelLight, new Pose(p, Qd.Look(w.O[i], V3.Up)), 0.9, 0.9, 0.75, 0.75, 5.4, 0.12, Kit.W); Kit.Prism(_m, Mat.PanelAccent, new Pose(p + V3.Up * 5.4, Qd.Look(w.O[i], V3.Up)), 0.55, 0.55, 0.5, 0.5, 0.7, 0.08, Kit.W);
+            var w = _bowl; V3 p = w.At(i, 0.5, -1), q = w.At(i, -1.5, 0); p.y = Math.Max(p.y, LandAt(q.x, q.z) - 1); _m.At(p); Kit.Prism(_m, Mat.PanelLight, new Pose(p, Qd.Look(w.O[i], V3.Up)), 0.9, 0.9, 0.75, 0.75, 5.4, 0.12, Kit.W); Kit.Prism(_m, Mat.PanelAccent, new Pose(p + V3.Up * 5.4, Qd.Look(w.O[i], V3.Up)), 0.55, 0.55, 0.5, 0.5, 0.7, 0.08, Kit.W);
             Solid(new Pose(p + V3.Up * 3, Qd.Look(w.O[i], V3.Up)), new V3(0.75, 3, 0.75));
         }
 
@@ -144,6 +155,31 @@ namespace Overcrest.Core
                 if (g % 3 == 1) { V3 t = w.At(i, 36.5 + r.Range(-1.0, 1.0), 7.4); Tree(t, r.Range(8, 13), r, 0.4); }
                 if (g % 3 == 2) { V3 t = w.At(i, 43 + r.Range(-2.0, 2.0), 4.6); Tree(t, r.Range(8, 13), r, 0.3); }
                 if (g % 4 == 0) Flag(w.At(i, 28.6, 9.4), w.T[i], 9.5, (g / 4) % 3 == 0 ? Accent2 : (g / 4) % 3 == 1 ? Accent : Kit.Grey(0.95));
+            }
+        }
+
+        /// <summary>
+        /// Sawn rock in blocks of different height. People stand on the ledges, trees grow along the top. The foot of the rock itself
+        /// is the wall of the field.
+        /// </summary>
+        private void Quarry(int from, int n)
+        {
+            var w = _bowl; int tiles = w.K / 3; double us = tiles * 25.6 / w.Total; var r = new Rng(_seed * 149 + from); Func<int, C32> stone = i => new C32(0, 0, 255, 0); int g = 0;
+            double keep = w.Floor;
+            while (g < n)
+            {
+                int m = Math.Min(n - g, r.Range(3, 8)); if (n - g - m < 3) m = n - g; int i0 = (from + g) % w.K; double base_ = keep, low = keep; for (int k = 0; k <= m; k++) { V3 p = w.At(i0 + k, -1.5, 0); double h = LandAt(p.x, p.z); base_ = Math.Max(base_, h); low = Math.Min(low, h); } w.Floor = base_; double foot = low - base_ - 2;
+                for (int i = i0; i < i0 + m; i++) _b.Collision.Quad(w.At(i, 0, foot), w.At(i, 0, 5), w.At(i + 1, 0, 5), w.At(i + 1, 0, foot), Surf.Barrier); double a = r.Range(6.0, 9.5), b = a + r.Range(8.5, 13.0), c = b + r.Range(9.0, 17.0), u1 = r.Range(8.0, 12.0), u2 = u1 + r.Range(8.0, 13.0); bool crowd = r.Chance(0.72); C32 col = r.Chance(0.5) ? Accent : r.Chance(0.5) ? Accent2 : Kit.Grey(0.9);
+                Sweep(Mat.Terrain, new[] { 0, foot, 0.25, a }, stone, 1, 1, i0, m); Sweep(Mat.Terrain, new[] { 0.25, a, u1, a }, stone, 1, 1, i0, m); Sweep(Mat.Terrain, new[] { u1, a, u1 + 0.5, b }, stone, 1, 1, i0, m); Sweep(Mat.Terrain, new[] { u1 + 0.5, b, u2, b }, stone, 1, 1, i0, m);
+                Sweep(Mat.Terrain, new[] { u2, b, u2 + 0.8, c }, stone, 1, 1, i0, m); Sweep(Mat.Terrain, new[] { u2 + 0.8, c, u2 + 26, c + 1.5, u2 + 60, c - 14 }, i => new C32(120, 40, 0, 0), 1, 1, i0, m);
+                Sweep(Mat.LightAccent, new[] { -0.03, 1.02, -0.02, 1.16 }, null, 1, 1, i0, m); Sweep(Mat.PanelLight, new[] { 0.3, a, 0.3, a + 0.95, 0.42, a + 0.95 }, null, 1, 1, i0, m);
+                if (crowd) { Sweep(Mat.Crowd, new[] { u1 - 6.4, a + 0.5, u1 - 0.6, a + 3.4 }, i => col, us, 1, i0, m); Sweep(Mat.PanelLight, new[] { u1 - 6.4, a, u1 - 6.4, a + 0.5 }, null, 1, 1, i0, m); }
+                for (int e = 0; e < 2; e++)
+                {
+                    int i = i0 + (e == 0 ? 0 : m), sg = e == 0 ? 1 : -1; Cap(i, sg, Mat.Terrain, stone(0), 0, foot, foot, 0.25, foot, a, u1, foot, a, u1 + 0.5, foot, b, u2, foot, b, u2 + 0.8, foot, c, u2 + 26, foot, c + 1.5);
+                }
+                for (int k = 0; k < m; k++) { int i = (i0 + k) % w.K; if (r.Chance(0.55)) Tree(w.Mid(i + r.Next(), u2 + r.Range(4, 12), c), r.Range(6, 11), r, 0.4); if (r.Chance(0.4)) Tree(w.Mid(i + r.Next(), u2 + r.Range(13, 22), c), r.Range(7, 12), r, 0.3); if (!crowd && r.Chance(0.35)) { V3 p = w.Mid(i + r.Next(), r.Range(3, u1 - 2), a); _m.At(p); Kit.Rock(_m, p, new V3(1.6, 1.1, 1.3), i * 77 + 5, Kit.W, Mat.Terrain, 9, 0.2, 12); } }
+                g += m; w.Floor = keep;
             }
         }
 

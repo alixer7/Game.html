@@ -211,24 +211,63 @@ namespace Overcrest.Lab
         }
 
         /// <summary>Holes and obstacles on this route, first to last station, and the side on which this line passes each of them.</summary>
-        public List<(int i0, int i1, Road road, Obstacle o, Zone z)> Blocks = new List<(int, int, Road, Obstacle, Zone)>(); public int[] Sides;
+        public List<(int i0, int i1, Road road, Obstacle o, Zone z, Clump c)> Blocks = new List<(int, int, Road, Obstacle, Zone, Clump)>(); public int[] Sides;
+
+        /// <summary>Things standing on open land so close together that no car fits between them. For every station from I0 on: how far they reach to the left and to the right.</summary>
+        public sealed class Clump { public int I0; public double[] L, H; }
+        const double Beside = 1.35;
+
+        /// <summary>
+        /// Trees, stones and planters near this route. What stands in the corridor is a choice between two sides; what stands beyond it only
+        /// ends the room there.
+        /// </summary>
+        void FindClumps()
+        {
+            var all = T0.Solids; if (all == null || all.Count == 0) return; int n = all.Count; var up = Enumerable.Range(0, n).ToArray(); int Root(int k) { while (up[k] != k) k = up[k] = up[up[k]]; return k; }
+            for (int a = 0; a < n; a++) for (int b = a + 1; b < n; b++) { double dx = all[a].x - all[b].x, dz = all[a].z - all[b].z, r = all[a].y + all[b].y + 3.4; if (dx * dx + dz * dz < r * r) up[Root(a)] = Root(b); }
+            foreach (var g in Enumerable.Range(0, n).GroupBy(Root))
+            {
+                // every passage of the route is a new meeting: collect the stations that lie abeam of a member
+                var reach = new SortedDictionary<int, (double l, double h)>(); double x0 = g.Min(k => all[k].x) - 60, x1 = g.Max(k => all[k].x) + 60, z0 = g.Min(k => all[k].z) - 60, z1 = g.Max(k => all[k].z) + 60;
+                for (int i = 0; i < N; i++)
+                {
+                    if (Gap[i] || P[i].x < x0 || P[i].x > x1 || P[i].z < z0 || P[i].z > z1) continue; var node = R[i].Sample(S[i]); if (!node.Open) continue; double tx = T[i].x, tz = T[i].z, tl = Math.Sqrt(tx * tx + tz * tz); if (tl < 0.3) continue; tx /= tl; tz /= tl;
+                    foreach (int k in g)
+                    {
+                        double dx = all[k].x - node.P.x, dz = all[k].z - node.P.z, ahead = Math.Abs(dx * tx + dz * tz), side = dx * tz - dz * tx, r = all[k].y; if (ahead > r + 3.0 || Math.Abs(side) > 60 || Math.Abs(R[i].B.Ground.At(all[k].x, all[k].z) - node.P.y) > 9) continue;
+                        double w = ahead <= r ? r : r * 0.85; var had = reach.TryGetValue(i, out var q) ? q : (1e9, -1e9); reach[i] = (Math.Min(had.Item1, side - w), Math.Max(had.Item2, side + w));
+                    }
+                }
+                foreach (var run in Split(reach.Keys.ToList()))
+                {
+                    int a = run.a, b = run.b; bool inside = false; for (int i = a; i <= b; i++) if (reach.TryGetValue(i, out var q)) { var node = R[i].Sample(S[i]); if (q.l - Beside < node.WR + 1 && q.h + Beside > -node.WL - 1) inside = true; }
+                    if (!inside)
+                    {
+                        for (int i = a; i <= b; i++) { if (!reach.TryGetValue(i, out var q)) continue; if (q.l > 0) Hi[i] = Math.Max(Lo[i] + 0.2, Math.Min(Hi[i], q.l - Beside)); else Lo[i] = Math.Min(Hi[i] - 0.2, Math.Max(Lo[i], q.h + Beside)); }
+                        continue;
+                    }
+                    var c = new Clump { I0 = a, L = new double[b - a + 1], H = new double[b - a + 1] }; double l = 0, h = 0; for (int i = a; i <= b; i++) { if (reach.TryGetValue(i, out var q)) (l, h) = q; c.L[i - a] = l; c.H[i - a] = h; } Blocks.Add((a, b, R[a], null, null, c));
+                }
+            }
+            IEnumerable<(int a, int b)> Split(List<int> at) { for (int i = 0; i < at.Count;) { int j = i; while (j + 1 < at.Count && at[j + 1] - at[j] < 8) j++; yield return (at[i], at[j]); i = j + 1; } }
+        }
 
         void FindBlocks()
         {
-            void Take(Road r, double s0, double s1, Obstacle o, Zone z) { int a = -1, b = -1; for (int i = 0; i < N; i++) if (R[i] == r && S[i] > s0 && S[i] < s1) { if (a < 0) a = i; b = i; } if (a >= 0) Blocks.Add((a, b, r, o, z)); }
+            void Take(Road r, double s0, double s1, Obstacle o, Zone z) { int a = -1, b = -1; for (int i = 0; i < N; i++) if (R[i] == r && S[i] > s0 && S[i] < s1) { if (a < 0) a = i; b = i; } if (a >= 0) Blocks.Add((a, b, r, o, z, null)); }
             foreach (var o in T0.Obstacles) Take(o.Road, o.S0 - 3.2, o.S1 + 3.2, o, null); foreach (var r in T0.Roads) foreach (var z in r.Zones) if (z.Hole) Take(r, z.S0 - 3.5, z.S1 + 3.0, null, z);
-            Blocks.Sort((p, q) => p.i0.CompareTo(q.i0));
+            FindClumps(); Blocks.Sort((p, q) => p.i0 != q.i0 ? p.i0.CompareTo(q.i0) : p.i1.CompareTo(q.i1));
         }
 
         /// <summary>Goes around posts, obstacles and holes, on the side that is closer to the line unless told otherwise.</summary>
         void Dodge(int[] sides)
         {
-            FindBlocks(); Sides = sides ?? new int[Blocks.Count];
+            FindBlocks(); Sides = sides != null && sides.Length == Blocks.Count ? sides : new int[Blocks.Count];
             for (int k = 0; k < Blocks.Count; k++)
             {
                 var q = Blocks[k]; double At(int i, int g)
                 {
-                    const double Car = 1.35; if (q.z != null) return g < 0 ? q.z.X0 - Car : q.z.X1 + Car;
+                    const double Car = 1.35; if (q.c != null) return g < 0 ? q.c.L[i - q.c.I0] - Beside : q.c.H[i - q.c.I0] + Beside; if (q.z != null) return g < 0 ? q.z.X0 - Car : q.z.X1 + Car;
                     double u = q.o.S1 > q.o.S0 ? DM.Clamp01((S[i] - q.o.S0) / (q.o.S1 - q.o.S0)) : 0; return DM.Lerp(q.o.X0, q.o.X1, u) + g * (q.o.R + Car);
                 }
                 if (Sides[k] == 0)

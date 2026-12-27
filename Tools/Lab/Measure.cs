@@ -28,6 +28,7 @@ namespace Overcrest.Lab
         public static int Run(string[] a)
         {
             if (a.Length > 1 && a[1] == "detail") { var i1 = Report.Find(a[0]); var t1 = Report.Dress(i1); One(t1, Best.Load(t1, i1.Id, 0, out _) ?? Line.Create(t1, t1.Routes[0]), Console.WriteLine); return 0; }
+            if (a.Length > 0 && a[0] == "rules") return Rules(a.Skip(1).ToArray());
             var ids = a.Length > 0 ? a : Campaign.Tracks.Select(t => t.Id).ToArray(); var res = new Dictionary<string, double>[ids.Length];
             Parallel.For(0, ids.Length, new ParallelOptions { MaxDegreeOfParallelism = 3 }, i => { var info = Report.Find(ids[i]); var t = Report.Dress(info); var l = Best.Load(t, info.Id, 0, out _) ?? Line.Create(t, t.Routes[0]); res[i] = One(t, l); });
             Console.WriteLine($"{"",-36}{"campaign 10/50/90 %",-22}" + string.Join("", ids.Select(i => $"{(i.Length > 7 ? i.Substring(0, 7) : i),8}")) + "   outside");
@@ -35,6 +36,18 @@ namespace Overcrest.Lab
             {
                 var v = res.Select(r => r.TryGetValue(c.key, out double x) ? x : double.NaN).ToArray(); string f = c.mid < 10 ? "0.0" : "0"; int below = v.Count(x => x < c.lo), above = v.Count(x => x > c.hi);
                 Console.WriteLine($"{c.what,-36}{c.lo.ToString(f) + " / " + c.mid.ToString(f) + " / " + c.hi.ToString(f),-22}" + string.Join("", v.Select(x => $"{x.ToString(f) + (x < c.lo ? "-" : x > c.hi ? "+" : " "),8}")) + $"   {(below > 0 ? below + " below " : "")}{(above > 0 ? above + " above" : "")}");
+            }
+            return 0;
+        }
+
+        /// <summary>The design rules S1 to S13 of Docs/Summer2026.md, one line per track; a value outside is marked with "!".</summary>
+        static int Rules(string[] a)
+        {
+            foreach (string id in a.Length > 0 ? a : Campaign.Tracks.Select(t => t.Id).ToArray())
+            {
+                var info = Report.Find(id); var t = Report.Dress(info); var o = One(t, Best.Load(t, info.Id, 0, out _) ?? Line.Create(t, t.Routes[0])); if (o.Count == 0) continue; bool first = info.Difficulty <= 1;
+                string V(string k, double lo, double hi, string f = "0") { double x = o[k]; return x.ToString(f) + (x < lo ? "!<" + lo.ToString(f) : x > hi ? "!>" + hi.ToString(f) : ""); }
+                Console.WriteLine($"{info.Id}: {o["time"]:0.00} s {o["len"]:0} m, {o["avg"]:0}/{o["max"]:0} km/h | S1 land {V("ground", 60, 101)} free {V("high", -1, 25)} | S2 wide {V("open50", 35, 1e9)}/{V("open90", 90, 1e9)}, >80 m {V("wide", 2, 99)} | S3 walls {V("border", -1, first ? 50 : 30)} | S4 brake {V("brake", -1, info.Difficulty >= 5 ? 12 : 8, "0.0")} | S5 still {V("still", -1, 16)} | S6 ingr {V("ingr", first ? 1.2 : 1.7, 99, "0.0")} plain {V("plain", -1, first ? 40 : 20)} | S7 event {V("event", 0, 1.1, "0.00")} pause {V("gapmax", 0, 3.7, "0.0")} | S8 climb {V("vert", 50, 180)} range {V("hrange", first ? 25 : 45, 999)} | S9 flights {V("fl", first ? 1 : 4, 14, "0.0")} keeps {V("keep", 0.9, 9, "0.00")} | S12 cp {V("cp", 3.6, 5.5, "0.0")} | banked in {o["inward"]:0} out {o["outward"]:0}, bends {o["bends"]:0}/min, surfaces {o["surfs"]:0}, changes {o["chg"]:0.0}/min");
             }
             return 0;
         }
@@ -47,7 +60,7 @@ namespace Overcrest.Lab
             const int Every = 5; const double dt = 0.05; var s = new List<VehicleState>(); var inp = new List<VehicleInput>(); for (int i = 0; i < run.Trace.Count; i += Every) { s.Add(run.Trace[i]); inp.Add(run.Inputs[i]); }
             int n = s.Count; double T = run.Time; var len = new double[n]; for (int i = 1; i < n; i++) len[i] = len[i - 1] + (s[i].P - s[i - 1].P).Length; double L = len[n - 1]; double Pc(IEnumerable<double> q, double p) { var x = q.OrderBy(z => z).ToArray(); return x.Length == 0 ? 0 : x[(int)Math.Min(x.Length - 1, p * (x.Length - 1) + 0.5)]; }
             bool G(int i) => s[i].Ground > 0; double Share(Func<int, bool> f) => Enumerable.Range(0, n).Count(f) * 100.0 / n;
-            o["avg"] = L / T * 3.6; o["max"] = s.Max(x => x.Kmh); o["hrange"] = s.Max(x => x.P.y) - s.Min(x => x.P.y); double vert = 0; for (int i = 1; i < n; i++) vert += Math.Abs(s[i].P.y - s[i - 1].P.y); o["vert"] = vert / L * 1000;
+            o["time"] = T; o["len"] = L; o["avg"] = L / T * 3.6; o["max"] = s.Max(x => x.Kmh); o["hrange"] = s.Max(x => x.P.y) - s.Min(x => x.P.y); double vert = 0; for (int i = 1; i < n; i++) vert += Math.Abs(s[i].P.y - s[i - 1].P.y); o["vert"] = vert / L * 1000;
             // heading and curvature of the path
             var hd = new double[n]; for (int i = 0; i < n; i++) { hd[i] = Math.Atan2(s[i].V.x, s[i].V.z); if (i > 0) { while (hd[i] - hd[i - 1] > Math.PI) hd[i] -= 2 * Math.PI; while (hd[i] - hd[i - 1] < -Math.PI) hd[i] += 2 * Math.PI; } }
             double Vh(int i) => Math.Sqrt(s[i].V.x * s[i].V.x + s[i].V.z * s[i].V.z); var w = new double[n]; for (int i = 1; i < n - 1; i++) w[i] = Vh(i) > 5 ? (hd[i + 1] - hd[i - 1]) / (2 * dt) : 0; var ws = new double[n]; for (int i = 0; i < n; i++) { double q = 0; int c = 0; for (int j = Math.Max(0, i - 2); j <= Math.Min(n - 1, i + 2); j++) { q += w[j]; c++; } ws[i] = q / c; }
@@ -57,7 +70,7 @@ namespace Overcrest.Lab
             int Sg(int i) { double k = Vh(i) > 8 ? ws[i] / Vh(i) : 0; return k > 1 / 450.0 ? 1 : k < -1 / 450.0 ? -1 : 0; }
             var bends = new List<(int a, int b, double ang)>(); for (int i = 0; i < n;) { int g = Sg(i); if (g == 0) { i++; continue; } int j = i, gap = 0, e = i; while (j + 1 < n && (Sg(j + 1) == g || Sg(j + 1) == 0 && gap < 6)) { j++; if (Sg(j) == 0) gap++; else { gap = 0; e = j; } } double ang = Math.Abs(hd[e] - hd[i]) * 57.3; int air = 0; for (int q = i; q <= e; q++) if (!G(q)) air++; if (ang > 12 && e - i > 4 && air < 0.6 * (e - i + 1)) bends.Add((i, e, ang)); i = j + 1; }
             o["bends"] = bends.Count / T * 60; o["big"] = bends.Count(b => b.ang > 120);
-            var flights = Runs(n, i => !G(i)).Where(f => f.b - f.a + 1 >= 4).ToArray(); o["fl"] = flights.Length / T * 60; o["air"] = Share(i => !G(i));
+            var flights = Runs(n, i => !G(i)).Where(f => f.b - f.a + 1 >= 4).ToArray(); o["fl"] = flights.Length / T * 60; o["keep"] = flights.Length == 0 ? 1 : flights.Min(f => s[Math.Min(n - 1, f.b + 3)].Kmh / Math.Max(1, s[Math.Max(0, f.a - 1)].Kmh)); o["air"] = Share(i => !G(i));
             int rev = 0, last = 0; for (int i = 0; i < n; i++) { int g = inp[i].SteerF > 0.3 ? 1 : inp[i].SteerF < -0.3 ? -1 : 0; if (g != 0) { if (last != 0 && g != last) rev++; last = g; } } o["rev"] = rev / T * 60;
             o["steer"] = Share(i => Math.Abs(inp[i].SteerF) > 0.5); o["brake"] = Share(i => inp[i].Brake); o["slide"] = Share(i => G(i) && Math.Abs(Math.Sin(s[i].Slip)) * s[i].Speed > 1.5);
             o["bank"] = Share(i => G(i) && Math.Abs(Bank(i)) > 10); o["slope"] = Share(i => G(i) && Math.Abs(Slope(i)) > 5);
@@ -111,9 +124,9 @@ namespace Overcrest.Lab
                 }
                 pave.Add(wp); open.Add(wo); if (walls == 2) border++;
                 // carried by the land when the ground beneath the road is close, or when the road is built as one that lies on it
-                var sp = road.SpanAt(at.S, out bool gap); double floor = land != null ? land.At(s[i].P.x, s[i].P.z) : -1e9; if (sp != null && sp.Body == BodyKind.Ground || s[i].P.y - floor < 3) ground++; else high++;
+                var sp = road.SpanAt(at.S, out bool gap); double floor = t.Ground != null ? t.Ground.At(s[i].P.x, s[i].P.z) : land != null ? land.At(s[i].P.x, s[i].P.z) : -1e9; if (sp != null && sp.Body == BodyKind.Ground || s[i].P.y - floor < 3) ground++; else high++;
             }
-            o["border"] = border * 100.0 / count; o["pave50"] = pc(pave, 0.5); o["pave90"] = pc(pave, 0.9); o["open50"] = pc(open, 0.5); o["open90"] = pc(open, 0.9); o["ground"] = ground * 100.0 / count; o["high"] = high * 100.0 / count;
+            { int k = 0, on = 0; foreach (double q in open) { if (q >= 80) { if (++on == 2) k++; if (on >= 14) on = 0; } else on = 0; } o["wide"] = k; } o["border"] = border * 100.0 / count; o["pave50"] = pc(pave, 0.5); o["pave90"] = pc(pave, 0.9); o["open50"] = pc(open, 0.5); o["open90"] = pc(open, 0.9); o["ground"] = ground * 100.0 / count; o["high"] = high * 100.0 / count;
             int wc = 0; for (int i = 1; i < pave.Count; i++) if (Math.Abs(pave[i] - pave[i - 1]) >= 6) wc++; o["wchg"] = wc / (s.Count * 0.05) * 60;
         }
     }

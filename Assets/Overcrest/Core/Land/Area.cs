@@ -90,19 +90,34 @@ namespace Overcrest.Core
         public LaneBorder(Road road, double s0, double s1, int side, double beyond, double share = double.NaN) { _road = road; _s0 = s0; _s1 = s1; _side = side; _out = beyond; _share = double.IsNaN(share) ? side < 0 ? 0 : 1 : share; }
         public override double At(double x, double z)
         {
-            if (!_road.Plan.Nearest(x, z, _s0, _s1, 90, out RoadPlan.Spot p)) return 90;
+            if (!Place(_road, x, z, _s0, _s1, out RoadPlan.Spot p)) return 90;
             double line = -p.WL + (p.WL + p.WR) * _share + _side * _out; return _side < 0 ? line - p.Lat : p.Lat - line;
+        }
+
+        private sealed class Last { public Road Road; public double X = double.NaN, Z, S0, S1; public bool Any; public RoadPlan.Spot Spot; }
+        [ThreadStatic] private static Last _last;
+        /// <summary>The nearest place on a stretch of road. All borders of a lane ask for the same one in turn, so the last answer is kept.</summary>
+        internal static bool Place(Road road, double x, double z, double s0, double s1, out RoadPlan.Spot p)
+        {
+            var l = _last ?? (_last = new Last()); if (l.Road != road || l.X != x || l.Z != z || l.S0 != s0 || l.S1 != s1) { l.Any = road.Plan.Nearest(x, z, s0, s1, 90, out l.Spot); l.Road = road; l.X = x; l.Z = z; l.S0 = s0; l.S1 = s1; }
+            p = l.Spot; return l.Any;
         }
     }
 
-    /// <summary>The line across a road at one place.</summary>
+    /// <summary>
+    /// The line across a road where a stretch of it begins or ends. It only counts near that place: a road that has turned back may
+    /// well lie beyond its own end line.
+    /// </summary>
     public sealed class CrossBorder : Border
     {
-        private readonly Road _road; private readonly double _s; private readonly bool _end; private double _x, _z, _fx, _fz;
-        /// <summary>end: the area ends here; otherwise it begins here.</summary>
-        public CrossBorder(Road road, double s, bool end) { _road = road; _s = s; _end = end; }
+        private readonly Road _road; private readonly double _s, _s0, _s1; private readonly bool _end; private double _x, _z, _fx, _fz;
+        /// <summary>end: the area ends at s1; otherwise it begins at s0.</summary>
+        public CrossBorder(Road road, double s0, double s1, bool end) { _road = road; _s = end ? s1 : s0; _s0 = s0; _s1 = s1; _end = end; }
         public override void Prepare() { var n = _road.Plan.At(_s); _x = n.X; _z = n.Z; _fx = n.FX; _fz = n.FZ; }
-        public override double At(double x, double z) { double d = (x - _x) * _fx + (z - _z) * _fz; return _end ? d : -d; }
+        public override double At(double x, double z)
+        {
+            if (LaneBorder.Place(_road, x, z, _s0, _s1, out RoadPlan.Spot p) && Math.Abs(p.S - _s) > 40) return -40; double d = (x - _x) * _fx + (z - _z) * _fz; return _end ? d : -d;
+        }
     }
 
     /// <summary>A piece of the map: the union of parts, each lying inside all of its borders.</summary>
@@ -242,14 +257,14 @@ namespace Overcrest.Core
         /// <summary>One lane of a road: from one share of its width to another.</summary>
         public static Area Lane(Road r, double s0, double s1, double from, double to, double left = 0, double right = 0)
         {
-            var p = new Part { Edges = new Border[] { new LaneBorder(r, s0, s1, -1, left, from), new LaneBorder(r, s0, s1, 1, right, to), new CrossBorder(r, s0, false), new CrossBorder(r, s1, true) } };
+            var p = new Part { Edges = new Border[] { new LaneBorder(r, s0, s1, -1, left, from), new LaneBorder(r, s0, s1, 1, right, to), new CrossBorder(r, s0, s1, false), new CrossBorder(r, s0, s1, true) } };
             r.Plan.Bounds(s0, s1, Math.Max(left, right), out p.X0, out p.Z0, out p.X1, out p.Z1); return new Area(p);
         }
 
         /// <summary>A strip beside a road that reaches from one distance to another, measured outward from the lane edge (side -1 = left, 1 = right).</summary>
         public static Area Beside(Road r, double s0, double s1, int side, double from, double to)
         {
-            var near = new ShiftBorder(new LaneBorder(r, s0, s1, side, from), 0, true); var p = new Part { Edges = new Border[] { near, new LaneBorder(r, s0, s1, side, to), new CrossBorder(r, s0, false), new CrossBorder(r, s1, true) } };
+            var near = new ShiftBorder(new LaneBorder(r, s0, s1, side, from), 0, true); var p = new Part { Edges = new Border[] { near, new LaneBorder(r, s0, s1, side, to), new CrossBorder(r, s0, s1, false), new CrossBorder(r, s0, s1, true) } };
             r.Plan.Bounds(s0, s1, Math.Max(from, to), out p.X0, out p.Z0, out p.X1, out p.Z1); return new Area(p);
         }
     }

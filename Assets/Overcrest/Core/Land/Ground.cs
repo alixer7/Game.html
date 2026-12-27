@@ -322,11 +322,13 @@ namespace Overcrest.Core
         private void Lanes(Road road, Span sp, Sheet on)
         {
             if (sp.Bare) return; double s0 = road.Nodes[sp.I0].S, s1 = road.Nodes[sp.I1].S, total = 0, acc = 0; foreach (var l in sp.Lanes) total += l.Share;
+            // Beside a wall that curves up the lane reaches a little under it, so that no other ground shows in the seam.
+            double seamL = sp.Left.Kind == EdgeKind.Quarter ? 0.3 : 0, seamR = sp.Right.Kind == EdgeKind.Quarter ? 0.3 : 0;
             foreach (var l in sp.Lanes)
             {
                 double f0 = acc / total; acc += l.Share; double f1 = acc / total; var last = Paints.Count > 0 ? Paints[Paints.Count - 1] : null;
-                if (sp.Lanes.Length == 1 && last != null && last.Road == road && last.From == 0 && last.To == 1 && last.On == on && last.Surface == l.Surface && last.Tiles == l.Tiles && Math.Abs(last.S1 - s0) < 0.01) { last.S1 = s1; last.Area = Area.Lane(road, last.S0, s1, 0, 1); continue; }
-                Paints.Add(new Paint { Area = Area.Lane(road, s0, s1, f0, f1), Surface = l.Surface, Tiles = l.Tiles, On = on, Road = road, S0 = s0, S1 = s1, From = f0, To = f1 });
+                if (sp.Lanes.Length == 1 && seamL + seamR == 0 && last != null && last.Road == road && last.From == 0 && last.To == 1 && last.On == on && last.Surface == l.Surface && last.Tiles == l.Tiles && Math.Abs(last.S1 - s0) < 0.01) { last.S1 = s1; last.Area = Area.Lane(road, last.S0, s1, 0, 1); continue; }
+                Paints.Add(new Paint { Area = Area.Lane(road, s0, s1, f0, f1, f0 == 0 ? seamL : 0, f1 > 0.9999 ? seamR : 0), Surface = l.Surface, Tiles = l.Tiles, On = on, Road = road, S0 = s0, S1 = s1, From = f0, To = f1 });
             }
             foreach (var z in road.Zones)
             {
@@ -338,7 +340,7 @@ namespace Overcrest.Core
         /// <summary>The strip of ground behind a break, wide enough to take in both slopes beside the road.</summary>
         private Sheet Fault(Run r, bool end)
         {
-            var l = end ? r.E : r.A; double k = end ? 1 : -1; var s = new Sheet { Host = r.Sheet, Cut = r, CutEnd = end, Surface = r.Sheet.Surface, Yaw = r.Sheet.Yaw, Wall = Mat.Concrete };
+            var l = end ? r.E : r.A; double k = end ? 1 : -1; var s = new Sheet { Host = r.Sheet, Cut = r, CutEnd = end, Surface = r.Sheet.Surface, Yaw = r.Sheet.Yaw, Wall = r.Sheet.Wall, Trim = r.Sheet.Trim };
             double Wide(double side, double w) { for (double u = w + Reach; u > w; u -= 2) { double x = l.X + l.RX * side * u, z = l.Z + l.RZ * side * u; if (Math.Abs(Height(s, x, z) - Height(r.Sheet, x + l.FX * k * 1e-4, z + l.FZ * k * 1e-4)) > 0.01) return u + 2; } return w + 1; }
             double a = Wide(-1, l.WL), b = Wide(1, l.WR), deep = r.Deep; double[] P(double lat, double back) { return new[] { l.X + l.RX * lat - l.FX * k * back, l.Z + l.RZ * lat - l.FZ * k * back }; }
             var c = new List<double>(); c.AddRange(P(-a, 0)); c.AddRange(P(b, 0)); c.AddRange(P(b, deep)); c.AddRange(P(-a, deep)); s.Area = Area.Poly(c.ToArray()); s.Area.Prepare(); return s;

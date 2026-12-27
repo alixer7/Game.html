@@ -15,10 +15,12 @@ namespace Overcrest.Core
             public int K; public V3[] P, O, T; public double[] L; public double Total;
             /// <summary>Share of its height that the part being built has at each piece; null for all of it.</summary>
             public double[] Rise;
+            /// <summary>Metres by which low walls follow the ground they stand on; null when everything is level.</summary>
+            public double[] Lift;
             /// <summary>0 in the middle, 1 at the wall.</summary>
             public double Reach(double x, double z) { return DM.Pow(DM.Pow(Math.Abs(x - X) / A, N) + DM.Pow(Math.Abs(z - Z) / B, N), 1 / N); }
             /// <summary>A point beside piece i of the wall: metres outward and height above the floor.</summary>
-            public V3 At(int i, double u, double y) { i = (i % K + K) % K; V3 q = P[i] + O[i] * u; q.y = Floor + y * Tall * (Rise == null ? 1 : Rise[i]); return q; }
+            public V3 At(int i, double u, double y) { i = (i % K + K) % K; V3 q = P[i] + O[i] * u; q.y = Floor + (Lift == null ? 0 : Lift[i]) + y * Tall * (Rise == null ? 1 : Rise[i]); return q; }
             /// <summary>The same between two pieces.</summary>
             public V3 Mid(double i, double u, double y) { int k = (int)Math.Floor(i); return V3.Lerp(At(k, u, y), At(k + 1, u, y), i - k); }
             public V3 Out(double i) { int k = (int)Math.Floor(i); return V3.Lerp(O[(k % K + K) % K], O[((k + 1) % K + K) % K], i - k).Normalized; }

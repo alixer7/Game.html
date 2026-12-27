@@ -117,7 +117,7 @@ namespace Overcrest.Core
         public static Theme For(TrackInfo info)
         {
             // Around open grounds the third layer of the land is the woods.
-            var t = Get(info.Theme, info.Accent, info.Accent2); if (info.Grounds && t.Env.Snow <= 0) t.Material(Mat.Terrain).Tex("_LayerC", "Meadow_c").Set("_TintC", 0.30f, 0.42f, 0.20f).Set("_Slope", 0.50f, 0.74f, 1.1f, 0); return t;
+            var t = Get(info.Theme, info.Accent, info.Accent2); if (info.Grounds && t.Env.Snow <= 0) t.Material(Mat.Terrain).Tex("_LayerC", "Meadow_c").Set("_TintC", 0.30f, 0.42f, 0.20f).Set("_Slope", 0.50f, 0.74f, 1.1f, 0); if (info.Grounds && info.Theme == 7) { t.Material(Mat.Terrain).Set("_TintR", 1.55f, 1.28f, 0.98f); t.Material(Mat.Rock).Set("_Color", 0.50f, 0.40f, 0.30f); } return t;
         }
 
         public static Theme Get(int id, uint accent = 0, uint accent2 = 0)

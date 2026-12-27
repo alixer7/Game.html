@@ -15,6 +15,9 @@ namespace Overcrest.Core
         private V3 On(double x, double z, double up = 0) { return new V3(x, LandAt(x, z) + up, z); }
         private void Around(double x, double z, double r) { _b.Solids.Add(new V3(x, r, z)); }
 
+        /// <summary>A place seen from a road: metres behind one of its marks and metres to the right of its middle.</summary>
+        public void By(Road r, string mark, double ahead, double right, Action<double, double, double> put) { var n = r.Sample(r.MarkS(mark) + ahead); V3 p = n.Point(right, 0); put(p.x, p.z, DM.Atan2(n.T.x, n.T.z) * DM.RAD2DEG); }
+
         // ---------------------------------------------------------------- plants
 
         public void Plant(Plant kind, double x, double z, double h, bool solid = true)
@@ -50,6 +53,51 @@ namespace Overcrest.Core
             V3 p = On(x, z); _m.At(p); int seed = (int)(x * 31 + z * 17) ^ _seed; Kit.Rock(_m, p, new V3(size, height * 0.9, size * 0.82), seed, Kit.W, Mat.Terrain, 11, 0.25, 16);
             const int N = 10; double r = size * 0.80; for (int i = 0; i < N; i++) { DM.SinCos(i * DM.TAU / N, out double s0, out double c0); DM.SinCos((i + 1) * DM.TAU / N, out double s1, out double c1); V3 n0 = new V3(c0, 0, s0), n1 = new V3(c1, 0, s1), lo = p - V3.Up * 1.5, hi = p + V3.Up * (height * 0.8); _b.Collision.Quad(lo + n0 * r, hi + n0 * r, hi + n1 * r, lo + n1 * r, Surf.Barrier); _b.Collision.Quad(lo + n1 * r, hi + n1 * r, hi + n0 * r, lo + n0 * r, Surf.Barrier); }
             Around(x, z, size * 0.85);
+        }
+
+        /// <summary>A block of sawn stone. up: how far its foot lies above the land, for stacks.</summary>
+        public void Stone(double x, double z, double width, double depth, double height, double yaw = 0, double up = 0)
+        {
+            V3 p = On(x, z, up - (up > 0 ? 0 : 0.6)); if (up <= 0) height += 0.6; var q = Qd.AxisAngle(V3.Up, yaw * DM.DEG); _m.At(p); Kit.Prism(_m, Mat.Terrain, new Pose(p, q), width * 0.5, depth * 0.5, width * 0.5, depth * 0.5, height, 0.12, new C32(0, 0, 255, 0)); Solid(new Pose(p + V3.Up * (height * 0.5), q), new V3(width * 0.5, height * 0.5, depth * 0.5));
+            if (up <= 0) { int n = Math.Max(1, (int)Math.Ceiling(Math.Max(width, depth) / Math.Min(width, depth) - 0.2)); for (int i = 0; i < n; i++) { double t = (i + 0.5) / n - 0.5; V3 c = p + q * new V3(width >= depth ? width * t : 0, 0, width >= depth ? 0 : depth * t); Around(c.x, c.z, Math.Min(width, depth) * 0.62); } }
+        }
+
+        /// <summary>A round planter with trees or bushes in it: something to steer around.</summary>
+        public void Planter(double x, double z, double radius, Plant kind = Core.Plant.Cypress, double h = 8)
+        {
+            V3 p = On(x, z); var o = new Pose(p, Qd.Identity); double k = radius; const int N = 32; _m.At(p); _m.Lathe(Mat.PanelLight, o, new[] { k, -0.8, k, 0.35, k + 0.25, 0.45, k + 0.25, 1.05, k - 0.35, 1.05, k - 0.35, 0.8 }, N, Kit.W); _m.Lathe(Mat.LightAccent, o, new[] { k + 0.02, 0.24, k + 0.05, 0.26, k + 0.05, 0.36, k + 0.02, 0.38 }, N, Kit.W); _m.Lathe(Mat.Lawn, o, new[] { k - 0.35, 0.8, k * 0.5, 0.98, 0, 1.1 }, N, new C32(60, 120, 0, 255));
+            var r = new Rng((int)(x * 71 + z * 173) ^ _seed); V3 up = p + V3.Up * 0.9; int n = k > 3.4 ? 5 : 1; for (int i = 0; i < n; i++) { DM.SinCos(i * DM.TAU / n + 0.4, out double sn, out double cs); V3 q = n == 1 ? up : up + new V3(cs, 0, sn) * (k * 0.5); if (kind == Core.Plant.Palm) Plants.Palm(_m, q, h, r, 0.8); else if (kind == Core.Plant.Pine) Plants.StonePine(_m, q, h, r, 0.8); else if (kind == Core.Plant.Fir) Plants.Fir(_m, q, h, r, 0.8); else Plants.Cypress(_m, q, h, r, 0.8); }
+            for (int i = 0; i < 6; i++) { DM.SinCos(i * DM.TAU / 6, out double sn, out double cs); Plants.Bush(_m, up + new V3(cs, -0.1, sn) * (k * 0.72), 0.9, r, 0, 0.6, 3); } Drum(p, k + 0.2, 1.0, n == 1 ? 4 : 2.4); Around(x, z, k + 0.3);
+        }
+
+        /// <summary>Upright round wall that cars bounce off.</summary>
+        private void Drum(in V3 p, double r, double down, double up) { const int N = 16; for (int i = 0; i < N; i++) { DM.SinCos(i * DM.TAU / N, out double s0, out double c0); DM.SinCos((i + 1) * DM.TAU / N, out double s1, out double c1); V3 a = p + new V3(c0 * r, -down, s0 * r), b = p + new V3(c1 * r, -down, s1 * r), h = V3.Up * (down + up); _b.Collision.Quad(a, a + h, b + h, b, Surf.Barrier); _b.Collision.Quad(b, b + h, a + h, a, Surf.Barrier); } }
+
+        /// <summary>A trimmed hedge from one point to another.</summary>
+        public void Hedge(double x0, double z0, double x1, double z1, double h = 1.6, double wide = 1.6)
+        {
+            double l = Math.Sqrt(DM.Sq(x1 - x0) + DM.Sq(z1 - z0)); int n = Math.Max(1, (int)Math.Round(l / 5)); double yaw = DM.Atan2(x1 - x0, z1 - z0); var q = Qd.AxisAngle(V3.Up, yaw); C32 col = new C32(0, 0, 0, 255);
+            for (int i = 0; i < n; i++) { double t = (i + 0.5) / n, x = DM.Lerp(x0, x1, t), z = DM.Lerp(z0, z1, t); V3 p = On(x, z, -0.5); _m.At(p); Kit.Prism(_m, Mat.Lawn, new Pose(p, q), wide * 0.5, l / n * 0.5 + 0.02, wide * 0.44, l / n * 0.5 + 0.02, h + 0.5, 0.05, col); Solid(new Pose(p + V3.Up * (h * 0.5), q), new V3(wide * 0.5, h * 0.5 + 0.5, l / n * 0.5)); Around(x, z, wide * 0.6 + l / n * 0.4); }
+        }
+
+        /// <summary>A row of arches that carries water. height: from the ground to the channel on top.</summary>
+        public void Aqueduct(double x0, double z0, double x1, double z1, int arches, double height, double thick = 3.4)
+        {
+            V3 a = On(x0, z0), b = On(x1, z1), d = new V3(x1 - x0, 0, z1 - z0); double l = d.Length, top = Math.Max(a.y, b.y) + height, bay = l / arches; d = d / l; V3 o = V3.Cross(V3.Up, d); double pier = bay * 0.13, r = (bay - pier * 2) * 0.5; var q = Qd.Look(d, V3.Up);
+            for (int i = 0; i <= arches; i++) { double at = i * bay; V3 p = a + d * at; p.y = LandAt(p.x, p.z); double w = i == 0 || i == arches ? pier * 1.3 : pier; _m.At(p); Kit.Prism(_m, Mat.PanelLight, new Pose(p - V3.Up, q), thick * 0.62, w * 1.15, thick * 0.5, w, top - r - 1.2 - p.y + 1, 0.15, Kit.W); Solid(new Pose(p + V3.Up * 4, q), new V3(thick * 0.6, 5, w * 1.1)); Around(p.x, p.z, Math.Max(thick * 0.6, w)); }
+            for (int i = 0; i < arches; i++)
+            {
+                const int N = 10; V3 c = a + d * ((i + 0.5) * bay); c.y = top - 1.2 - r; _m.At(c);
+                for (int k = 0; k < N; k++)
+                {
+                    DM.SinCos(DM.PI * k / N, out double s0, out double c0); DM.SinCos(DM.PI * (k + 1) / N, out double s1, out double c1); V3 p0 = c - d * (c0 * r) + V3.Up * (s0 * r), p1 = c - d * (c1 * r) + V3.Up * (s1 * r), t0 = p0, t1 = p1; t0.y = t1.y = top; V3 h = o * (thick * 0.5);
+                    Facing(Mat.PanelLight, p0 - h, p1 - h, p1 + h, p0 + h, (c - p0) + (c - p1), Kit.Grey(0.9)); Facing(Mat.PanelLight, p0 + h, t0 + h, t1 + h, p1 + h, o, Kit.W); Facing(Mat.PanelLight, p0 - h, t0 - h, t1 - h, p1 - h, -o, Kit.W);
+                }
+                for (int e = -1; e <= 1; e += 2) { V3 s0 = a + d * (i * bay) + o * (e * thick * 0.5), s1 = s0 + d * bay, w0 = a + d * (i * bay - pier) + o * (e * thick * 0.5); s0.y = s1.y = top; _m.Beam(Mat.PanelLight, s0 + V3.Up * 0.5, s1 + V3.Up * 0.5, V3.Up, 0.7, 1.0, Kit.W); _m.Beam(Mat.LightAccent, s0 + o * (e * 0.36) + V3.Up * 0.3, s1 + o * (e * 0.36) + V3.Up * 0.3, V3.Up, 0.05, 0.16, Kit.W); }
+                V3 u0 = a + d * (i * bay), u1 = u0 + d * bay; u0.y = u1.y = top + 0.6; V3 w1 = o * (thick * 0.42); Facing(Mat.PanelLight, u0 - w1, u1 - w1, u1 + w1, u0 + w1, V3.Up, Kit.Grey(0.8));
+            }
+            // masonry above the piers between the arches
+            for (int i = 0; i <= arches; i++) { V3 p = a + d * (i * bay); _m.At(p); double y0 = top - r - 1.2; p.y = (y0 + top) * 0.5; _m.Box(Mat.PanelLight, new Pose(p, q), new V3(thick * 0.5, (top - y0) * 0.5, pier), Kit.W, false); }
         }
 
         // ---------------------------------------------------------------- landmarks
@@ -94,6 +142,16 @@ namespace Overcrest.Core
                 Kit.Loft(_m, Mat.PanelLight, line, f, size, Kit.W); for (int k = 0; k < 6; k++) _m.Beam(Mat.LightAccent, line[k] - side * (e * (size[k * 2 + 1] * 0.5 + 0.03)), line[k + 1] - side * (e * (size[k * 2 + 3] * 0.5 + 0.03)), f, 0.3 * (1 - k / 8.0), 0.06, Kit.W);
             }
             _m.Lathe(Mat.PanelDark, new Pose(p, Qd.Identity), new[] { wide * 0.72, 0, wide * 0.72, 1.5, wide * 0.62, 1.8, 0, 1.8 }, 24, Kit.W); Solid(new Pose(p + V3.Up * 3, Qd.Identity), new V3(wide * 0.5, 4, wide * 0.5)); Around(x, z, wide * 0.72);
+        }
+
+        /// <summary>A derrick as it lifts blocks out of a quarry: mast, boom, ropes, a stone on the hook. yaw: where the boom points.</summary>
+        public void Derrick(double x, double z, double yaw, double h, double reach)
+        {
+            V3 p = On(x, z); DM.SinCos(yaw * DM.DEG, out double s, out double c); V3 f = new V3(s, 0, c), side = new V3(c, 0, -s), top = p + V3.Up * h, tip = p + f * reach + V3.Up * (h * 0.86), heel = p + V3.Up * 2.2 + f * 0.8; _m.At(p);
+            _m.Lathe(Mat.Concrete, new Pose(p, Qd.Identity), new[] { 3.4, -1.0, 3.4, 1.2, 2.8, 1.6, 0, 1.6 }, 20, Kit.W); Kit.Truss(_m, Mat.PanelAccent, p + V3.Up * 1.2, top, f, 1.7, 0.22, Kit.W); Kit.Truss(_m, Mat.PanelAccent, heel, tip, V3.Up, 1.4, 0.18, Kit.W);
+            for (int e = -1; e <= 1; e += 2) { _m.Beam(Mat.Steel, top + side * (e * 0.5), tip + side * (e * 0.4), V3.Up, 0.12, 0.12, Kit.W); _m.Beam(Mat.Steel, top, p - f * (h * 0.55) + side * (e * h * 0.42) + V3.Up * 0.4, V3.Up, 0.14, 0.14, Kit.W); }
+            V3 hook = tip - V3.Up * (h * 0.38); _m.Beam(Mat.Steel, tip, hook, f, 0.10, 0.10, Kit.W); Kit.Prism(_m, Mat.Terrain, new Pose(hook - V3.Up * 3.4, Qd.AxisAngle(V3.Up, yaw * DM.DEG + 0.5)), 2.2, 1.5, 2.2, 1.5, 2.6, 0.08, new C32(0, 0, 255, 0)); _m.Beam(Mat.Steel, hook, hook - V3.Up * 0.8 + side * 1.6, f, 0.08, 0.08, Kit.W); _m.Beam(Mat.Steel, hook, hook - V3.Up * 0.8 - side * 1.6, f, 0.08, 0.08, Kit.W);
+            _m.Box(Mat.LightAccent, new Pose(top + V3.Up * 0.3, Qd.Identity), new V3(0.4, 0.25, 0.4), Kit.W); Solid(new Pose(p + V3.Up * 3, Qd.Identity), new V3(2.4, 4, 2.4)); Around(x, z, 3.4);
         }
 
         /// <summary>A stand of its own. yaw: where the people look.</summary>

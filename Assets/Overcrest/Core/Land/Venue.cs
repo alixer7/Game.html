@@ -4,9 +4,9 @@ namespace Overcrest.Core
 {
     /// <summary>
     /// What rises behind the wall of a stadium: the great bowl under its roof, a single stand with a wing over it, a grass bank with
-    /// people on it, the building with the garages, or nothing but the country.
+    /// people on it, the building with the garages, the cut face of a quarry with people on its ledges, or nothing but the country.
     /// </summary>
-    public enum Side : byte { Bowl, Stand, Bank, Pits, Open }
+    public enum Side : byte { Bowl, Stand, Bank, Pits, Open, Rock }
 
     /// <summary>The country around a stadium.</summary>
     public enum Vista : byte { None, Hills, Terraces, Peaks, Bay }
@@ -35,6 +35,16 @@ namespace Overcrest.Core
 
         /// <summary>Puts a side between two directions seen from the middle, clockwise in degrees: 0 = north, 90 = east.</summary>
         public Venue Put(Side side, double from, double to) { while (to < from) to += 360; _sides.Add((from, to, side)); return this; }
+        private readonly System.Collections.Generic.List<(double from, double to, double y, double soft)> _lifts = new System.Collections.Generic.List<(double, double, double, double)>();
+        /// <summary>Between two directions the stadium stands on higher ground: wall, stands and the land in front of them begin at y. soft: degrees over which it gets there.</summary>
+        public Venue Lift(double from, double to, double y, double soft = 14) { while (to < from) to += 360; _lifts.Add((from, to, y, soft)); return this; }
+        /// <summary>Height of the ground at the wall in the direction of a point.</summary>
+        public double Foot(double x, double z)
+        {
+            double f = Floor; if (_lifts.Count == 0) return f; double a = Compass(x, z);
+            foreach (var l in _lifts) { double mid = (l.from + l.to) * 0.5, m = Math.Abs(((a - mid) % 360 + 540) % 360 - 180) - (l.to - l.from) * 0.5; if (m < l.soft) f = DM.Lerp(l.y, f, DM.Smooth(m / l.soft)); }
+            return f;
+        }
         /// <summary>The direction of a point seen from the middle. The corners lie at 45, 135 ... whatever the proportions.</summary>
         public double Compass(double x, double z) { double a = DM.Atan2((x - X) / A, (z - Z) / B) * DM.RAD2DEG; return a < 0 ? a + 360 : a; }
         public Side SideAt(double x, double z)
@@ -63,7 +73,7 @@ namespace Overcrest.Core
         public Ground Stadium(double halfX, double halfZ, Vista vista = Vista.None, double floor = 0, double square = 3)
         {
             var v = Venue = new Venue { A = halfX, B = halfZ, Floor = floor, N = square, Tall = 1.2, Vista = vista }; var g = Shape((x, z) => floor); g.Surface = Surf.Grass;
-            g.Rim = (x, z, h) => { double d = v.Inside(x, z); return d >= 44 ? h : DM.Lerp(floor, h, DM.Smooth((d - 14) / 30)); }; return g;
+            g.Rim = (x, z, h) => { double d = v.Inside(x, z); return d >= 44 ? h : DM.Lerp(v.Foot(x, z), h, DM.Smooth((d - 14) / 30)); }; return g;
         }
     }
 }

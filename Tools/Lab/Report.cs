@@ -76,7 +76,19 @@ namespace Overcrest.Lab
         /// <summary>trace track route seconds from to every: what the car does tick by tick on one stretch.</summary>
         public static int Trace(string[] a)
         {
-            var t = Dress(Find(a[0])); var line = Optimiser.Improve(t, Line.Create(t, t.Routes[int.Parse(a[1])]), double.Parse(a[2]), 1, Console.WriteLine);
+            var t = Dress(Find(a[0]));
+            if (a[1] == "stored")
+            {
+                // trace TRACK stored FROM TO [every ticks]: the stored line, second by second
+                var l0 = Best.Load(t, a[0], 0, out _); var run = Driver.Run(Grade.Fresh(t), l0, new Driver(l0), 150, true); int every = a.Length > 4 ? int.Parse(a[4]) : 10; double f = double.Parse(a[2]), g = double.Parse(a[3]);
+                for (int i = (int)(f * 100); i < Math.Min(run.Trace.Count, g * 100); i += every)
+                {
+                    var q = run.Trace[i]; var u = run.Inputs[i]; double land = t.Ground != null ? t.Ground.At(q.P.x, q.P.z) : 0;
+                    Console.WriteLine($"{i * 0.01,6:0.00} s {run.TraceDist[Math.Min(i, run.TraceDist.Count - 1)],6:0} m  x {q.P.x,7:0.0} z {q.P.z,7:0.0} y {q.P.y,6:0.00} over land {q.P.y - land,5:0.00}  {q.Kmh,4:0} km/h  vy {q.V.y,6:0.0}  wheels {q.Ground} {(q.Ground > 0 ? t.Ground?.SurfaceAt(q.P.x, q.P.z).ToString() : "-"),-8} pitch {Math.Asin(DM.Clamp(q.Q.Forward.y, -1, 1)) * 57.3,5:0} roll {Math.Asin(DM.Clamp(q.Q.Right.y, -1, 1)) * -57.3,5:0} slip {q.Slip * 57.3,5:0}  steer {u.SteerF,5:0.0}{(u.Brake ? " brake" : "")}{(u.Gas ? "" : " coast")}");
+                }
+                return 0;
+            }
+            var line = Optimiser.Improve(t, Line.Create(t, t.Routes[int.Parse(a[1])]), double.Parse(a[2]), 1, Console.WriteLine);
             var res = Driver.Run(new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()), line, new Driver(line), 150, true); Console.WriteLine(res.Finished ? $"{res.Time:0.000} s" : res.Why); Proving.Dump(res, line, a.Length > 5 ? int.Parse(a[5]) : 10, double.Parse(a[3]), double.Parse(a[4])); return 0;
         }
 
