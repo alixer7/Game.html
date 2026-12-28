@@ -273,7 +273,15 @@ namespace Overcrest.Core
         /// One corner made of several radii without straightening in between, e.g. a bend that tightens. pairs are degrees
         /// and radius; the sign of the first angle sets the direction for all.
         /// </summary>
-        public Road Compound(double bank, double pitch, double easeLen, params double[] pairs)
+        public Road Compound(double bank, double pitch, double easeLen, params double[] pairs) { return Compound((k, most) => bank * DM.DEG * k / most, pitch, easeLen, pairs); }
+
+        /// <summary>
+        /// The same, but banked at every point just as steeply as a car at this speed needs it to feel no pull sideways, up to a
+        /// steepest bank. The bank then leads the bend: the road for ice and plastic, where tyres cannot make up for it.
+        /// </summary>
+        public Road Balanced(double kmh, double most, double pitch, double easeLen, params double[] pairs) { double v = kmh / 3.6; return Compound((k, _) => Math.Min(most * DM.DEG, DM.Atan2(v * v * k, 24.8)), pitch, easeLen, pairs); }
+
+        private Road Compound(Func<double, double, double> bank, double pitch, double easeLen, double[] pairs)
         {
             int n = pairs.Length / 2; double sg = pairs[0] < 0 ? -1 : 1;
             // curvature knots: ramp in, hold each radius, ramp between, ramp out
@@ -299,7 +307,7 @@ namespace Overcrest.Core
                 return a * sg;
             };
             Func<double, double> curv = u => { double d = u * len; for (int i = 0; i + 1 < ss.Count; i++) if (d <= ss[i + 1]) { double l = ss[i + 1] - ss[i]; return l <= 0 ? ks[i] : ks[i] + (ks[i + 1] - ks[i]) * DM.Smooth((d - ss[i]) / l); } return 0; };
-            Emit(len, u => y0 + yaw(u), u => p0 + (p1 - p0) * Ease(u, 0.45), u => r0 * (1 - DM.Smooth(DM.Clamp01(u * 4))) + bank * DM.DEG * sg * curv(u) / kMax);
+            Emit(len, u => y0 + yaw(u), u => p0 + (p1 - p0) * Ease(u, 0.45), u => r0 * (1 - DM.Smooth(DM.Clamp01(u * 4))) + sg * bank(curv(u), kMax));
             return this;
         }
 

@@ -67,7 +67,7 @@ namespace Overcrest.Core
                 for (int k = 0; k < road.Spans.Count; k++)
                 {
                     var sp = road.Spans[k]; if (road.SpanGap[k] || sp.Body != BodyKind.Slab && sp.Body != BodyKind.Deck || sp.Tunnel > 0 || sp.Carried) continue;
-                    for (int i = sp.I0; i <= sp.I1; i++) { var n = road.Nodes[i]; if (n.U.y < 0.80 || Math.Abs(n.T.y) > 0.5) continue; land[i] = !Over(r, n, sp); }
+                    double steep = sp.Left.Kind == EdgeKind.Quarter && sp.Right.Kind == EdgeKind.Quarter ? 0.70 : 0.80; for (int i = sp.I0; i <= sp.I1; i++) { var n = road.Nodes[i]; if (n.U.y < steep || Math.Abs(n.T.y) > 0.5) continue; land[i] = !Over(r, n, sp); }
                 }
                 double S(int i) { return road.Nodes[i].S; } var wide = (bool[])land.Clone(); var air = new bool[count];
                 for (int k = 0; k < road.Spans.Count; k++) if (road.SpanGap[k]) for (int i = road.Spans[k].I0; i <= road.Spans[k].I1; i++) air[i] = !land[i];
@@ -131,7 +131,7 @@ namespace Overcrest.Core
         private EdgeDef Edge(EdgeDef e, Bed bed)
         {
             if (bed == Bed.Bridge) return e.Kind == EdgeKind.None || e.Kind == EdgeKind.Curb ? _rails ? EdgeDef.Rail : EdgeDef.Curb : e; if (e.Kind != EdgeKind.Quarter) return bed == Bed.Land ? EdgeDef.None : EdgeDef.Open;
-            e.Earth = true; e.Rim = EdgeKind.Open; e.RimSize = 0; return e;
+            e.Earth = true; if (e.Rim != EdgeKind.Glass) { e.Rim = EdgeKind.Open; e.RimSize = 0; } return e;
         }
     }
 

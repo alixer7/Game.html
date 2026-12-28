@@ -132,7 +132,7 @@ namespace Overcrest.Core
         public override double At(double x, double z)
         {
             if (!LaneBorder.Place(_road, x, z, _s0, _s1, out RoadPlan.Spot p)) return 90; double beyond = _side * p.Lat - (_side < 0 ? p.WL : p.WR); if (beyond > 24) return beyond;
-            return _road.Rim(_road.SampleSmooth(p.S), _side, out double far, out _) ? beyond - far + _inset : beyond + _inset;
+            return _road.Rim(_road.SampleSmooth(p.S), _side, out _, out _, out double wide) ? beyond - wide + _inset : beyond + _inset;
         }
     }
 

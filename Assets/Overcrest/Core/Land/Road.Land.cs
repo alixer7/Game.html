@@ -157,8 +157,8 @@ namespace Overcrest.Core
                 var e = side < 0 ? sp.Left : sp.Right; double part = side < 0 ? n.KL : n.KR, up = side < 0 ? n.QL : n.QR;
                 if (e.Earth && part > 0.02 && up > 0.02)
                 {
-                    double all = e.Slope * part, edge = (side < 0 ? n.WL : n.WR) * f, want = edge + over; Upright(n, e, side, all, out double rim, out double top); beyond = want - rim;
-                    if (beyond < 0) { double lo = 0, hi = all; for (int i = 0; i < 11; i++) { double m = (lo + hi) * 0.5; Upright(n, e, side, m, out double x, out _); if (x < want) lo = m; else hi = m; } Upright(n, e, side, lo, out _, out double y); return y - Math.Min(0.25, over * 0.4); }
+                    double all = e.Slope * part, edge = (side < 0 ? n.WL : n.WR) * f, want = edge + over; Upright(n, e, side, all, out double rim, out double top); double most = all; bool leans = Bulges(n, e, side, all, ref rim, ref most); beyond = want - rim;
+                    if (beyond < (leans ? -0.3 : 0)) { double lo = 0, hi = most; for (int i = 0; i < 11; i++) { double m = (lo + hi) * 0.5; Upright(n, e, side, m, out double x, out _); if (x < want) lo = m; else hi = m; } Upright(n, e, side, lo, out _, out double y); return y - Math.Min(0.25, over * 0.4); }
                     Upright(n, e, side, all - 0.2, out double x0, out double y0); double tan = DM.Clamp((top - y0) / Math.Max(0.01, rim - x0), 0, 0.84); if (e.Angle * up > 58) tan = 0; return top - 0.05 + tan * 2.4 * (1 - DM.Exp(-beyond / 2.4));
                 }
             }
@@ -168,10 +168,20 @@ namespace Overcrest.Core
         }
 
         /// <summary>The rim of a bank of earth beside the lane: metres beyond the lane edge and height. False when there is none.</summary>
-        internal bool Rim(in RNode n, int side, out double far, out double high)
+        internal bool Rim(in RNode n, int side, out double far, out double high) { return Rim(n, side, out far, out high, out _); }
+
+        /// <summary>wide: how far out the slope reaches at its widest. That is more than its rim where it leans back over the lane.</summary>
+        internal bool Rim(in RNode n, int side, out double far, out double high, out double wide)
         {
-            far = high = 0; if (!Earthen) return false; var sp = SpanAt(n.S, out bool gap); if (gap || sp == null) return false; var e = side < 0 ? sp.Left : sp.Right; double part = side < 0 ? n.KL : n.KR; if (!e.Earth || part <= 0.02 || (side < 0 ? n.QL : n.QR) <= 0.02) return false;
-            Upright(n, e, side, e.Slope * part, out double rim, out high); far = Math.Max(0, rim - (side < 0 ? n.WL : n.WR) * Math.Sqrt(n.R.x * n.R.x + n.R.z * n.R.z)); return true;
+            far = high = wide = 0; if (!Earthen) return false; var sp = SpanAt(n.S, out bool gap); if (gap || sp == null) return false; var e = side < 0 ? sp.Left : sp.Right; double part = side < 0 ? n.KL : n.KR; if (!e.Earth || part <= 0.02 || (side < 0 ? n.QL : n.QR) <= 0.02) return false;
+            Upright(n, e, side, e.Slope * part, out double rim, out high); double edge = (side < 0 ? n.WL : n.WR) * Math.Sqrt(n.R.x * n.R.x + n.R.z * n.R.z); far = Math.Max(0, rim - edge);
+            double most = e.Slope * part; Bulges(n, e, side, most, ref rim, ref most); wide = Math.Max(0, rim - edge); return true;
+        }
+
+        /// <summary>Does a slope lean back over the lane at its upper end? Then this finds its widest point: how far out, and how far up the slope.</summary>
+        private bool Bulges(in RNode n, in EdgeDef e, int side, double all, ref double x, ref double at)
+        {
+            bool any = false; for (int i = 23; i > 5; i--) { Upright(n, e, side, all * i / 24, out double q, out _); if (q <= x) break; x = q; at = all * i / 24; any = true; } return any;
         }
 
         /// <summary>A place beside a road in the land: on the ground there, x horizontal metres from the middle.</summary>

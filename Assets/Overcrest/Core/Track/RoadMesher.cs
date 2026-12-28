@@ -443,6 +443,9 @@ namespace Overcrest.Core
 
         /// <summary>How far the side that is being described climbs outward in the world.</summary>
         private double _level;
+        /// <summary>How much further out than its rim the slope of that side reaches.</summary>
+        private double _bulge;
+        private static double Bulge(Road road, in RNode n, int side) { return road.Rim(n, side, out double far, out _, out double wide) ? wide - far : 0; }
         private void Line(double x0, double y0, double x1, double y1, Mat m, Surf s = Surf.Wall, bool collide = false, double v0 = 0, bool visible = true)
         {
             _chain.Add(new Seg { x0 = x0, y0 = y0, x1 = x1, y1 = y1, Mat = m, Surf = s, Collide = collide, V0 = v0, Visible = visible });
@@ -455,13 +458,13 @@ namespace Overcrest.Core
         private void Outline(Road road, in RNode n, Span sp, Surf ground)
         {
             double oxR, oyR, oxL, oyL, roll = DM.Atan2(n.R.y, Math.Sqrt(n.R.x * n.R.x + n.R.z * n.R.z));
-            _chain.Clear(); _level = road.EdgeTilt(n, 1) + roll;
+            _chain.Clear(); _level = road.EdgeTilt(n, 1) + roll; _bulge = Bulge(road, n, 1);
             if (sp.Tunnel > 0) TunnelSide(sp, n.WR, out oxR, out oyR); else Side(sp.Right, sp, n.WR, n.QR, n.KR, n.HR * _hsR, _flR, 1, ground, out oxR, out oyR);
             AddChain(n.WR, road.HeightAt(n, n.WR), road.EdgeTilt(n, 1), false, ref oxR, ref oyR);
             // The rims of uneven roads stand far above the valleys between them, but the body has to pass below the deepest one.
             bool hangs = sp.Body == BodyKind.Slab || sp.Body == BodyKind.Thin; double low = hangs ? road.LowestAt(n) - (sp.Body == BodyKind.Thin ? 0.30 : 1.05) : 0;
             if (hangs && oyR > low) { var g = _segs[_segs.Count - 1]; g.y1 = oyR = low; _segs[_segs.Count - 1] = g; }
-            _chain.Clear(); _level = road.EdgeTilt(n, -1) - roll;
+            _chain.Clear(); _level = road.EdgeTilt(n, -1) - roll; _bulge = Bulge(road, n, -1);
             if (sp.Tunnel > 0) TunnelSide(sp, n.WL, out oxL, out oyL); else Side(sp.Left, sp, n.WL, n.QL, n.KL, n.HL * _hsL, _flL, 0, ground, out oxL, out oyL);
             int leftStart = _segs.Count;
                         // Underside first so the outline stays in order.
@@ -635,7 +638,11 @@ namespace Overcrest.Core
                     if (e.Earth)
                     {
                         // a ledge on top, under whose outer half the land begins; level in the world, whatever the tilt of the road
-                        DM.SinCos(-_level, out double ls, out double lc); double lx = rim.x + 0.55 * lc, ly = rim.y + 0.55 * ls;
+                        if (e.Rim != EdgeKind.Open)
+                        {
+                            int first = _chain.Count; double lean = Lean(Nn[last].x, Nn[last].y); DM.SinCos(lean, out double bs, out double bc); double thin = Barrier(e.Rim, rim.x, rim.y, Math.Max(0.02, (e.RimSize > 0 ? e.RimSize : 1.0) * hScale)); Tilt(first, rim.x, rim.y, lean); rim = new V3(rim.x + thin * bc, rim.y + thin * bs, 0);
+                        }
+                        DM.SinCos(-_level, out double ls, out double lc); double ledge = 0.55 + _bulge, lx = rim.x + ledge * lc, ly = rim.y + ledge * ls;
                         Line(rim.x, rim.y, lx, ly, Mat.PanelLight, Surf.Curb, true); Line(lx, ly, lx + 0.5 * ls, ly - 0.5 * lc, Mat.Concrete, Surf.Curb, true); ox = lx + 0.5 * ls; oy = ly - 0.5 * lc; return;
                     }
                     if (e.Rim != EdgeKind.Open)

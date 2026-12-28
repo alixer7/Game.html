@@ -16,7 +16,7 @@ namespace Overcrest.Lab
         {
             var info = Report.Find(a[0]); var t = Report.Dress(info); bool plain = a[a.Length - 1] == "plain"; if (plain) a = a.Take(a.Length - 1).ToArray(); var line = (plain ? null : Best.Load(t, info.Id, 0, out _)) ?? Line.Create(t, t.Routes[0]); string F(double v, string f = "0.0") => v.ToString(f, CultureInfo.InvariantCulture);
             var gates = t.Gates.Where(g => g.Kind == GateKind.Checkpoint).GroupBy(g => g.Group).Select(g => g.OrderBy(q => q.Progress).First()).OrderBy(g => g.Progress).ToList(); int from = a.Length > 1 ? int.Parse(a[1]) : 1, to = a.Length > 2 ? int.Parse(a[2]) : gates.Count; double own = a.Length > 3 ? double.Parse(a[3], CultureInfo.InvariantCulture) : 0, first = a.Length > 4 ? double.Parse(a[4], CultureInfo.InvariantCulture) : 1;
-            var end = t.Gates.First(g => g.Kind == GateKind.Finish); Console.WriteLine($"{info.Id}: {gates.Count} checkpoints");
+            if (plain) foreach (var (i0, i1) in line.WallBends()) { int m = (i0 + i1) / 2; var sp = line.R[m].SpanAt(line.S[m], out _); if (sp != null && sp.Lanes.Length > 0 && sp.Lanes[0].Surface == Surf.Ice) line.RideWall(i0, i1, 76); } var end = t.Gates.First(g => g.Kind == GateKind.Finish); Console.WriteLine($"{info.Id}: {gates.Count} checkpoints");
             System.Threading.Tasks.Parallel.For(from - 1, Math.Min(to, gates.Count), new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 3 }, i =>
             {
                 var g = gates[i]; int at = 0; while (at < line.N - 1 && line.D[at] < g.Progress) at++; var text = new System.Text.StringBuilder(); double launch = g.Launch > 0 ? g.Launch : 0;

@@ -139,6 +139,19 @@ namespace Overcrest.Core
             }
         }
 
+        /// <summary>A lighthouse in bands of white and the colour of the track, with a gallery below its lantern.</summary>
+        public void Lighthouse(double x, double z, double height)
+        {
+            V3 p = On(x, z); var o = new Pose(p, Qd.Identity); double h = height, k = height / 36; _m.At(p + V3.Up * (h * 0.5)); double R(double t) { return k * (3.7 - 1.5 * t + 0.5 * (1 - t) * (1 - t)); }
+            _m.Lathe(Mat.Concrete, o, new[] { 5.6 * k, -2, 5.6 * k, 0.9 * k, 5.3 * k, 1.2 * k, R(0) + 0.3 * k, 1.2 * k }, 20, Kit.W); double y0 = 1.2 * k, y1 = h * 0.78; const int Bands = 7;
+            for (int i = 0; i < Bands; i++) { double a = i / (double)Bands, b = (i + 1) / (double)Bands; _m.Lathe((i & 1) == 0 ? Mat.PanelLight : Mat.PanelAccent, o, new[] { R(a), DM.Lerp(y0, y1, a), R(b), DM.Lerp(y0, y1, b) }, 20, Kit.W); }
+            double g = y1 + 0.5 * k, r = 3.5 * k; _m.Lathe(Mat.PanelDark, o, new[] { R(1), y1 - 0.9 * k, r, y1, r, g, 1.7 * k, g }, 20, Kit.W); _m.Lathe(Mat.PanelLight, o, new[] { r - 0.05, g + 1.0 * k, r + 0.03, g + 1.0 * k, r + 0.03, g + 1.1 * k, r - 0.05, g + 1.1 * k }, 20, Kit.W);
+            for (int i = 0; i < 10; i++) { DM.SinCos(i * DM.TAU / 10, out double s, out double c); V3 q = p + new V3(s * r * 0.99, g, c * r * 0.99); _m.Beam(Mat.PanelLight, q, q + V3.Up * k, new V3(c, 0, -s), 0.09, 0.09, Kit.W); V3 w = p + new V3(s * 1.75 * k, g, c * 1.75 * k); _m.Beam(Mat.PanelDark, w, w + V3.Up * (3.1 * k), new V3(c, 0, -s), 0.12, 0.12, Kit.W); }
+            _m.Lathe(Mat.LightWhite, o, new[] { 0.9 * k, g + 0.4 * k, 1.25 * k, g + 1.5 * k, 0.9 * k, g + 2.6 * k }, 14, Kit.W); double top = g + 3.1 * k;
+            _m.Lathe(Mat.PanelAccent, o, new[] { 1.6 * k, top - 0.1 * k, 2.3 * k, top, 2.0 * k, top + 0.5 * k, 0.55 * k, top + 1.9 * k, 0.18 * k, top + 2.3 * k, 0.1 * k, Math.Max(h, top + 2.6 * k), 0, h + 0.1 }, 20, Kit.W);
+            Drum(p, 5.4 * k, 4, 10); Around(x, z, 5.6 * k);
+        }
+
         /// <summary>A tall slender blade, seen from everywhere on the track.</summary>
         public void Spire(double x, double z, double height, double yaw = 0, double wide = 7)
         {

@@ -45,6 +45,8 @@ namespace Overcrest.Lab
                 case "impostor": return Impostor.Run(rest);
                 case "trace": return Report.Trace(rest);
                 case "legs": return Legs.Run(rest);
+                case "coast": return Coast.Run(rest);
+                case "channel": return Channel.Run(rest);
                 case "nodes": return Report.Nodes(rest);
                 case "spans": return Report.Spans(rest);
                 case "near": return Report.Near(rest);
