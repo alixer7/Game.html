@@ -52,7 +52,7 @@ principles and the rules S1 to S14 are in `Summer2026.md`, the plan and everythi
   tracks). Choosing another track in the middle of a build ends that build at once (`lab load switch`). On the phone's runtime, on this computer, Whiteout went from 10.1 to 4.6 s and Crown from 8.3 to 2.8 s; version 0.2 needed 1.6 and 0.9 s for its smaller
   tracks. A race of Whiteout keeps 151 MB in use instead of 366. On a real phone neither time nor memory has been measured: the start page shows the loading time
   behind the frame rate when *Show frame rate* is on.
-- **Emulated Android phone** (Android 14, no real graphics chip, about a hundred times slower than a phone): version 0.3 installs over 0.2, starts, shows menus and races
+- **Emulated Android phone** (Android 11, no real graphics chip, about a hundred times slower than a phone): version 0.3 installs over 0.2, starts, shows menus and races
   Meadow Line and First Light by touch, comes back after leaving with the home button, and survives random taps. Frame rate and loading time cannot be judged there.
 - **Processor:** a frame of Whiteout costs 0.2 ms for the game and 0.3 ms for the sound on the phone's runtime on this computer.
 - **Shadows:** `lab shade` traces the light from up to 5,000 points of the roads of every track: none lost its shade by the lighter shadow maps.
