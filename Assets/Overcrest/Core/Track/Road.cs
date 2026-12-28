@@ -147,7 +147,8 @@ namespace Overcrest.Core
 
         // ---------------------------------------------------------------- features
         public Road Start() { B.AddGate(this, GateKind.Start, _s, _cur.WL, _cur.WR); return this; }
-        public Road Finish() { B.AddGate(this, GateKind.Finish, _s, _cur.WL, _cur.WR); return _body == BodyKind.Trace ? Wide(_cur.WL, _cur.WR) : this; }
+        /// <summary>visual: false when the place gives the finish a form of its own (Scenery.Goal).</summary>
+        public Road Finish(bool visual = true) { B.AddGate(this, GateKind.Finish, _s, _cur.WL, _cur.WR, -1, visual); return _body == BodyKind.Trace ? Wide(_cur.WL, _cur.WR) : this; }
         public Road CP(int group = -1, bool visual = true) { B.AddGate(this, GateKind.Checkpoint, _s, _cur.WL, _cur.WR, group, visual); Launch(_kmh * 0.6); return _body == BodyKind.Trace ? Wide(_cur.WL, _cur.WR) : this; }
         /// <summary>Sets the posts of the last gate on the land, so far to either side.</summary>
         public Road Wide(double left, double right) { var g = B.Gates[B.Gates.Count - 1]; g.Left = left; g.Right = right; g.HalfWidth = Math.Max(left, right); return this; }

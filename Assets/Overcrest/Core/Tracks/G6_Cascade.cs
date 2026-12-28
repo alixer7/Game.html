@@ -18,9 +18,6 @@ namespace Overcrest.Core
                 Design = b =>
                 {
                     var g = b.Stadium(400, 300, Vista.Hills); b.Venue.Put(Side.Rock, 286, 356).Put(Side.Stand, 356, 52).Put(Side.Bowl, 84, 172).Lift(290, 350, 56, 9).Lift(350, 52, 40, 10).Lift(184, 284, 19, 8); b.Venue.Rest = Side.Bank;
-                    double Far(double x, double z, double ox, double oz) => Math.Sqrt(DM.Sq(x - ox) + DM.Sq(z - oz)); double Turn(double x, double z, double ox, double oz) { double a = DM.Atan2(x - ox, z - oz) * DM.RAD2DEG; return a < 0 ? a + 360 : a; }
-                    double Between(double a, double from, double to, double soft) { double m = ((a - (from + to) * 0.5) % 360 + 540) % 360 - 180; return DM.Smooth(((to - from) * 0.5 - Math.Abs(m)) / soft + 0.5); }
-                    void Axis(double x, double z, double ox, double oz, double yaw, out double d, out double side) { DM.SinCos(yaw * DM.DEG, out double s, out double c); d = (x - ox) * s + (z - oz) * c; side = (x - ox) * c - (z - oz) * s; }
                     const double CX = -108, CZ = -143; double Rise(double x, double z) { double d = Far(x, z, CX, CZ); return 11 * DM.Smooth((d - 50) / 46) * Between(Turn(x, z, CX, CZ), 152, 344, 84) * DM.Smooth((150 - d) / 42); }
 
                     // four levels: valley 0, hanging terrace 19, green bowl 28, upper terrace 56 with the start on a shelf of the rock
@@ -39,7 +36,7 @@ namespace Overcrest.Core
                     g.Change((x, z, h) => { Axis(x, z, -24, -175, 55, out double d, out double q); return d < -9 ? h : Math.Max(h, (17 - Ground.Fall(d, 268, 18, 17)) * DM.Smooth((35 - Math.Abs(q)) / 17) * DM.Smooth((d + 9) / 7)); });
                     g.Ridge(108, -214, 20, -216, 17, 4.5, 0.2);
                     // two swells in the dirt bend about the lake: the car gets light where it needs its grip
-                    g.Change((x, z, h) => { double d = Far(x, z, 204, -144), a = Turn(x, z, 204, -144); if (d < 50 || d > 150) return h; double Swell(double at) { double u = Math.Abs(a - at) / 30; return u >= 1 ? 0 : 1 - DM.Smooth(u); } return h + 3.3 * (Swell(38) + Swell(118)) * DM.Smooth((d - 50) / 26) * DM.Smooth((150 - d) / 28); });
+                    g.Change((x, z, h) => { double d = Far(x, z, 204, -144), a = Turn(x, z, 204, -144); return d < 50 || d > 150 ? h : h + 3.3 * (Wave(a, 38, 30) + Wave(a, 118, 30)) * DM.Smooth((d - 50) / 26) * DM.Smooth((150 - d) / 28); });
                     var top = Area.Poly(-20, -46, -20, -130, -33.2, -161.9, -14.8, -188.1, -6, -200, -6, -252, -214, -252, -214, -46); var roof = g.Deck(top.Less(Area.Disc(CX, CZ, 26)), (x, z) => 19 + Rise(x, z), Surf.Asphalt, 1.8).Look(true);
                     g.Block(Step(-6, 46, -34, 10), (x, z) => Tread(x, z, 0, 28.1), Surf.Asphalt).Look(true, 245); g.Block(Step(46, 108, -34, 10), (x, z) => Tread(x, z, 46, 25.0), Surf.Asphalt).Look(true, 245); g.Block(Area.Poly(4.5, -40.4, -14.1, -0.6, -70.3, -26.8, -61.4, -46, -20, -46, -20, -51.8), (x, z) => Tread(x, z, 108, 21.6), Surf.Asphalt).Look(true, 245);
 

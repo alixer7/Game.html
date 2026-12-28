@@ -18,6 +18,13 @@ namespace Overcrest.Core
         /// <summary>A place seen from a road: metres behind one of its marks and metres to the right of its middle.</summary>
         public void By(Road r, string mark, double ahead, double right, Action<double, double, double> put) { var n = r.Sample(r.MarkS(mark) + ahead); V3 p = n.Point(right, 0); put(p.x, p.z, DM.Atan2(n.T.x, n.T.z) * DM.RAD2DEG); }
 
+        /// <summary>Is there a gap of so many metres between a place and the paving of every road?</summary>
+        public bool Clear(double x, double z, double gap)
+        {
+            foreach (var road in _d.Roads) for (int k = 0; k < road.Spans.Count; k++) { var sp = road.Spans[k]; for (int i = sp.I0; i <= sp.I1; i++) { var n = road.Nodes[i]; double dx = x - n.P.x, dz = z - n.P.z, side = dx * n.R.x + dz * n.R.z, along = dx * n.T.x + dz * n.T.z; if (Math.Abs(along) < gap + 2 && side > -n.WL - gap && side < n.WR + gap) return false; } }
+            return true;
+        }
+
         // ---------------------------------------------------------------- plants
 
         public void Plant(Plant kind, double x, double z, double h, bool solid = true)
@@ -142,6 +149,48 @@ namespace Overcrest.Core
                 Kit.Loft(_m, Mat.PanelLight, line, f, size, Kit.W); for (int k = 0; k < 6; k++) _m.Beam(Mat.LightAccent, line[k] - side * (e * (size[k * 2 + 1] * 0.5 + 0.03)), line[k + 1] - side * (e * (size[k * 2 + 3] * 0.5 + 0.03)), f, 0.3 * (1 - k / 8.0), 0.06, Kit.W);
             }
             _m.Lathe(Mat.PanelDark, new Pose(p, Qd.Identity), new[] { wide * 0.72, 0, wide * 0.72, 1.5, wide * 0.62, 1.8, 0, 1.8 }, 24, Kit.W); Solid(new Pose(p + V3.Up * 3, Qd.Identity), new V3(wide * 0.5, 4, wide * 0.5)); Around(x, z, wide * 0.72);
+        }
+
+        /// <summary>
+        /// The hand of a sundial: legs that rise from the ground, meet above the road and go on as one slender blade. legs: the
+        /// directions of the feet seen from the middle; out: how far from it they stand. One drives between them.
+        /// </summary>
+        public void Needle(double x, double z, double height, double out_, double thick, params double[] legs)
+        {
+            V3 m = On(x, z); const int N = 16; double join = height * 0.5; _m.At(m);
+            foreach (double yaw in legs)
+            {
+                DM.SinCos(yaw * DM.DEG, out double s, out double c); V3 o = new V3(s, 0, c), side = new V3(c, 0, -s), foot = On(x + o.x * out_, z + o.z * out_, -1.5); var line = new V3[N + 1]; var size = new double[(N + 1) * 2];
+                for (int i = 0; i <= N; i++)
+                {
+                    double t = i / (double)N, r = out_ * DM.Pow(1 - t, 1.35) + thick * 0.18; line[i] = new V3(x + o.x * r, DM.Lerp(foot.y, m.y + join, t), z + o.z * r); size[i * 2] = thick * (1 - 0.42 * t); size[i * 2 + 1] = thick * (0.72 - 0.30 * t);
+                }
+                for (int i = 0; i < N; i += 4) { var part = new V3[5]; var ps = new double[10]; for (int k = 0; k < 5; k++) { part[k] = line[i + k]; ps[k * 2] = size[(i + k) * 2]; ps[k * 2 + 1] = size[(i + k) * 2 + 1]; } _m.At(line[i + 2]); Kit.Loft(_m, Mat.PanelLight, part, side, ps, Kit.W, i == 0); }
+                for (int i = 0; i < N; i++)
+                {
+                    V3 d = (line[i + 1] - line[i]).Normalized, n = V3.Cross(side, d).Normalized; if (V3.Dot(n, o) > 0) n = -n; _m.At(line[i]); double w0 = size[i * 2 + 1] * 0.5 + 0.03, w1 = size[i * 2 + 3] * 0.5 + 0.03;
+                    for (int e = -1; e <= 1; e += 2) _m.Beam(Mat.LightAccent, line[i] + n * w0 + side * (e * size[i * 2] * 0.36), line[i + 1] + n * w1 + side * (e * size[i * 2 + 2] * 0.36), side, 0.22, 0.06, Kit.W);
+                    if (i > 7) continue; double mid = (size[i * 2] + size[i * 2 + 2]) * 0.25, deep = (size[i * 2 + 1] + size[i * 2 + 3]) * 0.25; Solid(new Pose((line[i] + line[i + 1]) * 0.5, Qd.Look(d, n)), new V3(mid, deep, (line[i + 1] - line[i]).Length * 0.5 + 0.1));
+                }
+                Around(foot.x, foot.z, thick * 0.7);
+            }
+            // the blade
+            { DM.SinCos(legs[0] * DM.DEG, out double s, out double c); V3 a = new V3(s, 0, c), q = new V3(c, 0, -s); const int K = 8; var line = new V3[K + 1]; var size = new double[(K + 1) * 2]; for (int i = 0; i <= K; i++) { double t = i / (double)K; line[i] = m + V3.Up * DM.Lerp(join * 0.93, height, t); size[i * 2] = DM.Lerp(thick * 1.05, 0.4, DM.Pow(t, 1.15)); size[i * 2 + 1] = DM.Lerp(thick * 0.75, 0.3, DM.Pow(t, 1.15)); }
+              _m.At(line[4]); Kit.Loft(_m, Mat.PanelLight, line, a, size, Kit.W); for (int i = 0; i < K; i++) for (int e = -1; e <= 1; e += 2) _m.Beam(Mat.LightAccent, line[i] + q * (e * (size[i * 2 + 1] * 0.5 + 0.03)), line[i + 1] + q * (e * (size[i * 2 + 3] * 0.5 + 0.03)), a, 0.34 * (1 - i / 11.0), 0.06, Kit.W);
+              _m.Lathe(Mat.LightAccent, new Pose(m + V3.Up * (join * 0.985), Qd.Identity), new[] { thick * 0.80, 0, thick * 0.86, 0.1, thick * 0.86, 0.55, thick * 0.80, 0.65 }, 24, Kit.W); }
+        }
+
+        /// <summary>
+        /// The finish at a place where a gantry would be in the way of others: checks on the ground and a banner on ropes between two
+        /// points, up metres above the land at the line.
+        /// </summary>
+        public void Goal(double x0, double z0, double x1, double z1, double up, double width = 17)
+        {
+            var gate = _d.Gates.Find(q => q.Kind == GateKind.Finish); var road = gate.Road; Pose g = gate.Pose; double y = g.p.y + up, wl = gate.HalfWidth, wr = gate.HalfWidth; V3 a = new V3(x0, y + 3, z0), b = new V3(x1, y + 3, z1), mid = new V3((x0 + x1) * 0.5, y, (z0 + z1) * 0.5), d = (b - a).Normalized, f = V3.Cross(d, V3.Up).Normalized;
+            if (V3.Dot(f, g.q.Forward) < 0) f = -f; _m.At(mid); double h = width / 8.2; Kit.Board(_m, Mat.Screen, new Pose(mid - f * 0.2, Qd.Look(-f, V3.Up)), width, h, Signs.Finish, Lin(0xFFFFFF), 0.35, false, 0.14); Kit.Board(_m, Mat.Screen, new Pose(mid + f * 0.2, Qd.Look(f, V3.Up)), width, h, Signs.Motto, Accent2, 0.35, false, 0.14);
+            for (int e = -1; e <= 1; e += 2) for (int k = -1; k <= 1; k += 2) _m.Beam(Mat.Steel, e < 0 ? a : b, mid + d * (e * width * 0.5) + V3.Up * (k * h * 0.45), f, 0.12, 0.12, Kit.W);
+            var n = road.Sample(gate.S); wl = n.WL; wr = n.WR; int cols = Math.Max(6, (int)Math.Round((wl + wr - 1.2) / 1.15)); double cw = (wl + wr - 1.2) / cols;
+            for (int row = 0; row < 3; row++) for (int c = 0; c < cols; c++) Paint(road, gate.S - 1.7 + row * 1.15, gate.S - 1.7 + (row + 1) * 1.15, -wl + 0.6 + c * cw, -wl + 0.6 + (c + 1) * cw, ((row + c) & 1) == 0 ? Mat.PanelLight : Mat.Rubber, Kit.W);
         }
 
         /// <summary>A derrick as it lifts blocks out of a quarry: mast, boom, ropes, a stone on the hook. yaw: where the boom points.</summary>

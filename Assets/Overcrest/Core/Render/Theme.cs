@@ -112,7 +112,7 @@ namespace Overcrest.Core
 
         private static F4 Rgb(float r, float g, float b, float a = 1) { return new F4(r, g, b, a); }
 
-        public static readonly string[] Names = { "Azure Coast", "Red Mesa", "Glacier Pass", "Night Harbor", "Cloudline", "Dusk City", "Crest Arena, Midday", "Crest Arena, Golden Hour", "Crest Arena, Floodlight", "Crest Arena, Winter", "Sundown", "Daybreak" };
+        public static readonly string[] Names = { "Azure Coast", "Red Mesa", "Glacier Pass", "Night Harbor", "Cloudline", "Dusk City", "Crest Arena, Midday", "Crest Arena, Golden Hour", "Crest Arena, Floodlight", "Crest Arena, Winter", "Sundown", "Daybreak", "Last Light" };
         /// <summary>First of the themes that are set in the arena.</summary>
         public const int ArenaFirst = 6;
         /// <summary>The one whose land lies under snow.</summary>
@@ -153,6 +153,7 @@ namespace Overcrest.Core
                 case 9: return Winter(accent, accent2);
                 case 10: return Sundown(accent, accent2);
                 case 11: return Daybreak(accent, accent2);
+                case 12: return LastLight(accent, accent2);
                 default: return Coast();
             }
         }
@@ -317,6 +318,20 @@ namespace Overcrest.Core
             t.Material(Mat.Lawn).Set("_Color", 0.085f, 0.170f, 0.040f).Set("_Color2", 0.17f, 0.22f, 0.065f);
             t.Land("Grass", "Meadow", "Beach", "Limestone").Set("_TintA", 0.78f, 0.95f, 0.60f).Set("_TintB", 0.92f, 0.98f, 0.76f).Set("_TintR", 1.02f, 0.98f, 0.92f); t.Sea(0.04f, 0.30f, 0.32f, 0.010f, 0.070f, 0.10f).Set("_Waves", 0.045f, 0.040f, 0.16f, 0.6f);
             t.Turf(0.54f, 0.88f, 0.42f);
+            return t;
+        }
+
+        /// <summary>The sun a hand's breadth above the hills: everything upright throws a shadow as long as a street.</summary>
+        private static Theme LastLight(uint a, uint b)
+        {
+            var t = new Theme(12, Names[12], Or(a, 0xFF8A1F), Or(b, 0x2FB6FF)) { Ground = Surf.Grass };
+            var e = t.Env;
+            e.Sky = "Mesa"; e.SkyScale = 1.75f; e.SunDir = Dir(60, 12.5); e.Sun = Rgb(5.4f, 2.85f, 1.30f); e.SunDisc = new F4(1, 0.66f, 0.34f, 0.00012f); e.AmbSky = Rgb(0.34f, 0.35f, 0.50f); e.AmbGround = Rgb(0.20f, 0.15f, 0.14f); e.Bounce = Rgb(0.24f, 0.16f, 0.11f);
+            e.Fog = new F4(0.00036f, 0.0040f, 0, 0.92f); e.FogTint = Rgb(0.66f, 0.43f, 0.33f, 0.5f); e.FogSun = new F4(0.86f, 0.42f, 0.15f, 6); e.GroundTint = Rgb(0.34f, 0.24f, 0.20f); e.Exposure = 0.90f; e.Filter = Rgb(1.03f, 1.0f, 0.97f); e.BloomIntensity = 0.44f; e.Night = 0.3f; e.Saturation = 1.10f; e.Contrast = 1.07f;
+            t.Material(Mat.Dirt).Set("_Color", 0.80f, 0.62f, 0.48f).Tex("_ColorMap", "Laterite_c").Tex("_DetailMap", "Laterite_n").Set("_Color2", 0.46f, 0.25f, 0.14f, 0);
+            t.Material(Mat.Lawn).Set("_Color", 0.095f, 0.150f, 0.036f).Set("_Color2", 0.20f, 0.20f, 0.062f);
+            t.Land("Grass", "Meadow", "Beach", "Limestone").Set("_TintA", 0.78f, 0.90f, 0.58f).Set("_TintB", 0.96f, 0.93f, 0.74f); t.Sea(0.07f, 0.20f, 0.22f, 0.024f, 0.055f, 0.080f).Set("_Waves", 0.045f, 0.038f, 0.16f, 0.6f);
+            t.Turf(0.72f, 1.02f, 0.50f);
             return t;
         }
 

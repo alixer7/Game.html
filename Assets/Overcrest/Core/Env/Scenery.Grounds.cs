@@ -29,7 +29,7 @@ namespace Overcrest.Core
                     hi = lo = keep;
                 }
                 if (side[i0] != Side.Rock && hi - lo < 0.5) w.Floor = hi;
-                else if (side[i0] != Side.Rock) { w.Floor = hi; Sweep(Mat.Rock, new[] { 0, lo - hi - 2, 0, -1.0 }, null, 1, 1, i0, n); for (int i = i0; i < i0 + n; i++) _b.Collision.Quad(w.At(i, 0, lo - hi - 2), w.At(i, 0, -1), w.At(i + 1, 0, -1), w.At(i + 1, 0, lo - hi - 2), Surf.Barrier); }
+                else if (side[i0] != Side.Rock) { w.Floor = hi; Socle(i0, n, lo - hi); for (int i = i0; i < i0 + n; i++) _b.Collision.Quad(w.At(i, 0, lo - hi - 2), w.At(i, 0, -1), w.At(i + 1, 0, -1), w.At(i + 1, 0, lo - hi - 2), Surf.Barrier); }
                 switch (side[i0])
                 {
                     case Side.Bowl: Great(i0, n, closed); if (!closed) GreatEnds(i0, n); Screens(i0, n); break;
@@ -45,6 +45,18 @@ namespace Overcrest.Core
             if (closed) Hangings();
             if (_d.Ground.Works.Count > 0) foreach (var f in _d.Ground.Works) f(this);
             Woods(); BendFlags();
+        }
+
+        /// <summary>The building below a stand that begins high above the land: a plain foot, storeys of glass between piers, a light along the top.</summary>
+        private void Socle(int from, int n, double low)
+        {
+            var w = _bowl; double foot = Math.Min(-1.6, low + 2.4); Sweep(Mat.Concrete, new[] { 0, low - 2, 0, foot }, null, 1, 1, from, n); Sweep(Mat.PanelLight, new[] { 0, foot, 0.5, foot + 0.02 }, null, 1, 1, from, n);
+            if (foot < -3) Sweep(Mat.Facade, new[] { 0.5, foot, 0.5, -1.7 }, i => Kit.Grey(0.8 + 0.2 * (i / 3 & 1)), 1, 1, from, n); Sweep(Mat.PanelLight, new[] { 0.5, -1.72, -0.12, -1.7, -0.12, -0.9, 0, -0.9 }, null, 1, 1, from, n); Sweep(Mat.LightAccent, new[] { -0.17, -1.42, -0.17, -1.24 }, null, 1, 1, from, n);
+            for (int g = 0; g <= n; g += 3)
+            {
+                int i = (from + g) % w.K; V3 p = w.At(i, -1.5, 0); double at = Math.Min(-2, LandAt(p.x, p.z) - w.Floor - 1.5); _m.At(w.At(i, 0, at)); _m.Beam(Mat.PanelLight, w.At(i, 0.1, at), w.At(i, 0.1, -1.7), w.T[i], 1.3, 0.9, Kit.W, 0.08);
+                _m.Beam(Mat.LightAccent, w.At(i, -0.38, Math.Min(-1.9, at + 3.2)), w.At(i, -0.38, -1.9), w.T[i], 0.10, 0.04, Kit.W);
+            }
         }
 
         /// <summary>Lets a bank run out into the country instead of ending in a wall.</summary>

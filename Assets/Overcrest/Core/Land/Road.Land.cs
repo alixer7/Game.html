@@ -44,7 +44,7 @@ namespace Overcrest.Core
         public Road Follow(double camber = 1, double soft = 0.05)
         {
             if (B.Ground == null) throw new InvalidOperationException($"{B.Info.Id}/{Name}: there is no land to follow");
-            Settle(); _follow = true; _camber = camber; _soft = soft; return this;
+            Settle(); if (!_follow) { _tilt = _roll; _roll = 0; } _follow = true; _camber = camber; _soft = soft; return this;
         }
         /// <summary>
         /// From here on a road that follows the land lies deeper than it by so many metres, like a lane ploughed through snow; negative: on
