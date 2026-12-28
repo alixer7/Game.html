@@ -50,6 +50,39 @@ namespace Overcrest.Core
             Around(back.x, back.z, 8);
         }
 
+        /// <summary>
+        /// A gate that wind and water have cut out of the rock: two shoulders and a bridge of stone between them. yaw: the direction one drives
+        /// through it, span: clear width on the ground, height: clear height in the middle.
+        /// </summary>
+        public void RockGate(double x, double z, double yaw, double span, double height, double foot = 11, double deep = 10)
+        {
+            DM.SinCos(yaw * DM.DEG, out double s, out double c); V3 side = new V3(c, 0, -s), f = new V3(s, 0, c), mid = new V3(x, 0, z); double half = (span + foot) * 0.5, crown = height + foot * 0.28; int seed = (int)(x * 13 + z * 29) ^ _seed; const int N = 26, K = 12;
+            double y0 = LandAt(x - side.x * half, z - side.z * half), y1 = LandAt(x + side.x * half, z + side.z * half); var axis = new V3[N + 1];
+            for (int i = 0; i <= N; i++) { DM.SinCos(DM.PI * i / N, out double sn, out double cs); double q = -(cs < 0 ? -1 : 1) * DM.Pow(Math.Abs(cs), 0.62); axis[i] = mid + side * (q * half) + V3.Up * (DM.Lerp(y0, y1, i / (double)N) - 3 + (crown + 3) * DM.Pow(sn, 0.72)); }
+            var pos = new V3[(N + 1) * (K + 1)]; var nr = new V3[pos.Length];
+            for (int i = 0; i <= N; i++)
+            {
+                double t = i / (double)N, up = DM.Pow(Parabola(t), 1.2); V3 d = (axis[Math.Min(N, i + 1)] - axis[Math.Max(0, i - 1)]).Normalized, o = V3.Cross(f, d).Normalized;
+                double wide = DM.Lerp(foot * 0.62, foot * 0.30, up) * (1 + 0.28 * Noise.At3(t * 7, 3.1, 0.4, seed)), thick = DM.Lerp(deep * 0.66, deep * 0.42, up) * (1 + 0.25 * Noise.At3(t * 6, 8.3, 1.7, seed));
+                for (int k = 0; k <= K; k++)
+                {
+                    DM.SinCos(k % K * DM.TAU / K, out double sn, out double cs); double e = 1 / Math.Max(Math.Abs(sn), Math.Abs(cs)); e = DM.Lerp(1, e, 0.45); V3 p = axis[i] + o * (cs * e * wide) + f * (sn * e * thick);
+                    double r = 1 + 0.20 * Noise.At3(p.x * 0.16, p.y * 0.22, p.z * 0.16, seed) + 0.10 * Noise.At3(p.x * 0.5, p.y * 0.6, p.z * 0.5, seed + 5); pos[i * (K + 1) + k] = axis[i] + (p - axis[i]) * r;
+                }
+            }
+            for (int i = 0; i < N; i++) for (int k = 0; k < K; k++) { int a = i * (K + 1) + k; V3 n = V3.Cross(pos[a + K + 1] - pos[a], pos[a + 1] - pos[a]); if (V3.Dot(n, pos[a] - axis[i]) < 0) n = -n; double l = n.Length; if (l < 1e-9) continue; n = n / Math.Sqrt(l); nr[a] += n; nr[a + 1] += n; nr[a + K + 1] += n; nr[a + K + 2] += n; }
+            for (int i = 0; i <= N; i++) { int a = i * (K + 1); V3 n = nr[a] + nr[a + K]; nr[a] = nr[a + K] = n; }
+            _m.At(mid + V3.Up * (y0 + height * 0.5)); var part = _m.Part(Mat.Terrain); int first = part.Pos.Count; var col = new C32(60, 0, 215, 0);
+            for (int i = 0; i < pos.Length; i++) MeshSet.V(part, pos[i], nr[i].Normalized, V3.Right, -1f, pos[i].x, pos[i].z, new F4(50, 0, 0, 0), col);
+            for (int i = 0; i < N; i++) for (int k = 0; k < K; k++)
+            {
+                int a = first + i * (K + 1) + k, b = a + 1, g = a + K + 1, h = g + 1; V3 pa = pos[a - first], pb = pos[b - first], pg = pos[g - first]; bool turn = V3.Dot(V3.Cross(pb - pa, pg - pa), pa - axis[i]) < 0;
+                if (turn) { MeshSet.T(part, a, g, b); MeshSet.T(part, b, g, h); } else { MeshSet.T(part, a, b, g); MeshSet.T(part, b, h, g); }
+            }
+            for (int e = -1; e <= 1; e += 2) { V3 p = On(x + side.x * half * e, z + side.z * half * e); Solid(new Pose(p + V3.Up * 5, Qd.Look(f, V3.Up)), new V3(foot * 0.6, 7, deep * 0.62)); Around(p.x, p.z, foot * 0.7); }
+        }
+        private static double Parabola(double t) { double q = 2 * t - 1; return Math.Max(0, 1 - q * q); }
+
         /// <summary>A hut: a base of stone, a floor of dark timber, a wide roof. yaw: where its front looks; size: metres along the front.</summary>
         public void Hut(double x, double z, double yaw, double size)
         {

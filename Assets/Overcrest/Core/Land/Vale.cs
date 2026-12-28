@@ -10,7 +10,7 @@ namespace Overcrest.Core
     public sealed class Vale
     {
         private const double Step = 4; private const int Coarse = 6;
-        private readonly double[] _x, _z, _y, _k; private readonly int _n;
+        private readonly double[] _x, _z, _y, _k, _raw; private readonly int _n;
         public double Length { get { return (_n - 1) * Step; } }
 
         /// <summary>Triples of x, z and height. The curve passes through every one of them.</summary>
@@ -24,7 +24,16 @@ namespace Overcrest.Core
             for (int i = 0; i < _n; i++) { double s = i * Step * k; while (j < at.Count - 2 && at[j + 1] < s) j++; V3 p = V3.Lerp(run[j], run[j + 1], DM.Clamp01((s - at[j]) / Math.Max(1e-9, at[j + 1] - at[j]))); _x[i] = p.x; _z[i] = p.z; _y[i] = p.y; }
             // curvature, evened out over some twenty metres; positive in a bend to the right
             var raw = new double[_n]; for (int i = 1; i < _n - 1; i++) { double ux = _x[i] - _x[i - 1], uz = _z[i] - _z[i - 1], vx = _x[i + 1] - _x[i], vz = _z[i + 1] - _z[i]; raw[i] = DM.Atan2(vx * uz - vz * ux, ux * vx + uz * vz) / Step; } raw[0] = raw[1]; raw[_n - 1] = raw[_n - 2];
-            for (int i = 0; i < _n; i++) { double sum = 0, w = 0; for (int q = -4; q <= 4; q++) { double g = 1 - q * q / 25.0; sum += g * raw[Math.Max(0, Math.Min(_n - 1, i + q))]; w += g; } _k[i] = sum / w; }
+            _raw = raw; Calm(20);
+        }
+
+        /// <summary>
+        /// Over how many metres before and behind a place the bends count for the lean of the floor there. More for faster places: a floor that
+        /// changes its lean too soon throws the cars into the air.
+        /// </summary>
+        public Vale Calm(double metres)
+        {
+            int m = Math.Max(1, (int)Math.Round(metres / Step)); for (int i = 0; i < _n; i++) { double sum = 0, w = 0; for (int q = 1 - m; q < m; q++) { double g = 1 - q * q / (double)(m * m); sum += g * _raw[Math.Max(0, Math.Min(_n - 1, i + q))]; w += g; } _k[i] = sum / w; } return this;
         }
 
         /// <summary>Second derivatives of a natural cubic spline.</summary>

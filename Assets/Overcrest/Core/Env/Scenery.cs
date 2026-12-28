@@ -39,6 +39,8 @@ namespace Overcrest.Core
 
         /// <summary>Height of the land, whichever kind it is.</summary>
         private double LandAt(double x, double z) { var g = _d.Ground; return g != null && g.Covers(x, z) ? g.At(x, z) : _land.At(x, z); }
+        /// <summary>The same for something that stands at a height: on a plate, if one lies there.</summary>
+        private double LandAt(double x, double z, double near) { var g = _d.Ground; return g != null && g.Covers(x, z) ? g.Height(g.Near(x, z, near), x, z) : _land.At(x, z); }
         private V3 LandNormal(double x, double z) { var g = _d.Ground; return g != null && g.Covers(x, z) ? g.NormalAt(x, z, 2) : _land.NormalAt(x, z); }
 
         /// <summary>Everything that belongs to one location only.</summary>

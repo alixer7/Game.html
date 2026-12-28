@@ -11,6 +11,8 @@ namespace Overcrest.Core
         private static double Turn(double x, double z, double ox, double oz) { double a = DM.Atan2(x - ox, z - oz) * DM.RAD2DEG; return a < 0 ? a + 360 : a; }
         /// <summary>1 between two directions, 0 outside; half way at the directions themselves.</summary>
         private static double Between(double a, double from, double to, double soft) { while (to < from) to += 360; double m = ((a - (from + to) * 0.5) % 360 + 540) % 360 - 180; return DM.Smooth(((to - from) * 0.5 - Math.Abs(m)) / soft + 0.5); }
+        /// <summary>A wave across a way: 1 at a distance, 0 half its length before and behind it.</summary>
+        private static double Crest(double s, double at, double half) { double u = Math.Abs(s - at) / half; return u >= 1 ? 0 : 1 - DM.Smooth(u); }
         /// <summary>A wave over a range of directions: 1 at its middle, 0 so many degrees beside it.</summary>
         private static double Wave(double a, double at, double half) { double u = Math.Abs(((a - at) % 360 + 540) % 360 - 180) / half; return u >= 1 ? 0 : 1 - DM.Smooth(u); }
         /// <summary>

@@ -211,6 +211,8 @@ namespace Overcrest.Core
 
         /// <summary>Height of the solid ground.</summary>
         public double At(double x, double z) { return Height(Top(x, z), x, z); }
+        /// <summary>Like Top, but a plate with free space below it counts, too, when it lies at about the height asked for.</summary>
+        public Sheet Near(double x, double z, double y) { for (int i = Sheets.Count - 1; i > 0; i--) { var s = Sheets[i]; if (s.Thick > 0 && s.Area.Has(x, z) && Math.Abs(Height(s, x, z) - y) < 5) return s; } return Top(x, z); }
         /// <summary>What wheels find on the ground at a place (not on a deck above it): paint, the terrace, the land or the floor of a pond.</summary>
         public Surf SurfaceAt(double x, double z)
         {

@@ -86,13 +86,13 @@ namespace Overcrest.Core
         private void Solid(in Pose pose, in V3 half) { _b.Collision.Box(pose, half, Surf.Barrier); }
 
         /// <summary>How far the land lies below or above a gate's own level at its side. 0 for gates on a road.</summary>
-        private double Drop(Gate gate, in Pose g, double x) { if (gate.Left <= 0) return 0; V3 p = g.TransformPoint(new V3(x, 0, 0)); return LandAt(p.x, p.z) - p.y; }
+        private double Drop(Gate gate, in Pose g, double x) { if (gate.Left <= 0) return 0; V3 p = g.TransformPoint(new V3(x, 0, 0)); return LandAt(p.x, p.z, p.y) - p.y; }
 
         /// <summary>Two posts on the land, a slender arch between them and a line of light on the ground from one to the other.</summary>
         private void OpenGate(Gate gate, int index)
         {
             Pose g = gate.Pose; double l = gate.Left, r = gate.Right, w = l + r; V3 f = new V3(g.q.Forward.x, 0, g.q.Forward.z).Normalized, side = new V3(f.z, 0, -f.x); _m.At(g.p);
-            V3 On(double x, double up) { V3 p = g.p + side * x; return new V3(p.x, LandAt(p.x, p.z) + up, p.z); }
+            V3 On(double x, double up) { V3 p = g.p + side * x; return new V3(p.x, LandAt(p.x, p.z, g.p.y) + up, p.z); }
             V3 a = On(-l, 7.2), b = On(r, 7.2); double rise = 2.2 + w * 0.035, need = 0; int n = Math.Max(8, (int)(w / 5)); n += n & 1; V3 Arc(double t) { return V3.Lerp(a, b, t) + V3.Up * (4 * rise * t * (1 - t)); }
             // Where the land swells between the posts the arch keeps its distance.
             for (int i = 1; i < n; i++) { double t = i / (double)n; V3 q = Arc(t); need = Math.Max(need, (On(-l + w * t, 7.4).y - q.y) / Math.Max(0.3, 4 * t * (1 - t))); } rise += need;
@@ -109,7 +109,7 @@ namespace Overcrest.Core
             }
             double sw = Math.Min(w * 0.45, 15), sh = sw / 8.2; Kit.Board(_m, Mat.Screen, new Pose(Arc(0.5) + V3.Up * (0.45 + sh * 0.5) - f * 0.1, Qd.Look(-f, V3.Up)), sw, sh, Signs.Checkpoint, Accent2, 0.3);
             var line = _m.Part(Mat.Holo); int first = line.Pos.Count, m = Math.Max(4, (int)(w / 1.6)); var no = new F4(0, 0, 0, 0);
-            for (int i = 0; i <= m; i++) for (int k = 0; k < 2; k++) { V3 p = g.p + side * (-l + 0.8 + (w - 1.6) * i / m) + f * (k * 0.45 - 0.225); p.y = LandAt(p.x, p.z) + 0.02; MeshSet.V(line, p, LandNormal(p.x, p.z), side, 1f, i * 0.5, k, no, Kit.W); }
+            for (int i = 0; i <= m; i++) for (int k = 0; k < 2; k++) { V3 p = g.p + side * (-l + 0.8 + (w - 1.6) * i / m) + f * (k * 0.45 - 0.225); p.y = LandAt(p.x, p.z, g.p.y) + 0.02; MeshSet.V(line, p, LandNormal(p.x, p.z), side, 1f, i * 0.5, k, no, Kit.W); }
             for (int i = 0; i < m; i++) { int q = first + i * 2; MeshSet.T(line, q, q + 1, q + 3); MeshSet.T(line, q, q + 3, q + 2); }
         }
 
