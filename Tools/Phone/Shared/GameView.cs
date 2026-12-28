@@ -209,7 +209,7 @@ namespace Overcrest.Phone
         private void Add(Scene s, PackedMesh mesh, Node node)
         {
             Material material = Find(s, mesh.Material);
-            s.Items.Add(new Item { Mesh = _renderer.Upload(mesh), Material = material, Node = node, Casts = material.Caster != null, Range = mesh.Detail ? Details[_level].FeatureRange : float.MaxValue });
+            s.Items.Add(new Item { Mesh = _renderer.Upload(mesh), Material = material, Node = node, Casts = material.Caster != null && mesh.Shade != Shade.None, Seen = mesh.Shade != Shade.Only, Range = mesh.Detail ? Details[_level].FeatureRange : float.MaxValue });
         }
 
         private void Drop(Scene s)
@@ -377,7 +377,7 @@ namespace Overcrest.Phone
                     if (ghost && part.Material == Mat.CarDecal) continue;
                     bool shadow = !ghost && part.Material != Mat.CarDecal && part.Material != Mat.CarLight;
                     Material material = _materials[ghost ? Mat.CarPaint : part.Material];
-                    renderer.Items.Add(new Item { Mesh = renderer.Upload(part), Material = material, Node = node, Casts = shadow && material.Caster != null });
+                    renderer.Items.Add(new Item { Mesh = renderer.Upload(part), Material = material, Node = node, Casts = shadow && material.Caster != null, Close = true });
                 }
             }
         }

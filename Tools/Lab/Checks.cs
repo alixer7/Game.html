@@ -49,13 +49,13 @@ namespace Overcrest.Lab
         /// <summary>Every word of advice belongs to a place that the main route leads over, and has time to be read before the next one.</summary>
         static void Tips()
         {
-            Console.WriteLine("tips"); int n = 0, lost = 0, long_ = 0; double close = 1e9; string where = "";
+            Console.WriteLine("tips"); int n = 0, lost = 0, long_ = 0; double close = 1e9; string where = "", bad = "";
             foreach (var info in Campaign.Tracks)
             {
                 var t = new TrackBuilder(info).Build(); double last = -1e9;
-                foreach (var tip in t.Tips) { n++; if (tip.Distance < 0) lost++; if (tip.Text.Length > 52) long_++; double gap = tip.Distance - last; if (last > 0 && gap < close) { close = gap; where = info.Id + " '" + tip.Text + "'"; } last = tip.Distance; }
+                foreach (var tip in t.Tips) { n++; if (tip.Distance < 0) lost++; if (tip.Text.Length > 52) long_++; if (tip.Distance < 0 || tip.Text.Length > 52) bad += $"; {info.Id} '{tip.Text}' ({tip.Text.Length} letters, at {tip.Distance:0} m)"; double gap = tip.Distance - last; if (last > 0 && gap < close) { close = gap; where = info.Id + " '" + tip.Text + "'"; } last = tip.Distance; }
             }
-            Ok(lost == 0 && long_ == 0, $"{n} tips, all of them on the road and short enough"); Ok(close > 120, $"the closest two are {close:0} m apart ({where})");
+            Ok(lost == 0 && long_ == 0, $"{n} tips, all of them on the road and short enough{bad}"); Ok(close > 120, $"the closest two are {close:0} m apart ({where})");
         }
 
         /// <summary>Random fingers on a random frame rate: the game must see every press and every release once, in order.</summary>

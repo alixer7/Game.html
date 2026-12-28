@@ -23,12 +23,17 @@ namespace Overcrest.Core
         public C32 Light;
     }
 
+    /// <summary>Whether a mesh is seen, throws a shadow, or both.</summary>
+    public enum Shade { Both, None, Only }
+
     /// <summary>Buffers of one draw call, ready to be copied to the graphics card.</summary>
     public sealed class PackedMesh
     {
         public Mat Material;
         /// <summary>Small features that can be skipped at a distance.</summary>
         public bool Detail;
+        /// <summary>None: throws no shadow. Only: is drawn into the shadow maps and nowhere else.</summary>
+        public Shade Shade;
         public PackedVertex[] Vertices;
         public ushort[] Indices;
         public F3 Min, Max;

@@ -86,6 +86,9 @@ namespace Overcrest.Phone
             }
         }
 
+        /// <summary>Takes the near plane away.</summary>
+        public void Open() { _p[16] = _p[17] = _p[18] = 0; _p[19] = 1e9f; }
+
         public bool Sees(in F3 c, in F3 e)
         {
             float[] p = _p;

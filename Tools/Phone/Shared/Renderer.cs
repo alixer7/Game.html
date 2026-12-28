@@ -46,7 +46,9 @@ namespace Overcrest.Phone
         public Material Material;
         public Node Node;
         public float Range = float.MaxValue;
-        public bool Casts;
+        public bool Casts, Seen = true;
+        /// <summary>Always so near that the farthest shadow map can do without it.</summary>
+        public bool Close;
     }
 
     /// <summary>
@@ -473,6 +475,7 @@ namespace Overcrest.Phone
             glDrawElements(Gles.Triangles, item.Mesh.Count, item.Mesh.IndexType, IntPtr.Zero);
             Calls++;
             Triangles += item.Mesh.Count / 3;
+            if (Tally != null) { string who = (_pass < Cascades ? "shadow map " + (_pass + 1) : _pass == MainPass ? "view" : "overlay") + ": " + item.Material.Def.Name; Tally.TryGetValue(who, out var sum); Tally[who] = (sum.Calls + 1, sum.Triangles + item.Mesh.Count / 3); }
         }
 
         /// <summary>The block UnityPerDraw: object to world, then world to object, stored column by column.</summary>
@@ -502,7 +505,7 @@ namespace Overcrest.Phone
             {
                 Item item = Items[i];
                 Node n = item.Node;
-                if (!n.Visible || item.Mesh.Count == 0 || casters && !item.Casts) continue;
+                if (!n.Visible || item.Mesh.Count == 0 || !(casters ? item.Casts : item.Seen)) continue;
                 F3 c = item.Mesh.Centre, e = item.Mesh.Extent;
                 if (!n.Fixed)
                 {
@@ -595,7 +598,9 @@ namespace Overcrest.Phone
                 int ox = c & 1, oy = c >> 1;
                 glViewport(ox * _shadowSize, oy * _shadowSize, _shadowSize, _shadowSize);
                 _frustum.From(_vp);
+                _frustum.Open(); // whatever stands towards the sun shades, however far away
                 Select(centre, true, 0);
+                if (c == Cascades - 1) { int kept = 0; for (int i = 0; i < _count; i++) if (!_order[i].Close) _order[kept++] = _order[i]; _count = kept; }
                 Begin(c);
                 for (int i = 0; i < _count; i++) Draw(_order[i], _order[i].Material.Caster);
 
@@ -623,6 +628,8 @@ namespace Overcrest.Phone
         /// <summary>The finished scene before the last filters, for tests.</summary>
         public int SceneFrame { get { return _scene.Frame; } }
         public int Limit = int.MaxValue;
+        /// <summary>For tests: calls and triangles of every material, added up while it is not null.</summary>
+        public System.Collections.Generic.Dictionary<string, (int Calls, long Triangles)> Tally;
         public string Drawn { get { Item i = _order[System.Math.Min(Limit, _count) - 1]; return i.Material.Def.Name + ", " + i.Material.Def.Shader + " " + string.Join(" ", i.Material.Def.Keywords) + ", " + i.Mesh.Count / 3 + " triangles"; } }
         public int SceneWidth { get { return _w; } }
         public int SceneHeight { get { return _h; } }

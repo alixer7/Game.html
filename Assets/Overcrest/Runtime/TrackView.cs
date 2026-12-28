@@ -103,7 +103,8 @@ namespace Overcrest
         {
             MaterialDef definition = Track.Theme.Material(source.Material);
             Mesh mesh = _bag.Keep(MeshFactory.Surface(source, source.Material.ToString()));
-            MeshRenderer renderer = _bag.Renderer(mesh.name, parent, mesh, FindMaterial(source.Material), definition.CastShadows && !definition.Transparent);
+            MeshRenderer renderer = _bag.Renderer(mesh.name, parent, mesh, FindMaterial(source.Material), definition.CastShadows && !definition.Transparent && source.Shade != Shade.None);
+            if (source.Shade == Shade.Only) renderer.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
             if (source.Detail) renderer.gameObject.layer = DetailLayer;
         }
 

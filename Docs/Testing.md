@@ -45,11 +45,13 @@ dotnet bin/Release/net8.0/lab.dll <command>
 | `unity` | writes all .meta files, pipelines, scene and settings, and checks them. Run it after adding or removing a file under `Assets` |
 | `audio` | synthesises all sounds and music |
 | `load [track…]` | how long a track takes to build, step by step, its memory, and a checksum of the finished world |
+| `shade [track…] [where]` | traces the light from thousands of points on the roads to the sun, and says whether the ground kept for the shadow maps still shades exactly the same points; `where` lists the shaded stretches |
 | **Phone player** | |
 | `phonepack`, `phone` | packs data for the phone player (and says when a texture there is older than the project's), runs it without a phone |
 | `phonepack half <file>`, then `phone` with `OC_SHADERS=<file>` | shows the picture with the 16 bit arithmetic of phone chips |
 | `phone … cost:SECONDS` | what a frame costs the processor: game, scene, sound |
 | `phone … draw:SECONDS` | what drawing costs, with draw calls and triangles. The processor plays the graphics chip here, so the time is only good for comparing two versions |
+| `phone … tally:SECONDS` | which materials the triangles of a race belong to, separately for the view and for each shadow map |
 | `phone … scan:SECONDS` | drives on and searches the unfinished picture for impossible values (not a number, infinite, negative), then names the object that drew them |
 | `monkey SECONDS SEED` | plays the phone player at random: taps, drags, many fingers, back key, leaving the app, hitches, new starts; on a failure it prints the last events |
 

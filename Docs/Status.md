@@ -103,4 +103,7 @@ These need a Unity editor or a real phone, which the development environment doe
   multisampling reads them slightly outside of it, where they can be negative or far too large.
 - **Shadow offsets follow the size of a shadow map pixel**, like in the render pipeline of Unity, plus an offset that grows with
   the slope towards the sun. A fixed distance was too small for the far cascades and drew fine lines on flat surfaces.
+- **Only ground that can shade something is drawn into the shadow maps** (`GroundShade`): the triangles behind which light comes out of the earth again.
+  That is a fifth of them; a picture became a quarter to a third cheaper, and `lab shade` proves that no point of a road lost its shade. Light that
+  stays in a mountain for more than 450 m counts as gone, or far ranges would darken whole valleys.
 - **On touch screens the throttle is automatic** and braking always wins, so two thumbs are enough: one steers, one brakes.

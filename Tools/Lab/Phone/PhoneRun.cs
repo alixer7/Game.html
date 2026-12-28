@@ -62,6 +62,14 @@ namespace Overcrest.Lab
                             }
                             Console.WriteLine($"{app.Track.Info.Id}: game {game / n:0.000} ms, scene {scene / n:0.000} ms, sound {sound / n:0.000} ms per frame; slowest frame without sound {worst:0.0} ms"); break;
                         }
+                        case "tally":
+                        {
+                            // Which materials the triangles of a race belong to, on average per picture; one picture for every second.
+                            view.Draw(fb, w, h, true); drawn = true; view.Renderer.Tally = new Dictionary<string, (int Calls, long Triangles)>(); int n = 0;
+                            for (double t = 0; t < D(v) && app.Race.Sim.Phase != RacePhase.Finished; t += 1) { for (int q = 0; q < 60; q++) Step(); view.Draw(fb, w, h, true); n++; }
+                            foreach (var x in view.Renderer.Tally.OrderByDescending(x => x.Value.Triangles).Take(26)) Console.WriteLine($"{x.Value.Triangles / n / 1000.0,8:0.0} thousand  {x.Value.Calls / (double)n,6:0.0} calls  {x.Key}");
+                            view.Renderer.Tally = null; break;
+                        }
                         case "scan":
                         {
                             // Looks at the raw picture every quarter of a second for values that are not numbers, infinite or absurd.

@@ -66,7 +66,7 @@ namespace Overcrest.Lab
 
     public sealed class Draw
     {
-        public GpuMesh Mesh; public MaterialDef Mat; public Pose Pose = Pose.Identity; public double Scale = 1; public Dictionary<string, F4> Over; public bool World = true; public float Range = 1e9f;
+        public GpuMesh Mesh; public MaterialDef Mat; public Pose Pose = Pose.Identity; public double Scale = 1; public Dictionary<string, F4> Over; public bool World = true; public float Range = 1e9f; public Shade Shade;
     }
 
     public sealed class Cam { public Pose Pose; public double Fov = 62; public double Near = 0.25, Far = 6000; }
@@ -224,7 +224,7 @@ namespace Overcrest.Lab
                 int ox = c & 1, oy = c >> 1; glViewport(ox * SM, oy * SM, SM, SM);
                 foreach (var d in draws)
                 {
-                    if (!d.Mat.CastShadows || d.Mat.Transparent) continue; Box(d, out V3 mn, out V3 mx); if (!Visible(vp, mn, mx)) continue;
+                    if (!d.Mat.CastShadows || d.Mat.Transparent || d.Shade == Shade.None) continue; Box(d, out V3 mn, out V3 mx); if (!Visible(vp, mn, mx)) continue;
                     var p = Bank.Get(d.Mat.Shader, "ShadowCaster", d.Mat.Keywords); if (p != null) { p.OffsetF = 2.5f; p.OffsetU = 1; DrawOne(p, d); }
                 }
                 var bias = new M4 { E = new double[] { 0.25, 0, 0, 0.25 + ox * 0.5, 0, 0.25, 0, 0.25 + oy * 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1 } }; Glob["_ShimShadow" + c] = (bias * vp).Columns();
@@ -295,7 +295,7 @@ void main(){ vec3 c = texture(a, uv).rgb + texture(b, uv).rgb*k.x; vec2 d = abs(
             var list = new List<(Prog p, Draw d, double dist)>();
             foreach (var d in draws)
             {
-                Box(d, out V3 mn, out V3 mx); if (!Visible(vp, mn, mx)) continue; V3 c = V3.Min(V3.Max(cam.Pose.p, mn), mx); double dist = (c - cam.Pose.p).Length; if (dist > d.Range) continue;
+                if (d.Shade == Shade.Only) continue; Box(d, out V3 mn, out V3 mx); if (!Visible(vp, mn, mx)) continue; V3 c = V3.Min(V3.Max(cam.Pose.p, mn), mx); double dist = (c - cam.Pose.p).Length; if (dist > d.Range) continue;
                 var p = Bank.Get(d.Mat.Shader, "UniversalForward", d.Mat.Keywords.Concat(d.Mat.Transparent ? new string[0] : kw).ToArray()); list.Add((p, d, d.Mat.Transparent ? (((mn + mx) * 0.5) - cam.Pose.p).Length : dist));
             }
             if (OwnSky)
@@ -337,7 +337,7 @@ void main(){ vec3 c = texture(a, uv).rgb + texture(b, uv).rgb*k.x; vec2 d = abs(
             var l = new List<Draw>(); foreach (var p in t.Props) l.AddRange(Object(p.Mesh, p.At(time), th)); return l;
         }
 
-        public List<Draw> Track(LoadedTrack t) => t.Meshes.Select(p => new Draw { Mesh = GpuMesh.From(p), Mat = t.Theme.Material(p.Material), Range = p.Detail ? 260 : 1e9f }).ToList();
+        public List<Draw> Track(LoadedTrack t) => t.Meshes.Select(p => new Draw { Mesh = GpuMesh.From(p), Mat = t.Theme.Material(p.Material), Range = p.Detail ? 260 : 1e9f, Shade = p.Shade }).ToList();
         public List<Draw> Track(TrackData t, Theme th) => t.Mesh.Parts.Where(p => p.Idx.Count > 0).Select(p => new Draw { Mesh = GpuMesh.From(p), Mat = th.Material(p.Material), Range = p.Detail ? 260 : 1e9f }).ToList();
     }
 }
