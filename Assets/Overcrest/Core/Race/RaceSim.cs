@@ -154,6 +154,8 @@ namespace Overcrest.Core
         private const int LostHold = 40;
         /// <summary>A car this far off the road (see TrackPosition.Off) is not coming back.</summary>
         private const double LostOff = 18;
+        /// <summary>So far (m) beside the posts of an open gate a car still takes it. A near miss would only annoy.</summary>
+        public const double Give = 8;
         /// <summary>Ticks a car that is down (see Down) gets to come free.</summary>
         public const int DownTicks = 110;
 
@@ -391,8 +393,9 @@ namespace Overcrest.Core
                 if (!(la.z < 0 && lb.z >= 0)) continue;
                 double f = la.z / (la.z - lb.z);
                 double x = la.x + (lb.x - la.x) * f, y = la.y + (lb.y - la.y) * f;
-                // Open gates stand on the land, which may rise and fall between their posts.
-                if (g.Left > 0 ? x < -g.Left - 1 || x > g.Right + 1 || Math.Abs(y) > g.Top + 6 : Math.Abs(x) > g.Wide || y < -2.5 || y > g.Top) continue;
+                // Open gates stand on the land, which may rise and fall between their posts. The one that is due also counts for a car that just misses the post.
+                double give = g.Left > 0 && !Skipped(g) ? Give : 1;
+                if (g.Left > 0 ? x < -g.Left - give || x > g.Right + give || Math.Abs(y) > g.Top + 6 : Math.Abs(x) > g.Wide || y < -2.5 || y > g.Top) continue;
                 double t = (Tick - 1 + f) * VehicleSim.Dt;
                 // Checkpoints count in order, so recovering always leads back to a place before the one that is missing.
                 if (Skipped(g)) { Events.Missed = true; continue; }

@@ -21,6 +21,28 @@ namespace Overcrest.Lab
                     double l = Free(w, g, -1), r = Free(w, g, 1); bool open = g.Left > 0, star = open ? g.Left < Math.Min(36, l - 4) || g.Right < Math.Min(36, r - 4) : Math.Max(l, r) > g.Wide + 6;
                     Console.WriteLine($"  {(g.Kind == GateKind.Finish ? "finish" : "cp " + (g.Group + 1)),-7} {g.Road.Name,-6} s {g.S,6:0} d {g.Progress,6:0}  {(open ? $"open {g.Left,3:0} | {g.Right,3:0}" : $"road   {g.Wide,3:0}  ")}   free {l,3:0} | {r,3:0} {(star ? "*" : "")}  x {g.Pose.p.x,6:0} z {g.Pose.p.z,6:0}  {g.Planned:0} km/h, start {g.Launch:0}");
                 }
+                // a wide gate must not count on an earlier part of the way that happens to lead through its opening
+                foreach (var route in t.Routes)
+                {
+                    double before = 0; foreach (var g in t.Gates.Where(q => q.Kind != GateKind.Start && route.Legs.Any(l => l.Road == q.Road && q.S >= l.S0 - 1 && q.S <= l.S1 + 1)).OrderBy(q => q.Progress))
+                    {
+                        V3 a0 = default; bool first = true, told = false;
+                        foreach (var leg in route.Legs)
+                        {
+                            foreach (var n in leg.Road.Nodes)
+                            {
+                                if (n.S < leg.S0 || n.S > leg.S1) continue; double d = leg.D0 + (n.S - leg.S0) / Math.Max(1, leg.S1 - leg.S0) * (leg.D1 - leg.D0); V3 b0 = g.Pose.InverseTransformPoint(n.P);
+                                if (!first && !told && d > before && d < g.Progress - 30 && a0.z < 0 && b0.z >= 0)
+                                {
+                                    double f = a0.z / (a0.z - b0.z), x = a0.x + (b0.x - a0.x) * f, y = a0.y + (b0.y - a0.y) * f, l = g.Left > 0 ? g.Left + RaceSim.Give : g.Wide, r = g.Left > 0 ? g.Right + RaceSim.Give : g.Wide;
+                                    if (x > -l - n.WL && x < r + n.WR && Math.Abs(y) < g.Top + 6) { told = true; Console.WriteLine($"  !! {(g.Kind == GateKind.Finish ? "finish" : "cp " + (g.Group + 1))} is crossed too early on {leg.Road.Name} at {n.S:0} m, x {x:0.0} of -{l:0}..{r:0}"); }
+                                }
+                                a0 = b0; first = false;
+                            }
+                        }
+                        before = g.Progress;
+                    }
+                }
                 // no post may stand on another part of the track
                 foreach (var g in t.Gates) if (g.Left > 0 && g.Visual) foreach (double x in new[] { -g.Left, g.Right })
                         {

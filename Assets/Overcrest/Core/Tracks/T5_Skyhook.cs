@@ -33,7 +33,7 @@ namespace Overcrest.Core
 
                     // The dam: a wall of steel holds a lake above the clouds. Its sluices are open, so the floor is wet and too slow for the bend; the
                     // wall holds any speed. Posts of the sluices stand on it, to be passed above or below.
-                    r.Mark("dam").Tip("Up the dam: choose your height before the posts", 60).Speed(400).Width(15).Edges(dam, none).Surface(Surf.Wet); double da = r.Length; r.Turn(134, 104, 0, -1, 0, 0.22).Surface(Surf.Asphalt).Edges(none).CP().Wide(30, 34); b.Pillar(r, da + 160, -7.5 - 7.5, 1.1, 5); b.Pillar(r, da + 245, -7.5 - 20.5, 1.1, 5);
+                    r.Mark("dam").Tip("Up the dam: choose your height before the posts", 60).Speed(400).Width(15).Edges(dam, none).Surface(Surf.Wet); double da = r.Length; r.Turn(134, 104, 0, -1, 0, 0.22).Surface(Surf.Asphalt).Edges(none).CP().Wide(30, 34); b.Pillar(r, da + 160, -7.5 - 9.8, 1.1, 5); b.Pillar(r, da + 245, -7.5 - 20.5, 1.1, 5);
                     // The shoulder of the mountain leans outwards, over the clouds.
                     r.Mark("shoulder").Tip("The road leans outwards: leave room", 20).Speed(390).Width(22).Turn(-62, 150, -11, 5, -3);
                     // The gorge: its edge lies behind the bend. Who still slides there lands across the road.
