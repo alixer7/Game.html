@@ -16,7 +16,7 @@ principles and the rules S1 to S14 are in `Summer2026.md`, the plan and everythi
 
 | Part of the request | State |
 |---|---|
-| Study of the 25 campaign tracks, one by one, then compared and turned into rules | done: `Summer2026.md`; figures come from 450 official replays and the public map files |
+| Study of the 25 campaign tracks, one by one, then compared and turned into rules | done: `Summer2026.md`; figures come from the 25 track files, the designers' own runs and a hundred public replays (record and places 100, 1,000 and 9,900 of every track) |
 | The place is part of the track: drivable land, squares, roofs, lakes; roads set into hills instead of on stilts; fences only where they serve | done: `Core/Land`, `Venue`, `Scenery.Works`, `.Halls`, `.Basalt`, `.Alpine` |
 | New tracks from the study, most in designed stadiums | done: ten tracks, series "Open Grounds" |
 | Audit and correction of the fourteen older tracks | done: audit table in `Update2.md`; all fourteen were set into land and rebuilt where they were weak |
@@ -80,7 +80,8 @@ These need a Unity editor or a real phone, which the development environment doe
   carried by banks of earth; pillars are the exception.
 - **A route over open ground needs no lane.** A guide (`Trace`) tells race rules, line search and simulated people where the way leads; the player sees
   land, buildings, gates and lanterns. Leaving the way costs time, not the run: a car counts as lost only far outside or after it stood still.
-- **Checkpoints on open ground are 60 to 76 m wide** wherever the ground allows it. Narrow ones punished cars that were merely off the best line.
+- **Checkpoints and finishes are as wide as the ground beside the road**, 40 to 76 m where there is open land, and still count for a car up to 8 m
+  beside a post. Narrow ones punished cars that were merely off the best line. `lab gates` finds posts in the way and gates that count too early.
 - **Going back to a checkpoint gives back the speed it was passed with**, the second time a calmer one that still reaches the next landing.
 - **What stops a car that slides out of a bend:** first slope or grass, then a wall that carries it, and only on top of the wall a rim of glass.
 - **The core knows no engine.** Physics, tracks, scenery, rules and menus are plain C# in one assembly. They can be tested in

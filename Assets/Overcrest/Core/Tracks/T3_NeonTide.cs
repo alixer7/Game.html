@@ -32,8 +32,8 @@ namespace Overcrest.Core
                     r.Mark("crane wall").Tip("Stay on the wall: twice the road is under water", 60).Speed(310).Width(15).Straight(10).Boost(-6, 0).Edges(magnet, none).CP().Ahead(172).Launch(270).Hump(88, -2, 62, -6.9, 60).Hump(200, -2, 66, -6.9, 60).Turn(185, 88, 0, 0, 0, 0.2).Edges(none).Straight(14).CP().Wide(20);
 
                     // Split. The tide stands in the drained dock: dry are only its walls. The boxes above it are dry, straight and full of gaps.
-                    r.Mark("split").Tip("Right: over the boxes. Left: along the dock walls", 20).Speed(300).Width(16).Straight(20).Mark("fork").Straight(12);
-                    r.Mark("dock").Width(15).Dish(0.35).Late(0, 34).Edges(dock, dock).Turn(-24, 112, 0, -4.5).Turn(64, 108, 0, 0).Turn(-18, 124, 0, 4.5); r.Fence(r.MarkS("dock"), r.MarkS("dock") + 33, null, none); r.Mark("rise").Straight(21).Dish(0).Fold(none, none).Slope(0, 200).Straight(6).Straight(14).CP().Wide(30).Straight(40).Mark("merge");
+                    r.Mark("split").Tip("Right: over the boxes. Left: weave past the water to the boosters", 20).Speed(300).Width(16).Straight(20).Mark("fork").Straight(12);
+                    r.Mark("dock").Width(15).Boost(74, 4.4, 5.6).Pool(172, 68, -2.6, 7.5).Boost(252, -4.4, 5.6).Dish(0.35).Late(0, 34).Edges(dock, dock).Turn(-24, 112, 0, -3.8).Turn(64, 108, 0, 0).Turn(-18, 124, 0, 3.87); r.Fence(r.MarkS("dock"), r.MarkS("dock") + 33, null, none); r.Mark("rise").Straight(21).Dish(0).Fold(none, none).Slope(0, 200).Straight(6).Straight(14).CP().Wide(30).Straight(40).Mark("merge");
 
                     // Quay: a long slide along the water; the bend closes, so the throttle has to wait.
                     r.Mark("quay").Tip("The bend closes: lift before it does").Speed(280).Width(20).Turn(54, 126).Straight(24).CP().Wide(18, 24).Straight(36).Turn(82, 82).Straight(30).CP().Wide(18);
@@ -69,8 +69,8 @@ namespace Overcrest.Core
                         g.Pond(wet, Q - 0.6, 1.8, 1, 0.6, 0.5, quay);
                         foreach (var q in new[] { (98.0 + 12, 38.0), (210.0 + 13, 40.0) }) { double p0 = w + q.Item1; r.Zones.Add(new Zone { S0 = p0, S1 = p0 + q.Item2, X0 = -7.5, X1 = 40, Surface = Surf.Deep }); g.Ponds.Add(new Pond { Area = Area.Along(r, p0 - 2, p0 + q.Item2 + 2, 0, 7), Level = Q - 0.6, Depth = 1.8, On = quay }); }
                     }
-                    // the tide in the dock: its floor lies under water, only the walls are dry
-                    foreach (var q in new[] { (48.0, 34.0), (158.0, 66.0) }) { double p0 = S("dock") + q.Item1; r.Zones.Add(new Zone { S0 = p0, S1 = p0 + q.Item2, X0 = -7.5, X1 = 7.5, Surface = Surf.Water }); double level = 1e9; for (double d = 0; d <= q.Item2; d += 4) level = Math.Min(level, r.Sample(p0 + d).P.y); g.Ponds.Add(new Pond { Area = Area.Lane(r, p0, p0 + q.Item2, 0, 1), Level = level + 0.12, Depth = 0.3, On = quay }); }
+                    // what the tide left in the dock lies on the inside of the bend: short and wet, or round the wall and dry
+                    { double p0 = S("dock") + 172, ebb = 1e9; for (double d = 0; d <= 68; d += 4) ebb = Math.Min(ebb, r.Sample(p0 + d).P.y); g.Ponds.Add(new Pond { Area = Area.Lane(r, p0, p0 + 68, 4.5 / 15, 1), Level = ebb + 0.04, Depth = 0.3, On = quay }); }
                     // three barges, tied together by the hatches; who leaves the plastic drives on over their decks
                     { var n = r.Sample(S("pier")); double length = S("pier end") - S("pier"); raft.Area = Area.Along(r, S("pier"), S("pier end"), 1, 1); for (int i = 0; i < 3; i++) { var m = r.Sample(S("pier") + 28 + i * 56); raft.Area = raft.Area.Plus(Area.Box(m.P.x, m.P.z, 46, 48, -9)); } raft.Base = (x, z) => { double t = (x - n.P.x) * n.T.x + (z - n.P.z) * n.T.z; return Q - 1.2 * DM.Smooth(t / 24) * DM.Smooth((length - t) / 24); }; }
 

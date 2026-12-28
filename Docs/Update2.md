@@ -221,6 +221,18 @@ Every one of them kept its idea and its best places, and lost its stilts, most o
 - Where a loop comes down again, its underside is a trap: a car that misses the entrance at 330 km/h drives under the exit and is wedged there. The rails
   of the entrance therefore begin 50 m before the loop, 28 m apart.
 
+**Gates on open land** (what sixteen beginners, sixteen average and sixteen good drivers found in the last round)
+
+- A gate is as wide as the ground on which a car can come along, not as wide as the road: 24 to 38 m to each side. Arches as narrow as the road stood on
+  open land in twenty places; whoever landed or slid beside one drove on for nothing until the car was called lost 90 m further on.
+- A car that passes an open gate up to 8 m beside a post still gets it (`RaceSim.Give`), but only if it is the gate that is due.
+- A wide gate at the exit of a loop also reaches across its entrance and counted before the loop was driven. It stands 20 to 30 m behind the loop.
+  The same happens where a road comes back beside itself: `lab gates` names every gate that counts too early.
+- Posts stand on the land, not in a lane of another part of the way, and 7 m or more from the fastest line.
+- A leap that slow cars must make is short enough for the slowest: Neon Tide's last jump asked for 205 km/h and got 180 from beginners. A booster in front
+  of it made things worse, because it turned small mistakes into large ones; a shorter gap helped at once.
+- A pool lies on level ground. On a slope of 4° its water covers only the lower end, and a road that dips below the sea shows the sea instead.
+
 **Ice channels**
 
 - Floor 2.6 m, walls with a radius of 6 to 13 m, 70 to 88° high, glass on the rim, bends of 85 to 110 m eased over 100 m, bank 0 to 44°: the channel carries

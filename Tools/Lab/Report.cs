@@ -113,9 +113,9 @@ namespace Overcrest.Lab
         /// <summary>line track route from to: the planned line before any optimisation.</summary>
         public static int LineDump(string[] a)
         {
-            // line TRACK FROM TO [step]: the saved best line with what the car does on it
+            // line TRACK FROM TO [step] [route=N]: the saved best line with what the car does on it
             double N(int k, double or) => a.Length > k ? double.Parse(a[k], CultureInfo.InvariantCulture) : or;
-            var info = Find(a[0]); var t = Dress(info); var l = Best.Load(t, info.Id, 0, out _) ?? Line.Create(t, t.Routes[0]); double d0 = N(1, 0), d1 = N(2, 1e9), step = N(3, 8), next = d0;
+            int way = 0; var opt = Array.Find(a, q => q.StartsWith("route=")); if (opt != null) { way = int.Parse(opt.Substring(6)); a = Array.FindAll(a, q => q != opt); } var info = Find(a[0]); var t = Dress(info); var l = Best.Load(t, info.Id, way, out _) ?? Line.Create(t, t.Routes[way]); double d0 = N(1, 0), d1 = N(2, 1e9), step = N(3, 8), next = d0;
             var run = Driver.Run(Grade.Fresh(t), l, new Driver(l), 150, true); int st = 0;
             for (int i = 0; i < run.Trace.Count; i++)
             {

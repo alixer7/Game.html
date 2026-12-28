@@ -20,7 +20,7 @@ dotnet bin/Release/net8.0/lab.dll <command>
 | **Tracks** | |
 | `report <track> [seconds]` | headroom (`LOW`), what stands inside a lane (`INTRUDER`: every one of them must be meant), kinks, jumps, crossing roads. `0` seconds: the structure only |
 | `lips [track…]` | flies every gap at the slowest speed it is made for: does ground stick up into that path? A hand's breadth behind a lip throws a car metres into the air |
-| `gates [track…]` | every checkpoint: width of its opening, free ground to both sides (a star marks gates that could be wider), speed it was planned for and speed of a new start |
+| `gates [track…]` | every checkpoint: width of its opening, free ground to both sides (a star marks gates a car can pass beside), speed it was planned for and speed of a new start. Lines with `!!` need work: a post in the lane of another part of the way, a gate that counts on an earlier part of the way, a post within 7 m of a stored line |
 | `seams [track…]`, `seams <track> at <road> <s0> <s1> <x>` | feels every road along five lines and lists steps above 6 cm and missing ground: joints between a road and a square, holes, thin posts. It also names houses and walls that stand on a road's width |
 | `legs <track> [from cp] [to cp] [km/h] [corner scale] [every] [plain]` | drives every section from its checkpoint as after a respawn, at respawn speed and at the planned one. A section that fails here is a trap |
 | `coast <track> <checkpoint> <km/h>`, `channel <track>` | how a car rolls on without its engine; how an ice channel carries |
@@ -31,7 +31,7 @@ dotnet bin/Release/net8.0/lab.dll <command>
 | `grade <track> falls <metres> [ticks]` | the last moments of an unsteady run that fails near that place |
 | `grade <track> slow <from> <to>` | speed, place and slide angle of the best, the careful and the slowest runs side by side |
 | `ride <track> <metres>`, `grade <track> wall <metres>` | does the slope outside a bend pay? |
-| `trace <track> stored <s> <s>`, `line`, `nodes`, `marks`, `spans`, `near`, `plan` | raw data: the car tick by tick, the driven line, the geometry, its named places, its stretches, the collision triangles round a point (`near <track> at x y z r` for any point), positions for scenery |
+| `trace <track> stored <s> <s>`, `line <track> <from> <to> [step] [route=N]`, `nodes`, `marks`, `spans`, `near`, `plan` | raw data: the car tick by tick, the driven line, the geometry, its named places, its stretches, the collision triangles round a point (`near <track> at x y z r` for any point), positions for scenery |
 | `map <track> out.png [scale]` | the whole track from above with heights, grounds, roads, line and checkpoints |
 | `best <seconds> <threads> [track]`, `best time [track…]` | searches a faster line and stores it in `Lines/`; drives the stored lines on the tracks as they are now. A line that hits something stays there: look at its speeds (`line`) before believing the time |
 | `crowd [track…] [n=48] [seed=1]` | how beginners, average and good drivers get around with respawns, and where they lose it |
