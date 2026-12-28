@@ -367,6 +367,7 @@ namespace Overcrest.Core
         {
             Info.Design(this);
             foreach (var r in Roads) r.Finalise();
+            _settled?.Take(Roads);
             Ground?.Prepare(Roads);
             Step?.Invoke("design");
 

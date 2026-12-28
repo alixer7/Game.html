@@ -120,7 +120,7 @@ namespace Overcrest.Core
             bool any = false;
             for (int i = 0; i < Spans.Count; i++)
             {
-                if (SpanGap[i]) continue; if (Spans[i].Body == BodyKind.Land || Spans[i].Body == BodyKind.Trace) for (int k = Spans[i].I0; k <= Spans[i].I1; k++) { var n = Nodes[k]; n.Open = true; Nodes[k] = n; }
+                if (SpanGap[i]) continue; if (Spans[i].Body == BodyKind.Land || Spans[i].Body == BodyKind.Trace || Spans[i].Low) for (int k = Spans[i].I0; k <= Spans[i].I1; k++) { var n = Nodes[k]; n.Open = true; Nodes[k] = n; }
                 if (Spans[i].Body != BodyKind.Trace) continue; any = true;
                 for (int k = Spans[i].I0; k <= Spans[i].I1; k++) { var n = Nodes[k]; n.P.y = g.At(n.P.x, n.P.z); V3 up = g.NormalAt(n.P.x, n.P.z, 2.5); n.T = V3.Reject(new V3(n.T.x, 0, n.T.z), up).Normalized; n.R = V3.Cross(up, n.T).Normalized; n.U = V3.Cross(n.T, n.R); Nodes[k] = n; }
             }
@@ -132,6 +132,46 @@ namespace Overcrest.Core
         {
             int i = NodeIndex(s); var n = Sample(s); if (Nodes.Count < 2) return n; var a = Nodes[i]; var b = Nodes[Math.Min(i + 1, Nodes.Count - 1)]; double d = b.S - a.S; if (d < 1e-6) return n;
             double len = V3.Distance(a.P, b.P); n.P = V3.Hermite(a.P, a.T * len, b.P, b.T * len, DM.Clamp01((s - a.S) / d)); return n;
+        }
+
+        private bool? _earth;
+        /// <summary>Whether banks of earth stand beside this road anywhere.</summary>
+        private bool Earthen { get { if (_earth == null) { bool any = false; foreach (var sp in Spans) any |= sp.Left.Earth || sp.Right.Earth || sp.Low; _earth = any; } return _earth.Value; } }
+
+        /// <summary>A place on the slope beside the lane, a metres up from its edge: how far out from the middle and how high, both seen upright.</summary>
+        private void Upright(in RNode n, in EdgeDef e, int side, double a, out double lat, out double y)
+        {
+            double w = side < 0 ? n.WL : n.WR; e.OnSlope(a, side < 0 ? n.QL : n.QR, out double ex, out double ey, out _, out _); DM.SinCos(EdgeTilt(n, side), out double sb, out double cb); double px = side * (w + ex * cb - ey * sb), py = HeightAt(n, side * w) + ex * sb + ey * cb;
+            double f = Math.Max(0.05, Math.Sqrt(n.R.x * n.R.x + n.R.z * n.R.z)); lat = side * (px * f + py * (n.U.x * n.R.x + n.U.z * n.R.z) / f); y = n.P.y + n.R.y * px + n.U.y * py;
+        }
+
+        /// <summary>
+        /// Height of the ground beside and below the lane at a horizontal distance from the middle. over: metres beyond the lane edge.
+        /// beyond: the same from the rim of a bank of earth, where there is one.
+        /// </summary>
+        internal double GroundAt(double s, double lat, double over, out double beyond)
+        {
+            var n = SampleSmooth(s); double f = Math.Max(0.05, Math.Sqrt(n.R.x * n.R.x + n.R.z * n.R.z)); int side = lat < 0 ? -1 : 1; beyond = over; bool gap = true; var sp = Earthen ? SpanAt(s, out gap) : null; if (gap) sp = null;
+            if (over > 0 && sp != null)
+            {
+                var e = side < 0 ? sp.Left : sp.Right; double part = side < 0 ? n.KL : n.KR, up = side < 0 ? n.QL : n.QR;
+                if (e.Earth && part > 0.02 && up > 0.02)
+                {
+                    double all = e.Slope * part, edge = (side < 0 ? n.WL : n.WR) * f, want = edge + over; Upright(n, e, side, all, out double rim, out double top); beyond = want - rim;
+                    if (beyond < 0) { double lo = 0, hi = all; for (int i = 0; i < 11; i++) { double m = (lo + hi) * 0.5; Upright(n, e, side, m, out double x, out _); if (x < want) lo = m; else hi = m; } Upright(n, e, side, lo, out _, out double y); return y - Math.Min(0.25, over * 0.4); }
+                    Upright(n, e, side, all - 0.2, out double x0, out double y0); double tan = DM.Clamp((top - y0) / Math.Max(0.01, rim - x0), 0, 0.84); if (e.Angle * up > 58) tan = 0; return top - 0.05 + tan * 2.4 * (1 - DM.Exp(-beyond / 2.4));
+                }
+            }
+            double fall = 0; if (sp != null && sp.Low) { double w = (side < 0 ? n.WL : n.WR) * f - Math.Abs(lat), end = Math.Min(s - Nodes[sp.I0].S, Nodes[sp.I1].S - s); fall = (0.06 + 0.35 * DM.Clamp01(w / 1.3)) * (0.06 + 0.94 * DM.Smooth((end - 2) / 5)); foreach (var z in Zones) if (z.Hole && s > z.S0 - 0.8 && s < z.S1 + 0.8 && lat / f > z.X0 - 0.8 && lat / f < z.X1 + 0.8) return z.Pit; }
+            if (over > 0) { double w = side < 0 ? -n.WL : n.WR, tan = DM.Tan(EdgeTilt(n, side)); return n.P.y + n.R.y * w + HeightAt(n, w) / Math.Max(0.2, n.U.y) + (n.R.y / f * side + tan) * 6 * (1 - DM.Exp(-over / 6)) - fall; }
+            return n.P.y + n.R.y * lat / f + HeightAt(n, lat / f) / Math.Max(0.2, n.U.y) - fall;
+        }
+
+        /// <summary>The rim of a bank of earth beside the lane: metres beyond the lane edge and height. False when there is none.</summary>
+        internal bool Rim(in RNode n, int side, out double far, out double high)
+        {
+            far = high = 0; if (!Earthen) return false; var sp = SpanAt(n.S, out bool gap); if (gap || sp == null) return false; var e = side < 0 ? sp.Left : sp.Right; double part = side < 0 ? n.KL : n.KR; if (!e.Earth || part <= 0.02 || (side < 0 ? n.QL : n.QR) <= 0.02) return false;
+            Upright(n, e, side, e.Slope * part, out double rim, out high); far = Math.Max(0, rim - (side < 0 ? n.WL : n.WR) * Math.Sqrt(n.R.x * n.R.x + n.R.z * n.R.z)); return true;
         }
 
         /// <summary>A place beside a road in the land: on the ground there, x horizontal metres from the middle.</summary>

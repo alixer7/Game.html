@@ -124,6 +124,18 @@ namespace Overcrest.Core
         }
     }
 
+    /// <summary>The rim of a bank of earth beside a road, which comes and goes with the bank.</summary>
+    internal sealed class RimBorder : Border
+    {
+        private readonly Road _road; private readonly double _s0, _s1, _inset; private readonly int _side;
+        public RimBorder(Road road, double s0, double s1, int side, double inset) { _road = road; _s0 = s0; _s1 = s1; _side = side; _inset = inset; }
+        public override double At(double x, double z)
+        {
+            if (!LaneBorder.Place(_road, x, z, _s0, _s1, out RoadPlan.Spot p)) return 90; double beyond = _side * p.Lat - (_side < 0 ? p.WL : p.WR); if (beyond > 24) return beyond;
+            return _road.Rim(_road.SampleSmooth(p.S), _side, out double far, out _) ? beyond - far + _inset : beyond + _inset;
+        }
+    }
+
     /// <summary>
     /// The line across a road where a stretch of it begins or ends. It only counts near that place: a road that has turned back may
     /// well lie beyond its own end line.
@@ -334,6 +346,13 @@ namespace Overcrest.Core
         {
             var p = new Part { Edges = new Border[] { new LaneBorder(r, s0, s1, -1, left, from), new LaneBorder(r, s0, s1, 1, right, to), new CrossBorder(r, s0, s1, false), new CrossBorder(r, s0, s1, true) } };
             r.Plan.Bounds(s0, s1, Math.Max(left, right), out p.X0, out p.Z0, out p.X1, out p.Z1); return new Area(p);
+        }
+
+        /// <summary>The ground under a bank of earth beside a road, from some way off the lane to some way before the rim.</summary>
+        internal static Area Slope(Road r, double s0, double s1, int side, double from, double inset)
+        {
+            var near = new ShiftBorder(new LaneBorder(r, s0, s1, side, from), 0, true); var p = new Part { Edges = new Border[] { near, new RimBorder(r, s0, s1, side, inset), new CrossBorder(r, s0, s1, false), new CrossBorder(r, s0, s1, true) } };
+            r.Plan.Bounds(s0, s1, 24, out p.X0, out p.Z0, out p.X1, out p.Z1); return new Area(p);
         }
 
         /// <summary>A strip beside a road that reaches from one distance to another, measured outward from the lane edge (side -1 = left, 1 = right).</summary>

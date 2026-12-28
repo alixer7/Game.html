@@ -441,6 +441,8 @@ namespace Overcrest.Core
 
         // ---------------------------------------------------------------- outline
 
+        /// <summary>How far the side that is being described climbs outward in the world.</summary>
+        private double _level;
         private void Line(double x0, double y0, double x1, double y1, Mat m, Surf s = Surf.Wall, bool collide = false, double v0 = 0, bool visible = true)
         {
             _chain.Add(new Seg { x0 = x0, y0 = y0, x1 = x1, y1 = y1, Mat = m, Surf = s, Collide = collide, V0 = v0, Visible = visible });
@@ -452,14 +454,14 @@ namespace Overcrest.Core
         /// </summary>
         private void Outline(Road road, in RNode n, Span sp, Surf ground)
         {
-            double oxR, oyR, oxL, oyL;
-            _chain.Clear();
+            double oxR, oyR, oxL, oyL, roll = DM.Atan2(n.R.y, Math.Sqrt(n.R.x * n.R.x + n.R.z * n.R.z));
+            _chain.Clear(); _level = road.EdgeTilt(n, 1) + roll;
             if (sp.Tunnel > 0) TunnelSide(sp, n.WR, out oxR, out oyR); else Side(sp.Right, sp, n.WR, n.QR, n.KR, n.HR * _hsR, _flR, 1, ground, out oxR, out oyR);
             AddChain(n.WR, road.HeightAt(n, n.WR), road.EdgeTilt(n, 1), false, ref oxR, ref oyR);
             // The rims of uneven roads stand far above the valleys between them, but the body has to pass below the deepest one.
             bool hangs = sp.Body == BodyKind.Slab || sp.Body == BodyKind.Thin; double low = hangs ? road.LowestAt(n) - (sp.Body == BodyKind.Thin ? 0.30 : 1.05) : 0;
             if (hangs && oyR > low) { var g = _segs[_segs.Count - 1]; g.y1 = oyR = low; _segs[_segs.Count - 1] = g; }
-            _chain.Clear();
+            _chain.Clear(); _level = road.EdgeTilt(n, -1) - roll;
             if (sp.Tunnel > 0) TunnelSide(sp, n.WL, out oxL, out oyL); else Side(sp.Left, sp, n.WL, n.QL, n.KL, n.HL * _hsL, _flL, 0, ground, out oxL, out oyL);
             int leftStart = _segs.Count;
                         // Underside first so the outline stays in order.
@@ -620,12 +622,22 @@ namespace Overcrest.Core
                     double run = 0;
                     for (int i = 0; i + 1 < P.Count; i++)
                     {
-                        _chain.Add(new Seg { x0 = P[i].x, y0 = P[i].y, x1 = P[i + 1].x, y1 = P[i + 1].y, nx0 = Nn[i].x, ny0 = Nn[i].y, nx1 = Nn[i + 1].x, ny1 = Nn[i + 1].y,
-                            Mat = sm, Surf = e.Surface, Collide = true, V0 = run, Visible = true, Slope = len });
+                        // On the land the first part is drawn a finger's breadth higher than it is, so that it covers the seam in one clean line.
+                        bool seam = sp.Body == BodyKind.Land && i == 0; double up = seam ? 0.035 : 0;
+                        _chain.Add(new Seg { x0 = P[i].x - up, y0 = P[i].y + up, x1 = P[i + 1].x, y1 = P[i + 1].y, nx0 = Nn[i].x, ny0 = Nn[i].y, nx1 = Nn[i + 1].x, ny1 = Nn[i + 1].y,
+                            Mat = sm, Surf = e.Surface, Collide = !seam, V0 = run, Visible = true, Slope = len });
+                        if (seam) _chain.Add(new Seg { x0 = P[i].x, y0 = P[i].y, x1 = P[i + 1].x, y1 = P[i + 1].y, nx0 = Nn[i].x, ny0 = Nn[i].y, nx1 = Nn[i + 1].x, ny1 = Nn[i + 1].y, Mat = sm, Surf = e.Surface, Collide = true, V0 = run, Visible = false, Slope = len });
                         run += (P[i + 1] - P[i]).Length;
                     }
                     int last = P.Count - 1;
                     V3 rim = P[last], lip = rim - Nn[last] * thick;
+                    // The face of a bank of earth ends in the ground behind it.
+                    if (e.Earth)
+                    {
+                        // a ledge on top, under whose outer half the land begins; level in the world, whatever the tilt of the road
+                        DM.SinCos(-_level, out double ls, out double lc); double lx = rim.x + 0.55 * lc, ly = rim.y + 0.55 * ls;
+                        Line(rim.x, rim.y, lx, ly, Mat.PanelLight, Surf.Curb, true); Line(lx, ly, lx + 0.5 * ls, ly - 0.5 * lc, Mat.Concrete, Surf.Curb, true); ox = lx + 0.5 * ls; oy = ly - 0.5 * lc; return;
+                    }
                     if (e.Rim != EdgeKind.Open)
                     {
                         int first = _chain.Count; double lean = e.Rim == EdgeKind.Curb ? 0 : Lean(Nn[last].x, Nn[last].y), down = e.Rim == EdgeKind.Rail ? -0.07 : 0; DM.SinCos(lean, out double ls, out double lc);

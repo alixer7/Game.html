@@ -207,7 +207,7 @@ namespace Overcrest.Core
                 foreach (var p in c.Paints)
                 {
                     if (p.Key.On == null ? sheet.Thick > 0 : p.Key.On != host) continue; if (rest == null) { rest = new List<Shape> { s }; } var next = new List<Shape>();
-                    foreach (var r in rest) { var q = Cut(r, p.Value, next); if (q != null) { Emit(sheet, p.Key, p.Value, q); _pool.Push(q); } }
+                    foreach (var r in rest) { var q = Cut(r, p.Value, next); if (q != null) { if (!p.Key.Void) Emit(sheet, p.Key, p.Value, q); _pool.Push(q); } }
                     rest = next; if (rest.Count == 0) return;
                 }
                 if (rest == null) Emit(sheet, null, area, s); else foreach (var r in rest) Emit(sheet, null, area, r);
@@ -242,7 +242,7 @@ namespace Overcrest.Core
                     if (paint != null && paint.Road != null)
                     {
                         paint.Road.Plan.Nearest(x, z, paint.S0, paint.S1, 90, out var q); double w = q.WL + q.WR, xl = -q.WL + w * paint.From, xr = -q.WL + w * paint.To; var r = paint.Road.Sample(q.S); u = q.Lat / Math.Max(0.05, q.Flat); v = q.S; t = r.R;
-                        double line = DM.Clamp(r.Kh * 95, -0.62, 0.62) * w * 0.5, wear = DM.Exp(-DM.Sq((q.Lat - line) / 2.6)); aux = new F4((float)Math.Max(0, q.Lat - xl), (float)Math.Max(0, xr - q.Lat), (float)(xr - xl), (float)wear); col = RoadMesher.Contour(paint.Road, r, u);
+                        double line = DM.Clamp(r.Kh * 95, -0.62, 0.62) * w * 0.5, wear = DM.Exp(-DM.Sq((q.Lat - line) / 2.6)); aux = new F4((float)(q.Lat - xl), (float)(xr - q.Lat), (float)(xr - xl), (float)wear); col = RoadMesher.Contour(paint.Road, r, u);
                     }
                     else
                     {

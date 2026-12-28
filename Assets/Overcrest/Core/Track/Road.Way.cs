@@ -28,7 +28,7 @@ namespace Overcrest.Core
             /// <summary>Something that happens when the road arrives at the last point: a gate, another ground, another width.</summary>
             public Way Do(Action<Road> what) { return Last(s => { var was = s.Do; s.Do = was == null ? what : q => { was(q); what(q); }; return s; }); }
 
-            /// <summary>A hint for the driver near the last point, like Road.Tip. It leaves the road as it is.</summary>
+            /// <summary>A hint for the driver near the last point (before the first one: at the beginning), like Road.Tip. It leaves the road as it is.</summary>
             public Way Tip(string text, double ahead = 0, string icon = null) { int at = _stops.Count - 1; _tips.Add((at, text, ahead, icon)); return this; }
             private readonly List<(int at, string text, double ahead, string icon)> _tips = new List<(int, string, double, string)>();
 
@@ -100,7 +100,7 @@ namespace Overcrest.Core
                 for (int i = 0; i < n; i++)
                 {
                     if (_stops[i].Do == null && i < n - 1) continue; double a = from, s0 = r._s; Lay(where[i] * h); double b = from, s1 = r._s;
-                    foreach (var tip in _tips) { double p = where[tip.at] * h; if (tip.at <= i && (p > a || a == 0) && (p <= b + 1e-6 || tip.at == i)) r.Tip(tip.text, s0 + (s1 - s0) * DM.Clamp01((p - a) / Math.Max(1e-6, b - a)) - r._s + tip.ahead, tip.icon); }
+                    foreach (var tip in _tips) { double p = tip.at < 0 ? 0 : where[tip.at] * h; if (tip.at <= i && (p > a || a == 0) && (p <= b + 1e-6 || tip.at == i)) r.Tip(tip.text, s0 + (s1 - s0) * DM.Clamp01((p - a) / Math.Max(1e-6, b - a)) - r._s + tip.ahead, tip.icon); }
                     if (_stops[i].Do != null) _stops[i].Do(r);
                 }
                 r._go = null;

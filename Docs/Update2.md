@@ -51,7 +51,7 @@ What was already right: density of events, surfaces and their changes, height ra
 - [x] **Decks**: squares, roofs, terraces and ramps of any outline (`Block`, `Deck`, `Ramp`).
 - [x] **Guides**: routes over open ground without a lane (`Trace`); race rules, line search and simulated drivers understand them.
 - [x] **Architecture**: venues designed as one composition (`Stadium`, `Venue`, `Scenery.Works`, `.Halls`, `.Basalt`, `.Alpine`), a landmark each.
-- [ ] **New tracks**: series "Open Grounds", see below. Nine of ten built.
+- [ ] **New tracks**: series "Open Grounds", see below. All ten built; longer line searches and the last measurements are left.
 - [ ] **Corrections** of the fourteen existing tracks after the table above.
 - [ ] **Validation**: `measure`, `grade`, `crowd`, `crash`, drawing cost, phone player; medals, ghosts, documents; version 0.3 to the owner.
 
@@ -68,7 +68,7 @@ What was already right: density of events, surfaces and their changes, height ra
 | 7 | Long Shadow | full speed in the crater, right through the shadow of a sundial | the hand of the sundial | dirt, grass, asphalt |
 | 8 | Stepping Stones | flights from plate to plate in a lake; each landing decides the next flight | organ of basalt, 62 m | grass, asphalt, dirt, plastic |
 | 9 | Grand Tour | once through a country that is a single mountain | peak with cable car | all seven |
-| 10 | Crest Royal | technical night final | still to be designed | |
+| 10 | Crest Royal | one building, visited four times: up its inner wall, over its roof, round its outer wall on a magnet belt, through its gates and over a loop onto its plate | palace gardens by night, the Crown: eight glowing ribs that hold a plate 65 m high, goal and landmark from the first second | asphalt, grass, dirt, wet stone, plastic, magnet |
 
 ## What building them taught
 
@@ -84,6 +84,16 @@ What was already right: density of events, surfaces and their changes, height ra
 - From a road that follows the land straight onto another sheet the difference in height fades over 14 times its size. Let the land meet the
   sheet at its edge instead.
 - Hints belong to `Way.Tip`, a `Do` in the middle of a course cuts the road and changes its shape a little.
+- The floor of a valley must change its lean slowly: `Vale.Calm(64)` for 330 km/h.
+- Roads stay 45 m away from the stadium's wall. In Grand Tour's bowl: (|x| / 457)³ + (|z| / 322)³ at most 1.
+- Where a built ribbon meets the land, compare both heights with `lab cut`: a dip of 15° at 240 km/h cost 47 km/h, a rise of 3 to 6 m within
+  40 m throws the car.
+- A road ends exactly at the edge of a roof: `.To(x, z, 0.2).End(yaw)`. From a block with an irregular edge onto the land use `Trace` for 40 m first.
+- On open land give the guide nearly the full drivable width (40 to 44 m), narrow it well before a narrow place (30, then 12), and lead it round
+  obstacles. The first, simple line only knows the guide.
+- `lab legs TRACK plain` drives every section alone, from the speed of a restart and at full speed. Four seconds that find what a line search of
+  ten minutes would only fail at.
+- Posts of wide gates are obstacles, too: `Wide(left, right)` puts them at the edge of the space, but still on the deck.
 
 **Speed**
 
@@ -101,6 +111,19 @@ What was already right: density of events, surfaces and their changes, height ra
   speed meet it at the same small angle (`Soft`, `Ground.Fall`). At 400 km/h: lip at 6° at most, no rise behind it, landing 140 to 170 m further on.
 - Behind a tilted lip the ground keeps the same sideways tilt for some 50 m, or lies lower.
 - A leap that works from 200 to 285 km/h over a 14 m stream: `Free().Slope(4, 160).Straight(3).Leap(280, 200)`.
+- A gap of 24 m at 200 km/h needs a landing side 1.7 m lower and a lip that rises 4°. A bank lasts until the lip, and both sides share it.
+- A checkpoint stands 160 m or more before a gap that wants over 200 km/h, or says so with `Launch`.
+
+**Magnet belts**
+
+- The belt holds a car as long as v² / R stays below 62 m/s² plus the downforce, R counted in the direction of the up vector from pitch and heading together: 220 km/h at
+  53 m, 245 at 66 m, 283 at 100 m. Twist adds curvature for the lanes beside the middle.
+- So a belt is one free ribbon, `Road.Ribbon`, with heading, pitch and roll fitted together and the curvature checked on three lanes. The one of Crest
+  Royal holds from 162 to 275 km/h. Built from separate segments it threw every car off.
+- Its upper edge stays below the edge of the roof from which cars arrive.
+
+**Valleys**
+
 - In a valley whose floor leans from side to side the straight line through is a row of humps. At 240 km/h: bends of 95 m, lean 18 times the
   curvature. With 26 and shorter bends the cars flew three times and lost 20 % each.
 
@@ -108,7 +131,16 @@ What was already right: density of events, surfaces and their changes, height ra
 
 - Two ways are worth it when they lie within 0.3 s and one of them asks for more. Walls and houses across the way: 76 to 90 m apart, centre 10 m off
   the middle, at 280 to 320 km/h.
+- Slalom between planters at 280 to 320 km/h: radius 5, centre 10 m off the middle, 76 to 90 m apart.
+- A search from nothing ends 1 to 3 s above a line that has matured over several runs: `lab best 40 3 TRACK` afterwards.
 - Holes in the floor count as obstacles for the line search, so it tries both sides.
 - Fast laps of constant radius give the robot a still wheel (25 to 34 %), and flights count as still, too. Accepted on Long Shadow and Stepping Stones.
 - Checkpoints right behind a landing or the exit of a bend; 200 m of run-up from a checkpoint to a leap that needs 255 km/h. Behind the finish 60 m of flat
   ground, 110 m at 340 km/h, 150 m at 400.
+
+**Night**
+
+- All lanterns are baked into one picture of the ground from above (`GlowMap`, 512 x 512). Any number of them costs one texture look-up, and the car
+  drives through their light. A lamp gives its colour as brightness on the ground below it, about 0.5 to 2.6, and its reach in metres.
+- Lamps in the ground along both edges (`Studs`) show the way better than high lanterns; both together make bends readable at 250 km/h.
+- Walls with a pattern run round a building without a break (`Border.Along`); the bays are stretched so that whole windows fit between corners.

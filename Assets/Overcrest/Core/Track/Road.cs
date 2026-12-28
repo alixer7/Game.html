@@ -887,7 +887,7 @@ namespace Overcrest.Core
             if (n.Open && over <= 0 && B.Ground.Ready) { var on = SpanAt(s, out bool no); if (!no && on.Body == BodyKind.Trace) return OnGround(n, x, lift); }
             if (over > 0)
             {
-                var sp = SpanAt(s, out bool gap); var e = sp == null ? EdgeDef.Open : x < 0 ? sp.Left : sp.Right; if (!gap && sp != null && e.Kind != EdgeKind.Quarter && B.Ground != null && B.Ground.Ready && (sp.Body == BodyKind.Land || sp.Body == BodyKind.Trace)) return OnGround(n, x, lift);
+                var sp = SpanAt(s, out bool gap); var e = sp == null ? EdgeDef.Open : x < 0 ? sp.Left : sp.Right; if (!gap && sp != null && e.Kind != EdgeKind.Quarter && B.Ground != null && B.Ground.Ready && (sp.Body == BodyKind.Land || sp.Body == BodyKind.Trace || sp.Low)) return OnGround(n, x, lift);
                 if (!gap && e.Kind == EdgeKind.Quarter && sp.Tunnel <= 0)
                 {
                     e.OnSlope(Math.Min(over, e.Slope * (x < 0 ? n.KL : n.KR)), x < 0 ? n.QL : n.QR, out double ex, out double ey, out double nx, out double ny);

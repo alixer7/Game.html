@@ -73,6 +73,8 @@ namespace Overcrest.Core
         public double RimSize;
         /// <summary>Shown in the colour of the track instead of the look of its surface.</summary>
         public bool Painted;
+        /// <summary>A slope that is the face of a bank of earth: the land comes up to its rim from behind.</summary>
+        public bool Earth;
 
         public static readonly EdgeDef Open = new EdgeDef { Kind = EdgeKind.Open };
         public static readonly EdgeDef None = new EdgeDef { Kind = EdgeKind.None };
@@ -98,7 +100,7 @@ namespace Overcrest.Core
 
         public bool Same(in EdgeDef o)
         {
-            return Kind == o.Kind && Size == o.Size && Angle == o.Angle && Extend == o.Extend && Surface == o.Surface && Rim == o.Rim && RimSize == o.RimSize && Painted == o.Painted;
+            return Kind == o.Kind && Size == o.Size && Angle == o.Angle && Extend == o.Extend && Surface == o.Surface && Rim == o.Rim && RimSize == o.RimSize && Painted == o.Painted && Earth == o.Earth;
         }
 
         /// <summary>Length of the slope from the lane edge to the rim.</summary>
@@ -233,6 +235,8 @@ namespace Overcrest.Core
     {
         public bool Hole;
         public double S0, S1, X0, X1;
+        /// <summary>Height of the ground below a hole in a platform that lies on the land.</summary>
+        public double Pit;
         public Surf Surface;
         public bool Tiles;
     }
@@ -250,8 +254,10 @@ namespace Overcrest.Core
         public Sheet On; public bool Bare;
         /// <summary>Held by a building beside it: the scenery puts no supports under it.</summary>
         public bool Carried;
+        /// <summary>Built, but lying on the ground: the land comes up to its edges and stays just below it.</summary>
+        public bool Low;
         /// <summary>Lies on or in the land, with no space below it.</summary>
-        public bool Grounded { get { return Body == BodyKind.Ground || Body == BodyKind.Land || Body == BodyKind.Trace; } }
+        public bool Grounded { get { return Body == BodyKind.Ground || Body == BodyKind.Land || Body == BodyKind.Trace || Low; } }
     }
 
     public enum GateKind : byte { Start, Checkpoint, Finish }

@@ -37,6 +37,8 @@ namespace Overcrest.Core
     public sealed class Paint
     {
         public Area Area; public Surf Surface; public bool Tiles; public double Yaw;
+        /// <summary>No ground at all here: something else covers the place.</summary>
+        public bool Void;
         /// <summary>Only on this sheet; null = on every solid one.</summary>
         public Sheet On;
         /// <summary>For the lanes of a road: which road and between which places, and the lane's share of the width.</summary>
@@ -182,7 +184,7 @@ namespace Overcrest.Core
             public Road Road; public double S0, S1; public Sheet Sheet;
             /// <summary>The ground breaks off at the beginning or the end, because the road goes on through the air or on a bridge.</summary>
             public bool BreakStart, BreakEnd;
-            public double[] X, Z, RX, RZ, WL, WR, YL, YR, BL, BR, S; public bool[] DL, DR; public double Step, X0, Z0, X1, Z1, Deep; public RoadPlan.Line A, E; public double SlopeA, SlopeE;
+            public double[] X, Z, RX, RZ, WL, WR, YL, YR, BL, BR, S; public bool[] DL, DR; public double Step, X0, Z0, X1, Z1, Deep, Far; public RoadPlan.Line A, E; public double SlopeA, SlopeE;
         }
 
         /// <summary>A road that passes above the land; the land keeps below it.</summary>
@@ -249,11 +251,11 @@ namespace Overcrest.Core
                     double lat = DM.Clamp(dx * r.RX[i] + dz * r.RZ[i], -r.WL[i], r.WR[i]); dx -= r.RX[i] * lat; dz -= r.RZ[i] * lat; double d2 = dx * dx + dz * dz; if (d2 > Reach * Reach) continue;
                     double u = (lat + r.WL[i]) / Math.Max(0.01, r.WL[i] + r.WR[i]), q = r.Step / ((d2 + 1) * (d2 + 1)); sq += q; sh += q * (r.YL[i] + (r.YR[i] - r.YL[i]) * u); sb += q * (r.BL[i] + (r.BR[i] - r.BL[i]) * u);
                 }
-                int c = r.Road.Plan.Collect(x, z, from, to, Exact, tmp.Spots, 0);
-                for (int i = 0; i < c; i++) { ref var p = ref tmp.Spots[i]; double over = p.Lat < 0 ? -p.Lat - p.WL : p.Lat - p.WR; double y = Beside(r.Road, p.S, p.Lat, over); if (over > 0 && (p.Lat < 0 ? r.DL : r.DR)[(int)DM.Clamp((p.S - r.S0) / r.Step + 0.5, 0, n - 1)]) y -= Math.Min(0.25, over * 0.4); Take(y, over, ref sa, ref ta, ref near); }
+                int c = r.Road.Plan.Collect(x, z, from, to, Exact + r.Far, tmp.Spots, 0);
+                for (int i = 0; i < c; i++) { ref var p = ref tmp.Spots[i]; double over = p.Lat < 0 ? -p.Lat - p.WL : p.Lat - p.WR; double y = r.Road.GroundAt(p.S, p.Lat, over, out over); if (over >= Exact) continue; if (over > 0 && (p.Lat < 0 ? r.DL : r.DR)[(int)DM.Clamp((p.S - r.S0) / r.Step + 0.5, 0, n - 1)]) y -= Math.Min(0.25, over * 0.4); Take(y, over, ref sa, ref ta, ref near); }
                 // the ends of the road
-                if (past > 0 && to == r.S1) { double lat = (x - r.E.X) * r.E.RX + (z - r.E.Z) * r.E.RZ, side = lat < 0 ? -lat - r.E.WL : lat - r.E.WR, over = ext && self.CutEnd ? side : Math.Sqrt(past * past + DM.Sq(Math.Max(0, side))); if (over < Exact) Take(Beside(r.Road, r.S1, lat, side) + r.SlopeE * (ext && self.CutEnd ? past : Fade(past)), over, ref sa, ref ta, ref near); }
-                if (before > 0 && from == r.S0) { double lat = (x - r.A.X) * r.A.RX + (z - r.A.Z) * r.A.RZ, side = lat < 0 ? -lat - r.A.WL : lat - r.A.WR, over = ext && !self.CutEnd ? side : Math.Sqrt(before * before + DM.Sq(Math.Max(0, side))); if (over < Exact) Take(Beside(r.Road, r.S0, lat, side) - r.SlopeA * (ext && !self.CutEnd ? before : Fade(before)), over, ref sa, ref ta, ref near); }
+                if (past > 0 && to == r.S1) { double lat = (x - r.E.X) * r.E.RX + (z - r.E.Z) * r.E.RZ, side = lat < 0 ? -lat - r.E.WL : lat - r.E.WR, y = r.Road.GroundAt(r.S1, lat, side, out side), over = ext && self.CutEnd ? side : Math.Sqrt(past * past + DM.Sq(Math.Max(0, side))); if (over < Exact) Take(y + r.SlopeE * (ext && self.CutEnd ? past : Fade(past)), over, ref sa, ref ta, ref near); }
+                if (before > 0 && from == r.S0) { double lat = (x - r.A.X) * r.A.RX + (z - r.A.Z) * r.A.RZ, side = lat < 0 ? -lat - r.A.WL : lat - r.A.WR, y = r.Road.GroundAt(r.S0, lat, side, out side), over = ext && !self.CutEnd ? side : Math.Sqrt(before * before + DM.Sq(Math.Max(0, side))); if (over < Exact) Take(y - r.SlopeA * (ext && !self.CutEnd ? before : Fade(before)), over, ref sa, ref ta, ref near); }
             }
             if (near <= 0) return ta / sa; if (sq <= 0) return natural;
             double far = DM.Pow(2 / DM.PI * sq, -1 / 3.0), t = sh / sq, dist = far;
@@ -268,14 +270,6 @@ namespace Overcrest.Core
         private static void Take(double h, double over, ref double sa, ref double ta, ref double near)
         {
             double a = over <= 0 ? 1 + over * over * 100 : DM.Pow(1 + over * over * 44, -1.5); sa += a; ta += a * h; if (over < near) near = over;
-        }
-
-        /// <summary>Height of a road's surface at a place of its cross line, continued outward along its slope.</summary>
-        private static double Beside(Road road, double s, double lat, double over)
-        {
-            var n = road.SampleSmooth(s); double f = Math.Max(0.05, Math.Sqrt(n.R.x * n.R.x + n.R.z * n.R.z)), x = lat / f;
-            if (over > 0) { double w = lat < 0 ? -n.WL : n.WR, tan = DM.Tan(road.EdgeTilt(n, lat < 0 ? -1 : 1)); return n.P.y + n.R.y * w + road.HeightAt(n, w) / Math.Max(0.2, n.U.y) + (n.R.y / f * (lat < 0 ? -1 : 1) + tan) * Fade(over); }
-            return n.P.y + n.R.y * x + road.HeightAt(n, x) / Math.Max(0.2, n.U.y);
         }
 
         private double Below(double x, double z, double h)
@@ -299,15 +293,15 @@ namespace Overcrest.Core
             {
                 for (int i = 0; i < road.Spans.Count; i++)
                 {
-                    if (road.SpanGap[i] || road.Spans[i].Body != BodyKind.Land) continue; int j = i; var on = road.Spans[i].On ?? Land;
-                    while (j + 1 < road.Spans.Count && !road.SpanGap[j + 1] && road.Spans[j + 1].Body == BodyKind.Land && (road.Spans[j + 1].On ?? Land) == on) j++;
+                    if (road.SpanGap[i] || road.Spans[i].Body != BodyKind.Land && !road.Spans[i].Low) continue; int j = i; var on = road.Spans[i].On ?? Land;
+                    while (j + 1 < road.Spans.Count && !road.SpanGap[j + 1] && (road.Spans[j + 1].Body == BodyKind.Land || road.Spans[j + 1].Low) && (road.Spans[j + 1].On ?? Land) == on) j++;
                     double s0 = road.Nodes[road.Spans[i].I0].S, s1 = road.Nodes[road.Spans[j].I1].S;
                     if (s1 - s0 > 0.5)
                     {
                         var r = Sampled(road, s0, s1, on); on.Runs.Add(r);
                         // Earth has to be piled up behind an edge in the open land; a roof simply ends, and keeps to the road until there.
                         r.BreakEnd = on == Land && j + 1 < road.Spans.Count && (road.SpanGap[j + 1] || road.Spans[j + 1].Body != BodyKind.Trace); r.BreakStart = on == Land && i > 0 && !road.SpanGap[i - 1] && road.Spans[i - 1].Body != BodyKind.Trace;
-                        for (int k = i; k <= j; k++) Lanes(road, road.Spans[k], on);
+                        for (int k = i; k <= j; k++) if (!road.Spans[k].Low) Lanes(road, road.Spans[k], on);
                     }
                     i = j;
                 }
@@ -328,8 +322,8 @@ namespace Overcrest.Core
             for (int i = 0; i < n; i++)
             {
                 double s = s0 + (s1 - s0) * i / (n - 1); var l = road.Plan.At(s); var q = road.Sample(s); r.S[i] = s; r.X[i] = l.X; r.Z[i] = l.Z; r.RX[i] = l.RX; r.RZ[i] = l.RZ; r.WL[i] = l.WL; r.WR[i] = l.WR; r.BL[i] = q.BL; r.BR[i] = q.BR;
-                var sp = road.SpanAt(s, out _); r.DL[i] = sp.Left.Kind == EdgeKind.Quarter; r.DR[i] = sp.Right.Kind == EdgeKind.Quarter;
-                r.YL[i] = Beside(road, s, -l.WL, 0); r.YR[i] = Beside(road, s, l.WR, 0); double m = Math.Max(l.WL, l.WR) + Reach; r.X0 = Math.Min(r.X0, l.X - m); r.X1 = Math.Max(r.X1, l.X + m); r.Z0 = Math.Min(r.Z0, l.Z - m); r.Z1 = Math.Max(r.Z1, l.Z + m);
+                var sp = road.SpanAt(s, out _); r.DL[i] = sp.Left.Kind == EdgeKind.Quarter && !sp.Left.Earth; r.DR[i] = sp.Right.Kind == EdgeKind.Quarter && !sp.Right.Earth;
+                r.YL[i] = road.GroundAt(s, -l.WL, 0, out _); r.YR[i] = road.GroundAt(s, l.WR, 0, out _); if (road.Rim(q, -1, out double far, out double high)) { r.WL[i] += far; r.YL[i] = high; r.Far = Math.Max(r.Far, far); } if (road.Rim(q, 1, out far, out high)) { r.WR[i] += far; r.YR[i] = high; r.Far = Math.Max(r.Far, far); } double m = Math.Max(r.WL[i], r.WR[i]) + Reach; r.X0 = Math.Min(r.X0, l.X - m); r.X1 = Math.Max(r.X1, l.X + m); r.Z0 = Math.Min(r.Z0, l.Z - m); r.Z1 = Math.Max(r.Z1, l.Z + m);
             }
             r.Deep = Math.Min(Cell * 4.5, (s1 - s0) * 0.45); r.A = road.Plan.At(s0); r.E = road.Plan.At(s1); double Rise(double s) { V3 t = road.Sample(s).T; return t.y / Math.Max(0.05, Math.Sqrt(t.x * t.x + t.z * t.z)); } r.SlopeA = Rise(s0); r.SlopeE = Rise(s1); return r;
         }
@@ -345,6 +339,7 @@ namespace Overcrest.Core
                 if (sp.Lanes.Length == 1 && seamL + seamR == 0 && last != null && last.Road == road && last.From == 0 && last.To == 1 && last.On == on && last.Surface == l.Surface && last.Tiles == l.Tiles && Math.Abs(last.S1 - s0) < 0.01) { last.S1 = s1; last.Area = Area.Lane(road, last.S0, s1, 0, 1); continue; }
                 Paints.Add(new Paint { Area = Area.Lane(road, s0, s1, f0, f1, f0 == 0 ? seamL : 0, f1 > 0.9999 ? seamR : 0), Surface = l.Surface, Tiles = l.Tiles, On = on, Road = road, S0 = s0, S1 = s1, From = f0, To = f1 });
             }
+            for (int side = -1; side <= 1; side += 2) if ((side < 0 ? sp.Left : sp.Right).Earth) Paints.Add(new Paint { Area = Area.Slope(road, s0, s1, side, 0.24, -0.25), Void = true, On = on });
             foreach (var z in road.Zones)
             {
                 if (z.Hole || z.S0 < s0 - 0.01 || z.S0 >= s1 - 0.01) continue; var mid = road.Sample((z.S0 + z.S1) * 0.5); double w = mid.WL + mid.WR, a = DM.Clamp01((z.X0 + mid.WL) / w), b = DM.Clamp01((z.X1 + mid.WL) / w);
@@ -366,9 +361,9 @@ namespace Overcrest.Core
         {
             for (int i = 0; i < road.Spans.Count; i++)
             {
-                var sp = road.Spans[i]; if (road.SpanGap[i] || sp.Body == BodyKind.Land || sp.Body == BodyKind.Trace) continue; double last = -1e9;
+                var sp = road.Spans[i]; if (road.SpanGap[i] || sp.Body == BodyKind.Land || sp.Body == BodyKind.Trace || sp.Low) continue; double last = -1e9;
                 // Where the road goes over from the ground onto the bridge the land comes up to it, so that no wheel falls into a notch.
-                bool Joins(int k) => k >= 0 && k < road.Spans.Count && !road.SpanGap[k] && (road.Spans[k].Body == BodyKind.Land || road.Spans[k].Body == BodyKind.Trace);
+                bool Joins(int k) => k >= 0 && k < road.Spans.Count && !road.SpanGap[k] && (road.Spans[k].Body == BodyKind.Land || road.Spans[k].Body == BodyKind.Trace || road.Spans[k].Low);
                 double sa = Joins(i - 1) ? road.Nodes[sp.I0].S : -1e9, sb = Joins(i + 1) ? road.Nodes[sp.I1].S : 1e9; double Off(double s) => 0.03 + 0.97 * DM.Smooth(Math.Min(s - sa, sb - s) / 6);
                 for (int k = sp.I0; k <= sp.I1; k++) { var n = road.Nodes[k]; if (n.S - last < 1.8 && k != sp.I1) continue; last = n.S; if (n.U.y < 0.15) continue; double f = Math.Max(0.05, Math.Sqrt(n.R.x * n.R.x + n.R.z * n.R.z)); Note(new Over { X = n.P.x, Z = n.P.z, RX = n.R.x / f, RZ = n.R.z / f, WL = n.WL * f + 0.6, WR = n.WR * f + 0.6, Y = n.P.y + Math.Min(0, road.LowestAt(n)) * Off(n.S), Tilt = n.R.y / f, Room = 0.30 * Off(n.S) + 0.01, Soft = 0.5 * Off(n.S) }); }
             }
