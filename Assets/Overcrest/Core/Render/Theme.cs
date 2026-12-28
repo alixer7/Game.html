@@ -361,7 +361,7 @@ namespace Overcrest.Core
             e.Sky = "Summit"; e.SkyScale = 2.282f; e.SunDir = Dir(142, 33); e.Sun = Rgb(3.75f, 3.4f, 2.9f); e.AmbSky = Rgb(0.31f, 0.43f, 0.70f); e.AmbGround = Rgb(0.20f, 0.20f, 0.19f); e.Bounce = Rgb(0.19f, 0.19f, 0.16f);
             e.Fog = new F4(0.00024f, 0.0042f, 0, 0.9f); e.FogTint = Rgb(0.58f, 0.70f, 0.86f, 0.45f); e.FogSun = new F4(0.24f, 0.22f, 0.18f, 6); e.GroundTint = Rgb(0.22f, 0.26f, 0.24f); e.Exposure = 0.78f; e.Saturation = 1.12f; e.Contrast = 1.08f; e.BloomIntensity = 0.36f;
             t.Material(Mat.Dirt).Set("_Color", 0.62f, 0.33f, 0.22f).Tex("_ColorMap", "Laterite_c").Tex("_DetailMap", "Laterite_n").Set("_Color2", 0.30f, 0.11f, 0.065f, 0);
-            t.Land("Grass", "Meadow", "Scree", "Limestone").Key("_LAND_ALPINE").Set("_Snow", 62, 9, 130, 560).Set("_TintA", 0.50f, 0.68f, 0.40f).Set("_TintB", 0.60f, 0.66f, 0.42f).Set("_TintR", 0.76f, 0.78f, 0.84f); t.Sea(0.04f, 0.34f, 0.38f, 0.008f, 0.075f, 0.13f).Set("_Waves", 0.045f, 0.040f, 0.16f, 0.6f);
+            t.Land("Grass", "Meadow", "Scree", "Limestone").Key("_LAND_ALPINE").Set("_Snow", 62, 9, 130, 560).Set("_TintA", 0.54f, 1.00f, 1.55f).Set("_TintB", 0.50f, 0.80f, 1.45f).Set("_TintR", 0.76f, 0.78f, 0.84f); t.Sea(0.04f, 0.34f, 0.38f, 0.008f, 0.075f, 0.13f).Set("_Waves", 0.045f, 0.040f, 0.16f, 0.6f);
             t.Turf(0.62f, 0.95f, 0.36f);
             return t;
         }

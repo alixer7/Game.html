@@ -301,7 +301,7 @@ namespace Overcrest.Core
 
             private void Water(Pond pond, Shape s)
             {
-                var m = Set.Part(Mat.Pool); int first = m.Pos.Count; for (int i = 0; i < s.N; i++) { double d = Math.Max(0, pond.Level - Lift(_g.Land, s, i, out _)); MeshSet.V(m, new V3(s.X[i], pond.Level, s.Z[i]), V3.Up, V3.Right, -1f, s.X[i], s.Z[i], new F4((float)Math.Min(14, d * 22), 0, 0, 0), MeshSet.White); }
+                var m = Set.Part(Mat.Pool); int first = m.Pos.Count; for (int i = 0; i < s.N; i++) { double d = Math.Max(0, pond.Level - Lift(pond.On ?? _g.Land, s, i, out _)); MeshSet.V(m, new V3(s.X[i], pond.Level, s.Z[i]), V3.Up, V3.Right, -1f, s.X[i], s.Z[i], new F4((float)Math.Min(14, d * 22), 0, 0, 0), MeshSet.White); }
                 for (int i = 1; i + 1 < s.N; i++) MeshSet.T(m, first, first + i, first + i + 1);
             }
         }

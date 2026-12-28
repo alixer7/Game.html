@@ -44,7 +44,7 @@ namespace Overcrest.Core
     }
 
     /// <summary>Standing water: a basin in the land whose shore falls away evenly.</summary>
-    public sealed class Pond { public Area Area; public double Level, Depth; }
+    public sealed class Pond { public Area Area; public double Level, Depth; /* the terrace that holds it, null = the land */ public Sheet On; }
 
     /// <summary>
     /// The land of a track as its designer forms it. Unlike the scenery around other tracks it is meant to be driven on: hills,
@@ -124,7 +124,7 @@ namespace Overcrest.Core
             Box(a, around, out double x0, out double z0, out double x1, out double z1);
             double Bed(double x, double z, double h) { double d = a.Outside(x, z); if (d >= around) return h; if (d > 0) return DM.Lerp(level + rim, h, DM.Smooth(d / around)); return level + rim - Math.Min(rim + depth, a.Depth(x, z) * shore); }
             if (on != null) { var floor = on.Base; on.Base = (x, z) => Bed(x, z, floor(x, z)); } else Add(x0, z0, x1, z1, Bed);
-            var p = new Pond { Area = a.Grow(-rim / shore), Level = level, Depth = depth }; Ponds.Add(p); Paint(a.Grow(-(rim + 0.02) / shore), depth > 0.8 ? Surf.Deep : Surf.Water, on: on ?? Land); return p;
+            var p = new Pond { Area = a.Grow(-rim / shore), Level = level, Depth = depth, On = on }; Ponds.Add(p); Paint(a.Grow(-(rim + 0.02) / shore), depth > 0.8 ? Surf.Deep : Surf.Water, on: on ?? Land); return p;
         }
 
         private static void Box(Area a, double grow, out double x0, out double z0, out double x1, out double z1)
