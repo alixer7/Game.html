@@ -110,7 +110,7 @@ namespace Overcrest.Core
             var input = Paused || Results ? new VehicleInput(0, false, false) : Controls.Read(Ui, s, f); if (!Paused) { Race.Advance(dt, input); if (Race.Now.Finished) Finish(); if (Race.Now.Respawned || Race.Now.Restarted) Black = Math.Max(Black, 0.5); if (Race.Finished != null) Take(); Feel(); } if (finished && ResultAge > 1.5 && !Results) { Results = true; Menus.OpenResults(); }
             if (!Paused || true) Race.Look(Paused ? 0 : dt); Camera = Race.Cam.Pose; Fov = Race.Cam.Fov;
             if (finished) { _finishBlend = Math.Min(1, _finishBlend + dt / 2.2); double k = DM.Smooth(_finishBlend); Orbit(dt, DM.Lerp(-Math.PI, -0.62, k) + Math.Max(0, ResultAge - 1.6) * 0.10, DM.Lerp(6.6, 6.9, k), DM.Lerp(2.0, 1.35, k), out Pose p, out double fv, 0.36 * DM.Smooth((ResultAge - 1.0) / 1.0)); double j = DM.Smooth(ResultAge / 0.45); Camera = new Pose(V3.Lerp(Camera.p, p.p, j), Qd.Slerp(Camera.q, p.q, j)); Fov = DM.Lerp(Fov, fv, j); }
-            SceneTime = Race.SceneTime; Views(dt, true); if (!finished) Controls.Draw(Ui, s, Paused ? 0 : 1); else Controls.Draw(Ui, s, 0); if (show > 0.01) Hud.Draw(Ui, Race, s, Profile, dt, show); if (Results) Menus.Results(Ui, dt); if (Paused) Menus.Pause(Ui, dt);
+            SceneTime = Race.SceneTime; Views(dt, true); if (!finished) Controls.Draw(Ui, s, Paused ? 0 : 1); else Controls.Draw(Ui, s, 0); Hud.Quiet = Paused; if (show > 0.01) Hud.Draw(Ui, Race, s, Profile, dt, show); if (Results) Menus.Results(Ui, dt); if (Paused) Menus.Pause(Ui, dt);
         }
 
         private void Feel()

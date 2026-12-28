@@ -14,16 +14,24 @@ dotnet bin/Release/net8.0/lab.dll <command>
 | **Driving** | |
 | `check` | Is the simulation deterministic? Do walls, loops, slopes, restart and recovery behave? Are fast taps never lost? |
 | `bench`, `bench slide <surface>`, `bench hold <surface> <km/h>` | acceleration, braking, turning circles; when a held slide pays; what it takes to hold one |
+| `bench tm`, `bench swing`, `bench pillar` | our car next to the one of the Summer 2026 campaign per ground and speed: pull, turning, slides, lifting, landing; how a slide swings from one side to the other; a post hit off its middle |
 | `crash`, `crash quiet`, `crash perch`, `crash contain`, `crash verge` | several thousand collisions against requirements: rebound, spin, speed kept, cars stuck on borders, cars leaving the track, cars with two wheels over an open edge |
 | `bumps`, `bumps walls` | what rollers, humps, moguls, teeth and dips cost at every speed; how high a car climbs on slopes |
 | **Tracks** | |
-| `report <track> [seconds]` | headroom, clearance, kinks, jumps, crossing roads |
+| `report <track> [seconds]` | headroom (`LOW`), what stands inside a lane (`INTRUDER`: every one of them must be meant), kinks, jumps, crossing roads. `0` seconds: the structure only |
+| `lips [track…]` | flies every gap at the slowest speed it is made for: does ground stick up into that path? A hand's breadth behind a lip throws a car metres into the air |
+| `legs <track> [from cp] [to cp] [km/h] [corner scale] [every] [plain]` | drives every section from its checkpoint as after a respawn, at respawn speed and at the planned one. A section that fails here is a trap |
+| `coast <track> <checkpoint> <km/h>`, `channel <track>` | how a car rolls on without its engine; how an ice channel carries |
+| `measure <track> [detail]`, `measure rules [track…]` | the figures of the campaign study for one of our tracks; the rules S1 to S14 of `Summer2026.md` in one line per track |
+| `landcheck <track> [rays]` | is the ground closed (`gaps` must be 0), and does what the car feels match the height field? |
+| `land`, `cut <track> x0 z0 x1 z1 [every]`, `paints <track>` | height and slope of the ground at a place, along a line; its painted areas |
 | `grade <track>[:route] <seconds>` | the rules of `TrackStudy.md`: searches a line, drives it carefully and with forty unsteady hands. With `0` seconds it checks the stored line only |
 | `grade <track> falls <metres> [ticks]` | the last moments of an unsteady run that fails near that place |
 | `grade <track> slow <from> <to>` | speed, place and slide angle of the best, the careful and the slowest runs side by side |
 | `ride <track> <metres>`, `grade <track> wall <metres>` | does the slope outside a bend pay? |
-| `trace`, `line`, `nodes`, `near`, `plan`, `land` | raw data: the car tick by tick, the planned line, the geometry, the collision triangles round a point, positions for scenery, height above ground |
-| `best <seconds> <threads> [track]`, `best time [track…]` | searches a faster line and stores it in `Lines/`; drives the stored lines on the tracks as they are now |
+| `trace <track> stored <s> <s>`, `line`, `nodes`, `marks`, `spans`, `near`, `plan` | raw data: the car tick by tick, the driven line, the geometry, its named places, its stretches, the collision triangles round a point (`near <track> at x y z r` for any point), positions for scenery |
+| `map <track> out.png [scale]` | the whole track from above with heights, grounds, roads, line and checkpoints |
+| `best <seconds> <threads> [track]`, `best time [track…]` | searches a faster line and stores it in `Lines/`; drives the stored lines on the tracks as they are now. A line that hits something stays there: look at its speeds (`line`) before believing the time |
 | `crowd [track…] [n=48] [seed=1]` | how beginners, average and good drivers get around with respawns, and where they lose it |
 | `crowd <track> show=<place> [skip=K] [rows=N]` | the last moments before the K-th driver fails at a named place, tick by tick |
 | `medals [track…]`, `ghosts` | records the medal ghosts, lists them. The apex is the best line; the others are the same line at a lower pace or, where that fails, a clean run by one of the crowd |

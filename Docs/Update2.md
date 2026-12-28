@@ -45,7 +45,7 @@ What was already right: density of events, surfaces and their changes, height ra
 ## Plan
 
 - [x] **Physics benchmark**: acceleration, turning and slowing of the campaign's cars per ground, taken from the replays; compared with ours
-  (`lab bench tm`), retuned. Left: documents, an optional pedal for lifting, renewed lines and medals once all tracks stand.
+  (`lab bench tm`), retuned, described in `Driving.md`. An optional pedal for lifting stays an idea.
 - [x] **Ground**: a sculpted, drivable height field per track (hills, terraces, basins, banks), smooth for the wheels, with painted grounds whose
   edges are exact for eye and tyre (`Core/Land`: `Ground`, `Area`, `Vale`, `Road.Land`).
 - [x] **Decks**: squares, roofs, terraces and ramps of any outline (`Block`, `Deck`, `Ramp`).
@@ -175,6 +175,12 @@ Every one of them kept its idea and its best places, and lost its stilts, most o
 - `Turn(…, pitch)` eases the slope over the whole bend. When height matters: `Slope(0, 170)` first, then the bend.
 - A name for two different building blocks is a trap: `Pipes` meant basalt columns and, with whole numbers, a stack of concrete tubes 322 m long.
   `lab near TRACK at x y z radius` shows what stands in the way.
+
+- Ground behind a lip must lie below the path of the slowest car that is meant to make the leap, from the very edge on. On Kickoff a meadow stood
+  40 cm higher than the lip: slow cars were thrown ten metres up. `lab lips` flies every gap and finds such places.
+- Rings and masts over a leap stand outside the road plus the drift of a car in flight. Scattered trees keep 4 m from every lane (`Grove` checks it);
+  whatever `lab report` calls an INTRUDER must be meant to be there.
+- Where a road forks, the wall of the one starts only behind the fork (`Road.Late`), so that both ways can be seen from afar.
 
 **Leaning and rolling**
 

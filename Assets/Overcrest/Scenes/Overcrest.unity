@@ -105,8 +105,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 100000}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.0846876, y: -0, z: 0, w: 0.9964076}
-  m_LocalPosition: {x: 0, y: 34.6856757, z: 12.7409148}
+  m_LocalRotation: {x: 0.0566671, y: 0.7404751, z: -0.0629351, w: 0.6667268}
+  m_LocalPosition: {x: -331.2960127, y: 16.6856757, z: -66.7046175}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -327,7 +327,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _camera: {fileID: 100002}
   _sun: {fileID: 200002}
-  _previewTrack: kickoff
+  _previewTrack: meadow-line
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

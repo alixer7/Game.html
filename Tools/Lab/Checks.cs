@@ -189,7 +189,8 @@ namespace Overcrest.Lab
             Console.WriteLine("checkpoint order"); var gates = t.Gates.Where(g => g.Kind != GateKind.Start).OrderBy(g => g.Progress).ToList(); var r = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); r.Restart(true);
             bool Cross(Gate g) { bool missed = false; for (int i = 0; i < 5; i++) r.Step(new VehicleInput(0, true, false)); Player.Place(r, g, 4); for (int i = 0; i < 25; i++) { r.Step(new VehicleInput(0, true, false)); missed |= r.Events.Missed; } return missed; }
             bool last = Cross(gates[gates.Count - 1]); Ok(last && r.Phase == RacePhase.Running, "the finish does not count without the checkpoints, and says so");
-            bool second = Cross(gates[1]); Ok(second && r.CheckpointsHit == 0, "the second checkpoint does not count without the first"); bool first = Cross(gates[0]); Ok(!first && r.CheckpointsHit == 1, "the first one does"); for (int i = 1; i < gates.Count; i++) first |= Cross(gates[i]); Ok(!first && r.Phase == RacePhase.Finished, "all in order finish the race");
+            // A car that is far from its route for 0.4 s is taken back: every wrong order gets a race of its own.
+            r.Restart(true); bool second = Cross(gates[1]); Ok(second && r.CheckpointsHit == 0, "the second checkpoint does not count without the first"); r.Restart(true); bool first = Cross(gates[0]); Ok(!first && r.CheckpointsHit == 1, "the first one does"); for (int i = 1; i < gates.Count; i++) first |= Cross(gates[i]); Ok(!first && r.Phase == RacePhase.Finished, "all in order finish the race");
         }
 
         static void Noise(TrackData t)

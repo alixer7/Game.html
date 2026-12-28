@@ -87,7 +87,7 @@ namespace Overcrest.Core
         {
             int n = Math.Max(2, (int)Math.Ceiling((s1 - s0) / 5)) + 1; var f = new V3[n]; var b = new V3[n]; int side = road.Sample((s0 + s1) * 0.5).R.y > 0 ? 1 : -1; C32 glass = C32.From(0.72, 0.86, 1.0, 1), dark = Kit.Grey(0.7); double run = 0;
             for (int i = 0; i < n; i++) { var a = road.Sample(s0 + (s1 - s0) * i / (n - 1)); V3 t = new V3(a.T.x, 0, a.T.z).Normalized, o = new V3(t.z, 0, -t.x) * side, rim = a.Point(side < 0 ? -a.WL : a.WR, 0); f[i] = new V3(rim.x, -0.4, rim.z) + o * 1.7; b[i] = f[i] + o * deep; }
-            V3 u = V3.Up * (top + 0.4); void Wall(V3 a, V3 c, C32 col, double from) { V3 mid = (a + c) * 0.5; _m.At(mid + u); Facing(Mat.Facade, a, c, c + u, a + u, mid - (f[0] + b[n - 1]) * 0.5, col); _b.Collision.Quad(a, c, c + u, a + u, Surf.Barrier); _b.Collision.Quad(a, a + u, c + u, c, Surf.Barrier); }
+            V3 u = V3.Up * (top + 0.4);
             for (int i = 0; i + 1 < n; i++)
             {
                 double len = (f[i + 1] - f[i]).Length; V3 face = f[i] - b[i]; _m.At((f[i] + b[i + 1]) * 0.5 + u); _m.Quad(Mat.Facade, side < 0 ? f[i] : f[i + 1], side < 0 ? f[i] + u : f[i + 1] + u, side < 0 ? f[i + 1] + u : f[i] + u, side < 0 ? f[i + 1] : f[i], glass, side < 0 ? run : -run); Facing(Mat.Facade, b[i], b[i + 1], b[i + 1] + u, b[i] + u, -face, dark); Facing(Mat.Concrete, f[i] + u, f[i + 1] + u, b[i + 1] + u, b[i] + u, V3.Up, Kit.Grey(0.5)); run += len;
