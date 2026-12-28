@@ -58,7 +58,7 @@ namespace Overcrest.Core
         private readonly IHost _host;
         private const string File = "profile.txt";
         /// <summary>Raised when tracks or physics change so much that older times and ghosts mean nothing any more. Settings stay.</summary>
-        private const int Edition = 2; private bool _outdated;
+        private const int Edition = 3; private bool _outdated;
 
         public Profile(IHost host) { _host = host; }
 

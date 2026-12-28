@@ -31,7 +31,7 @@ namespace Overcrest.Core
                     r.Lanes(road).Body(BodyKind.Slab).Width(24).Edges(wall, low).Turn(100, 92, 6, 1).Fold(low, low).Straight(10);
                     r.Mark("jump").Slope(5, 240).Mark("lip").Jump(260, 170, 0.6, 2.5, 0.45, -5).Lanes(snow).Width(28).Straight(24).CP().Launch(200);
                     // Short on snow or long on asphalt.
-                    r.Mark("choice").Tip("Snow is shorter, asphalt is quicker", 20).Speed(220).Width(28).Lanes(new LaneDef(Surf.Asphalt, 1.2), new LaneDef(Surf.Snow, 1)).Edges(low, low).Slope(5, 260).Turn(100, 64, 0, 5).CP().Launch(170).Turn(80, 60, 0, 1).Straight(24).Finish().Straight(90);
+                    r.Mark("choice").Tip("Snow is shorter, asphalt is quicker", 20).Speed(220).Width(28).Lanes(new LaneDef(Surf.Asphalt, 1.2), new LaneDef(Surf.Snow, 1)).Edges(Berm(), low).Slope(5, 260).Turn(100, 64, 0, 5).CP().Launch(170).Turn(80, 60, 0, 1).Fold(low, low).Straight(24).Finish().Straight(90);
                     b.Route("main", (r, 24, -1));
 
                     // the rest of the frozen pond, on the inside of the first bend

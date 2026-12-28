@@ -40,10 +40,10 @@ namespace Overcrest.Core
 
                     // Barges: hatches of plastic. At the right speed the car skips from crest to crest.
                     r.Mark("barges").Tip("At the right speed you skip from crest to crest").Speed(290).Width(16).Straight(12).Mark("pier").Land(raft).Blend(6).Surface(Surf.Polymer);
-                    for (int i = 0; i < 3; i++) r.Hill(1.5, 28).Hill(-1.5, 28); r.Mark("pier end").Surface(Surf.Asphalt).Land(quay).Blend(8).Straight(16).CP().Wide(20);
+                    for (int i = 0; i < 3; i++) r.Hill(1.5, 28).Hill(-1.5, 28); r.Mark("pier end").Surface(Surf.Asphalt).Land(quay).Blend(8).Width(28).Straight(16).CP().Wide(20);
 
                     // Loop, then up through the car park.
-                    r.Mark("loop").Tip("Full speed into the loop").Speed(300).Width(14).Super(2, 0).Straight(36).Body(BodyKind.Slab).Edges(EdgeDef.Rail).Straight(14).Loop(13.5, 25, 16).Straight(18).Land(quay).Edges(none).CP().Wide(18).Mark("cranes").Straight(80);
+                    r.Mark("loop").Tip("Full speed into the loop").Speed(300).Width(14).Edges(EdgeDef.Rail).Super(2, 0).Straight(36).Body(BodyKind.Slab).Straight(14).Loop(13.5, 25, 16).Straight(18).Land(quay).Edges(none).CP().Wide(18).Mark("cranes").Straight(80);
                     r.Mark("car park").Speed(290).Boost(-10, 0).Land(tower).Edges(ramp, low).Turn(200, 88, 5, 6, 0, 0.25).Slope(0, 300).Edges(open).Straight(10).CP().Launch(250).Wide(14);
 
                     // Roofs: over the road of the first corner, between the skylights of the terminal, and down onto the ship.

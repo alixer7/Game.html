@@ -61,7 +61,7 @@ PlayerSettings:
   vulkanEnablePreTransform: 0
   vulkanEnableLateAcquireNextImage: 0
   vulkanEnableCommandBufferRecycling: 1
-  bundleVersion: 0.2
+  bundleVersion: 0.3
   preloadedAssets: []
   androidSupportedAspectRatio: 1
   androidMaxAspectRatio: 2.4
@@ -74,7 +74,7 @@ PlayerSettings:
     Standalone: 2
     iPhone: 2
   overrideDefaultApplicationIdentifier: 1
-  AndroidBundleVersionCode: 2
+  AndroidBundleVersionCode: 3
   AndroidMinSdkVersion: 26
   AndroidTargetSdkVersion: 0
   AndroidPreferredInstallLocation: 0

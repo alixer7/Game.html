@@ -15,16 +15,16 @@ namespace Overcrest.Core
                 Surfaces = new[] { "Dirt", "Asphalt", "Sand" },
                 Design = b =>
                 {
-                    EdgeDef low = Low(Surf.Dirt), berm = Berm(Surf.Dirt), cliff = Wall(Surf.Dirt, 6), bank = EdgeDef.Quarter(10, 56, 5, Surf.Dirt).With(EdgeKind.Curb), gully = EdgeDef.Quarter(9, 48, 2, Surf.Dirt).With(EdgeKind.Curb);
+                    EdgeDef low = Low(Surf.Dirt), berm = Berm(Surf.Dirt).With(EdgeKind.Glass), cliff = Wall(Surf.Dirt, 6), bank = EdgeDef.Quarter(10, 56, 5, Surf.Dirt).With(EdgeKind.Curb), gully = EdgeDef.Quarter(9, 48, 2, Surf.Dirt).With(EdgeKind.Curb);
                     LaneDef tar = new LaneDef(Surf.Asphalt, 1), clay = new LaneDef(Surf.Dirt, 1); var bed = new[] { new LaneDef(Surf.Dirt, 0.2), new LaneDef(Surf.Sand, 0.6), new LaneDef(Surf.Dirt, 0.2) }; var g = b.Country(30, 50, 2.5);
                     var r = b.Road("a", new V3(-10, 106, -118), 50);
 
                     // Table mountain: the first slide. Clay wants an early nose, and the exit decides where the first switchback begins.
                     r.Speed(230).Width(18).Now().Edges(low).Straight(24).Start().Straight(30).Boost(-10, 0);
-                    r.Surface(Surf.Dirt).Edges(low, berm).Mark("dust").Tip("Slide first, steer later").Slope(-5, 300).Turn(-70, 104, 5, -5).Edges(low).CP().Wide(18);
+                    r.Surface(Surf.Dirt).Edges(low, berm).Mark("dust").Tip("Slide first, steer later").Slope(-5, 300).Turn(-70, 104, 5, -5).Edges(low).CP().Wide(30);
 
                     // Switchbacks: one long slide each, linked by a short straight. Late in, early out.
-                    r.Mark("switchbacks").Speed(200).Width(20).Slope(-7, 240).Straight(24).Edges(berm, low).Compound(7, -6, 30, 40, 84, 110, 60).Edges(low).Straight(14).CP().Wide(20).Straight(20).Edges(low, berm).Compound(8, -5, 30, -100, 63, -50, 92).Edges(low).CP().Wide(18);
+                    r.Mark("switchbacks").Speed(200).Width(20).Slope(-7, 240).Straight(24).Edges(berm, low).Compound(7, -6, 30, 40, 84, 110, 60).Edges(low).Straight(14).CP().Wide(30).Straight(20).Edges(low, berm).Compound(8, -5, 30, -100, 63, -50, 92).Edges(low).CP().Wide(30);
 
                     // Whoops in a gully: brake to keep the wheels down, or take the pad and fly from crest to crest.
                     r.Mark("whoops").Tip("Brake for the waves, or fly over them from the pad", 20).Speed(240).Width(15).Slope(0, 260).Edges(gully).Straight(26).Boost(-12, 4.5, 4);
@@ -32,7 +32,7 @@ namespace Overcrest.Core
 
                     // Leap over the canyon.
                     r.Mark("ramp").Edges(low).Surface(Surf.Asphalt).Width(20).Straight(24).Slope(8, 190).Straight(5);
-                    r.Mark("leap").Surface(Surf.Dirt).Width(26).Jump(290, 232, 1.27, 1.5, 0.45, -9).Slope(-9, 400).Straight(60).CP().Wide(22);
+                    r.Mark("leap").Surface(Surf.Dirt).Width(26).Jump(290, 232, 1.27, 1.5, 0.45, -9).Slope(-9, 400).Straight(60).CP().Wide(22, 30);
 
                     // Two lanes: asphalt outside, clay inside. Grip or distance; boulders guard the short way.
                     r.Mark("two lanes").Speed(260).Width(22).Edges(low, berm).Lanes(clay, tar).Slope(-2, 300).Straight(20); double lanes = r.Length; r.Turn(-140, 80, 6, -2, 0, 0.22);
@@ -53,7 +53,7 @@ namespace Overcrest.Core
                     r.Mark("last slide").Speed(210).Surface(Surf.Dirt).Edges(berm, low).Width(22).Compound(7, 3, 30, 44, 112, 84, 76);
 
                     // Through the rock gate, off the last ledge, home.
-                    r.Mark("arch").Speed(250).Lanes(tar).Edges(low).Width(18).Slope(5, 260).Boost(-10, -3).Straight(26).Slope(0, 260).Gap(1, -2.4, 0, -3).Straight(56).Slope(0, 300).Mark("finish").Finish().Wide(24).Straight(120);
+                    r.Mark("arch").Speed(250).Lanes(tar).Edges(low).Width(18).Slope(5, 260).Boost(-10, -3).Straight(26).Slope(0, 260).Gap(1, -2.4, 0, -3).Straight(56).Slope(0, 300).Mark("finish").Finish().Wide(30).Straight(120);
                     b.Route("main", (r, 24, -1));
 
                     // The canyon the track leaps over and comes back through; it opens into a basin of rock with the finish in it.

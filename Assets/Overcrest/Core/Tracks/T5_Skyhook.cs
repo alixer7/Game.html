@@ -21,9 +21,9 @@ namespace Overcrest.Core
                     // The station: round the foot of the cable, or straight through between its legs.
                     var r = b.Road("a", new V3(-50, P, 94), 180);
                     r.Speed(170).Width(20).Now().Land(plaza).Blend(3).Edges(none).Straight(24).Start().Straight(58);
-                    r.Mark("foot").Tip("Round the foot of the cable, or through its legs").Speed(190).Turn(-58, 50, 0, 0, 0, 0.2).Surface(Surf.Dirt).Turn(-68, 52, 0, 0, 0, 0.1).Surface(Surf.Asphalt).Turn(-54, 54, 0, 0, 0, 0.2).CP().Wide(30, 24).Straight(54).Super(-20, 0);
+                    r.Mark("foot").Tip("Round the foot of the cable, or through its legs").Speed(190).Turn(-58, 50, 0, 0, 0, 0.2).Surface(Surf.Dirt).Turn(-68, 52, 0, 0, 0, 0.1).Surface(Surf.Asphalt).Turn(-54, 54, 0, 0, 0, 0.2).CP().Wide(30).Straight(54).Super(-20, 0);
                     // A spur of rock, and nothing behind it.
-                    r.Mark("spur").Speed(320).Straight(36).Land().Body(BodyKind.Slab).Edges(low).Slope(5, 460).Straight(8).Mark("lip").Jump(350, 240, 0.95, 2, 0.45, -8).Mark("summit").Width(30).Now().Speed(370).Straight(34).CP().Wide(20).Slope(-2, 500);
+                    r.Mark("spur").Speed(320).Straight(36).Land().Body(BodyKind.Slab).Edges(low).Slope(5, 460).Straight(8).Mark("lip").Jump(350, 240, 0.95, 2, 0.45, -8).Mark("summit").Width(30).Now().Speed(370).Straight(34).CP().Wide(30).Slope(-2, 500);
 
                     // The lesson: one clean bend, long enough to hold a slide in it.
                     r.Mark("first slide").Tip("Tap the brake, then hold the slide: it adds speed").Speed(390).Width(24).Turn(104, 150, 6, -2, 0, 0.16).CP().Wide(26);
@@ -33,22 +33,22 @@ namespace Overcrest.Core
 
                     // The dam: a wall of steel holds a lake above the clouds. Its sluices are open, so the floor is wet and too slow for the bend; the
                     // wall holds any speed. Posts of the sluices stand on it, to be passed above or below.
-                    r.Mark("dam").Tip("Up the dam: choose your height before the posts", 60).Speed(400).Width(15).Edges(dam, none).Surface(Surf.Wet); double da = r.Length; r.Turn(134, 104, 0, -1, 0, 0.22).Surface(Surf.Asphalt).Edges(none).CP().Wide(18, 34); b.Pillar(r, da + 160, -7.5 - 7.5, 1.1, 5); b.Pillar(r, da + 245, -7.5 - 20.5, 1.1, 5);
+                    r.Mark("dam").Tip("Up the dam: choose your height before the posts", 60).Speed(400).Width(15).Edges(dam, none).Surface(Surf.Wet); double da = r.Length; r.Turn(134, 104, 0, -1, 0, 0.22).Surface(Surf.Asphalt).Edges(none).CP().Wide(30, 34); b.Pillar(r, da + 160, -7.5 - 7.5, 1.1, 5); b.Pillar(r, da + 245, -7.5 - 20.5, 1.1, 5);
                     // The shoulder of the mountain leans outwards, over the clouds.
                     r.Mark("shoulder").Tip("The road leans outwards: leave room", 20).Speed(390).Width(22).Turn(-62, 150, -11, 5, -3);
                     // The gorge: its edge lies behind the bend. Who still slides there lands across the road.
-                    r.Mark("gorge").Tip("Straighten up before the jump", 60).Speed(380).Slope(4, 460).Straight(16).Mark("gorge lip").Jump(400, 280, 0.85, 2, 0.45, -8).Mark("beyond").Width(30).Now().Straight(44).Slope(-2, 600).CP().Wide(22);
+                    r.Mark("gorge").Tip("Straighten up before the jump", 60).Speed(380).Slope(4, 460).Straight(16).Mark("gorge lip").Jump(400, 280, 0.85, 2, 0.45, -8).Mark("beyond").Width(30).Now().Straight(44).Slope(-2, 600).CP().Wide(30);
 
                     // High pastures: three terraces. A wide way round, and a short one over the grass, through the gaps in the walls.
-                    r.Mark("gardens").Tip("Short cut: over the grass, through the gaps", 10).Speed(410).Width(22).Slope(0, 600).Turn(30, 180, 4, 0).Mark("terrace 1").Hill(-3, 58).Turn(32, 180, 4, 0).Mark("terrace 2").Hill(-3, 58).Turn(-22, 190, 3, 0).CP().Wide(24).Turn(28, 165, 5, 0).Mark("terrace 3").Hill(-3, 58).Turn(36, 165, 5, 0);
+                    r.Mark("gardens").Tip("Short cut: over the grass, through the gaps", 10).Speed(410).Width(22).Slope(0, 600).Turn(30, 180, 4, 0).Mark("terrace 1").Hill(-3, 58).Turn(32, 180, 4, 0).Mark("terrace 2").Hill(-3, 58).Turn(-22, 190, 3, 0).CP().Wide(30).Turn(28, 165, 5, 0).Mark("terrace 3").Hill(-3, 58).Turn(36, 165, 5, 0);
                     // The corkscrew carries the road over to the last summits.
                     r.Mark("corkscrew").Speed(410).Width(14).Edges(EdgeDef.Glass).Carried().Straight(20).Dish(1).Barrel(254, 7, 1).Mark("cork end").Dish(0).Straight(20).Carried(false).CP().Edges(none);
                     // Needle: a ridge thirteen metres wide with the clouds on both sides.
                     r.Mark("needle").Speed(420).Width(13).Turn(-13, 190, 3, 2).Turn(13, 190, 4, 0.5);
                     // Hook: polymer in a hollow of the rock. It closes, then snaps to the other side on asphalt.
-                    r.Mark("hook").Tip("The bend closes: start wide").Speed(410).Width(20).Edges(lean, low).Surface(Surf.Polymer).Compound(6, -1, 40, 50, 190, 62, 142).Fold(low, low).Surface(Surf.Asphalt).Straight(10).Edges(low).CP().Wide(20).Turn(-46, 134, 5, 4);
+                    r.Mark("hook").Tip("The bend closes: start wide").Speed(410).Width(20).Edges(lean, low).Surface(Surf.Polymer).Compound(6, -1, 40, 50, 190, 62, 142).Fold(low, low).Surface(Surf.Asphalt).Straight(10).Edges(low).CP().Wide(30).Turn(-46, 134, 5, 4);
                     // Home: up to the last edge, over the clouds, and down between the lamps of the station.
-                    r.Mark("home").Speed(390).Width(22).Compound(18, 6, 46, 46, 152, 62, 118).Slope(4, 420).Straight(14).Mark("last lip").Jump(390, 270, 0.8, 2, 0.45, -7).Mark("landing").Width(30).Now().Straight(26).CP().Wide(20).To(new Pose(new V3(-150, P, -85), Qd.AxisAngle(V3.Up, 90 * DM.DEG)), 1).Land(plaza).Blend(3).Edges(none).Mark("finish").Finish().Wide(20).Straight(190);
+                    r.Mark("home").Speed(390).Width(22).Compound(18, 6, 46, 46, 152, 62, 118).Slope(4, 420).Straight(14).Mark("last lip").Jump(390, 270, 0.8, 2, 0.45, -7).Mark("landing").Width(30).Now().Straight(26).CP().Wide(38).To(new Pose(new V3(-150, P, -85), Qd.AxisAngle(V3.Up, 90 * DM.DEG)), 1).Land(plaza).Blend(3).Edges(none).Mark("finish").Finish().Wide(30).Straight(190);
 
                     double S(string mark) => r.MarkS(mark); V3 At(string mark, double ahead = 0) => r.Sample(S(mark) + ahead).P;
                     // where the mountains fall away: below the jumps, below the corkscrew, inside the dam and on both sides of the needle

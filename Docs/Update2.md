@@ -210,6 +210,17 @@ Every one of them kept its idea and its best places, and lost its stilts, most o
 - From crest to crest at 300 km/h: hills of 1.5 m every 56 m, the car touches each of them only at its top.
 - Steps of a stair at 420 to 460 km/h: 3 m on 58 m, at 330 km/h 1.7 m on 38 m.
 
+**What forty trembling hands found** (`lab grade`, fastest line, last round before version 0.3)
+
+- Most losses on open ground were not crashes but checkpoints driven past: openings of 36 to 48 m were too narrow there. Now 60 m wherever the ground
+  allows it, 76 m behind leaps and slides (`lab gates` lists what is free beside every gate). Wider gates also gave lines that were a second faster.
+- A slope that carries a car in a bend must be higher than the fastest crooked car climbs: 5.2 m along the slope let half of them slide out over its top at
+  230 km/h with 20° of drift, 7.6 m hold them. On the first track of a series a rim of glass stands on top.
+- Walls of an ice channel begin 40 m before the ice, on asphalt. When they grew where the ice began, cars hit them where they were one metre high.
+- The way onto a belt that floats needs a mouth twice as wide as the belt: 28 m, narrowing to 14.
+- Where a loop comes down again, its underside is a trap: a car that misses the entrance at 330 km/h drives under the exit and is wedged there. The rails
+  of the entrance therefore begin 50 m before the loop, 28 m apart.
+
 **Ice channels**
 
 - Floor 2.6 m, walls with a radius of 6 to 13 m, 70 to 88° high, glass on the rim, bends of 85 to 110 m eased over 100 m, bank 0 to 44°: the channel carries

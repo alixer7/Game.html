@@ -34,9 +34,9 @@ namespace Overcrest.Core
 
                     var r = b.Road("main", new V3(-272, 20, 134), 60); r.Speed(220).Width(20).Now().Land(top).Edges(EdgeDef.None).Follow().Straight(18).Start().Straight(30);
                     r.Course().To(-184, 178, 1).Do(q => q.Mark("a")).To(-106, 164, 1).Do(q => q.Mark("b")).To(-28, 192, 1).Do(q => q.Mark("c").Tip("The drops give you speed: leave the edge straight", 40)).To(60, 184).End();
-                    r.Free().Leap(230, 150); r.Land(mid).Surface(Surf.Dirt).Width(26).Follow().Course().To(144, 182, 2).Do(q => q.CP().Wide(20, 18).Tip("On dirt, start the slide before the bend", 20)).To(212, 174, 4).To(266, 100, 4).To(200, 24, 4).To(138, 6, 2).Do(q => q.Mark("d").CP().Wide(18, 20)).To(88, 26, 2).Do(q => q.Mark("e")).To(40, 18).End();
-                    r.Free().Leap(250, 170); r.Land().Follow().Course().To(-84, 26, 3).To(-150, 16, 5).Do(q => q.CP().Wide(24, 18).Tip("The rising ground holds a fast car", 10)).To(-252, -86, 4).To(-156, -190, 4).To(-96, -200, 3).Do(q => q.CP().Wide(20, 22).Surface(Surf.Asphalt).Width(20)).To(-40, -186, 2).Tip("Over the wave, or round its left end").To(16, -168, 2).Do(q => q.Mark("f")).To(66, -184, 2)
-                        .Do(q => q.Mark("g").Surface(Surf.Grass).Width(30)).To(120, -190, 2).To(196, -168, 3).Do(q => q.Finish().Wide(24)).To(262, -116, 3).To(280, -60).End();
+                    r.Free().Leap(230, 150); r.Land(mid).Surface(Surf.Dirt).Width(26).Follow().Course().To(144, 182, 2).Do(q => q.CP().Wide(38).Tip("On dirt, start the slide before the bend", 20)).To(212, 174, 4).To(266, 100, 4).To(200, 24, 4).To(138, 6, 2).Do(q => q.Mark("d").CP().Wide(18, 38)).To(88, 26, 2).Do(q => q.Mark("e")).To(40, 18).End();
+                    r.Free().Leap(250, 170); r.Land().Follow().Course().To(-84, 26, 3).To(-150, 16, 5).Do(q => q.CP().Wide(30, 29).Tip("The rising ground holds a fast car", 10)).To(-252, -86, 4).To(-156, -190, 4).To(-96, -200, 3).Do(q => q.CP().Wide(26, 34).Surface(Surf.Asphalt).Width(20)).To(-40, -186, 2).Tip("Over the wave, or round its left end").To(16, -168, 2).Do(q => q.Mark("f")).To(66, -184, 2)
+                        .Do(q => q.Mark("g").Surface(Surf.Grass).Width(30)).To(120, -190, 2).To(196, -168, 3).Do(q => q.Finish().Wide(30, 24)).To(262, -116, 3).To(280, -60).End();
                     b.Route("main", (r, 18, r.Length));
                     g.With(s =>
                     {

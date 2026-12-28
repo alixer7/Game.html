@@ -26,7 +26,7 @@ namespace Overcrest.Core
                     // Ice without borders, in two slabs side by side: hardly any steering and no drive. One straight line leads over both of them.
                     r.Mark("ice bridge").Tip("No borders: line up before the ice", 40).Lanes(road).Speed(220).Width(20).Straight(12).Boost(0).Straight(46).CP().Launch(200).Body(BodyKind.Thin).Lanes(new LaneDef(Surf.Ice, 1)).Width(10).Edges(EdgeDef.Open).Straight(74).Gap(1, -0.8, 4).Straight(74);
                     // Tyres stay icy: this bend needs the wall.
-                    r.Mark("icy bend").Body(BodyKind.Slab).Lanes(road).Speed(230).Width(22).Edges(low, wall).Straight(14).Turn(-184, 64, 0, 2).Fold(low, low).CP().Launch(190);
+                    r.Mark("icy bend").Body(BodyKind.Slab).Lanes(road).Speed(230).Width(22).Edges(low, Wall(Surf.Asphalt, 6).With(EdgeKind.Glass)).Straight(14).Turn(-184, 64, 8, 2).Fold(low, low).CP().Launch(190);
                     // Second loop: half of its roof is missing.
                     r.Mark("second loop").Tip("Half of the roof is missing: keep right", 70).Body(BodyKind.Deck).Lanes(tech).Edges(glass).Speed(280).Width(15).Straight(14).Super(4).Straight(82); { double a = Road.LoopAt(18, 38, 105), e = Road.LoopAt(18, 38, 255); r.Hole(a, e - a, -7.5, -0.4); } r.Loop(18, 38, -18).CP().Launch(210);
                     // Terraces through a bend, on grass: every step takes the grip away for a moment, so the car has to be turned in before it.

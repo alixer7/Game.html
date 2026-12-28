@@ -49,6 +49,7 @@ namespace Overcrest.Lab
                 case "channel": return Channel.Run(rest);
                 case "nodes": return Report.Nodes(rest);
                 case "marks": return Report.Marks(rest);
+                case "gates": return Gates.Run(rest);
                 case "spans": return Report.Spans(rest);
                 case "near": return Report.Near(rest);
                 case "land": return Report.Land(rest);

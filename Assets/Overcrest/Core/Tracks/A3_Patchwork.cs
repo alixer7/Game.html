@@ -29,7 +29,7 @@ namespace Overcrest.Core
                     r.Mark("first bend").Lanes(road).Body(BodyKind.Slab).Width(22).Edges(berm, low).Compound(5, -4, 24, 50, 76, 50, 62).Fold(low, low).CP().Launch(170);
                     // Two tilted lawns with water on the lower side: aim uphill, and early, because grass forgives nothing late.
                     r.Mark("tilt").Tip("Grass turns late: aim uphill, and early", 30).Speed(230).Body(BodyKind.Deck).Lanes(turf).Width(30).Straight(8).Bank(-11, 30).Hole(6, 28, -15, -1.5).Turn(-16, 150, 11, -5).Bank(11, 46).Hole(6, 28, 1.5, 15).Turn(18, 140, 11, 4).Bank(0, 24);
-                    r.Mark("gap").Lanes(tech).Width(26).Straight(8).Slope(4, 240).Mark("lip").Jump(235, 150, 0.7, 2.5, 0.45, -5).Straight(18).Slope(-1, 260).Straight(18).CP().Launch(180);
+                    r.Mark("gap").Lanes(tech).Width(26).Straight(8).Slope(4, 240).Mark("lip").Jump(235, 150, 0.7, 2.5, 0.45, -5).Straight(18).Slope(-1, 260).Straight(18).CP().Launch(180).Wide(36, 26);
                     // Plastic grips but does not slide: lift for this one, or run wide onto the slope. It falls and climbs on the way round.
                     r.Mark("ring").Tip("Plastic is fast, but slippery: steer early").Speed(220).Body(BodyKind.Slab).Lanes(poly).Width(30).Edges(Low(Surf.Polymer), Berm(Surf.Polymer)).Swell(-196, 80, 8, 0.24, -4, 4, -4, 5, 0).Fold(low, low).CP().Launch(160);
                     // Slalom between basins that overlap by five metres. The last one lies behind a crest: whoever comes fast flies over it.

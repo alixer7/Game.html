@@ -1,7 +1,7 @@
 # Overcrest
 
-An arcade time-trial racing game for phones, made with Unity. Fourteen hand-built tracks, eight of them in one huge stadium,
-one very quick car, and a clock that counts thousandths. Easy to drive, hard to drive fast.
+An arcade time-trial racing game for phones, made with Unity. Twenty-four hand-built tracks, most of them
+in large stadiums whose hills, squares, roofs and lakes are part of the way, one very quick car, and a clock that counts thousandths. Easy to drive, hard to drive fast.
 
 ## Open it in Unity
 

@@ -27,14 +27,14 @@ namespace Overcrest.Core
                     r.Speed(190).Width(20).Now().Land(roofs[0]).Blend(6).Edges(none).Straight(24).Start().Boost(8, 0).Straight(46);
                     r.Mark("rooftops").Tip("Every roof grips less than the one before").Turn(-34, 62).Straight(8).Mark("edge 1").Gap(15, -3.5, 0, -2);
                     r.Mark("roof 2").Land(roofs[1]).Surface(Surf.Dirt).Straight(26).Slope(0, 300).Turn(61, 72).Straight(10).Mark("edge 2").Gap(14, -3, 0, -2);
-                    r.Mark("roof 3").Land(roofs[2]).Surface(Surf.Grass).Straight(22).Slope(0, 300).CP().Wide(20).Turn(-40, 92).Straight(20).Mark("edge 3");
+                    r.Mark("roof 3").Land(roofs[2]).Surface(Surf.Grass).Straight(22).Slope(0, 300).CP().Wide(30).Turn(-40, 92).Straight(20).Mark("edge 3");
 
                     // Site: from the last roof down into the building pit, half way round it, and out again.
-                    r.Jump(225, 165, 1.12, 2, 0.5, -22).Mark("site").Land().Body(BodyKind.Slab).Surface(Surf.Dirt).Width(24).Now().Straight(4).Slope(0, 88).CP().Wide(38, 26).Mark("pit").Speed(240).Turn(-180, 86, 7, 0, 0, 0.22).CP().Wide(24).Slope(9, 170).Straight(43).Slope(0, 210);
+                    r.Jump(225, 165, 1.12, 2, 0.5, -22).Mark("site").Land().Body(BodyKind.Slab).Surface(Surf.Dirt).Width(24).Now().Straight(4).Slope(0, 88).CP().Wide(38, 26).Mark("pit").Speed(240).Turn(-180, 86, 7, 0, 0, 0.22).CP().Wide(30, 24).Slope(9, 170).Straight(43).Slope(0, 210);
 
                     // Glass front: the street climbs onto the curved face of a house. One window stands open low, the next one high.
                     r.Mark("facade").Tip("Over the first window, under the second", 20).Surface(Surf.Asphalt).Speed(310).Width(18).Straight(20).Lanes(tech).Body(BodyKind.Deck).Carried().Edges(glass, kerb);
-                    r.Hole(66, 19, 0, 9).Hole(138, 19, -9, 0).Pivot(0).Turn(90, 104, 71, 0, 0, 0.3, 0.34, 0.34).Pivot(1).Lanes(tar).Carried(false).Body(BodyKind.Slab).Edges(none).CP().Wide(18);
+                    r.Hole(66, 19, 0, 9).Hole(138, 19, -9, 0).Pivot(0).Turn(90, 104, 71, 0, 0, 0.3, 0.34, 0.34).Pivot(1).Lanes(tar).Carried(false).Body(BodyKind.Slab).Edges(none).CP().Wide(30);
 
                     // Station, first silence: between the trams the straight thread costs nothing, every swerve does.
                     r.Mark("station").Tip("Engine off: every swerve costs speed", 10).Speed(300).Width(20).Coast(10).Slope(-8, 300).Straight(8).Slope(0, 300).Mark("hall").Straight(62).CP().Wide(20).Launch(285).Straight(98).Mark("hall end").Slope(9, 260).Straight(45).Mark("lip");
@@ -47,16 +47,16 @@ namespace Overcrest.Core
                     r.Width(15).Straight(56).Body(BodyKind.Slab).Carried().Edges(kerb).Straight(24).Lanes(mag).Rise(20, 36, 8); r.Straight(24).Bank(0, 160).Pivot(1).Lanes(tar).Carried(false);
 
                     // Crown, second silence: from here on there is only the height.
-                    r.Mark("crown").Tip("No engine from here: keep what you have", 10).Land(arch).Speed(310).Width(22).Edges(none).Slope(0, 300).Coast(10).CP().Wide(18).Launch(230).Straight(14).Turn(46, 170, 0, 0, 0, 0.22).Straight(4).Mark("eaves");
-                    r.Jump(320, 200, 0.72, 1, 0.45, -6).Mark("step 1").Land(steps[0]).Straight(36).Slope(0, 170).CP().Wide(20).Launch(230).Turn(-50, 180, 0, 0, 0, 0.22).Mark("eaves 1");
+                    r.Mark("crown").Tip("No engine from here: keep what you have", 10).Land(arch).Speed(310).Width(22).Edges(none).Slope(0, 300).Coast(10).CP().Wide(30).Launch(230).Straight(14).Turn(46, 170, 0, 0, 0, 0.22).Straight(4).Mark("eaves");
+                    r.Jump(320, 200, 0.72, 1, 0.45, -6).Mark("step 1").Land(steps[0]).Straight(36).Slope(0, 170).CP().Wide(30).Launch(230).Turn(-50, 180, 0, 0, 0, 0.22).Mark("eaves 1");
                     r.Jump(320, 200, 0.72, 1, 0.45, -6).Mark("step 2").Land(steps[1]).Straight(38).Slope(0, 170).Turn(24, 215, 0, 0, 0, 0.22).Mark("eaves 2");
-                    r.Jump(320, 200, 0.72, 1, 0.45, -6).Mark("step 3").Land(steps[2]).Straight(38).Slope(0, 170).CP().Wide(20).Launch(230).Turn(-52, 185, 0, 0, 0, 0.22).Mark("eaves 3");
-                    r.Jump(315, 200, 1.0, 1, 0.45, -12).Mark("canal").Land().Body(BodyKind.Slab).Width(26).Straight(20).Slope(0, 200).CP().Wide(24).Launch(250);
+                    r.Jump(320, 200, 0.72, 1, 0.45, -6).Mark("step 3").Land(steps[2]).Straight(38).Slope(0, 170).CP().Wide(30).Launch(230).Turn(-52, 185, 0, 0, 0, 0.22).Mark("eaves 3");
+                    r.Jump(315, 200, 1.0, 1, 0.45, -12).Mark("canal").Land().Body(BodyKind.Slab).Width(26).Straight(20).Slope(0, 200).CP().Wide(30).Launch(250);
 
                     // Canal: the banks turn the car without costing speed. Its channel is dry in few places.
-                    r.Mark("bends").Tip("Climb the bank: it turns the car for nothing").Speed(330).Turn(-72, 185, 24, 0, 0, 0.24).Straight(24).Mark("weir 1").Hill(-1.7, 38).Straight(16).CP().Wide(24).Launch(240);
-                    r.Mark("bank 2").Turn(64, 180, 28, 0, 0, 0.24).Straight(24).Mark("weir 2").Hill(-1.7, 38).Straight(16).CP().Wide(24).Launch(240);
-                    r.Mark("bank 3").Turn(-76, 185, 32, 0, 0, 0.24).Straight(56).Mark("finish").Finish().Wide(20).Straight(140);
+                    r.Mark("bends").Tip("Climb the bank: it turns the car for nothing").Speed(330).Turn(-72, 185, 24, 0, 0, 0.24).Straight(24).Mark("weir 1").Hill(-1.7, 38).Straight(16).CP().Wide(30).Launch(240);
+                    r.Mark("bank 2").Turn(64, 180, 28, 0, 0, 0.24).Straight(24).Mark("weir 2").Hill(-1.7, 38).Straight(16).CP().Wide(30).Launch(240);
+                    r.Mark("bank 3").Turn(-76, 185, 32, 0, 0, 0.24).Straight(56).Mark("finish").Finish().Wide(30).Straight(140);
                     b.Route("main", (r, 24, -1));
 
                     double S(string mark) => r.MarkS(mark); V3 At(string mark) => r.Sample(S(mark)).P;

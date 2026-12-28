@@ -24,32 +24,32 @@ namespace Overcrest.Core
                     r.Speed(200).Width(18).Now().Edges(low).Straight(24).Start().Straight(18).Slope(-9, 180).Straight(26).Boost(-20, 0);
 
                     // Swell: every bend lies in a dip, every change of direction on a crest. Turned over the top, the car slides wide.
-                    r.Mark("swell").Tip("Turn in the dips, not over the crests").Speed(220).Turn(76, 68, 5, 6).Slope(-8, 160).Turn(-62, 64, 5, 6).CP().Wide(18).Slope(-8, 160).Turn(50, 72, 5, 2).Slope(-3, 210);
+                    r.Mark("swell").Tip("Turn in the dips, not over the crests").Speed(220).Turn(76, 68, 5, 6).Slope(-8, 160).Turn(-62, 64, 5, 6).CP().Wide(30).Slope(-8, 160).Turn(50, 72, 5, 2).Slope(-3, 210);
 
                     // Terraces: old vineyard steps that fan out round the hill. The turn belongs on the ground before each edge.
                     r.Mark("terraces").Speed(230).Width(20).Straight(46);
-                    for (int i = 0; i < 5; i++) { r.Turn(-12, 100, 0, -3).Gap(1, -2.4, 0, -3).Straight(28); if (i == 1) r.CP().Wide(20).Launch(200); }
+                    for (int i = 0; i < 5; i++) { r.Turn(-12, 100, 0, -3).Gap(1, -2.4, 0, -3).Straight(28); if (i == 1) r.CP().Wide(30).Launch(200); }
 
                     // Cove: the first great wall. It carries the speed of the hill round the bay.
-                    r.Mark("cove").Tip("The wall carries your speed round the bay", 20).Speed(265).Width(18).Slope(-5, 220).Straight(20).Boost(-4, 0).CP().Wide(18).Edges(low, wall).Straight(24).Turn(-135, 90, 4, -1.6).Fold(low, low).CP().Wide(18).Launch(210);
+                    r.Mark("cove").Tip("The wall carries your speed round the bay", 20).Speed(265).Width(18).Slope(-5, 220).Straight(20).Boost(-4, 0).CP().Wide(38, 18).Edges(low, wall).Straight(24).Turn(-135, 90, 4, -1.6).Fold(low, low).CP().Wide(30).Launch(210);
 
                     // Village: the street, the fountain on the square, and a gate that is on the left because the next bend goes right.
                     r.Mark("village").Speed(240).Width(16).Slope(2, 300).Straight(40).Lanes(paved).Mark("street").Turn(16, 170, 0, 1).Turn(-16, 170, 0, 0).Width(30).Mark("square").Straight(52).Width(18).Mark("gate").Straight(24).Lanes(road).Slope(-3, 220);
 
                     // Shelf: no slope to lean on, only the edge and the sea. It closes: brake late, turn late.
-                    r.Mark("shelf").Tip("This bend closes: brake late, turn late").Speed(220).CP().Wide(18).Compound(6, -4, 36, 26, 140, 44, 76);
+                    r.Mark("shelf").Tip("This bend closes: brake late, turn late").Speed(220).CP().Wide(30).Compound(6, -4, 36, 26, 140, 44, 76);
 
                     // Down to the beach over the edge of the dunes.
-                    r.Mark("dune").Speed(250).Slope(-9, 200).Straight(30).CP().Wide(18).Jump(240, 170, 0.62, 1.5, 0.45, -13).Surface(Surf.Dirt).Width(22).Slope(-13, 300).Straight(16).Slope(0, 200);
+                    r.Mark("dune").Speed(250).Slope(-9, 200).Straight(30).CP().Wide(30).Jump(240, 170, 0.62, 1.5, 0.45, -13).Surface(Surf.Dirt).Width(22).Slope(-13, 300).Straight(16).Slope(0, 200);
                     r.Speed(225).Edges(low, dune).Turn(-110, 104, 6, 0).Fold(low, low);
 
                     // Surf: the spit of sand. Water, boats and soft sand; a dry line exists, and it is not much wider than the car.
-                    r.Mark("surf").Tip("Water, boats, soft sand: find the dry line", 10).Speed(240).Width(26).Straight(14).CP().Wide(22); double k = r.Length;
+                    r.Mark("surf").Tip("Water, boats, soft sand: find the dry line", 10).Speed(240).Width(26).Straight(14).CP().Wide(38); double k = r.Length;
                     r.Pool(6, 26, -1.8, 13).Pool(92, 26, -13, 1.4).Pool(178, 24, -13, 13).Straight(176).Straight(36);
                     b.Dinghy(r, k + 66, -4.4, 8, 0x1F78C8); b.Dinghy(r, k + 152, 5.0, -10, 0xD8432B); b.Dinghy(r, k + 158, -7.5, 24, 0x2E9E6B);
 
                     // Promenade: back on asphalt, but the tyres are still wet.
-                    r.Mark("promenade").Speed(215).Lanes(road).Width(18).CP().Wide(20).Straight(26).Turn(-104, 72, 4, 0).Straight(44).Mark("finish").Finish().Wide(24).Straight(120);
+                    r.Mark("promenade").Speed(215).Lanes(road).Width(18).CP().Wide(30, 20).Straight(26).Turn(-104, 72, 4, 0).Straight(44).Mark("finish").Finish().Wide(30).Straight(120);
                     b.Route("main", (r, 24, -1));
 
                     double S(string mark) => r.MarkS(mark);

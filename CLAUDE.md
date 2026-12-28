@@ -7,7 +7,8 @@ Read first, in this order:
 
 1. `Docs/Status.md`: what is done, what comes next, decisions, known issues. **Update it with every larger change.**
 2. `Docs/Requirements.md`: the wishes of the project's owner, word for word. They decide.
-3. `Docs/TrackStudy.md` and `Docs/Tracks.md`: rules for tracks, what building them taught, the fourteen tracks.
+3. `Docs/Summer2026.md` (study of the campaign, rules S1 to S14), `Docs/Update2.md` (what building on open land taught), `Docs/Tracks.md`
+   (the twenty-four tracks). `Docs/TrackStudy.md` is the older study for roads in the air.
 4. `Docs/Driving.md`: how the car behaves and why. `Docs/Testing.md`: the lab's commands.
 
 Rules that are easy to break without noticing:

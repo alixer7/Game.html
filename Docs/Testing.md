@@ -20,6 +20,7 @@ dotnet bin/Release/net8.0/lab.dll <command>
 | **Tracks** | |
 | `report <track> [seconds]` | headroom (`LOW`), what stands inside a lane (`INTRUDER`: every one of them must be meant), kinks, jumps, crossing roads. `0` seconds: the structure only |
 | `lips [track…]` | flies every gap at the slowest speed it is made for: does ground stick up into that path? A hand's breadth behind a lip throws a car metres into the air |
+| `gates [track…]` | every checkpoint: width of its opening, free ground to both sides (a star marks gates that could be wider), speed it was planned for and speed of a new start |
 | `seams [track…]`, `seams <track> at <road> <s0> <s1> <x>` | feels every road along five lines and lists steps above 6 cm and missing ground: joints between a road and a square, holes, thin posts. It also names houses and walls that stand on a road's width |
 | `legs <track> [from cp] [to cp] [km/h] [corner scale] [every] [plain]` | drives every section from its checkpoint as after a respawn, at respawn speed and at the planned one. A section that fails here is a trap |
 | `coast <track> <checkpoint> <km/h>`, `channel <track>` | how a car rolls on without its engine; how an ice channel carries |

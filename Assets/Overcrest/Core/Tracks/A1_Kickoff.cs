@@ -15,7 +15,7 @@ namespace Overcrest.Core
                 Surfaces = new[] { "Asphalt", "Dirt", "Grass" },
                 Design = b =>
                 {
-                    var g = b.Settle(272, 378, Vista.Hills); EdgeDef low = Low(), berm = Berm(), clay = Berm(Surf.Dirt), wall = Wall().With(EdgeKind.Glass);
+                    var g = b.Settle(272, 378, Vista.Hills); EdgeDef low = Low(), berm = Berm().With(EdgeKind.Glass), clay = Berm(Surf.Dirt).With(EdgeKind.Glass), wall = Wall().With(EdgeKind.Glass);
                     var r = b.Road("a", new V3(-148, 27, -286), 0);
                     // Start hill: down onto the plateau, fast at once.
                     r.Speed(220).Width(22).Now().Edges(low).Straight(24).Start().Tip("", 0, "slide").Straight(24).Boost(0).Slope(-8, 190).Straight(22).Slope(-1, 230);
@@ -35,7 +35,7 @@ namespace Overcrest.Core
                     r.Body(BodyKind.Slab).Lanes(new LaneDef(Surf.Asphalt, 1)).Width(22).Edges(wall, low).Compound(6, -8, 24, 70, 56, 70, 66).Fold(low, low).CP().Launch(190).Wide(24);
                     // Last drop, under the clay, and the exam: the fastest bend of the track. Clay lies on the short way, and only the slope can hold a fast car.
                     r.Mark("last drop").Tip("Start over at any time", 0, "restart").Speed(300).Straight(70).Slope(0, 230).Straight(4);
-                    r.Mark("exam").Tip("Only the slope holds a fast car here", 6).Width(26).Edges(low, EdgeDef.Bank(54, 8, EdgeKind.Curb)).Patch(70, 96, -13, -3, Surf.Dirt).Compound(7, 0, 34, -84, 86, -90, 92).Fold(low, low);
+                    r.Mark("exam").Tip("Only the slope holds a fast car here", 6).Width(26).Edges(low, EdgeDef.Bank(54, 10, EdgeKind.Glass)).Patch(70, 96, -13, -3, Surf.Dirt).Compound(7, 0, 34, -84, 86, -90, 92).Fold(low, low);
                     // And one leap to finish with: what the exam left in speed decides how long it is.
                     r.Mark("last leap").Straight(34).Slope(4, 260).Mark("lip").Jump(335, 215, 0.45, 1.5, 0.45, -4).Width(26).Now().Straight(44).Slope(0, 300).Finish().Straight(90);
                     b.Route("main", (r, 24, -1));

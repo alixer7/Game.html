@@ -19,7 +19,7 @@ namespace Overcrest.Core
                     // lawns where nobody drives fast, and a pond in the hollow behind the rollers
                     g.Paint(Area.Blob(20, -110, 62, -60, 58, 60, 30, 130, -10, 110, 8, 0), Surf.Grass); g.Paint(Area.Blob(-262, 60, -190, 150, -210, 260, -150, 330, -262, 260), Surf.Grass); g.Paint(Area.Blob(200, -150, 266, -60, 262, 60, 236, 20, 214, -70), Surf.Grass); g.Paint(Area.Blob(-60, 330, 60, 352, 150, 330, 60, 306, -40, 290), Surf.Grass);
                     g.Pond(Area.Blob(-176, 226, -128, 236, -112, 276, -150, 300, -190, 268), -3.4, 1.6, 26);
-                    EdgeDef low = Low(), bank = Berm(Surf.Dirt), cliff = Wall(Surf.Dirt, 8);
+                    EdgeDef low = Low(), bank = Berm(Surf.Dirt), cliff = Wall(Surf.Dirt, 8).With(EdgeKind.Glass);
                     var r = b.Road("a", new V3(98, 30, -346), -60);
                     // Off the hill and onto the clay while the car still gathers speed.
                     r.Speed(210).Width(20).Now().Edges(low).Straight(24).Start().Straight(20).Boost(0).Slope(-10, 180).Straight(22).Surface(Surf.Dirt).Width(24).Slope(-1, 230);
