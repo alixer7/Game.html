@@ -23,18 +23,18 @@ namespace Overcrest.Core
                     r.Speed(230).Body(BodyKind.Slab).Lanes(road).Width(22).Now().Edges(low).Straight(24).Start().Straight(20).Boost(0).Slope(-9, 190).Straight(18).Slope(-2, 240);
                     // Thread: each gate stands where a bend is best left for the next one. Whoever takes the first bend wide has to brake for the second gate.
                     r.Mark("thread").Tip("Each gate stands where the next bend begins", 10).Straight(20); b.Narrow(r, r.Length - 10, 8.5, 5, 14, 4);
-                    r.Turn(-56, 64, 3, -3); b.Narrow(r, r.Length + 10, 8, -5, 14, 4); r.Straight(28).Turn(108, 60, 3, 1); b.Narrow(r, r.Length + 14, 8, -5, 14, 4); r.Straight(30).CP().Launch(180);
+                    r.Turn(-56, 64, 3, -3); b.Narrow(r, r.Length + 10, 8, -5, 14, 4); r.Straight(28).Turn(108, 60, 3, 1); b.Narrow(r, r.Length + 14, 8, -5, 14, 4); r.Straight(30).CP().Wide(18, 26).Launch(180);
                     r.Mark("over").Speed(250).Turn(131, 68, 6, 4);
                     // Twill: the meadow rolls like cloth, and rows of pins reach into it from both sides. The low side of each fold carries.
                     r.Mark("twill").Tip("The low side of each fold carries the car", 20).Speed(250).Lanes(turf).Width(30).Slope(-5, 260).Straight(10); double tw = r.Length; r.Twist(0, 2, 2.2, 140);
                     for (int i = 0; i < 4; i++) { int e = i % 2 == 0 ? -1 : 1; for (int k = 0; k < 4; k++) b.Pin(r, tw + 70 * (0.5 + i), -e * (-2.4 + 5.2 * k), 0.8, 6, k == 0 ? e : 0, k > 0); }
-                    r.Straight(282).Lanes(road).Straight(10).CP().Launch(190);
+                    r.Straight(282).Lanes(road).Straight(10).CP().Wide(26).Launch(190);
                     r.Mark("turn").Speed(240).Width(20).Edges(low, wall).Slope(3, 260).Turn(-183, 64, 0, 3).Fold(low, low).Launch(190);
                     // Hem: three channels behind a crest, announced by the posts between them. Rough and short, narrow and clean, wide and soft.
                     r.Mark("hem").Tip("Left is rough, the middle narrow, the right soft", 40).Speed(250).Width(26).Slope(4, 340).Slope(-3, 340); double he = r.Length + 6; r.Rollers(12, 4, 0.6, 20, -13, -4.6).Patch(8, 88, 1.6, 13, Surf.Grass); foreach (double x in new[] { -4.1, 1.1 }) { b.Fin(r, he, x, he + 90, x); b.Pin(r, he, x, 0.5, 6); }
-                    r.Straight(112).CP().Launch(180);
+                    r.Straight(112).CP().Wide(26).Launch(180);
                     // Buttonhole: a clay hairpin whose apex is a gate.
-                    r.Mark("buttonhole").Speed(180).Lanes(clay).Width(26).Straight(20); double bu = r.Length; r.Turn(184, 58, 6, -3); b.Narrow(r, bu + 88, 9, 7, 24, 5); r.CP().Launch(140);
+                    r.Mark("buttonhole").Speed(180).Lanes(clay).Width(26).Straight(20); double bu = r.Length; r.Turn(184, 58, 6, -3); b.Narrow(r, bu + 88, 9, 7, 24, 5); r.CP().Wide(17, 26).Launch(140);
                     // Cross stitch: jump and land between blocks. Whoever leaves the lip on the right and points slightly left needs no steering at all.
                     r.Mark("cross stitch").Lanes(road).Speed(260).Width(22).Straight(16).Boost(0, 3).Straight(40).Slope(4, 260).Mark("lip").Jump(262, 185, 0.6, 2, 0.45, -5).Body(BodyKind.Deck).Lanes(tech).Width(32); double cr = r.Length;
                     foreach (double x in new[] { -12.55, -4.75, 3.05, 10.85 }) b.Wedge(r, cr + 76, x); foreach (double x in new[] { -14.8, -7.0, 0.8, 8.6 }) b.Wedge(r, cr + 122, x); r.Straight(20).Slope(-2, 260).Straight(84).CP().Launch(200);
@@ -42,12 +42,12 @@ namespace Overcrest.Core
                     // Needle field: a hollow with seven rows, each moved sideways a little. One line goes through all of them at two degrees to the road.
                     r.Mark("needles").Tip("One straight line leads through all rows", 40).Speed(310).Body(BodyKind.Deck).Lanes(tech).Width(34).Slope(-7, 300).Boost(0, -6, 6, 9).Straight(16); double ne = r.Length;
                     for (int k = 0; k < 7; k++) for (int j = -3; j <= 2; j++) { double x = 8 * j + 1.4 * k - 0.2; if (x > -16 && x < 16) b.Pin(r, ne + 34 * k, x, 0.8, 6, 0, (j & 1) != 0); }
-                    r.Straight(90).Slope(4, 460).Straight(40).CP().Launch(230);
+                    r.Straight(90).Slope(4, 460).Straight(40).CP().Wide(26).Launch(230);
                     r.Mark("sweep").Body(BodyKind.Slab).Lanes(road).Speed(300).Width(20).Edges(wall, low).Turn(190, 90, 0, -2).Fold(low, low).Launch(230);
                     // Seam: teeth from edge to edge, but for a smooth strip hardly wider than the car, on the far side.
-                    r.Mark("seam").Speed(270).Body(BodyKind.Deck).Lanes(tech).Width(22).Straight(40).Teeth(0, 5, 0.6, 18, -7, 11).Straight(104).CP().Launch(200);
+                    r.Mark("seam").Speed(270).Body(BodyKind.Deck).Lanes(tech).Width(22).Straight(40).Teeth(0, 5, 0.6, 18, -7, 11).Straight(104).CP().Wide(26).Launch(200);
                     r.Mark("eye").Body(BodyKind.Slab).Lanes(road).Speed(250).Slope(3, 240).Turn(25, 92, 3, 3); b.Narrow(r, r.Length + 8, 8, -5, 14, 4); r.Straight(18).Turn(-31, 92, 3, 0); b.Narrow(r, r.Length + 26, 6.5, 2, 14, 4);
-                    r.Straight(52).Finish().Straight(90);
+                    r.Straight(52).Finish().Wide(26).Straight(90);
                     b.Route("main", (r, 24, -1));
 
                     b.Venue.Put(Side.Bowl, 20, 64).Put(Side.Stand, 116, 152).Put(Side.Pits, 178, 208).Put(Side.Bowl, 298, 340); b.Venue.Rest = Side.Bank;

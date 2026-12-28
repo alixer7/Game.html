@@ -22,29 +22,29 @@ namespace Overcrest.Core
                     r.Speed(260).Body(BodyKind.Slab).Lanes(road).Width(20).Now().Edges(low).Straight(24).Start().Straight(20).Boost(0).Slope(-14, 170).Straight(42).Width(16).Slope(0, 230);
                     r.Mark("first loop").Tip("Drive loops straight and fast").Body(BodyKind.Deck).Lanes(tech).Edges(glass).Straight(10).Loop(17, 34, -17).CP().Launch(180);
                     // Clay: the way out of the hairpin decides about the ice behind it. A pillar stands where a wide exit would lead.
-                    r.Mark("clay").Body(BodyKind.Slab).Edges(low).Lanes(road).Speed(180).Width(28).Straight(44).Lanes(clay).Straight(12); double cl = r.Length; r.Turn(184, 56, 5, -2); b.Pillar(r, cl + 182, -6, 0.9, 5, 1); r.CP().Launch(140);
+                    r.Mark("clay").Body(BodyKind.Slab).Edges(low).Lanes(road).Speed(180).Width(28).Straight(44).Lanes(clay).Straight(12); double cl = r.Length; r.Turn(184, 56, 5, -2); b.Pillar(r, cl + 182, -6, 0.9, 5, 1); r.CP().Wide(26).Launch(140);
                     // Ice without borders, in two slabs side by side: hardly any steering and no drive. One straight line leads over both of them.
-                    r.Mark("ice bridge").Tip("No borders: line up before the ice", 40).Lanes(road).Speed(220).Width(20).Straight(12).Boost(0).Straight(46).CP().Launch(200).Body(BodyKind.Thin).Lanes(new LaneDef(Surf.Ice, 1)).Width(10).Edges(EdgeDef.Open).Straight(74).Gap(1, -0.8, 4).Straight(74);
+                    r.Mark("ice bridge").Tip("No borders: line up before the ice", 40).Lanes(road).Speed(220).Width(20).Straight(12).Boost(0).Straight(46).CP().Wide(26).Launch(200).Body(BodyKind.Thin).Lanes(new LaneDef(Surf.Ice, 1)).Width(10).Edges(EdgeDef.Open).Straight(74).Gap(1, -0.8, 4).Straight(74);
                     // Tyres stay icy: this bend needs the wall.
-                    r.Mark("icy bend").Body(BodyKind.Slab).Lanes(road).Speed(230).Width(22).Edges(low, Wall(Surf.Asphalt, 6).With(EdgeKind.Glass)).Straight(14).Turn(-184, 64, 8, 2).Fold(low, low).CP().Launch(190);
+                    r.Mark("icy bend").Body(BodyKind.Slab).Lanes(road).Speed(230).Width(22).Edges(low, Wall(Surf.Asphalt, 6).With(EdgeKind.Glass)).Straight(14).Turn(-184, 64, 8, 2).Fold(low, low).CP().Wide(26).Launch(190);
                     // Second loop: half of its roof is missing.
                     r.Mark("second loop").Tip("Half of the roof is missing: keep right", 70).Body(BodyKind.Deck).Lanes(tech).Edges(glass).Speed(280).Width(15).Straight(14).Super(4).Straight(82); { double a = Road.LoopAt(18, 38, 105), e = Road.LoopAt(18, 38, 255); r.Hole(a, e - a, -7.5, -0.4); } r.Loop(18, 38, -18).CP().Launch(210);
                     // Terraces through a bend, on grass: every step takes the grip away for a moment, so the car has to be turned in before it.
                     r.Mark("stairs").Body(BodyKind.Deck).Edges(low).Lanes(turf).Speed(260).Width(32).Straight(30); for (int i = 0; i < 3; i++) r.Gap(1, -2.2, 0, 0).Turn(-29, 124, 0, -1.2); r.CP().Launch(190).Wide(20, 42);
                     // Velodrome: pillars low, high, low on a steep bank.
                     r.Mark("velodrome").Body(BodyKind.Slab).Lanes(road).Speed(290).Width(26); double ve = r.Length; r.Turn(-96, 100, 35, -1); b.Pillar(r, ve + 66, -3.2, 0.9, 5, 1); b.Pillar(r, ve + 114, 3.2, 0.9, 5, -1); b.Pillar(r, ve + 162, -3.2, 0.9, 5, 1);
-                    r.Mark("barrel").Body(BodyKind.Deck).Lanes(tech).Edges(glass).Width(14).Straight(30).Boost(0).Straight(50).Dish(1).Barrel(140, 7.6, 1).Dish(0).Width(17).Straight(36).CP().Launch(210);
+                    r.Mark("barrel").Body(BodyKind.Deck).Lanes(tech).Edges(glass).Width(14).Straight(30).Boost(0).Straight(50).Dish(1).Barrel(140, 7.6, 1).Dish(0).Width(17).Straight(36).CP().Wide(26).Launch(210);
                     // Up to the ceiling. The magnet road holds at any speed, the pillars hang, and the plateau comes up to meet the car.
                     r.Mark("ceiling").Straight(50).Super(2).Straight(84).Lanes(mag).Rise(20, 36); double ce = r.Length; r.Straight(96); b.Pillar(r, ce + 36, -2.8, 0.9, 5); b.Pillar(r, ce + 78, 2.8, 0.9, 5);
                     r.Mark("roll").Width(14).Pivot(0).Bank(0, 160).Pivot(1).Body(BodyKind.Slab).Lanes(road).Width(22).Straight(24).CP().Launch(220);
-                    r.Mark("dive").Speed(280).Edges(low, wall.With(EdgeKind.Glass)).Slope(-3, 420).Turn(-100, 78, 0, -3).Slope(0, 260).Straight(12).Speed(390).Fold(low, low).CP().Launch(260);
+                    r.Mark("dive").Speed(280).Edges(low, wall.With(EdgeKind.Glass)).Slope(-3, 420).Turn(-100, 78, 0, -3).Slope(0, 260).Straight(12).Speed(390).Fold(low, low).CP().Wide(26).Launch(260);
                     // The great loop: up on the right, down on the left. The change happens at the top.
-                    r.Mark("great loop").Tip("Up on the right, down on the left", 215).Body(BodyKind.Deck).Lanes(tech).Edges(glass).Speed(320).Width(16).Straight(30).Boost(0).Straight(24); { double p0 = Road.LoopAt(28, 54, 84), p1 = Road.LoopAt(28, 54, 124), q0 = Road.LoopAt(28, 54, 246), q1 = Road.LoopAt(28, 54, 292); r.Hole(p0, p1 - p0, -8, -0.9).Hole(q0, q1 - q0, 0.9, 8); } r.Loop(28, 54, -22).CP().Launch(240);
+                    r.Mark("great loop").Tip("Up on the right, down on the left", 215).Body(BodyKind.Deck).Lanes(tech).Edges(glass).Speed(320).Width(16).Straight(30).Boost(0).Straight(24); { double p0 = Road.LoopAt(28, 54, 84), p1 = Road.LoopAt(28, 54, 124), q0 = Road.LoopAt(28, 54, 246), q1 = Road.LoopAt(28, 54, 292); r.Hole(p0, p1 - p0, -8, -0.9).Hole(q0, q1 - q0, 0.9, 8); } r.Loop(28, 54, -22).CP().Wide(26).Launch(240);
                     // The floor is flooded. Fast on the wall, or slower on the narrow strip along the inside.
-                    r.Mark("last wall").Tip("Dry: the wall and the inner edge", 146).Body(BodyKind.Slab).Lanes(road).Speed(320).Width(20).Edges(low, wall.With(EdgeKind.Glass)).Straight(24).Slope(-2.5, 400).Pool(30, 190, -6.4, 10).Turn(-180, 84, 0, -2.5).Fold(low, low).CP().Launch(240);
+                    r.Mark("last wall").Tip("Dry: the wall and the inner edge", 146).Body(BodyKind.Slab).Lanes(road).Speed(320).Width(20).Edges(low, wall.With(EdgeKind.Glass)).Straight(24).Slope(-2.5, 400).Pool(30, 190, -6.4, 10).Turn(-180, 84, 0, -2.5).Fold(low, low).CP().Wide(26, 18).Launch(240);
                     // The bend tightens behind the water. The dry strip is on the wrong side for it.
                     r.Mark("last brake").Speed(250).Body(BodyKind.Deck).Lanes(tech).Width(26).Slope(0, 300).Pool(10, 44, -13, 5).Straight(84).Compound(0, 0, 30, 44, 100, 106, 66); b.Narrow(r, r.Length + 14, 9, -5, 16, 4); r.Straight(24).CP().Launch(150);
-                    r.Mark("last leap").Body(BodyKind.Slab).Speed(290).Lanes(road).Width(22).Super(0).Straight(58).Slope(3, 300).Mark("lip").Jump(320, 215, 0.6, 1, 0.45, -5).Straight(70).Finish().Straight(16).Slope(0, 300).Straight(60);
+                    r.Mark("last leap").Body(BodyKind.Slab).Speed(290).Lanes(road).Width(22).Super(0).Straight(58).Slope(3, 300).Mark("lip").Jump(320, 215, 0.6, 1, 0.45, -5).Straight(70).Finish().Wide(26).Straight(16).Slope(0, 300).Straight(60);
                     b.Route("main", (r, 24, -1));
 
                     // a lake below the ice, and one on the plateau that the last bends go round

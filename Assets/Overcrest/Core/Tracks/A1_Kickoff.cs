@@ -37,7 +37,7 @@ namespace Overcrest.Core
                     r.Mark("last drop").Tip("Start over at any time", 0, "restart").Speed(300).Straight(70).Slope(0, 230).Straight(4);
                     r.Mark("exam").Tip("Only the slope holds a fast car here", 6).Width(26).Edges(low, EdgeDef.Bank(54, 10, EdgeKind.Glass)).Patch(70, 96, -13, -3, Surf.Dirt).Compound(7, 0, 34, -84, 86, -90, 92).Fold(low, low);
                     // And one leap to finish with: what the exam left in speed decides how long it is.
-                    r.Mark("last leap").Straight(34).Slope(4, 260).Mark("lip").Jump(335, 215, 0.45, 1.5, 0.45, -4).Width(26).Now().Straight(44).Slope(0, 300).Finish().Straight(90);
+                    r.Mark("last leap").Straight(34).Slope(4, 260).Mark("lip").Jump(335, 215, 0.45, 1.5, 0.45, -4).Width(26).Now().Straight(44).Slope(0, 300).Finish().Wide(30).Straight(90);
                     b.Route("main", (r, 24, -1));
 
                     b.Venue.Put(Side.Bowl, 318, 42).Put(Side.Stand, 60, 116).Put(Side.Pits, 196, 226).Put(Side.Bowl, 244, 300);
@@ -45,7 +45,7 @@ namespace Overcrest.Core
                     {
                         // the ring around the last leap: goal and landmark, seen from the start hill
                         var lip = r.Sample(r.MarkS("lip") + 16); double yaw = DM.Atan2(lip.T.x, lip.T.z) * DM.RAD2DEG; s.Ring(lip.P.x, lip.P.z, yaw, 26, 8.5, 2.6); s.Flags(lip.P.x - 60, lip.P.z - 20, lip.P.x - 110, lip.P.z + 80, 14);
-                        s.Grove(Plant.Pine, Area.Blob(70, -330, 170, -290, 190, -190, 120, -200, 60, -260), 17, 8, 13); s.Grove(Plant.Pine, Area.Blob(-60, 140, 60, 150, 70, 250, -40, 300, -90, 230), 18, 8, 13); s.Grove(Plant.Bush, Area.Blob(20, -170, 110, -180, 130, -130, 40, -120), 12, 2, 3.4);
+                        s.Grove(Plant.Pine, Area.Blob(70, -330, 170, -290, 190, -190, 120, -200, 60, -260), 17, 8, 13); s.Grove(Plant.Pine, Area.Blob(-70, 140, 40, 150, 30, 205, -30, 268, -62, 290, -98, 230), 18, 8, 13); s.Grove(Plant.Bush, Area.Blob(20, -170, 110, -180, 130, -130, 40, -120), 12, 2, 3.4);
                         s.Alley(Plant.Cypress, -176, -326, -176, -236, 15, 11); s.Alley(Plant.Cypress, -108, -326, -108, -236, 15, 11); s.Tribune(4, -232, 325, 60, 8);
                     });
                 }

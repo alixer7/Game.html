@@ -26,20 +26,20 @@ namespace Overcrest.Core
                     var r = b.Road("a", new V3(172, 36, -350), -60);
                     // One basin in the middle, with room on both sides. Left is the better way into the bend, right is wider.
                     r.Speed(220).Body(BodyKind.Deck).Lanes(tech).Width(24).Now().Edges(low).Straight(24).Start().Tip("Every basin has a short side and a wide side", 40).Straight(20).Boost(0).Slope(-9, 190).Width(30).Hole(62, 26, -7, 4).Straight(24).Slope(0, 260).Straight(42);
-                    r.Mark("first bend").Lanes(road).Body(BodyKind.Slab).Width(22).Edges(berm, low).Compound(5, -4, 24, 50, 76, 50, 62).Fold(low, low).CP().Launch(170);
+                    r.Mark("first bend").Lanes(road).Body(BodyKind.Slab).Width(22).Edges(berm, low).Compound(5, -4, 24, 50, 76, 50, 62).Fold(low, low).CP().Wide(26).Launch(170);
                     // Two tilted lawns with water on the lower side: aim uphill, and early, because grass forgives nothing late.
                     r.Mark("tilt").Tip("Grass turns late: aim uphill, and early", 30).Speed(230).Body(BodyKind.Deck).Lanes(turf).Width(30).Straight(8).Bank(-11, 30).Hole(6, 28, -15, -1.5).Turn(-16, 150, 11, -5).Bank(11, 46).Hole(6, 28, 1.5, 15).Turn(18, 140, 11, 4).Bank(0, 24);
                     r.Mark("gap").Lanes(tech).Width(26).Straight(8).Slope(4, 240).Mark("lip").Jump(235, 150, 0.7, 2.5, 0.45, -5).Straight(18).Slope(-1, 260).Straight(18).CP().Launch(180).Wide(36, 26);
                     // Plastic grips but does not slide: lift for this one, or run wide onto the slope. It falls and climbs on the way round.
-                    r.Mark("ring").Tip("Plastic is fast, but slippery: steer early").Speed(220).Body(BodyKind.Slab).Lanes(poly).Width(30).Edges(Low(Surf.Polymer), Berm(Surf.Polymer)).Swell(-196, 80, 8, 0.24, -4, 4, -4, 5, 0).Fold(low, low).CP().Launch(160);
+                    r.Mark("ring").Tip("Plastic is fast, but slippery: steer early").Speed(220).Body(BodyKind.Slab).Lanes(poly).Width(30).Edges(Low(Surf.Polymer), Berm(Surf.Polymer)).Swell(-196, 80, 8, 0.24, -4, 4, -4, 5, 0).Fold(low, low).CP().Wide(26).Launch(160);
                     // Slalom between basins that overlap by five metres. The last one lies behind a crest: whoever comes fast flies over it.
                     r.Mark("checkers").Speed(250).Body(BodyKind.Deck).Lanes(tech).Width(30).Straight(28).Hole(4, 24, -15, 2).Hole(74, 24, -3, 15).Hole(137, 26, -15, 4).Straight(100).Slope(5, 190).Slope(-4, 50).Straight(42).Slope(0, 220);
-                    r.Mark("sweep").Lanes(road).Width(18).Body(BodyKind.Slab).Boost(0).Straight(14).Edges(wall, low).Compound(6, -3, 26, 60, 84, 62, 68, 58, 82).Fold(low, low).Slope(0, 300).CP().Launch(210);
+                    r.Mark("sweep").Lanes(road).Width(18).Body(BodyKind.Slab).Boost(0).Straight(14).Edges(wall, low).Compound(6, -3, 26, 60, 84, 62, 68, 58, 82).Fold(low, low).Slope(0, 300).CP().Wide(26).Launch(210);
                     // The lawn lies exactly where one would brake. The asphalt beside it leads into the bend on the wrong side.
                     r.Mark("lawn").Body(BodyKind.Deck).Lanes(tech).Width(28).Straight(26).Patch(6, 74, -4, 14, Surf.Grass).Hill(3, 90);
-                    r.Mark("hairpin").Lanes(road).Body(BodyKind.Slab).Speed(230).Width(24).Edges(low, berm).Compound(7, 0.5, 24, -58, 68, -84, 54, -58, 70).Fold(low, low).Slope(0, 260).CP().Launch(180);
+                    r.Mark("hairpin").Lanes(road).Body(BodyKind.Slab).Speed(230).Width(24).Edges(low, berm).Compound(7, 0.5, 24, -58, 68, -84, 54, -58, 70).Fold(low, low).Slope(0, 260).CP().Wide(26).Launch(180);
                     // Two bridges across the last basin: the right one is where a good exit leads and six metres wide, the left one twice that.
-                    r.Mark("bridges").Tip("Right bridge: narrow and fast. Left bridge: wide", 60).Speed(300).Body(BodyKind.Deck).Lanes(tech).Width(32).Boost(10, 6).Straight(100).Hole(0, 52, -16, -13).Hole(0, 52, 0, 5.5).Hole(0, 52, 11.5, 16).Straight(76).Finish().Straight(100);
+                    r.Mark("bridges").Tip("Right bridge: narrow and fast. Left bridge: wide", 60).Speed(300).Body(BodyKind.Deck).Lanes(tech).Width(32).Boost(10, 6).Straight(100).Hole(0, 52, -16, -13).Hole(0, 52, 0, 5.5).Hole(0, 52, 11.5, 16).Straight(76).Finish().Wide(22, 26).Straight(100);
                     b.Route("main", (r, 24, -1));
 
                     b.Venue.Put(Side.Bowl, 330, 40).Put(Side.Stand, 66, 108).Put(Side.Pits, 156, 196).Put(Side.Bowl, 232, 292); b.Venue.Rest = Side.Bank;

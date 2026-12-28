@@ -21,20 +21,20 @@ namespace Overcrest.Core
                     var r = b.Road("a", new V3(-267, 46, 112), 25);
                     r.Speed(230).Body(BodyKind.Slab).Lanes(road).Width(22).Now().Edges(low).Straight(24).Start().Straight(20).Boost(0).Slope(-9, 190).Straight(16).Slope(0, 260);
                     // An arm of the first lake lies across the way into the first bend. The dry strip lies outside: slower to reach, but the tyres stay dry.
-                    r.Mark("splash").Tip("Cross water fast and straight", 10).Body(BodyKind.Deck).Lanes(tech).Width(22).Straight(16).Pool(4, 22, -5, 11).Straight(34).Body(BodyKind.Slab).Lanes(road).Turn(94, 72, 4, -2).CP().Launch(180);
+                    r.Mark("splash").Tip("Cross water fast and straight", 10).Body(BodyKind.Deck).Lanes(tech).Width(22).Straight(16).Pool(4, 22, -5, 11).Straight(34).Body(BodyKind.Slab).Lanes(road).Turn(94, 72, 4, -2).CP().Wide(26).Launch(180);
                     // Water in the middle, then a strip of dirt that dries the tyres on the wrong side of the road.
-                    r.Mark("dry line").Tip("Wet tyres slide. Dirt dries them quickly", 30).Speed(240).Slope(0, 260).Body(BodyKind.Deck).Lanes(tech).Straight(8).Pool(4, 26, -6, 6).Straight(34).Patch(2, 34, 0.5, 11, Surf.Dirt).Straight(38).Body(BodyKind.Slab).Lanes(road).Width(24).Turn(96, 64, 4, -3).CP().Launch(170);
+                    r.Mark("dry line").Tip("Wet tyres slide. Dirt dries them quickly", 30).Speed(240).Slope(0, 260).Body(BodyKind.Deck).Lanes(tech).Straight(8).Pool(4, 26, -6, 6).Straight(34).Patch(2, 34, 0.5, 11, Surf.Dirt).Straight(38).Body(BodyKind.Slab).Lanes(road).Width(24).Turn(96, 64, 4, -3).CP().Wide(26).Launch(170);
                     // Three steps down, from lake to lake. Behind each one there is a dry island, never where the last one was.
-                    r.Mark("cascade").Body(BodyKind.Deck).Lanes(tech).Width(28).Slope(0, 260).Straight(16).Gap(1, -2.6, 0, 0).Pool(19, 26, -14, 2).Straight(56).Gap(1, -2.6, 0, 0).Pool(19, 26, -2, 14).Straight(56).Gap(1, -2.6, 0, 0).Pool(19, 26, -14, 2).Straight(50).CP().Launch(190);
+                    r.Mark("cascade").Body(BodyKind.Deck).Lanes(tech).Width(28).Slope(0, 260).Straight(16).Gap(1, -2.6, 0, 0).Pool(19, 26, -14, 2).Straight(56).Gap(1, -2.6, 0, 0).Pool(19, 26, -2, 14).Straight(56).Gap(1, -2.6, 0, 0).Pool(19, 26, -14, 2).Straight(50).CP().Wide(26).Launch(190);
                     // The engine is off. What the water takes here does not come back, and whoever gets too slow sinks in deeper.
                     r.Mark("undertow").Tip("Engine off: every swerve costs speed", 15).Width(24).Coast(15).Slope(-3, 300).Pool(27, 28, -2.4, 12).Pool(81, 28, -12, 2.4).Pool(135, 28, -2.4, 12).Straight(172).Reset(-10);
                     // Round the pipe: the floor is under water, the wall is dry. Come in on the right.
-                    r.Mark("pipe").Tip("The floor is flooded, the wall is dry", 40).Speed(260).Width(12).Edges(pipe, pipe).Straight(26).Pool(44, 200).Turn(-182, 74, 0, -2, 0, 0.32).CP().Launch(210).Fold(low, low);
+                    r.Mark("pipe").Tip("The floor is flooded, the wall is dry", 40).Speed(260).Width(12).Edges(pipe, pipe).Straight(26).Pool(44, 200).Turn(-182, 74, 0, -2, 0, 0.32).CP().Wide(26).Launch(210).Fold(low, low);
                     r.Mark("leap").Body(BodyKind.Slab).Lanes(road).Width(20).Slope(5, 240).Boost(4).Straight(20).Mark("lip").Jump(305, 200, 0.55, 1.5, 0.45, -3).Body(BodyKind.Deck).Lanes(tech).Width(24).Pool(28, 34, 0, 12).Straight(70).Body(BodyKind.Slab).Lanes(road).Slope(5, 240).Straight(20).Slope(0, 240);
                     // A pond where the apex should be, and another where the exit should be.
-                    r.Mark("pond").Body(BodyKind.Deck).Lanes(tech).Width(30).Straight(10).Pool(92, 70, -0.5, 15).Pool(222, 44, -15, -3).Turn(176, 70, 0, 0).CP().Launch(190);
+                    r.Mark("pond").Body(BodyKind.Deck).Lanes(tech).Width(30).Straight(10).Pool(92, 70, -0.5, 15).Pool(222, 44, -15, -3).Turn(176, 70, 0, 0).CP().Wide(26).Launch(190);
                     // Dirt dries the tyres, if one keeps out of the two pools at the apexes.
-                    r.Mark("last splash").Boost(0).Straight(16).Lanes(clay).Width(22).Slope(-3, 240).Pool(8, 26, 0, 11).Turn(28, 126).Pool(8, 26, -11, 0).Turn(-28, 126).Lanes(tech).Width(20).Slope(0, 240).Pool(18, 22).Straight(56).Finish().Straight(90);
+                    r.Mark("last splash").Boost(0).Straight(16).Lanes(clay).Width(22).Slope(-3, 240).Pool(8, 26, 0, 11).Turn(28, 126).Pool(8, 26, -11, 0).Turn(-28, 126).Lanes(tech).Width(20).Slope(0, 240).Pool(18, 22).Straight(56).Finish().Wide(26).Straight(90);
                     b.Route("main", (r, 24, -1));
 
                     // the lakes whose arms lie across the road, each as high as the road beside it: along its edge from s0 to s1, so many metres wide

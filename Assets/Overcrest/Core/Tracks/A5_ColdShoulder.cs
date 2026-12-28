@@ -22,16 +22,16 @@ namespace Overcrest.Core
                     // A frozen pond reaches into the first bend: around it, or across it without touching the wheel.
                     r.Mark("ice patch").Tip("Ice hardly steers: cross it without turning", 20).Speed(250).Width(24).Straight(14).Patch(26, 52, 0.5, 12, Surf.Ice).Turn(92, 72, 0, -1).CP().Launch(190);
                     // Snow: slow to turn, slow to stop. The bank outside carries whoever dares to use it.
-                    r.Mark("snow").Speed(210).Lanes(snow).Width(26).Edges(drift, low).Straight(24).Compound(4, -5, 30, 58, 88, 54, 64).CP().Launch(180).Fold(low, low);
+                    r.Mark("snow").Speed(210).Lanes(snow).Width(26).Edges(drift, low).Straight(24).Compound(4, -5, 30, 58, 88, 54, 64).CP().Wide(26).Launch(180).Fold(low, low);
                     // The bob run. Enter high and the wall does the rest.
                     r.Mark("bob run").Tip("Enter high and let the walls steer", 60).Lanes(road).Width(14).Speed(270).Straight(24).Slope(-9, 240).Straight(16).Lanes(ice).Width(4).Edges(run, run).Slope(-4, 260).Straight(20);
                     r.Compound(42, -6, 100, -146, 100).CP().Launch(240).Straight(10).Compound(42, 3, 100, 146, 98).Slope(-2, 240).Straight(20).Fold(low, low);
                     // Off the ice, but the tyres are still cold: this bend begins earlier than it looks.
-                    r.Mark("icy tyres").Tip("Ice stays on your tyres for two seconds").Lanes(tech).Body(BodyKind.Deck).Width(28).Slope(0, 240).CP().Launch(210).Straight(44).Hole(0, 26, -5.5, 5.5).Straight(42);
+                    r.Mark("icy tyres").Tip("Ice stays on your tyres for two seconds").Lanes(tech).Body(BodyKind.Deck).Width(28).Slope(0, 240).CP().Wide(26).Launch(210).Straight(44).Hole(0, 26, -5.5, 5.5).Straight(42);
                     r.Lanes(road).Body(BodyKind.Slab).Width(24).Edges(wall, low).Turn(100, 92, 6, 1).Fold(low, low).Straight(10);
-                    r.Mark("jump").Slope(5, 240).Mark("lip").Jump(260, 170, 0.6, 2.5, 0.45, -5).Lanes(snow).Width(28).Straight(24).CP().Launch(200);
+                    r.Mark("jump").Slope(5, 240).Mark("lip").Jump(260, 170, 0.6, 2.5, 0.45, -5).Lanes(snow).Width(28).Straight(24).CP().Wide(26).Launch(200);
                     // Short on snow or long on asphalt.
-                    r.Mark("choice").Tip("Snow is shorter, asphalt is quicker", 20).Speed(220).Width(28).Lanes(new LaneDef(Surf.Asphalt, 1.2), new LaneDef(Surf.Snow, 1)).Edges(Berm(), low).Slope(5, 260).Turn(100, 64, 0, 5).CP().Launch(170).Turn(80, 60, 0, 1).Fold(low, low).Straight(24).Finish().Straight(90);
+                    r.Mark("choice").Tip("Snow is shorter, asphalt is quicker", 20).Speed(220).Width(28).Lanes(new LaneDef(Surf.Asphalt, 1.2), new LaneDef(Surf.Snow, 1)).Edges(Berm(), low).Slope(5, 260).Turn(100, 64, 0, 5).CP().Wide(26, 23).Launch(170).Turn(80, 60, 0, 1).Fold(low, low).Straight(24).Finish().Wide(26).Straight(90);
                     b.Route("main", (r, 24, -1));
 
                     // the rest of the frozen pond, on the inside of the first bend
