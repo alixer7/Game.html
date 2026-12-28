@@ -21,7 +21,7 @@ principles and the rules S1 to S14 are in `Summer2026.md`, the plan and everythi
 | New tracks from the study, most in designed stadiums | done: ten tracks, series "Open Grounds" |
 | Audit and correction of the fourteen older tracks | done: audit table in `Update2.md`; all fourteen were set into land and rebuilt where they were weak |
 | Physics after modern Trackmania: grip, turning, slides, weight, landing, wet and icy tyres | done: compared with the replays by `lab bench tm`; `Driving.md` |
-| Collisions: heavier, straight back after a head-on hit, no needless spin | done: `lab crash` checks several thousand impacts |
+| Collisions: heavier, straight back after a head-on hit, no needless spin | checked again with several thousand impacts (`lab crash`), but the response to walls is still the one of 0.2; the owner has to say whether it feels heavy enough |
 | Obstacles stand still | done: nothing on any track moves |
 | Tested with simulated people, unsteady hands, random taps, drawing cost | done, see below |
 | Records of older versions are dropped, settings kept (`Profile.Edition` 3) | done |
@@ -74,7 +74,8 @@ These need a Unity editor or a real phone, which the development environment doe
 
 ## Next
 
-1. Feedback from the trial of version 0.3: openness of the tracks, route finding on open ground, driving, difficulty, frame rate in the largest places.
+1. Feedback from the trial of version 0.3 (sent on 28 December 2026): openness of the tracks, route finding on open ground, driving, weight of collisions, difficulty,
+   frame rate and loading time in the largest places.
 2. Baked light: soft shadows and bounced light in every place, computed by the lab and shipped with the game.
 3. Polish list below.
 4. More to come back for: practice from any checkpoint, daily goals, sharing ghosts, a track editor built on the same vocabulary, an optional
