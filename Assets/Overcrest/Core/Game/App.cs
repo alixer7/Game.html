@@ -54,10 +54,14 @@ namespace Overcrest.Core
         {
             if (_task != null)
             {
-                if (!_task.IsCompleted) return; if (_task.IsFaulted) { var e = _task.Exception; _task = null; throw e; } var done = _task.Result; _task = null; if (done.Info.Id == Wanted) Pending = done; else GC.Collect(); return;
+                // Somebody chose another track in the meantime: this one is not built to its end, or the next would have to wait for it.
+                if (_loading != Wanted) Rows.Stop = true;
+                if (!_task.IsCompleted) return;
+                var task = _task; var failed = task.Exception; bool stopped = Rows.Stop; _task = null; Rows.Stop = false; if (failed != null && !stopped) throw failed;
+                if (failed == null && task.Result.Info.Id == Wanted) Pending = task.Result; else GC.Collect(); return;
             }
             if (Pending != null || Wanted == null || Track != null && Track.Info.Id == Wanted) return; var info = FindTrack(Wanted); var medals = Host.Asset("Ghosts/" + info.Id); _loading = info.Id; _loadStart = Time;
-            Rows.Threads = Threads; if (Threads) _task = Task.Factory.StartNew(() => LoadedTrack.Build(info, medals), TaskCreationOptions.LongRunning); else Pending = LoadedTrack.Build(info, medals);
+            Rows.Threads = Threads; Rows.Stop = false; if (Threads) _task = Task.Factory.StartNew(() => LoadedTrack.Build(info, medals), TaskCreationOptions.LongRunning); else Pending = LoadedTrack.Build(info, medals);
         }
 
         /// <summary>The engine layer has uploaded the pending track: from now on it is the one on screen.</summary>

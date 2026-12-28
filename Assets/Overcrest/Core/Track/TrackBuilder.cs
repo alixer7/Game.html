@@ -143,6 +143,8 @@ namespace Overcrest.Core
 
         /// <summary>Told the name of every finished step of building, for measurements.</summary>
         public static Action<string> Step;
+        /// <summary>A step is done. A build that nobody waits for ends here.</summary>
+        internal static void Passed(string name) { Rows.Check(); Step?.Invoke(name); }
 
         public TrackBuilder(TrackInfo info) { Info = info; }
 
@@ -388,7 +390,7 @@ namespace Overcrest.Core
             foreach (var r in Roads) r.Finalise();
             _settled?.Take(Roads);
             Ground?.Prepare(Roads);
-            Step?.Invoke("design");
+            Passed("design");
 
             var data = new TrackData
             {
@@ -413,7 +415,7 @@ namespace Overcrest.Core
             foreach (var r in Roads) mesher.Build(r, ground);
             if (dresser != null) Accent = dresser.SignColour;
             foreach (var a in Late) a();
-            Step?.Invoke("roads");
+            Passed("roads");
 
             V3 min = new V3(1e9, 1e9, 1e9), max = new V3(-1e9, -1e9, -1e9);
             foreach (var r in Roads) foreach (var n in r.Nodes) { min = V3.Min(min, n.P); max = V3.Max(max, n.P); }
@@ -422,7 +424,7 @@ namespace Overcrest.Core
 
             if (dresser != null) dresser.Dress(this, data);
             data.Collision = Collision.Build();
-            Step?.Invoke("collision");
+            Passed("collision");
             return data;
         }
 

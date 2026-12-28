@@ -6,7 +6,10 @@ using Overcrest.Core;
 
 namespace Overcrest.Lab
 {
-    /// <summary>load [track…] : how long a track takes to build and how much memory it needs, on one thread as on a phone.</summary>
+    /// <summary>
+    /// load [track…] : how long a track takes to build and how much memory it needs.
+    /// load switch [times] : chooses other tracks while one is being built, as an impatient thumb does. What is on screen in the end must be the track asked for last, whole.
+    /// </summary>
     public static class Load
     {
         /// <summary>One number for the complete world: every vertex, every index, every collision triangle.</summary>
@@ -26,9 +29,29 @@ namespace Overcrest.Lab
             return h;
         }
 
+        private static int Switch(int times)
+        {
+            string data = Path.Combine(Path.GetTempPath(), "overcrest-switch-" + Environment.ProcessId); var rng = new Random(7); var all = Campaign.Tracks; var whole = new System.Collections.Generic.Dictionary<string, ulong>(); int bad = 0; double worst = 0, sum = 0;
+            try
+            {
+                var app = new App(new LabHost(data)); var input = new InputFrame { PixelW = 1200, PixelH = 540, Safe = new Box(0, 0, 1200, 540) };
+                void Frames(double seconds) { var sw = Stopwatch.StartNew(); do { app.Frame(1 / 60.0, input); System.Threading.Thread.Sleep(4); } while (sw.Elapsed.TotalSeconds < seconds); }
+                for (int n = 0; n < times; n++)
+                {
+                    int changes = 1 + rng.Next(4); string path = ""; for (int i = 0; i < changes; i++) { var t = all[rng.Next(all.Length)]; app.Select(t.Id); double wait = rng.NextDouble() * rng.NextDouble() * 2.5; path += $"{t.Id} {wait:0.00} s, "; Frames(wait); if (app.Pending != null) app.Adopt(); }
+                    var last = all[rng.Next(all.Length)]; app.Select(last.Id); var clock = Stopwatch.StartNew(); while (app.Loading) { Frames(0); if (app.Pending != null) app.Adopt(); if (clock.Elapsed.TotalSeconds > 40) break; }
+                    double took = clock.Elapsed.TotalSeconds, alone; bool ok = app.Track.Info.Id == last.Id; ulong got = ok ? Checksum(app.Track) : 0; var again = Stopwatch.StartNew(); var l = LoadedTrack.Build(last, null); alone = again.Elapsed.TotalSeconds; if (!whole.TryGetValue(last.Id, out ulong want)) whole[last.Id] = want = Checksum(l);
+                    if (!ok || got != want) { bad++; ok = false; } worst = Math.Max(worst, took - alone); sum += took - alone; Console.WriteLine($"{(ok ? "ok   " : "WRONG")} {last.Id,-15} on screen after {took:0.00} s, alone {alone:0.00} s   ({path}then this one)");
+                }
+            }
+            finally { Directory.Delete(data, true); }
+            Console.WriteLine($"{times} rounds, {bad} wrong; the last track came {sum / times:0.00} s later than alone on average, {worst:0.00} s at most"); return bad == 0 ? 0 : 1;
+        }
+
         /// <summary>Loads tracks and measures it. "live" among the arguments: memory in use and allocated after every step instead of times.</summary>
         public static int Run(string[] a)
         {
+            if (a.Length > 0 && a[0] == "switch") return Switch(a.Length > 1 ? int.Parse(a[1]) : 12);
             bool live = a.Contains("live"); a = a.Where(q => q != "live").ToArray();
             Console.WriteLine("track            wall s   cpu s  allocated MB   peak MB  kept MB   triangles");
             foreach (var info in Campaign.Tracks.Where(t => a.Length == 0 || a.Contains(t.Id)))

@@ -44,6 +44,7 @@ dotnet bin/Release/net8.0/lab.dll <command>
 | `shaders <Graphics repository>/Packages` | compiles every shader variant with the real URP includes |
 | `unity` | writes all .meta files, pipelines, scene and settings, and checks them. Run it after adding or removing a file under `Assets` |
 | `audio` | synthesises all sounds and music |
+| `load switch [times]` | chooses other tracks while one is being built; in the end the one asked for last must be on screen, complete |
 | `load [live] [track…]` | how long a track takes to build, step by step, its memory, and a checksum of the finished world; `live`: memory in use after each step |
 | `shade [track…] [where]` | traces the light from thousands of points on the roads to the sun, and says whether the ground kept for the shadow maps still shades exactly the same points; `where` lists the shaded stretches |
 | **Phone player** | |

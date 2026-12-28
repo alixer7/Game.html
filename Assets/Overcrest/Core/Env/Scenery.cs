@@ -20,10 +20,10 @@ namespace Overcrest.Core
         {
             _b = b; _d = d; _m = b.Mesh; _seed = d.Info.Seed; _rng = new Rng(_seed); _field = new RoadField(b.Roads);
             var spec = Land(); if (b.Open != null) Join(spec, b.Open, d.Ground);
-            _land = new Terrain(spec, _field, d.Min, d.Max); d.Terrain = _land; d.Water = spec.Water; TrackBuilder.Step?.Invoke("land");
-            if (d.Ground != null) { Field(d.Ground); if (b.Open != null) _land.Mesh(_m, b.Collision); else if (b.Venue != null && b.Venue.Shaped) _land.Mesh(_m, null); } else _land.Mesh(_m, b.Collision); if (Summits) new Terrain(CloudLand(), _field, d.Min, d.Max).Mesh(_m, null); if (_theme.Id == 5) new Terrain(CityLand(), _field, d.Min, d.Max).Mesh(_m, null); TrackBuilder.Step?.Invoke("land mesh");
+            _land = new Terrain(spec, _field, d.Min, d.Max); d.Terrain = _land; d.Water = spec.Water; TrackBuilder.Passed("land");
+            if (d.Ground != null) { Field(d.Ground); if (b.Open != null) _land.Mesh(_m, b.Collision); else if (b.Venue != null && b.Venue.Shaped) _land.Mesh(_m, null); } else _land.Mesh(_m, b.Collision); if (Summits) new Terrain(CloudLand(), _field, d.Min, d.Max).Mesh(_m, null); if (_theme.Id == 5) new Terrain(CityLand(), _field, d.Min, d.Max).Mesh(_m, null); TrackBuilder.Passed("land mesh");
             Pads(); Gates(); CornerBoards(); WallRibs(7.5, Mat.PanelDark); Girders(8, Mat.Steel); if (_theme.Arena) Stilts(44); else if (_theme.Id == 4) Supports(84, SkyMast); else Supports(30, Pier);
-            TrackBuilder.Step?.Invoke("furniture"); Places(); TrackBuilder.Step?.Invoke("place"); if (_theme.Env.Night > 0) { d.Glow = GlowMap.Bake(d, b.Open != null && b.Open.Port ? new Func<double, double, double>(LandAt) : _land.At); TrackBuilder.Step?.Invoke("lanterns"); }
+            TrackBuilder.Passed("furniture"); Places(); TrackBuilder.Passed("place"); if (_theme.Env.Night > 0) { d.Glow = GlowMap.Bake(d, b.Open != null && b.Open.Port ? new Func<double, double, double>(LandAt) : _land.At); TrackBuilder.Passed("lanterns"); }
             if (d.Ground != null && (b.Open == null || double.IsNaN(spec.Water))) d.KillY = d.Min.y - 40; else if (!double.IsNaN(spec.Water)) d.KillY = spec.Water - 1.2; else d.KillY = d.Min.y - 40; if (Summits) d.KillY = CloudTop - 4;
         }
 
