@@ -162,7 +162,7 @@ namespace Overcrest.Core
                     Upright(n, e, side, all - 0.2, out double x0, out double y0); double tan = DM.Clamp((top - y0) / Math.Max(0.01, rim - x0), 0, 0.84); if (e.Angle * up > 58) tan = 0; return top - 0.05 + tan * 2.4 * (1 - DM.Exp(-beyond / 2.4));
                 }
             }
-            double fall = 0; if (sp != null && sp.Low) { double w = (side < 0 ? n.WL : n.WR) * f - Math.Abs(lat), end = Math.Min(s - Nodes[sp.I0].S, Nodes[sp.I1].S - s); fall = (0.06 + 0.35 * DM.Clamp01(w / 1.3)) * (0.06 + 0.94 * DM.Smooth((end - 2) / 5)); foreach (var z in Zones) if (z.Hole && s > z.S0 - 0.8 && s < z.S1 + 0.8 && lat / f > z.X0 - 0.8 && lat / f < z.X1 + 0.8) return z.Pit; }
+            double fall = 0; if (sp != null && sp.Low) { double w = (side < 0 ? n.WL : n.WR) * f - Math.Abs(lat), end = Math.Min(s - Nodes[sp.I0].S, Nodes[sp.I1].S - s); fall = (0.06 + 0.35 * DM.Clamp01(w / 1.3)) * (0.06 + 0.94 * DM.Smooth((end - 2) / 5)); double m = over > 0 ? 0.5 : 2.4; foreach (var z in Zones) if (z.Hole && s > z.S0 - m && s < z.S1 + m && lat / f > z.X0 - m && lat / f < z.X1 + m) return z.Pit; }
             if (over > 0) { double w = side < 0 ? -n.WL : n.WR, tan = DM.Tan(EdgeTilt(n, side)); return n.P.y + n.R.y * w + HeightAt(n, w) / Math.Max(0.2, n.U.y) + (n.R.y / f * side + tan) * 6 * (1 - DM.Exp(-over / 6)) - fall; }
             return n.P.y + n.R.y * lat / f + HeightAt(n, lat / f) / Math.Max(0.2, n.U.y) - fall;
         }

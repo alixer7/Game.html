@@ -301,7 +301,7 @@ namespace Overcrest.Core
                         var r = Sampled(road, s0, s1, on); on.Runs.Add(r);
                         // Earth has to be piled up behind an edge in the open land; a roof simply ends, and keeps to the road until there.
                         r.BreakEnd = on == Land && j + 1 < road.Spans.Count && (road.SpanGap[j + 1] || road.Spans[j + 1].Body != BodyKind.Trace); r.BreakStart = on == Land && i > 0 && !road.SpanGap[i - 1] && road.Spans[i - 1].Body != BodyKind.Trace;
-                        for (int k = i; k <= j; k++) if (!road.Spans[k].Low) Lanes(road, road.Spans[k], on);
+                        for (int k = i; k <= j; k++) { if (road.Spans[k].Low) Hollow(road, road.Spans[k], on); else Lanes(road, road.Spans[k], on); }
                     }
                     i = j;
                 }
@@ -328,6 +328,12 @@ namespace Overcrest.Core
             r.Deep = Math.Min(Cell * 4.5, (s1 - s0) * 0.45); r.A = road.Plan.At(s0); r.E = road.Plan.At(s1); double Rise(double s) { V3 t = road.Sample(s).T; return t.y / Math.Max(0.05, Math.Sqrt(t.x * t.x + t.z * t.z)); } r.SlopeA = Rise(s0); r.SlopeE = Rise(s1); return r;
         }
 
+        /// <summary>Takes the ground away where the banks of earth beside a road stand on it.</summary>
+        private void Hollow(Road road, Span sp, Sheet on)
+        {
+            for (int side = -1; side <= 1; side += 2) if ((side < 0 ? sp.Left : sp.Right).Earth) Paints.Add(new Paint { Area = Area.Slope(road, road.Nodes[sp.I0].S, road.Nodes[sp.I1].S, side, 0.24, -0.25), Void = true, On = on });
+        }
+
         private void Lanes(Road road, Span sp, Sheet on)
         {
             if (sp.Bare) return; double s0 = road.Nodes[sp.I0].S, s1 = road.Nodes[sp.I1].S, total = 0, acc = 0; foreach (var l in sp.Lanes) total += l.Share;
@@ -339,7 +345,7 @@ namespace Overcrest.Core
                 if (sp.Lanes.Length == 1 && seamL + seamR == 0 && last != null && last.Road == road && last.From == 0 && last.To == 1 && last.On == on && last.Surface == l.Surface && last.Tiles == l.Tiles && Math.Abs(last.S1 - s0) < 0.01) { last.S1 = s1; last.Area = Area.Lane(road, last.S0, s1, 0, 1); continue; }
                 Paints.Add(new Paint { Area = Area.Lane(road, s0, s1, f0, f1, f0 == 0 ? seamL : 0, f1 > 0.9999 ? seamR : 0), Surface = l.Surface, Tiles = l.Tiles, On = on, Road = road, S0 = s0, S1 = s1, From = f0, To = f1 });
             }
-            for (int side = -1; side <= 1; side += 2) if ((side < 0 ? sp.Left : sp.Right).Earth) Paints.Add(new Paint { Area = Area.Slope(road, s0, s1, side, 0.24, -0.25), Void = true, On = on });
+            Hollow(road, sp, on);
             foreach (var z in road.Zones)
             {
                 if (z.Hole || z.S0 < s0 - 0.01 || z.S0 >= s1 - 0.01) continue; var mid = road.Sample((z.S0 + z.S1) * 0.5); double w = mid.WL + mid.WR, a = DM.Clamp01((z.X0 + mid.WL) / w), b = DM.Clamp01((z.X1 + mid.WL) / w);

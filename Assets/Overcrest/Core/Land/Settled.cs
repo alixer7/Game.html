@@ -69,8 +69,9 @@ namespace Overcrest.Core
                     var sp = road.Spans[k]; if (road.SpanGap[k] || sp.Body != BodyKind.Slab && sp.Body != BodyKind.Deck || sp.Tunnel > 0 || sp.Carried) continue;
                     for (int i = sp.I0; i <= sp.I1; i++) { var n = road.Nodes[i]; if (n.U.y < 0.80 || Math.Abs(n.T.y) > 0.5) continue; land[i] = !Over(r, n, sp); }
                 }
-                double S(int i) { return road.Nodes[i].S; } var wide = (bool[])land.Clone();
-                for (int i = 0; i < count; i++) if (!land[i]) { for (int j = i; j >= 0 && S(i) - S(j) < 3; j--) wide[j] = false; for (int j = i; j < count && S(j) - S(i) < 3; j++) wide[j] = false; }
+                double S(int i) { return road.Nodes[i].S; } var wide = (bool[])land.Clone(); var air = new bool[count];
+                for (int k = 0; k < road.Spans.Count; k++) if (road.SpanGap[k]) for (int i = road.Spans[k].I0; i <= road.Spans[k].I1; i++) air[i] = !land[i];
+                for (int i = 0; i < count; i++) if (!land[i] && !air[i]) { for (int j = i; j >= 0 && S(i) - S(j) < 3; j--) wide[j] = false; for (int j = i; j < count && S(j) - S(i) < 3; j++) wide[j] = false; }
                 for (int i = 0; i < count;) { int j = i; while (j < count && wide[j] == wide[i]) j++; if (wide[i] && S(j - 1) - S(i) < 24) for (int k = i; k < j; k++) wide[k] = false; i = j; }
                 Bed Of(int i, Span sp)
                 {
@@ -96,7 +97,7 @@ namespace Overcrest.Core
                 {
                     if (!z.Hole) continue; double m = (z.S0 + z.S1) * 0.5; int k = 0; while (k < spans.Count && !(spans[k].Low && road.Nodes[spans[k].I0].S <= m && road.Nodes[spans[k].I1].S >= m)) k++; if (k == spans.Count) continue;
                     double low = 1e9; for (int i = spans[k].I0; i <= spans[k].I1; i++) { var n = road.Nodes[i]; if (n.S > z.S0 - 4 && n.S < z.S1 + 4) for (int e = 0; e < 2; e++) low = Math.Min(low, n.Point(DM.Clamp(e == 0 ? z.X0 : z.X1, -n.WL, n.WR), 0).y); }
-                    z.Pit = low - 1.7; var mid = road.Sample(m); double w = mid.WL + mid.WR; var a = Area.Lane(road, Math.Max(road.Nodes[spans[k].I0].S, z.S0 - 1.6), Math.Min(road.Nodes[spans[k].I1].S, z.S1 + 1.6), DM.Clamp01((z.X0 + mid.WL) / w), DM.Clamp01((z.X1 + mid.WL) / w), 1.6, 1.6);
+                    z.Pit = low - 1.7; var mid = road.Sample(m); double w = mid.WL + mid.WR; var a = Area.Lane(road, Math.Max(road.Nodes[spans[k].I0].S, z.S0 - 2.6), Math.Min(road.Nodes[spans[k].I1].S, z.S1 + 2.6), DM.Clamp01((z.X0 + mid.WL) / w), DM.Clamp01((z.X1 + mid.WL) / w), 2.6, 2.6);
                     _b.Ground.Ponds.Add(new Pond { Area = a, Level = z.Pit + 0.45, Depth = 0.45 }); _b.Ground.Paint(a, Surf.Deep, on: _b.Ground.Land);
                 }
 
@@ -104,7 +105,7 @@ namespace Overcrest.Core
                 for (int k = 0; k < spans.Count; k++)
                 {
                     if (gaps[k] || spans[k].Body != BodyKind.Land && !spans[k].Low) continue; double last = -9;
-                    for (int i = spans[k].I0; i <= spans[k].I1; i++) { var n = road.Nodes[i]; double step = n.S - last; if (step < 5 && i < spans[k].I1) continue; last = n.S; step = Math.Min(step, 6); for (int side = -1; side <= 1; side++) { double x = side < 0 ? -n.WL : side > 0 ? n.WR : 0; V3 p = n.Point(x, road.HeightAt(n, x)); pts.Add(p); share.Add(step / 3); } }
+                    for (int i = spans[k].I0; i <= spans[k].I1; i++) { var n = road.Nodes[i]; double step = n.S - last; if (step < 5 && i < spans[k].I1) continue; last = n.S; step = Math.Min(step, 6); for (int side = -1; side <= 1; side++) { double x = side < 0 ? -n.WL : side > 0 ? n.WR : 0; V3 p = n.Point(x, road.HeightAt(n, x)); if (side != 0 && road.Rim(n, side, out double far, out double high)) { V3 o = new V3(n.R.x, 0, n.R.z).Normalized; p += o * (side * far); p.y = high; } pts.Add(p); share.Add(step / 3); } }
                 }
             }
 
@@ -130,7 +131,7 @@ namespace Overcrest.Core
         private EdgeDef Edge(EdgeDef e, Bed bed)
         {
             if (bed == Bed.Bridge) return e.Kind == EdgeKind.None || e.Kind == EdgeKind.Curb ? _rails ? EdgeDef.Rail : EdgeDef.Curb : e; if (e.Kind != EdgeKind.Quarter) return bed == Bed.Land ? EdgeDef.None : EdgeDef.Open;
-            if (bed == Bed.Low) return e; e.Earth = true; e.Rim = EdgeKind.Open; e.RimSize = 0; return e;
+            e.Earth = true; e.Rim = EdgeKind.Open; e.RimSize = 0; return e;
         }
     }
 

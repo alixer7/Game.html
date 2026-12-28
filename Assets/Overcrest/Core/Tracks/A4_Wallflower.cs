@@ -3,38 +3,52 @@ namespace Overcrest.Core
     public static partial class Campaign
     {
         /// <summary>
-        /// Walls instead of floor. First they help, then they are the wider half of the road, and in the great bend they are
-        /// all that is left of it.
+        /// A flood channel winds through a park, sunk into the lawn, with water where its floor should be. First its walls help,
+        /// then they are the wider half of the road, and in the great bend they are all that is left of it. In between a ribbon of
+        /// magnet road turns over above the lake.
         /// </summary>
         private static TrackInfo Wallflower()
         {
             return new TrackInfo
             {
-                Id = "wallflower", Name = "Wallflower", Tagline = "The floor is optional", Difficulty = 3, Theme = 8, Seed = 404, Accent = 0xFF2F7E, Accent2 = 0x2FE6FF, Above = 9,
+                Id = "wallflower", Name = "Wallflower", Tagline = "The floor is optional", Difficulty = 3, Theme = 8, Seed = 404, Accent = 0xFF2F7E, Accent2 = 0x2FE6FF,
                 Surfaces = new[] { "Asphalt", "Dirt", "Magnet" },
                 Design = b =>
                 {
-                    EdgeDef low = Low(), glass = EdgeDef.Glass, side = EdgeDef.Quarter(6, 82, 3, Surf.Asphalt).Look(true).With(EdgeKind.Glass, 1.6);
+                    var g = b.Settle(294, 360, Vista.Hills, wave: 3);
+                    // the lake below the magnet ribbon
+                    g.Pond(Area.Blob(-226, 128, -168, 132, -152, 60, -160, -20, -186, -52, -244, -40, -258, 40), 4, 1.8, 30);
+                    EdgeDef low = Low(), side = EdgeDef.Quarter(6, 82, 3, Surf.Asphalt).Look(true).With(EdgeKind.Curb);
                     LaneDef tech = new LaneDef(Surf.Asphalt, 1, true), road = new LaneDef(Surf.Asphalt, 1), mag = new LaneDef(Surf.Mag, 1);
-                    var r = b.Road("a", new V3(0, 52, 0), 0);
-                    r.Speed(230).Body(BodyKind.Deck).Lanes(tech).Width(15).Now().Edges(glass).Straight(24).Start().Straight(20).Boost(0).Slope(-9, 190).Straight(24).Slope(-1, 240);
+                    var r = b.Road("a", new V3(38, 28, -262), 40);
+                    r.Speed(230).Body(BodyKind.Deck).Lanes(tech).Width(22).Now().Edges(low).Straight(24).Start().Straight(20).Boost(0).Slope(-8, 200).Straight(20).Slope(-1, 240);
                     // Most of the floor is missing on the left. What is left is narrow, but the wall beside it is part of the road.
-                    r.Mark("first wall").Tip("The wall beside you is road, too", 20).Edges(glass, side).Straight(30).Hole(0, 40, -7.5, 2.5).Straight(56);
+                    r.Mark("first wall").Tip("The wall beside you is road, too", 20).Width(20).Edges(low, side).Straight(28).Hole(0, 40, -10, 3).Straight(52);
                     // Then the inside of the bend is missing as well.
-                    r.Mark("wall bend").Speed(250).Edges(low, side).Hole(34, 56, -7.5, -1).Turn(-100, 62, 0, -1).CP().Launch(210);
+                    r.Mark("wall bend").Speed(260).Hole(34, 60, -10, -2.5).Turn(-82, 72, 0, -1).CP().Launch(210);
                     // A trough with the floor missing: left wall or right wall, and the next hole wants the other one.
-                    r.Mark("swing").Tip("Swing from wall to wall, past the holes", 20).Speed(260).Width(12).Edges(side, side).Straight(26).Hole(0, 34, -2, 6).Hole(82, 34, -6, 2).Hole(164, 34, -2, 6).Straight(204);
+                    r.Mark("swing").Tip("Swing from wall to wall, past the water", 20).Speed(270).Width(16).Edges(side, side).Straight(24).Hole(4, 34, -8, 3).Hole(84, 34, -3, 8).Hole(164, 34, -8, 3).Turn(10, 380).Turn(-14, 300).Straight(40);
                     // No wall here: brake, and for a bend that keeps tightening. Clay lets the car slide in early.
-                    r.Mark("clay bend").Body(BodyKind.Slab).Lanes(road).Speed(180).Width(19).Edges(low, glass).Straight(40).Surface(Surf.Dirt).Edges(Low(Surf.Dirt), glass).Compound(0, -2, 34, -70, 84, -118, 40).CP().Launch(150);
-                    // Magnet road, upside down under the start.
-                    r.Mark("ceiling").Tip("Magnet road holds the car at any speed", 30).Speed(230).Body(BodyKind.Deck).Lanes(mag).Width(16).Edges(glass).Straight(20).Boost(0).Pivot(0).Slope(-1, 300).Bank(180, 110).Hole(20, 26, -8, 0.8).Hole(84, 26, -0.8, 8).Straight(128).Bank(0, 110).CP().Launch(230);
+                    r.Mark("clay bend").Fold(low, low).Body(BodyKind.Slab).Lanes(road).Speed(190).Width(24).Straight(16).Surface(Surf.Dirt).Compound(5, 0, 30, -48, 92, -68, 54).CP().Launch(150);
+                    // Magnet road, upside down above the lake.
+                    r.Mark("ceiling").Tip("Magnet road holds the car at any speed", 30).Speed(240).Body(BodyKind.Deck).Lanes(mag).Width(18).Boost(0).Slope(8, 150).Straight(26).Pivot(0).Slope(0, 240).Bank(180, 92).Hole(8, 24, -9, 1).Hole(58, 24, -1, 9).Arc(90, -30, 0, 180, 0.3).Bank(0, 92).Slope(-6, 200).Straight(10).Slope(0, 220).CP().Launch(230);
                     // The floor ends. The wall does not.
-                    r.Mark("no floor").Tip("The floor ends: stay fast and ride the wall", 34).Speed(290).Lanes(tech).Width(14).Edges(low, EdgeDef.Quarter(8, 84, 5, Surf.Asphalt).Look(true).With(EdgeKind.Glass, 1.6)).Boost(6).Straight(34).Hole(30, 150, -7, 5.6).Turn(-224, 72, 0, -1.5).CP().Launch(240);
-                    r.Mark("last jump").Lanes(road).Body(BodyKind.Slab).Speed(260).Width(16).Edges(glass).Straight(32).Slope(3, 260).Jump(320, 190, 0.5, 2, 0.45, -5).Straight(34);
-                    // Choose a wall. The right one is nearer, the left one is where the next bend begins.
-                    r.Mark("chute").Body(BodyKind.Deck).Lanes(tech).Width(13).Edges(side, side).Slope(0, 260).Straight(38).Hole(0, 46, -4.6, 4.6).Straight(62).CP().Launch(230);
-                    r.Mark("last wall").Edges(side, low).Straight(16).Hole(36, 58, 1.9, 6.5).Turn(124, 62, 0, 0).Straight(30).Finish().Straight(90);
+                    r.Mark("no floor").Tip("The floor ends: stay fast and ride the wall", 34).Speed(300).Lanes(tech).Width(18).Edges(low, EdgeDef.Quarter(8, 84, 5, Surf.Asphalt).Look(true).With(EdgeKind.Curb)).Boost(6).Straight(26).Hole(26, 160, -9, 7).Turn(-164, 80, 0, -0.5).CP().Launch(240);
+                    r.Mark("last jump").Fold(low, low).Lanes(road).Body(BodyKind.Slab).Speed(270).Width(20).Straight(10).Slope(3, 260).Mark("lip").Jump(320, 190, 0.5, 2, 0.45, -4).Straight(18);
+                    // Choose a wall. The left one is nearer, the right one is where the last bend begins.
+                    r.Mark("chute").Body(BodyKind.Deck).Lanes(tech).Width(17).Edges(side, side).Slope(0, 260).Straight(20).Hole(0, 40, -5.5, 5.5).Straight(46).CP().Launch(230);
+                    r.Mark("last wall").Edges(low, side).Straight(10).Hole(30, 60, -8.5, -2.6).Turn(-156, 64, 0, 0).Fold(low, low).Straight(20).Finish().Straight(90);
                     b.Route("main", (r, 24, -1));
+
+                    b.Venue.Put(Side.Bowl, 30, 84).Put(Side.Stand, 250, 292).Put(Side.Pits, 158, 192).Put(Side.Bowl, 318, 350); b.Venue.Rest = Side.Bank;
+                    g.With(s =>
+                    {
+                        // the park at night: lanterns round the lake and along the bends without a wall, a lit needle where all roads can see it
+                        double c = r.MarkS("clay bend"), e = r.MarkS("ceiling"); s.Lanterns(r, c + 10, e - 10, 30, 4); s.Lanterns(r, 6, r.MarkS("first wall") - 10, 34, 4, true); foreach (var (x, z) in new[] { (-152.0, 122.0), (-138, 84), (-142, 40), (-146, 0), (-262, 100), (-272, 50), (-262, -6) }) s.Lantern(x, z);
+                        s.Spire(62, 150, 48, 40, 8); s.Glow(new V3(62, 40, 150), 90, 1.2);
+                        s.Grove(Plant.Cypress, Area.Blob(20, 60, 60, 40, 84, 90, 60, 130, 16, 110), 17, 9, 14); s.Grove(Plant.Pine, Area.Blob(-40, 306, 60, 300, 150, 250, 170, 200, 90, 250, -20, 270), 19, 8, 13); s.Grove(Plant.Pine, Area.Blob(110, -230, 190, -170, 230, -70, 190, -90, 120, -190), 19, 8, 13); s.Grove(Plant.Bush, Area.Blob(-110, -130, -50, -140, -40, -80, -100, -70), 12, 2, 3.4);
+                        s.Alley(Plant.Cypress, 60, -276, 104, -224, 15, 11); s.Alley(Plant.Cypress, 16, -240, 60, -188, 15, 11);
+                    });
                 }
             };
         }

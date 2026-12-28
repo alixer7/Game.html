@@ -160,6 +160,14 @@ namespace Overcrest.Lab
             return 0;
         }
 
+        /// <summary>spans TRACK [road]: what each stretch of the roads consists of.</summary>
+        public static int Spans(string[] a)
+        {
+            var t = Dress(Find(a[0])); string E(EdgeDef e) => e.Kind + (e.Earth ? " earth" : "");
+            foreach (var r in t.Roads) if (a.Length < 2 || r.Name == a[1]) for (int i = 0; i < r.Spans.Count; i++) { var sp = r.Spans[i]; Console.WriteLine($"{r.Name} {r.Nodes[sp.I0].S,7:0} to {r.Nodes[sp.I1].S,5:0}  {(r.SpanGap[i] ? "gap" : sp.Low ? "Low " + sp.Body : sp.Body.ToString()),-10} y {r.Nodes[sp.I0].P.y,5:0.0} to {r.Nodes[sp.I1].P.y,5:0.0}  {E(sp.Left)} | {E(sp.Right)}  {string.Join("+", sp.Lanes.Select(l => l.Surface + (l.Tiles ? " tiles" : "")))}"); }
+            return 0;
+        }
+
         /// <summary>near TRACK ROAD S X Y RADIUS: the collision triangles around a point, in the road's own frame.</summary>
         public static int Near(string[] a)
         {
