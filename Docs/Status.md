@@ -48,6 +48,10 @@ principles and the rules S1 to S14 are in `Summer2026.md`, the plan and everythi
 - **Drawing cost** per picture over a whole race, on average (at most): Whiteout 878,000 triangles (1,586,000) in 348 calls (610), Skyhook 843,000 (1,400,000) in 337,
   Red Ribbon 793,000 (1,286,000) in 315, Grand Tour 742,000 (1,096,000) in 348, Zenith 703,000 (1,061,000) in 341; all others are lighter. The heaviest of version 0.2, which ran
   smoothly on the owner's phone, was Zenith with 982,000 (1,413,000) in 425 calls.
+- **Loading:** a track is built two to nine times as fast as when its land was new, and what is built is bit for bit the same (`lab load` compares checksums of all 24
+  tracks). On the phone's runtime, on this computer, Whiteout went from 10.1 to 4.6 s and Crown from 8.3 to 2.8 s; version 0.2 needed 1.6 and 0.9 s for its smaller
+  tracks. A race of Whiteout keeps 151 MB in use instead of 366. On a real phone neither time nor memory has been measured: the start page shows the loading time
+  behind the frame rate when *Show frame rate* is on.
 - **Shadows:** `lab shade` traces the light from up to 5,000 points of the roads of every track: none lost its shade by the lighter shadow maps.
 <!-- end of verified -->
 - **Unity layer:** all scripts compile for editor, Android and iOS; every shader variant compiles with the real pipeline
@@ -101,8 +105,10 @@ These need a Unity editor or a real phone, which the development environment doe
   trigonometry, no random numbers.
 - **Ghosts store positions, not inputs.** Twenty positions a second with smooth interpolation: small files that stay valid when
   the driving model changes.
-- **Loading uses all cores.** Ground heights and the choice of plant positions are independent questions and run in parallel
-  (`Rows`); everything that throws dice keeps its order, so the world stays identical bit by bit.
+- **Loading uses all cores.** Ground heights, land meshes, the search tree of the collision, lamp light and the choice of plant positions are independent
+  questions and run in parallel (`Rows`); everything that throws dice keeps its order, so the world stays identical bit by bit.
+- **What was only needed for building is given back.** Raw meshes and collision lists are released as soon as they are packed. Road samples (`NodeList`) are
+  looked at in place: copying their 216 bytes took a quarter of the loading time on the phone's runtime.
 - **Tracks are code.** A short vocabulary of road pieces builds surface, walls, supports, signs, scenery and collision from one
   description. The scene file only holds camera, sun and one component.
 - **Settings files are generated** by `lab unity`, with stable identifiers. After adding or removing a file under `Assets`, run it
