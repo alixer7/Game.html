@@ -61,8 +61,8 @@ namespace Overcrest.Lab
                 if (!r.enabled || !r.gameObject.activeInHierarchy) continue; var mesh = r.gameObject.GetComponent<U.MeshFilter>().sharedMesh; if (mesh == null || r.sharedMaterial == null) throw new Exception("renderer '" + r.gameObject.name + "' has no mesh or material");
                 if (!materials.TryGetValue(r.sharedMaterial, out var mat)) materials[r.sharedMaterial] = mat = Convert(r.sharedMaterial); Objects++; if (mesh.Vertices != null && mesh.SubMesh.indexCount == 0) continue;
                 var t = r.transform; var q = t.rotation; bool still = q.x == 0 && q.y == 0 && q.z == 0 && t.position.sqrMagnitude == 0; bool everywhere = mesh.bounds.extents.x > 10000; float range = ranges[r.gameObject.layer];
-                bool casts = r.shadowCastingMode == UR.ShadowCastingMode.On; var own = mat; if (casts != (mat.CastShadows && !mat.Transparent)) { own = (MaterialDef)Clone(mat); own.CastShadows = casts; }
-                list.Add(new Draw { Mesh = Upload(mesh), Mat = own, World = still || everywhere, Pose = new Pose(V(t.position), new Qd(q.x, q.y, q.z, q.w)), Range = range > 0 ? range : 1e9f });
+                bool casts = r.shadowCastingMode != UR.ShadowCastingMode.Off; var own = mat; if (casts != (mat.CastShadows && !mat.Transparent)) { own = (MaterialDef)Clone(mat); own.CastShadows = casts; }
+                list.Add(new Draw { Mesh = Upload(mesh), Mat = own, World = still || everywhere, Pose = new Pose(V(t.position), new Qd(q.x, q.y, q.z, q.w)), Range = range > 0 ? range : 1e9f, Shade = r.shadowCastingMode == UR.ShadowCastingMode.ShadowsOnly ? Shade.Only : Shade.Both });
             }
             int w = U.Screen.width, h = U.Screen.height; List<Draw> over = null; var sheet = U.Object.FindAnyObjectByType<U.CanvasRenderer>();
             if (sheet != null && sheet.Mesh != null && sheet.gameObject.activeInHierarchy)

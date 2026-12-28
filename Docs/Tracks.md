@@ -25,14 +25,48 @@ building them taught: [Update2.md](Update2.md). The notes on every section stand
 
 ## The tracks in numbers
 
-Measured by `lab grade`. *Best* is the fastest line the search program has found. *Careful* is how much longer a clean run
-takes that brakes early and never slides on purpose. *Unsteady* is the median loss of forty runs on the best line with a
-trembling hand, *Finish* the share of them that get home without a fall.
+*Height* is the difference between the lowest and the highest point, *On land* the share of the way that lies on ground or on a bank of earth, *Open
+width* how much drivable ground lies across the way, the median of the whole track (`lab measure rules`). *Best* is the fastest line the
+search program has found, with its average speed. *Careful* is how much longer a clean run takes that brakes early and never slides on purpose. *Finish*
+is the share of forty runs on the best line that get home without a fall when the hands tremble (`lab grade`).
 
 The last three columns come from `lab crowd`: 48 simulated people with slow reactions, wrong guesses and unsteady hands, a third
-of them beginners. They show the median time and how often a run had to go back to a checkpoint, on average.
+of them beginners. They show the median time and how often a run had to go back to a checkpoint, on average. Every single one of them reached the
+finish on every track.
 
-<!-- numbers: written by a script from the results of lab grade and lab crowd -->
+<!-- numbers: written by a script from the results of lab grade, lab measure and lab crowd -->
+| # | Open Grounds | Level | Length | Height | On land | Open width | Best | Average | Careful | Finish | Beginners | Average | Good |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Meadow Line | 1 | 2.0 km | 23 m | 100 % | 260 m | 25.63 s | 271 km/h | +16 % | 75 % | 34 s, 0 | 31 s, 0 | 29 s, 0 |
+| 2 | Quarry Court | 1 | 1.9 km | 20 m | 99 % | 140 m | 26.67 s | 224 km/h | +8 % | 78 % | 35 s, 0 | 32 s, 0 | 30 s, 0.1 |
+| 3 | Water Garden | 2 | 2.0 km | 22 m | 99 % | 204 m | 29.43 s | 232 km/h | +21 % | 53 % | 43 s, 0 | 39 s, 0 | 35 s, 0.1 |
+| 4 | Promenade | 3 | 2.0 km | 25 m | 99 % | 128 m | 28.72 s | 238 km/h | +11 % | 93 % | 38 s, 0.2 | 35 s, 0 | 32 s, 0.3 |
+| 5 | White Hollow | 3 | 2.0 km | 48 m | 90 % | 256 m | 31.63 s | 209 km/h | +9 % | 65 % | 38 s, 0.1 | 36 s, 0.1 | 38 s, 0.7 |
+| 6 | Cascade | 4 | 2.6 km | 64 m | 85 % | 188 m | 33.49 s | 253 km/h | +12 % | 100 % | 46 s, 0 | 42 s, 0 | 37 s, 0 |
+| 7 | Long Shadow | 4 | 3.7 km | 63 m | 100 % | 228 m | 35.88 s | 347 km/h | +10 % | 90 % | 48 s, 0 | 44 s, 0.1 | 40 s, 0 |
+| 8 | Stepping Stones | 4 | 2.6 km | 49 m | 92 % | 164 m | 37.53 s | 232 km/h | +8 % | 23 % | 43 s, 0.1 | 40 s, 0.1 | 39 s, 0.2 |
+| 9 | Grand Tour | 5 | 4.0 km | 75 m | 99 % | 172 m | 52.43 s | 256 km/h | +9 % | 53 % | 66 s, 0.1 | 60 s, 0.1 | 56 s, 0.3 |
+| 10 | Crest Royal | 5 | 3.9 km | 68 m | 81 % | 148 m | 55.07 s | 238 km/h | +18 % | 53 % | 69 s, 0.1 | 65 s, 0 | 62 s, 0.1 |
+
+| # | Crest Arena | Level | Length | Height | On land | Open width | Best | Average | Careful | Finish | Beginners | Average | Good |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Kickoff | 1 | 2.4 km | 49 m | 64 % | 132 m | 29.42 s | 309 km/h | +24 % | 98 % | 44 s, 0 | 42 s, 0 | 33 s, 0 |
+| 2 | Clay Court | 2 | 2.5 km | 35 m | 93 % | 204 m | 34.38 s | 262 km/h | +14 % | 73 % | 47 s, 0 | 44 s, 0 | 38 s, 0.2 |
+| 3 | Patchwork | 2 | 2.3 km | 48 m | 95 % | 260 m | 31.46 s | 254 km/h | +12 % | 45 % | 44 s, 0.1 | 39 s, 0 | 34 s, 0.4 |
+| 4 | Wallflower | 3 | 2.3 km | 21 m | 89 % | 136 m | 29.28 s | 286 km/h | +24 % | 70 % | 41 s, 0.4 | 39 s, 0.6 | 35 s, 0.5 |
+| 5 | Cold Shoulder | 3 | 2.4 km | 87 m | 95 % | 188 m | 31.11 s | 271 km/h | +15 % | 48 % | 42 s, 0.1 | 38 s, 0 | 33 s, 0.1 |
+| 6 | Undertow | 3 | 2.3 km | 61 m | 100 % | 204 m | 30.12 s | 268 km/h | +19 % | 83 % | 48 s, 0.1 | 50 s, 0 | 32 s, 0 |
+| 7 | Needlework | 4 | 3.7 km | 50 m | 100 % | 204 m | 47.18 s | 269 km/h | +12 % | 80 % | 70 s, 0.2 | 62 s, 0.1 | 54 s, 0.1 |
+| 8 | Zenith | 5 | 4.5 km | 115 m | 70 % | 188 m | 51.70 s | 311 km/h | +40 % | 25 % | 83 s, 0.4 | 76 s, 0.3 | 58 s, 0.8 |
+
+| # | World Tour | Level | Length | Height | On land | Open width | Best | Average | Careful | Finish | Beginners | Average | Good |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | First Light | 1 | 2.7 km | 105 m | 100 % | 212 m | 33.24 s | 278 km/h | +17 % | 88 % | 52 s, 0 | 46 s, 0 | 39 s, 0.1 |
+| 2 | Red Ribbon | 2 | 3.5 km | 159 m | 98 % | 144 m | 41.38 s | 312 km/h | +19 % | 63 % | 59 s, 0.1 | 55 s, 0.1 | 46 s, 0.3 |
+| 3 | Neon Tide | 3 | 3.5 km | 41 m | 76 % | 144 m | 42.29 s | 288 km/h | +13 % | 45 % | 58 s, 0 | 55 s, 0 | 51 s, 0.7 |
+| 4 | Whiteout | 4 | 4.4 km | 362 m | 93 % | 120 m | 49.72 s | 307 km/h | +14 % | 30 % | 69 s, 0.6 | 64 s, 0.5 | 60 s, 0.5 |
+| 5 | Skyhook | 4 | 4.6 km | 56 m | 94 % | 96 m | 44.64 s | 359 km/h | +20 % | 70 % | 70 s, 0.5 | 62 s, 0.1 | 54 s, 0.1 |
+| 6 | Crown | 5 | 4.8 km | 69 m | 91 % | 144 m | 61.77 s | 269 km/h | +15 % | 75 % | 103 s, 0.3 | 84 s, 0.1 | 75 s, 0.4 |
 <!-- end of numbers -->
 
 ## Open Grounds

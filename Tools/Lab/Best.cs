@@ -123,6 +123,19 @@ namespace Overcrest.Lab
         /// medals [track...] : writes Resources/Ghosts. The apex is the driver's best run. Every medal is the same driver taking the
         /// corners more carefully, at a pace that comes close to the time to beat; the run is then stretched to that time exactly.
         /// </summary>
+        /// <summary>Runs without slides on purpose, at many paces, on the fast line, on the plain racing line and between the two.</summary>
+        private static List<Ghost> Steady(TrackData t, TrackInfo info, List<Line> lines)
+        {
+            const int Paces = 22; var mixes = new[] { 1, 0.7, 0.4, 0 }; var all = new Ghost[lines.Count * Paces * mixes.Length];
+            System.Threading.Tasks.Parallel.For(0, all.Length, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 3 }, i =>
+            {
+                var l = lines[i / (Paces * mixes.Length)].Clone(); double mix = mixes[i % mixes.Length]; if (mix < 1) { for (int k = 0; k < l.Bias.Length; k++) l.Bias[k] *= mix; l.Place(); l.FindCorners(); }
+                foreach (var c in l.Corners) { c.Scale = Math.Min(c.Scale, 1.05); if (!l.Surf[(int)l.Sf[c.Apex]].Loose) c.Drift = false; } l.Speeds(0.98 - i / mixes.Length % Paces * 0.018);
+                var r = Record(t, info, l, "", 0); if (r.res.Finished) all[i] = r.g;
+            });
+            return all.Where(g => g != null).ToList();
+        }
+
         public static int Medals(string[] a)
         {
             string dir = Path.Combine(Shots.Root(), "Assets/Overcrest/Resources/Ghosts"); Directory.CreateDirectory(dir); var ids = a.Length > 0 ? a : Campaign.Tracks.Select(t => t.Id).ToArray(); int fail = 0;
@@ -133,9 +146,11 @@ namespace Overcrest.Lab
                 var apex = lines[0].r.g; double top = apex.Time; string note = "";
                 // Where even that fails, one of the crowd (see Crowd) who gets round without a mistake at that pace.
                 List<(Ghost g, double skill)> people = null;
-                // The slowest run that is still quicker than the time to beat. Where a careful pace fails, the run-up to that place is driven at full speed, as anybody would.
+                List<Ghost> steady = null;
+                // The run whose time comes closest to the time to beat. Where a careful pace fails, the run-up to that place is driven at full speed, as anybody would.
                 Ghost Pace(double want, string name, int look)
                 {
+                    double Off(Ghost g) => g == null ? 9 : g.Time > want * 1.025 ? 5 + g.Time : Math.Abs(want / g.Time - 1);
                     Ghost pick = null; foreach (var q in lines)
                     {
                         var keep = new bool[q.l.N]; double m = DM.Clamp(1 - (want / q.r.res.Time - 1) * 0.6, 0.6, 0.998); int repairs = 0;
@@ -146,14 +161,18 @@ namespace Overcrest.Lab
                             {
                                 if (++repairs > 24) break; int e = Math.Min(r.at, l.N - 1), j = e; while (j > 1 && l.D[e] - l.D[j] < 320 && !(l.Gap[j] && !l.Gap[j - 1])) j--; if (l.D[e] - l.D[j] >= 320) j = e; int k = j; while (k > 0 && keep[k]) k--; int from = k; while (k > 0 && l.D[from] - l.D[k] < 90) keep[k--] = true; for (k = j; k <= e; k++) keep[k] = true; continue;
                             }
-                            if (r.res.Time <= want && (pick == null || r.res.Time > pick.Time)) pick = r.g; double off = want / r.res.Time - 1; if (off >= 0 && off < 0.004) break; m = Math.Min(0.998, m - (off > 0 ? DM.Clamp(off * 0.7, 0.003, 0.08) : DM.Clamp(off * 0.6, -0.05, -0.003)));
+                            if (Off(r.g) < Math.Min(1, Off(pick))) pick = r.g; double off = want / r.res.Time - 1; if (off >= 0 && off < 0.004) break; m = Math.Min(0.998, m - (off > 0 ? DM.Clamp(off * 0.7, 0.003, 0.08) : DM.Clamp(off * 0.6, -0.05, -0.003)));
                         }
-                        if (pick != null && want / pick.Time < 1.02) break;
+                        if (Off(pick) < 0.012) break;
                     }
-                    if (pick == null || want / pick.Time > 1.03)
+                    if (Off(pick) > 0.012)
                     {
-                        people ??= Crowd.Clean(t, info, 96); var fit = people.Where(x => x.g.Time <= want).OrderBy(x => Math.Max(1.012, want / x.g.Time)).ThenByDescending(x => x.skill).FirstOrDefault();
-                        if (fit.g != null && (pick == null || fit.g.Time > pick.Time)) { pick = fit.g; pick.Name = name; pick.Look = look; note += " (one of the crowd)"; }
+                        steady ??= Steady(t, info, lines.Select(q => q.l).ToList()); var calm = steady.OrderBy(Off).FirstOrDefault(); if (Off(calm) < Math.Min(1, Off(pick))) { pick = calm; note += " (another line)"; }
+                    }
+                    if (Off(pick) > 0.02)
+                    {
+                        people ??= Crowd.Clean(t, info, 96); var fit = people.OrderBy(x => Math.Max(0.012, Off(x.g))).ThenByDescending(x => x.skill).FirstOrDefault();
+                        if (Off(fit.g) < Math.Min(1, Off(pick))) { pick = fit.g; pick.Name = name; pick.Look = look; note += " (one of the crowd)"; }
                     }
                     if (pick == null) pick = lines[0].r.g; double factor = want / pick.Time; var g = pick.Stretched(factor); g.Name = name; g.Look = look; note += $"  {name} {want:0.000} (x{factor:0.000})"; return g;
                 }

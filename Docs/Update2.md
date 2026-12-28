@@ -54,7 +54,7 @@ What was already right: density of events, surfaces and their changes, height ra
 - [x] **New tracks**: series "Open Grounds", see below. Ten tracks.
 - [x] **Corrections** of the fourteen existing tracks after the table above, see "The fourteen older tracks, set into land".
 - [x] **Settled land**: ground that grows round finished roads (`Settle`), and open country that a theme's own landscape continues (`Country`, `Port`, `City`).
-- [ ] **Validation**: `measure`, `grade`, `crowd`, `crash`, drawing cost, phone player; medals, ghosts, documents; version 0.3 to the owner.
+- [x] **Validation**: `measure`, `grade`, `crowd`, `crash`, drawing cost, phone player; medals, ghosts, documents; version 0.3 to the owner.
 
 ## The new tracks
 
