@@ -16,23 +16,23 @@ namespace Overcrest.Core
                 Surfaces = new[] { "Wet asphalt", "Mag-steel", "Polymer", "Water" },
                 Design = b =>
                 {
-                    const double Q = 9; var g = b.Port(); EdgeDef none = EdgeDef.None, open = EdgeDef.Open, low = Low();
+                    const double Q = 9; var g = b.Port(); g.PondMat = Mat.Wet; EdgeDef none = EdgeDef.None, open = EdgeDef.Open, low = Low();
                     EdgeDef magnet = EdgeDef.Quarter(11, 78, 8, Surf.Mag).With(EdgeKind.Glass, 1.4), dock = EdgeDef.Quarter(7, 80, 0.6, Surf.Wet).With(EdgeKind.Curb), ramp = Wall(Surf.Asphalt, 4);
                     Sheet Later(double y, Surf s = Surf.Asphalt) => g.Block(Area.Box(0, 0, 1, 1), y, s); var quay = Later(Q, Surf.Wet); var tower = Later(Q).Walls(Mat.Facade); var hall = g.Deck(Area.Box(0, 0, 1, 1), 27, Surf.Asphalt, 1.6).Look(true); var ship = Later(11).Walls(Mat.PanelLight); var boxes = new[] { Later(20), Later(16), Later(12) }; var raft = Later(Q - 1.2).Walls(Mat.PanelDark);
 
-                    // Terminal: from under its roof onto the wet quay, and round two corners of the sheds.
+                    // Terminal: dry under its roof, and out onto the wet quay between two corners of the sheds.
                     var r = b.Road("a", new V3(0, Q, -10), 0);
-                    r.Speed(180).Width(20).Now().Land(quay).Blend(8).Surface(Surf.Wet).Edges(none).Straight(24).Start().Straight(90).Boost(-34, 0);
-                    r.Mark("grid").Tip("Wet road: turn in earlier than you think").Speed(210).Turn(94, 62).Straight(20).Turn(-86, 72).Straight(22).CP().Wide(24);
+                    r.Speed(180).Width(20).Now().Land(quay).Blend(8).Surface(Surf.Wet).Edges(none).Straight(24).Start().Straight(90);
+                    r.Mark("grid").Tip("Dry under the roof, wet outside: turn in earlier").Speed(210).Turn(94, 62).Straight(20).Turn(-86, 72).Straight(22).CP().Wide(24);
 
-                    // The yard: rows of boxes stand in the way, first left, then right.
+                    // The yard: a box stands in the way on the left, the next one on the right.
                     r.Mark("yard").Speed(260).Straight(134).CP().Wide(24).Straight(14);
 
-                    // Crane wall: the floor is too slippery for the speed one brings. The magnetic wall holds everything.
-                    r.Mark("crane wall").Tip("Stay on the wall: the floor is too slippery", 60).Speed(310).Width(15).Straight(10).Boost(-6, 0).Edges(magnet, none).Turn(185, 88, 0, 0, 0, 0.2).Edges(none).Straight(14).CP().Wide(20);
+                    // Crane wall: round a wet dock whose water twice reaches across the road to the foot of the magnetic wall.
+                    r.Mark("crane wall").Tip("Stay on the wall: twice the road is under water", 60).Speed(310).Width(15).Straight(10).Boost(-6, 0).Edges(magnet, none).CP().Ahead(172).Launch(270).Hump(88, -2, 62, -6.9, 60).Hump(200, -2, 66, -6.9, 60).Turn(185, 88, 0, 0, 0, 0.2).Edges(none).Straight(14).CP().Wide(20);
 
                     // Split. The tide stands in the drained dock: dry are only its walls. The boxes above it are dry, straight and full of gaps.
-                    r.Mark("split").Tip("Right: over the boxes. Left: through the dock", 20).Speed(300).Width(16).Straight(20).Mark("fork").Straight(12);
+                    r.Mark("split").Tip("Right: over the boxes. Left: along the dock walls", 20).Speed(300).Width(16).Straight(20).Mark("fork").Straight(12);
                     r.Mark("dock").Width(15).Dish(0.35).Edges(dock, dock).Turn(-24, 112, 0, -4.5).Turn(64, 108, 0, 0).Turn(-18, 124, 0, 4.5); r.Mark("rise").Straight(21).Dish(0).Fold(none, none).Slope(0, 200).Straight(6).Straight(14).CP().Wide(30).Straight(40).Mark("merge");
 
                     // Quay: a long slide along the water; the bend closes, so the throttle has to wait.
@@ -61,24 +61,32 @@ namespace Overcrest.Core
                     quay.Area = Area.Poly(pier.x - 30, south - 21, east + 40, south - 21, east + 40, north + 38, 190, north + 38, 190, 300, 85, 300, 85, wall + 24, far.x - 52, wall + 24, far.x - 52, far.z, shore, far.z, shore, pier.z, pier.x - 30, pier.z);
                     boxes[0].Area = Area.Along(top, 6, T("gap 1"), 0.6, 0.6); boxes[1].Area = Area.Along(top, T("box 2"), T("gap 2"), 0.6, 0.6); boxes[2].Area = Area.Along(top, T("box 3"), T("gap 3"), 0.6, 0.6);
                     tower.Area = Area.Along(r, S("car park"), S("hall") - 40, 14, 14); hall.Area = Area.Poly(rim.x - 4, -14, 74, -14, 74, At("hall").z + 6, rim.x - 4, At("hall").z + 6); ship.Area = Area.Along(r, S("stern"), r.Length, 11, 11);
-                    // the tide in the dock: a strip of water along its lowest line
-                    foreach (var q in new[] { (38.0, 58.0), (128.0, 96.0) }) { double p0 = S("dock") + q.Item1; r.Zones.Add(new Zone { S0 = p0, S1 = p0 + q.Item2, X0 = -3.8, X1 = 3.8, Surface = Surf.Water }); double level = 1e9; for (double d = 0; d <= q.Item2; d += 4) level = Math.Min(level, r.Sample(p0 + d).P.y); g.Ponds.Add(new Pond { Area = Area.Lane(r, p0, p0 + q.Item2, 0, 1), Level = level + 0.12, Depth = 0.3, On = quay }); }
+                    // dry ground under the roof
+                    g.Paint(hall.Area, Surf.Asphalt, on: quay); { double e = S("grid"); while (r.Sample(e).P.z < At("hall").z + 6 && e < S("yard")) e += 1; r.Zones.Add(new Zone { S0 = 0, S1 = e, X0 = -10, X1 = 10, Surface = Surf.Asphalt }); }
+                    // the wet dock inside the crane wall, and the two slips that cross the road
+                    {
+                        double w = S("crane wall"); var edge = new System.Collections.Generic.List<double>(); for (double s = w + 46; s <= S("split") - 44; s += 13) { V3 p = r.Sample(s).Point(7.5 + 4, 0); edge.Add(p.x); edge.Add(p.z); } var wet = Area.Blob(edge.ToArray()).Less(Area.Round(303, 446, 46, 48, 5));
+                        g.Pond(wet, Q - 0.6, 1.8, 1, 0.6, 0.5, quay);
+                        foreach (var q in new[] { (98.0 + 12, 38.0), (210.0 + 13, 40.0) }) { double p0 = w + q.Item1; r.Zones.Add(new Zone { S0 = p0, S1 = p0 + q.Item2, X0 = -7.5, X1 = 40, Surface = Surf.Deep }); g.Ponds.Add(new Pond { Area = Area.Along(r, p0 - 2, p0 + q.Item2 + 2, 0, 7), Level = Q - 0.6, Depth = 1.8, On = quay }); }
+                    }
+                    // the tide in the dock: its floor lies under water, only the walls are dry
+                    foreach (var q in new[] { (48.0, 34.0), (158.0, 66.0) }) { double p0 = S("dock") + q.Item1; r.Zones.Add(new Zone { S0 = p0, S1 = p0 + q.Item2, X0 = -7.5, X1 = 7.5, Surface = Surf.Water }); double level = 1e9; for (double d = 0; d <= q.Item2; d += 4) level = Math.Min(level, r.Sample(p0 + d).P.y); g.Ponds.Add(new Pond { Area = Area.Lane(r, p0, p0 + q.Item2, 0, 1), Level = level + 0.12, Depth = 0.3, On = quay }); }
                     // three barges, tied together by the hatches; who leaves the plastic drives on over their decks
                     { var n = r.Sample(S("pier")); double length = S("pier end") - S("pier"); raft.Area = Area.Along(r, S("pier"), S("pier end"), 1, 1); for (int i = 0; i < 3; i++) { var m = r.Sample(S("pier") + 28 + i * 56); raft.Area = raft.Area.Plus(Area.Box(m.P.x, m.P.z, 46, 48, -9)); } raft.Base = (x, z) => { double t = (x - n.P.x) * n.T.x + (z - n.P.z) * n.T.z; return Q - 1.2 * DM.Smooth(t / 24) * DM.Smooth((length - t) / 24); }; }
 
                     g.With(s =>
                     {
                         // terminal
-                        for (double x = -46; x < 75; x += 23) for (double z = 0; z < 200; z += 28) if (Free(r, x, z, 17)) s.Column(x, z, y - 1.6); s.Ceiling(-34, 14, 56, 184, y - 2.1, 5, 7, 5, 30); double w0 = rim.x - 4.2, n0 = At("hall").z + 6.2; s.Neon(0.3, false, w0, y - 0.8, -14.2, w0, y - 0.8, n0, 74.2, y - 0.8, n0, 74.2, y - 0.8, -14.2, w0, y - 0.8, -14.2); s.Tribune(20, 14, 270, 40, 7, false); s.Tribune(-20, 14, 90, 40, 7, false);
+                        double n1 = At("hall").z + 6; for (double x = -46; x < 75; x += 23) for (double z = 0; z < n1 - 3; z += 28) if (Free(r, x, z, 17)) s.Column(x, z, y - 1.6); s.Ceiling(-34, 14, 56, n1 - 16, y - 2.1, 5, (int)((n1 - 30) / 24) + 1, 5, 30); double w0 = rim.x - 4.2, n0 = At("hall").z + 6.2; s.Neon(0.3, false, w0, y - 0.8, -14.2, w0, y - 0.8, n0, 74.2, y - 0.8, n0, 74.2, y - 0.8, -14.2, w0, y - 0.8, -14.2); s.Tribune(20, 14, 270, 40, 7, false); s.Tribune(-20, 14, 90, 40, 7, false);
                         // sheds in the first two corners, boxes in the yard
-                        s.Depot(112, 252, 0, 22, 26, 12, 1); s.By(r, "yard", 44, -9.5, (x, z, yaw) => s.Boxes(x, z, yaw, 5, 1, 3)); s.By(r, "yard", 104, 9.5, (x, z, yaw) => s.Boxes(x, z, yaw, 5, 1, 3, 1));
+                        s.Depot(112, 252, 0, 22, 26, 12, 1); s.By(r, "yard", 40, -8.6, (x, z, yaw) => s.Boxes(x, z, yaw + 90, 2, 1, 2)); s.By(r, "yard", 94, 8.6, (x, z, yaw) => s.Boxes(x, z, yaw + 90, 2, 1, 2, 1));
                         s.PortCrane(160, 276, 0, 48); s.Vessel(137, 520, 180, 120, 17, 9, 0, 0x7A2A34, false, 5);
-                        // the great crane and the boxes round its feet
-                        s.PortCrane(303, 452, 90, 66, 12, 14); s.Boxes(268, 452, 0, 4, 3, 4, 2); s.Boxes(340, 452, 0, 4, 3, 3, 3); s.Boxes(303, 500, 90, 4, 3, 4, 4); s.Boxes(303, 404, 90, 4, 3, 3, 5);
+                        // the great crane on its island in the wet dock, a ship beside it
+                        s.PortCrane(303, 446, 90, 66, 12, 14); s.Boxes(286, 446, 0, 2, 3, 3, 2); s.Vessel(339, 404, 0, 22, 9, 14, 0, 0x7A2A34, true, 3);
                         s.Clad(top, 6, T("gap 1"), 5.6, 1); s.Clad(top, T("box 2"), T("gap 2"), 5.6, 2); s.Clad(top, T("box 3"), T("gap 3"), 5.6, 3);
                         s.Boxes(120, 60, 0, 8, 4, 4, 6); s.Boxes(170, 90, 0, 8, 5, 5, 7); s.Depot(150, -20, 90, 16, 30, 11, 3); s.Boxes(60, -48, 90, 5, 4, 3, 8);
                         // paint on the quays: places for boxes, rails for the cranes, a border that nobody should cross
-                        s.Bays(146, 75, 0, 22, 5); s.Bays(60, -48, 90, 8, 4); s.Bays(148, 470, 0, 9, 4); s.Bays(303, 452, 0, 26, 9); s.Hatch(228, 214, 8, 9, 60); s.Hatch(168, 200, 8, 9, 60); s.Stripe(0.4, 0xE2A81E, pier.x - 26, pier.z - 4, pier.x - 26, south - 17, east + 36, south - 17, east + 36, north + 34, 194, north + 34);
+                        s.Bays(146, 75, 0, 22, 5); s.Bays(60, -48, 90, 8, 4); s.Bays(148, 470, 0, 9, 4); s.Bays(303, 446, 0, 11, 3); s.Hatch(228, 214, 8, 9, 60); s.Hatch(168, 200, 8, 9, 60); s.Stripe(0.4, 0xE2A81E, pier.x - 26, pier.z - 4, pier.x - 26, south - 17, east + 36, south - 17, east + 36, north + 34, 194, north + 34);
                         foreach (int side in new[] { -14, 14 }) { V3 p0 = r.Sample(S("cranes") - 16).Point(side, 0), p1 = r.Sample(S("cranes") + 84).Point(side, 0); s.Stripe(0.5, 0x2A2E34, p0.x, p0.z, p1.x, p1.z); foreach (double w in new[] { -0.9, 0.9 }) { V3 e0 = r.Sample(S("cranes") - 16).Point(side + w, 0), e1 = r.Sample(S("cranes") + 84).Point(side + w, 0); s.Stripe(0.18, 0xE2A81E, e0.x, e0.z, e1.x, e1.z); } }
                         s.Vessel(-10, south - 41, 90, 150, 16, 8, 0, 0x24506B, true, 9);
                         // two cranes over the road, one after the other, and the light of the port inside the car park

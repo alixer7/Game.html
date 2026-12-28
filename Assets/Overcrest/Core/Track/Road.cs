@@ -155,6 +155,8 @@ namespace Overcrest.Core
         /// <summary>Sets the posts of the last gate on the land, so far to either side.</summary>
         public Road Wide(double left, double right) { var g = B.Gates[B.Gates.Count - 1]; g.Left = left; g.Right = right; g.HalfWidth = Math.Max(left, right); return this; }
         public Road Wide(double both) { return Wide(both, both); }
+        /// <summary>Moves the last checkpoint so many metres forward, into the bend or whatever else is built next.</summary>
+        public Road Ahead(double metres) { B.Gates[B.Gates.Count - 1].S += metres; return this; }
         /// <summary>Speed (km/h) the last checkpoint gives to a car that starts from it.</summary>
         public Road Launch(double kmh) { B.Gates[B.Gates.Count - 1].Launch = kmh; return this; }
         /// <summary>Advice for the first runs. It appears two and a half seconds before this place.</summary>

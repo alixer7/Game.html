@@ -225,6 +225,7 @@ namespace Overcrest.Core
             e.Fog = new F4(0.00075f, 0.022f, -8, 0.94f); e.FogTint = Rgb(0.86f, 0.80f, 0.76f, 0.55f); e.FogSun = new F4(0.75f, 0.50f, 0.26f, 6); e.GroundTint = Rgb(0.75f, 0.70f, 0.68f); e.Exposure = 0.744f; e.BloomIntensity = 0.42f;
             Add(t, Mat.Cloud, "Overcrest/Cloud").Set("_Color", 0.70f, 0.69f, 0.70f).Set("_Shade", 0.62f, 0.74f, 0.95f).Set("_Look", 0.55f, 0.85f, 3, 0.7f).NoShadow();
             t.Land("Grass", "Meadow", "Beach", "Limestone").Key("_LAND_ALPINE").Set("_Snow", 345, 26, 0, 600).Set("_TintA", 0.72f, 0.96f, 0.56f).Set("_TintB", 0.92f, 0.97f, 0.72f).Set("_TintR", 1.05f, 1.06f, 1.04f);
+            t.Sea(0.10f, 0.30f, 0.36f, 0.020f, 0.085f, 0.12f).Set("_Waves", 0.045f, 0.030f, 0.16f, 0.5f);
             return t;
         }
 

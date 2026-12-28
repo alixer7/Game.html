@@ -51,7 +51,7 @@ namespace Overcrest.Core
         /// <summary>Land that belongs to the track, null when the roads merely stand in scenery.</summary>
         public Venue Venue;
         public double WayError;
-        public List<V3> Solids;
+        public List<V3> Solids; public List<double> SolidFeet;
         public Ground Ground;
         /// <summary>Things that move but never touch the car: boats, gondolas, flags.</summary>
         public readonly List<Prop> Props = new List<Prop>();
@@ -116,6 +116,8 @@ namespace Overcrest.Core
         public readonly List<Gate> Gates = new List<Gate>();
         /// <summary>Round things on open land that cars must go around: x, z and in y the radius.</summary>
         public readonly List<V3> Solids = new List<V3>();
+        /// <summary>The height at which each of them stands: on the land, or on a roof above it.</summary>
+        public readonly List<double> SolidFeet = new List<double>();
         /// <summary>How far the worst of the points of a Course lies off the road that was laid through them (m).</summary>
         public double WayError;
         public readonly List<Pad> Pads = new List<Pad>();
@@ -373,7 +375,7 @@ namespace Overcrest.Core
 
             var data = new TrackData
             {
-                Info = Info, Mesh = Mesh, Gates = Gates, Pads = Pads, Tips = Tips, Winds = Winds, Routes = Routes, Roads = Roads, Posts = Posts, Obstacles = Obstacles, Ground = Ground, Venue = Venue, WayError = WayError, Solids = Solids
+                Info = Info, Mesh = Mesh, Gates = Gates, Pads = Pads, Tips = Tips, Winds = Winds, Routes = Routes, Roads = Roads, Posts = Posts, Obstacles = Obstacles, Ground = Ground, Venue = Venue, WayError = WayError, Solids = Solids, SolidFeet = SolidFeet
             };
 
             foreach (var q in _pads)

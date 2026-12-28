@@ -243,7 +243,7 @@ namespace Overcrest.Lab
         /// </summary>
         void FindClumps()
         {
-            var all = new List<(double x, double y, double z, double at)>(); var g0 = T0.Ground; if (T0.Solids != null) foreach (var q in T0.Solids) all.Add((q.x, q.y, q.z, g0 != null ? g0.At(q.x, q.z) : 0));
+            var all = new List<(double x, double y, double z, double at)>(); var g0 = T0.Ground; if (T0.Solids != null) for (int i = 0; i < T0.Solids.Count; i++) { var q = T0.Solids[i]; all.Add((q.x, q.y, q.z, T0.SolidFeet[i])); }
             // holes in terraces are passed on one side, too
             if (g0 != null) foreach (var sh in g0.Sheets) if (sh.Area != null) foreach (var q in sh.Area.Holes) all.Add((q.x, q.y, q.z, sh.Base(q.x, q.z)));
             if (all.Count == 0) return; int n = all.Count; var up = Enumerable.Range(0, n).ToArray(); int Root(int k) { while (up[k] != k) k = up[k] = up[up[k]]; return k; }
@@ -278,7 +278,7 @@ namespace Overcrest.Lab
         void FindBlocks()
         {
             void Take(Road r, double s0, double s1, Obstacle o, Zone z) { int a = -1, b = -1; for (int i = 0; i < N; i++) if (R[i] == r && S[i] > s0 && S[i] < s1) { if (a < 0) a = i; b = i; } if (a >= 0) Blocks.Add((a, b, r, o, z, null)); }
-            foreach (var o in T0.Obstacles) Take(o.Road, o.S0 - 3.2, o.S1 + 3.2, o, null); foreach (var r in T0.Roads) foreach (var z in r.Zones) if (z.Hole) Take(r, z.S0 - 3.5, z.S1 + 3.0, null, z);
+            foreach (var o in T0.Obstacles) Take(o.Road, o.S0 - 3.2, o.S1 + 3.2, o, null); foreach (var r in T0.Roads) foreach (var z in r.Zones) if (z.Hole || z.Surface == Overcrest.Core.Surf.Deep) Take(r, z.S0 - 3.5, z.S1 + 3.0, null, z);
             FindClumps(); Blocks.Sort((p, q) => p.i0 != q.i0 ? p.i0.CompareTo(q.i0) : p.i1.CompareTo(q.i1));
         }
 
@@ -400,7 +400,7 @@ namespace Overcrest.Lab
             {
                 double k0 = Gap[i] ? 0 : R[i].Sample(S[i]).Kh; if (Math.Abs(k0) < 1 / 170.0) { i++; continue; } int a = i; double turn = 0; bool wall = false;
                 for (; i < N && !Gap[i]; i++) { var n = R[i].Sample(S[i]); if (n.Kh * k0 <= 0 || Math.Abs(n.Kh) < 1 / 170.0) break; turn += Math.Abs(n.Kh) * Step; var e = R[i].SpanAt(S[i], out _); var o = k0 > 0 ? e.Left : e.Right; wall |= o.Kind == EdgeKind.Quarter && o.Angle >= 38 && (k0 > 0 ? n.QL * n.KL : n.QR * n.KR) > 0.8; }
-                if (turn > 0.5 && wall) list.Add((a, i - 1)); if (i == a) i++;
+                if (turn > 0.3 && wall) list.Add((a, i - 1)); if (i == a) i++;
             }
             return list;
         }
@@ -408,15 +408,30 @@ namespace Overcrest.Lab
         /// <summary>Takes a bend on the slope outside it, as high up as gravity and the bend balance at speed v.</summary>
         public void RideWall(int i0, int i1, double v)
         {
-            int far = 55, a = Math.Max(0, i0 - far), b = Math.Min(N - 1, i1 + far); var g = Clone(); g.Lo = (double[])Lo.Clone(); g.Hi = (double[])Hi.Clone(); for (int i = 0; i < N; i++) { g.X[i] = Off(i); if (i < a || i > b) g.Lo[i] = g.Hi[i] = g.X[i]; } Array.Clear(g.Bias, 0, g.Bias.Length);
-            for (int i = i0 + 6; i <= i1 - 6; i++)
-            {
-                double k = 0, c = 0; for (int j = Math.Max(i0, i - 8); j <= Math.Min(i1, i + 8); j++) { k += R[j].Sample(S[j]).Kh; c++; } k /= c; var n = R[i].Sample(S[i]); var sp = R[i].SpanAt(S[i], out _); bool left = k > 0; var e = left ? sp.Left : sp.Right; double w = left ? n.WL : n.WR, want = w * 0.9;
-                if (e.Kind == EdgeKind.Quarter) { double side = v * v * Math.Abs(k) + Tune.Gravity * n.R.y * (left ? 1 : -1), down = Math.Max(1, Tune.Gravity * n.U.y); want = w + e.Size * Math.Min(DM.Atan2(side, down), e.Angle * DM.DEG); }
-                want = DM.Clamp(left ? -want : want, Lo[i], Hi[i]); g.Lo[i] = Math.Max(Lo[i], want - 0.8); g.Hi[i] = Math.Min(Hi[i], want + 0.8); g.X[i] = want;
-            }
+            int far = (int)(55 * Math.Max(1, v / 62)), a = Math.Max(0, i0 - far), b = Math.Min(N - 1, i1 + far); var g = Clone(); g.Lo = (double[])Lo.Clone(); g.Hi = (double[])Hi.Clone(); for (int i = 0; i < N; i++) { g.X[i] = Off(i); if (i < a || i > b) g.Lo[i] = g.Hi[i] = g.X[i]; } Array.Clear(g.Bias, 0, g.Bias.Length);
+            for (int i = i0 + 6; i <= i1 - 6; i++) { double want = DM.Clamp(WallAt(i, i0, i1, v), Lo[i], Hi[i]); g.Lo[i] = Math.Max(Lo[i], want - 0.8); g.Hi[i] = Math.Min(Hi[i], want + 0.8); g.X[i] = want; }
             g.Place(); g.Smooth(); for (int k = a / Ctl; k <= b / Ctl + 1 && k < Bias.Length; k++) { int i = Math.Min(N - 1, k * Ctl); if (i >= a && i <= b) Bias[k] = g.X[i] - X[i]; }
             Place();
+        }
+
+        /// <summary>The place on the slope outside a bend where a car at speed v needs no grip.</summary>
+        double WallAt(int i, int i0, int i1, double v)
+        {
+            double k = 0, c = 0; for (int j = Math.Max(i0, i - 8); j <= Math.Min(i1, i + 8); j++) { k += R[j].Sample(S[j]).Kh; c++; } k /= c; var n = R[i].Sample(S[i]); var sp = R[i].SpanAt(S[i], out _); bool left = k > 0; var e = left ? sp.Left : sp.Right; double w = left ? n.WL : n.WR, want = w * 0.9;
+            if (e.Kind == EdgeKind.Quarter) { double side = v * v * Math.Abs(k) + Tune.Gravity * n.R.y * (left ? 1 : -1), down = Math.Max(1, Tune.Gravity * n.U.y); want = w + e.Size * Math.Min(DM.Atan2(side, down), e.Angle * DM.DEG); }
+            return left ? -want : want;
+        }
+
+        /// <summary>The same line, but posts and holes in a bend are passed on the side where a car lies that takes the wall at speed v.</summary>
+        public Line ForWall(int i0, int i1, double v)
+        {
+            var sd = (int[])Sides.Clone(); bool other = false;
+            for (int k = 0; k < Blocks.Count; k++)
+            {
+                var q = Blocks[k]; int m = (q.i0 + q.i1) / 2; if (m < i0 || m > i1) continue; double at = q.c != null ? (q.c.L[m - q.c.I0] + q.c.H[m - q.c.I0]) * 0.5 : q.z != null ? (q.z.X0 + q.z.X1) * 0.5 : (q.o.X0 + q.o.X1) * 0.5;
+                int side = WallAt(m, i0, i1, v) < at ? -1 : 1; if (side != sd[k]) { sd[k] = side; other = true; }
+            }
+            return other ? WithPick(Pick, sd) : Clone();
         }
 
         /// <summary>Long bends of the road itself: first and last station.</summary>
@@ -743,10 +758,10 @@ namespace Overcrest.Lab
             var walls = best.WallBends();
             for (int m = 0; probe && m < walls.Count; m++)
             {
-                if (m % parts != part) continue; var (i0, i1) = walls[m]; var from = best; var set = new (Line l, Attempt a)[8];
+                if (m % parts != part) continue; var (i0, i1) = walls[m]; var from = best; var set = new (Line l, Attempt a)[8]; double v0 = i0 > 14 && cur.At[i0 - 2] < 1e8 && cur.At[i0 - 2] > cur.At[i0 - 14] + 0.01 ? 12 * Line.Step / (cur.At[i0 - 2] - cur.At[i0 - 14]) : 62;
                 Parallel.For(0, set.Length, new ParallelOptions { MaxDegreeOfParallelism = th }, w =>
                 {
-                    var l = from.Clone(); l.RideWall(i0, i1, new[] { 46, 56, 66, 78 }[w % 4]); foreach (var c in l.Corners) if (c.I1 >= i0 - 8 && c.I0 <= i1) { c.Drift = false; c.Scale = w < 4 ? 1.5 : 2.4; } l.Speeds(1); var sim = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); var r = Simulate(sim, l, null, 0, cur.At, 1.5);
+                    double v = v0 * new[] { 0.72, 0.86, 1.0, 1.14 }[w % 4]; var l = from.ForWall(i0, i1, v); l.RideWall(i0, i1, v); foreach (var c in l.Corners) if (c.I1 >= i0 - 8 && c.I0 <= i1) { c.Drift = false; c.Scale = w < 4 ? 1.5 : 2.4; } l.Speeds(1); var sim = new RaceSim(t, new VehicleTuning(), SurfaceTable.Default()); var r = Simulate(sim, l, null, 0, cur.At, 1.5);
                     set[w] = r.Ok || !Ahead(r, cur, i1 + 20) ? (l, r) : Repair(sim, l, r, cur, i1, 9);
                 });
                 foreach (var (l, a) in set) { tries++; if (a.Ok && a.Time < cur.Time - 0.0005) { best = l; cur = a; wins++; } }

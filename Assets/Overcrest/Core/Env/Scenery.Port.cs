@@ -20,7 +20,7 @@ namespace Overcrest.Core
             var q = Qd.AxisAngle(V3.Up, yaw * DM.DEG); var r = new Rng(_seed + 77 + seed * 13); V3 o = On(x, z);
             for (int i = 0; i < rows; i++) for (int k = 0; k < bays; k++)
             {
-                int n = Math.Max(1, high - (r.Chance(0.55) ? 0 : 1) - (r.Chance(0.2) ? 1 : 0)); V3 p = o + q * new V3((i - (rows - 1) * 0.5) * 2.62, 0, (k - (bays - 1) * 0.5) * 12.6); p.y = LandAt(p.x, p.z); Stack(p, q, n, r, true); Around(p.x, p.z, 4);
+                int n = Math.Max(1, high - (r.Chance(0.55) ? 0 : 1) - (r.Chance(0.2) ? 1 : 0)); V3 p = o + q * new V3((i - (rows - 1) * 0.5) * 2.62, 0, (k - (bays - 1) * 0.5) * 12.6); p.y = LandAt(p.x, p.z); Stack(p, q, n, r, true); for (int e = -1; e <= 1; e++) { V3 w = p + q * new V3(0, 0, e * 4.4); Around(w.x, w.z, 1.9); }
             }
         }
 

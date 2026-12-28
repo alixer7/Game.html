@@ -17,7 +17,7 @@ namespace Overcrest.Core
 
         /// <summary>Everything placed within stands on the plate at about this height instead of the ground below it.</summary>
         public void Above(double y, Action place) { _above = y; place(); _above = double.NaN; }
-        private void Around(double x, double z, double r) { _b.Solids.Add(new V3(x, r, z)); }
+        private void Around(double x, double z, double r) { _b.Solids.Add(new V3(x, r, z)); _b.SolidFeet.Add(LandAt(x, z)); }
 
         /// <summary>A place seen from a road: metres behind one of its marks and metres to the right of its middle.</summary>
         public void By(Road r, string mark, double ahead, double right, Action<double, double, double> put) { var n = r.Sample(r.MarkS(mark) + ahead); V3 p = n.Point(right, 0); put(p.x, p.z, DM.Atan2(n.T.x, n.T.z) * DM.RAD2DEG); }
@@ -83,6 +83,18 @@ namespace Overcrest.Core
 
         /// <summary>Upright round wall that cars bounce off.</summary>
         private void Drum(in V3 p, double r, double down, double up) { const int N = 16; for (int i = 0; i < N; i++) { DM.SinCos(i * DM.TAU / N, out double s0, out double c0); DM.SinCos((i + 1) * DM.TAU / N, out double s1, out double c1); V3 a = p + new V3(c0 * r, -down, s0 * r), b = p + new V3(c1 * r, -down, s1 * r), h = V3.Up * (down + up); _b.Collision.Quad(a, a + h, b + h, b, Surf.Barrier); _b.Collision.Quad(b, b + h, a + h, a, Surf.Barrier); } }
+
+        /// <summary>A wall of rough stones laid without mortar, as it keeps cattle on mountain pastures.</summary>
+        public void Dyke(double x0, double z0, double x1, double z1, double h = 1.25, double wide = 1.2)
+        {
+            double l = Math.Sqrt(DM.Sq(x1 - x0) + DM.Sq(z1 - z0)); int n = Math.Max(1, (int)Math.Round(l / 1.35)); double yaw = DM.Atan2(x1 - x0, z1 - z0); var r = new Rng((int)(x0 * 71 + z0 * 173) ^ _seed); var stone = new C32(0, 0, 255, 0);
+            for (int i = 0; i < n; i++)
+            {
+                double t = (i + 0.5) / n, x = DM.Lerp(x0, x1, t), z = DM.Lerp(z0, z1, t), w = wide * r.Range(0.42, 0.58), d = l / n * r.Range(0.47, 0.58), up = h * r.Range(0.78, 1.08); V3 p = On(x, z, -0.5); _m.At(p);
+                Kit.Prism(_m, Mat.Terrain, new Pose(p, Qd.AxisAngle(V3.Up, yaw + r.Range(-0.09, 0.09))), w, d, w * 0.86, d * r.Range(0.84, 0.97), up + 0.5, 0.14, stone);
+            }
+            int m = Math.Max(1, (int)Math.Round(l / 5)); var q = Qd.AxisAngle(V3.Up, yaw); for (int i = 0; i < m; i++) { double t = (i + 0.5) / m, x = DM.Lerp(x0, x1, t), z = DM.Lerp(z0, z1, t); Solid(new Pose(On(x, z, h * 0.5), q), new V3(wide * 0.5, h * 0.5 + 0.5, l / m * 0.5)); Around(x, z, wide * 0.6 + l / m * 0.4); }
+        }
 
         /// <summary>A trimmed hedge from one point to another.</summary>
         public void Hedge(double x0, double z0, double x1, double z1, double h = 1.6, double wide = 1.6)
