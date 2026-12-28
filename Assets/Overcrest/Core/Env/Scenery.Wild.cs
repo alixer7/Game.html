@@ -21,18 +21,32 @@ namespace Overcrest.Core
 
         private void Desert()
         {
-            int sd = _seed; Venue(); var r = new Rng(sd + 5);
-            Scatter(22, 150, 6, 1, (x, z, h, s, d) => s > 0.16 ? 0 : 0.10 + 0.42 * DM.Smooth(Noise.Fbm(x / 90, z / 90, 2, sd + 41) / 0.25), (p, d, q) => { double h = q.Range(3.0, 7.5); if (!Room(p, 1.4, h)) { h = 2.4; if (!Room(p, 1.0, h)) return; } _m.At(p); Plants.Cactus(_m, p, h, q, Quality(d)); Trunk(p, 0.3, d); });
-            Scatter(8.5, 110, 3, 2, (x, z, h, s, d) => s > 0.3 ? 0 : 0.14 + 0.36 * DM.Smooth((Noise.Fbm(x / 40, z / 40, 2, sd + 43) - 0.02) / 0.2), (p, d, q) => { double h = q.Range(0.6, 1.5); if (!Room(p, h * 0.5, h)) return; _m.At(p, d > 60); Plants.Bush(_m, p, h, q, q.Chance(0.75) ? 2 : 0, q.Range(0.55, 0.85), 3); });
-            Scatter(17, 170, 5, 3, (x, z, h, s, d) => 0.16 + DM.Smooth((s - 0.08) / 0.25) * 0.4, (p, d, q) => { double s = q.Range(0.5, 2.4) * (q.Chance(0.15) ? 2.2 : 1); if (!Room(p, s, s * 1.5)) return; _m.At(p); Kit.Rock(_m, p, new V3(s, s * q.Range(0.6, 1.1), s * q.Range(0.7, 1.2)), q.Range(1, 99999), C32.From(q.Range(0, 0.4), 0, 1, 0)); });
-            Scatter(74, 120, 14, 4, (x, z, h, s, d) => s > 0.2 ? 0 : 0.36, (p, d, q) => { double h = q.Range(9, 21); if (Room(p, h * 0.26, h)) Hoodoo(p, h, q); });
+            int sd = _seed; double kept = Kept; Venue(); var r = new Rng(sd + 5);
+            Scatter(22, 150, 6 + kept, 1, (x, z, h, s, d) => s > 0.16 ? 0 : 0.10 + 0.42 * DM.Smooth(Noise.Fbm(x / 90, z / 90, 2, sd + 41) / 0.25), (p, d, q) => { double h = q.Range(3.0, 7.5); if (!Room(p, 1.4, h)) { h = 2.4; if (!Room(p, 1.0, h)) return; } _m.At(p); Plants.Cactus(_m, p, h, q, Quality(d)); Trunk(p, 0.3, d); });
+            Scatter(8.5, 110, 3 + kept * 0.6, 2, (x, z, h, s, d) => s > 0.3 ? 0 : 0.14 + 0.36 * DM.Smooth((Noise.Fbm(x / 40, z / 40, 2, sd + 43) - 0.02) / 0.2), (p, d, q) => { double h = q.Range(0.6, 1.5); if (!Room(p, h * 0.5, h)) return; _m.At(p, d > 60); Plants.Bush(_m, p, h, q, q.Chance(0.75) ? 2 : 0, q.Range(0.55, 0.85), 3); });
+            Scatter(17, 170, 5 + kept, 3, (x, z, h, s, d) => s > 0.42 ? 0 : 0.16 + DM.Smooth((s - 0.08) / 0.25) * 0.4, (p, d, q) => { double s = q.Range(0.5, 2.4) * (q.Chance(0.15) ? 2.2 : 1); if (!Room(p, s, s * 1.5)) return; _m.At(p); Kit.Rock(_m, p, new V3(s, s * q.Range(0.6, 1.1), s * q.Range(0.7, 1.2)), q.Range(1, 99999), C32.From(q.Range(0, 0.4), 0, 1, 0)); });
+            Scatter(74, 120, 14 + kept, 4, (x, z, h, s, d) => s > 0.2 ? 0 : 0.36, (p, d, q) => { double h = q.Range(9, 21); if (Room(p, h * 0.26, h)) Hoodoo(p, h, q); });
             Verge(1.1, 6, 0.42, C32.From(0.95, 0.72, 0.42, 1), C32.From(0.86, 0.62, 0.38, 1), 0.6, 11, 0.04);
+            if (_b.Open != null) { Works(); Balloons(_d.Min.x - 160, _d.Max.x + 160, _d.Min.z, _d.Max.z + 260, r); return; }
             // deep space array on the high plateau beside the start
             for (int i = 0; i < 4; i++) if (Site(new V3(96 + i * 14, 0, 40 + i * 92), 60, 17, 46, 26, out V3 q)) Dish(q, 15, -2.35, 0.62);
             if (Site(new V3(70, 0, 235), 60, 12, 14, 16, out V3 c)) Station(c, -0.6);
             for (int i = 0; i < 7; i++) { uint[] ca = { 0xFF7A1A, 0x18C7B4, 0xF3E9D8, 0xD92B2B, 0x7A3FF2, 0xFFC933, 0x1D6FE0 }, cb = { 0xF6EEDF, 0xF6EEDF, 0xD92B2B, 0xFFC933, 0xF6EEDF, 0x1D3557, 0xF6EEDF }; double z = r.Range(80, 860), x = i % 2 == 0 ? r.Range(-900, -640) : r.Range(-330, 160); double g = Math.Max(_land.At(x, z), 30); if (_field.Distance(x, z, 60) < 40) x -= 90; Balloon(new V3(x, g + r.Range(70, 170), z), ca[i], cb[i], r.Range(9, 12), r.Next()); }
             foreach (double s in new double[] { 2300, 1700, 1080 }) if (RockArch(_d.Roads[0], s)) break;
         }
+
+        private void Balloons(double x0, double x1, double z0, double z1, Rng r)
+        {
+            uint[] ca = { 0xFF7A1A, 0x18C7B4, 0xF3E9D8, 0xD92B2B, 0x7A3FF2, 0xFFC933, 0x1D6FE0 }, cb = { 0xF6EEDF, 0xF6EEDF, 0xD92B2B, 0xFFC933, 0xF6EEDF, 0x1D3557, 0xF6EEDF };
+            for (int i = 0; i < 7; i++) { double x = DM.Lerp(x0, x1, (i + 0.5) / 7) + r.Range(-40, 40), z = r.Range(z0, z1); if (_field.Distance(x, z, 60) < 40) z = z1 + 40; Balloon(new V3(x, Math.Max(LandAt(x, z), 30) + r.Range(70, 170), z), ca[i], cb[i], r.Range(9, 12), r.Next()); }
+        }
+
+        /// <summary>A radio telescope that stands on the land. yaw and tilt say where it listens, in degrees.</summary>
+        public void Telescope(double x, double z, double radius, double yaw, double tilt) { V3 p = On(x, z); Dish(p, radius, yaw * DM.DEG, tilt * DM.DEG); Solid(new Pose(p + V3.Up * 4, Qd.AxisAngle(V3.Up, yaw * DM.DEG)), new V3(radius * 0.5, 6, radius * 0.5)); Around(x, z, radius * 0.7); }
+        /// <summary>The low buildings of a research station.</summary>
+        public void Outpost(double x, double z, double yaw) { Station(On(x, z), yaw * DM.DEG); Around(x, z, 9); }
+        /// <summary>A needle of stacked rock, solid.</summary>
+        public void Stack(double x, double z, double height, int seed) { V3 p = On(x, z); Hoodoo(p, height, new Rng(_seed + seed)); Solid(new Pose(p + V3.Up * 3, Qd.Identity), new V3(height * 0.13, 5, height * 0.13)); Around(x, z, height * 0.2); }
 
         private void Hoodoo(in V3 p, double h, Rng r)
         {

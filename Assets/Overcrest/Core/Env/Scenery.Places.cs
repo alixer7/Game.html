@@ -9,12 +9,20 @@ namespace Overcrest.Core
 
         private void Coast()
         {
-            CoastNature(); Venue();
+            CoastNature(); Venue(); if (_b.Open != null) { Works(); Shipping(); return; }
             // lighthouse on the headland, visible from the start straight
             for (double x = -240; x < 60; x += 4) if (_land.At(x, 262) > 13) { V3 p = new V3(x + 12, 0, 262); p.y = _land.At(p.x, p.z); if (_field.Distance(p.x, p.z, 40) > 16) Lighthouse(p, 27); break; }
             var r = new Rng(_seed + 77); for (int i = 0; i < 8; i++) { double z = -150 + i * 150 + r.Range(-40, 40), x = _d.Max.x + 620 + r.Range(0, 420) + 180 * DM.Sin(i * 1.7); Turbine(new V3(x, _land.At(x, z), z), r.Range(58, 74), -2.2 + r.Range(-0.25, 0.25)); }
             for (int i = 0, n = 0; i < 60 && n < 9; i++) { double x = r.Range(-620, -110), z = r.Range(-200, 900); if (_land.At(x, z) > -5) continue; Boat(new V3(x, 0.05, z), r.Range(0, DM.TAU)); n++; }
             Village(new V3(120, 0, 440), 105, 44, 5); Village(new V3(860, 0, 560), 150, 40, 9);
+        }
+
+        /// <summary>What lies around the race's own land: turbines on the ridge, boats on the water, a town further inland.</summary>
+        private void Shipping()
+        {
+            var r = new Rng(_seed + 77); for (int i = 0; i < 8; i++) { double z = _d.Min.z + (i - 0.5) * 140 + r.Range(-40, 40), x = _d.Max.x + 560 + r.Range(0, 420) + 180 * DM.Sin(i * 1.7); Turbine(new V3(x, _land.At(x, z), z), r.Range(58, 74), -2.2 + r.Range(-0.25, 0.25)); }
+            for (int i = 0, n = 0; i < 160 && n < 14; i++) { double x = r.Range(_d.Min.x - 380, _d.Max.x + 60), z = r.Range(_d.Min.z - 160, _d.Max.z + 260); if (_land.At(x, z) > -4.2 || _field.Distance(x, z, 60) < 50) continue; Boat(new V3(x, 0.05, z), r.Range(0, DM.TAU)); n++; }
+            Village(new V3(_d.Max.x + 380, 0, (_d.Min.z + _d.Max.z) * 0.5 + 90), 150, 40, 9);
         }
 
         private void Lighthouse(in V3 p, double h)
@@ -29,9 +37,10 @@ namespace Overcrest.Core
         private static readonly uint[] Shutters = { 0x3E6E8Cu, 0x55794Eu, 0x7A4B35u, 0x8FA6A0u, 0x2F4F6Bu };
 
         /// <summary>A plastered house with a stone foot, rows of tiles, windows with shutters, a door, a chimney and sometimes a lower wing.</summary>
-        private void House(V3 p, double yaw, double hx, double hz, double h, Rng r, bool wing = true)
+        private void House(V3 p, double yaw, double hx, double hz, double h, Rng r, bool wing = true, bool solid = false)
         {
-            p.y = _land.At(p.x, p.z); double low = p.y; for (int i = 0; i < 4; i++) { V3 c = p + Qd.AxisAngle(V3.Up, yaw) * new V3((i & 1) == 0 ? -hx : hx, 0, i < 2 ? -hz : hz); low = Math.Min(low, _land.At(c.x, c.z)); }
+            p.y = LandAt(p.x, p.z); double low = p.y, high = p.y; for (int i = 0; i < 4; i++) { V3 c = p + Qd.AxisAngle(V3.Up, yaw) * new V3((i & 1) == 0 ? -hx : hx, 0, i < 2 ? -hz : hz); double g = LandAt(c.x, c.z); low = Math.Min(low, g); high = Math.Max(high, g); }
+            if (solid) { p.y = high; Solid(new Pose(new V3(p.x, (low + p.y + h) * 0.5, p.z), Qd.AxisAngle(V3.Up, yaw)), new V3(hx, (p.y + h - low) * 0.5 + 0.5, hz)); for (int i = -1; i <= 1; i++) { V3 c = p + Qd.AxisAngle(V3.Up, yaw) * new V3(hx * 0.62 * i, 0, 0); Around(c.x, c.z, hz); } }
             _m.At(p); var q = Qd.AxisAngle(V3.Up, yaw); C32 wall = Kit.Paint(r.Chance(0.6) ? 0xEFE8DAu : r.Chance(0.5) ? 0xEBD9BAu : 0xE2BE9Bu, 1.3), stone = Kit.Paint(0xA89A84u, 1.1), wood = Kit.Paint(Shutters[(int)(r.Next() * Shutters.Length) % Shutters.Length], 1.15), frame = Kit.Paint(0xF6F2E8u, 1.35); uint tile = r.Chance(0.5) ? 0xA9583Bu : r.Chance(0.5) ? 0x9C5038u : 0xB26C48u;
             double y0 = low - 0.5, top = p.y + h, ov = 0.38, rise = hz * r.Range(0.42, 0.56), slope = rise / hz;
             V3 P(double x, double y, double z) { return new V3(p.x, y, p.z) + q * new V3(x, 0, z); }
@@ -52,7 +61,7 @@ namespace Overcrest.Core
                 // the edge of the roof over the gable, and the boards below the eaves
                 _m.Beam(Mat.Fabric, P(ex * s, y1, -ez), P(ex * s, top + rise, 0), V3.Up, 0.12, 0.2, frame); _m.Beam(Mat.Fabric, P(ex * s, y1, ez), P(ex * s, top + rise, 0), V3.Up, 0.12, 0.2, frame);
                 _m.Quad(Mat.Fabric, P(ex * s, y1, -ez * s), P(ex * s, y1, -(hz - 0.02) * s), P(-ex * s, y1, -(hz - 0.02) * s), P(-ex * s, y1, -ez * s), frame);
-                int floors = h > 5 ? 2 : 1, n = Math.Max(1, (int)(hx / 1.5)), door = s < 0 ? (int)(r.Next() * n) % n : -1;
+                int floors = h > 8 ? 3 : h > 5 ? 2 : 1, n = Math.Max(1, (int)(hx / 1.5)), door = s < 0 ? (int)(r.Next() * n) % n : -1;
                 for (int f = 0; f < floors; f++) for (int i = 0; i < n; i++)
                 {
                     double x = -hx + (i + 0.5) * 2 * hx / n, y = p.y + 0.95 + f * 2.8; if (f == 0 && i == door) { Pane(x, p.y + 0.05, -(hz + 0.03), s, 0.52, 2.15, wood, frame); _m.Box(Mat.Concrete, new Pose(P(x * s, p.y - 0.1, -(hz + 0.6) * s), q), new V3(0.9, 0.16, 0.6), stone); continue; }

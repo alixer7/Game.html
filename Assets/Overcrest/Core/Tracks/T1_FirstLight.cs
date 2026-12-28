@@ -15,40 +15,55 @@ namespace Overcrest.Core
                 Surfaces = new[] { "Asphalt", "Dirt", "Grass", "Water" },
                 Design = b =>
                 {
-                    EdgeDef rail = EdgeDef.Rail, glass = EdgeDef.Glass, grass = EdgeDef.Verge(Surf.Grass, 3.4), beach = EdgeDef.Shoulder(Surf.Sand, 5), low = Low(), wall = Wall(), dune = Berm(Surf.Dirt);
-                    LaneDef road = new LaneDef(Surf.Asphalt, 1);
-                    var r = b.Road("a", new V3(0, 104, 0), 0);
-                    r.Speed(200).Width(16).Now().Body(BodyKind.Ground).Edges(rail).Straight(24).Start().Straight(18).Slope(-9, 180).Straight(26).Boost(-20, 0);
+                    // The land is the coast itself: a headland a hundred metres high, a lagoon at its foot, a spit of sand between that and the sea.
+                    EdgeDef low = Low(), wall = Wall(), dune = Berm(Surf.Dirt); LaneDef road = new LaneDef(Surf.Asphalt, 1), paved = new LaneDef(Surf.Asphalt, 1, true);
+                    var g = b.Country(); g.Beach = 3.2;
+                    b.Open.Sea = Area.Blob(-478, 150, -486, 300, -480, 450, -462, 640, -410, 770, -290, 850, -120, 880, 110, 900, 340, 935, 540, 990, 900, 1250, 1500, 2200, 1500, 4500, -4500, 4500, -4500, -4500, 300, -4500, 250, -1500, 60, -600, -120, -270, -270, -160, -400, -60, -462, 50)
+                        .Plus(Area.Blob(-330, 548, -240, 552, -150, 505, -60, 468, 30, 452, 62, 392, 18, 312, -70, 264, -190, 238, -300, 236, -366, 264, -370, 340, -350, 440));
+                    var r = b.Road("a", new V3(0, 108.8, 0), 0);
+                    r.Speed(200).Width(18).Now().Edges(low).Straight(24).Start().Straight(18).Slope(-9, 180).Straight(26).Boost(-20, 0);
 
                     // Swell: every bend lies in a dip, every change of direction on a crest. Turned over the top, the car slides wide.
-                    r.Mark("swell").Tip("Turn in the dips, not over the crests").Speed(205).Edges(rail, grass).Turn(76, 60, 5, 6).Slope(-8, 150).Edges(grass, rail).Turn(-62, 56, 5, 6).CP().Slope(-8, 150).Edges(rail, grass).Turn(50, 62, 5, 2).Slope(-3, 200);
+                    r.Mark("swell").Tip("Turn in the dips, not over the crests").Speed(220).Turn(76, 68, 5, 6).Slope(-8, 160).Turn(-62, 64, 5, 6).CP().Wide(18).Slope(-8, 160).Turn(50, 72, 5, 2).Slope(-3, 210);
 
                     // Terraces: old vineyard steps that fan out round the hill. The turn belongs on the ground before each edge.
-                    r.Mark("terraces").Speed(215).Width(22).Edges(glass, glass).Straight(46);
-                    LaneDef vine = new LaneDef(Surf.Grass, 0.24); r.Lanes(vine, new LaneDef(Surf.Asphalt, 0.52), vine);
-                    for (int i = 0; i < 5; i++) { r.Turn(-12, 92, 0, -3).Gap(1, -2.4, 0, -3).Straight(26); if (i == 2) r.CP().Launch(190); }
+                    r.Mark("terraces").Speed(230).Width(20).Straight(46);
+                    for (int i = 0; i < 5; i++) { r.Turn(-12, 100, 0, -3).Gap(1, -2.4, 0, -3).Straight(28); if (i == 1) r.CP().Wide(20).Launch(200); }
 
                     // Cove: the first great wall. It carries the speed of the hill round the bay.
-                    r.Mark("cove").Tip("The wall carries your speed round the bay", 20).Speed(255).Lanes(road).Width(14).Edges(low).Slope(-5, 220).Straight(20).Boost(-4, 0).Edges(low, wall).Straight(24).Turn(-135, 56, 4, -2).Fold(low, low).CP().Launch(210);
+                    r.Mark("cove").Tip("The wall carries your speed round the bay", 20).Speed(265).Width(18).Slope(-5, 220).Straight(20).Boost(-4, 0).CP().Wide(18).Edges(low, wall).Straight(24).Turn(-135, 64, 4, -2).Fold(low, low).CP().Wide(18).Launch(210);
 
-                    // Gate: it stands on the inside, so the wall has to be left early.
-                    r.Mark("gate").Speed(235).Slope(5, 200).Straight(34); b.Narrow(r, r.Length - 4, 7.5, -2.4); r.Straight(20).Slope(-3, 190);
+                    // Village: the street, the fountain on the square, and a gate that is on the left because the next bend goes right.
+                    r.Mark("village").Speed(240).Width(16).Slope(2, 300).Straight(40).Lanes(paved).Mark("street").Turn(16, 170, 0, 1).Turn(-16, 170, 0, 0).Width(30).Mark("square").Straight(52).Width(18).Mark("gate").Straight(24).Lanes(road).Slope(-3, 220);
 
-                    // Shelf: no slope to lean on, only a pane of glass and the sea. It closes: brake late, turn late.
-                    r.Mark("shelf").Tip("This bend closes: brake late, turn late").Speed(215).Edges(glass, EdgeDef.Curb).Compound(7, -4, 34, 26, 120, 42, 54).Edges(rail);
+                    // Shelf: no slope to lean on, only the edge and the sea. It closes: brake late, turn late.
+                    r.Mark("shelf").Tip("This bend closes: brake late, turn late").Speed(220).CP().Wide(18).Compound(6, -4, 36, 26, 130, 44, 62);
 
                     // Down to the beach over the edge of the dunes.
-                    r.Mark("dune").Speed(250).Slope(-9, 200).Straight(30).CP().Jump(240, 170, 0.62, 1.5, 0.45, -13).Surface(Surf.Dirt).Width(20).Slope(-13, 300).Straight(46).Slope(0, 200);
-                    r.Speed(215).Edges(beach, dune).Turn(-110, 68, 5, 0).Fold(beach, beach);
+                    r.Mark("dune").Speed(250).Slope(-9, 200).Straight(30).CP().Wide(18).Jump(240, 170, 0.62, 1.5, 0.45, -13).Surface(Surf.Dirt).Width(22).Slope(-13, 300).Straight(46).Slope(0, 200);
+                    r.Speed(225).Edges(low, dune).Turn(-110, 76, 5, 0).Fold(low, low);
 
-                    // Surf: water, boats and soft sand. A dry line exists, and it is not much wider than the car.
-                    r.Mark("surf").Tip("Water, boats, soft sand: find the dry line", 10).Speed(230).Width(26).Lanes(new LaneDef(Surf.Sand, 0.2), new LaneDef(Surf.Dirt, 0.6), new LaneDef(Surf.Sand, 0.2)).Edges(beach).Straight(14).CP(); double k = r.Length;
-                    r.Pool(6, 26, -1.8, 13).Pool(92, 26, -13, 1.4).Pool(178, 24, -13, 13).Straight(176).Edges(beach, rail).Straight(36);
+                    // Surf: the spit of sand. Water, boats and soft sand; a dry line exists, and it is not much wider than the car.
+                    r.Mark("surf").Tip("Water, boats, soft sand: find the dry line", 10).Speed(240).Width(26).Straight(14).CP().Wide(22); double k = r.Length;
+                    r.Pool(6, 26, -1.8, 13).Pool(92, 26, -13, 1.4).Pool(178, 24, -13, 13).Straight(176).Straight(36);
                     b.Dinghy(r, k + 66, -4.4, 8, 0x1F78C8); b.Dinghy(r, k + 152, 5.0, -10, 0xD8432B); b.Dinghy(r, k + 158, -7.5, 24, 0x2E9E6B);
 
                     // Promenade: back on asphalt, but the tyres are still wet.
-                    r.Mark("promenade").Speed(195).Lanes(road).Width(16).Edges(EdgeDef.Curb, low).Straight(26).Turn(-104, 62, 4, 0).Edges(rail).Straight(44).Mark("finish").Finish().Straight(120);
+                    r.Mark("promenade").Speed(215).Lanes(road).Width(18).CP().Wide(20).Straight(26).Turn(-104, 72, 4, 0).Straight(44).Mark("finish").Finish().Wide(24).Straight(120);
                     b.Route("main", (r, 24, -1));
+
+                    double S(string mark) => r.MarkS(mark);
+                    b.Open.Drop(r, S("shelf") + 10, S("dune") + 20, -1, 4, 22); b.Open.Drop(r, S("surf") - 40, S("promenade") + 40, -1, 12, 34); b.Open.Drop(r, S("surf") - 40, S("promenade") + 60, 1, 12, 34);
+                    g.Paint(Area.Beside(r, S("street") - 14, S("square"), -1, 0, 14), Surf.Asphalt, true, 35); g.Paint(Area.Beside(r, S("street") - 14, S("square"), 1, 0, 14), Surf.Asphalt, true, 35); g.Paint(Area.Beside(r, S("square"), S("gate") + 14, -1, 0, 16), Surf.Asphalt, true, 35); g.Paint(Area.Beside(r, S("square"), S("gate") + 14, 1, 0, 16), Surf.Asphalt, true, 35);
+                    g.With(s =>
+                    {
+                        s.Houses(r, S("street") - 10, S("square") - 4, -1, 3.0, 1); s.Houses(r, S("street") - 10, S("square") - 4, 1, 3.0, 2); s.Houses(r, S("square") + 2, S("gate") + 12, -1, 8, 3); s.Houses(r, S("square") + 2, S("gate") + 12, 1, 8, 4);
+                        s.By(r, "square", 30, 2, (x, z, yaw) => s.Fountain(x, z, 3.6, 4.4)); s.TownGate(r, S("gate") + 8, -10, 4); s.By(r, "gate", -10, 34, (x, z, yaw) => s.Campanile(x, z, 36, yaw));
+                        s.By(r, "swell", -150, -62, (x, z, yaw) => s.Lighthouse(x, z, 40));
+                        // the harbour front: palms on both sides, houses along the run-out
+                        for (int i = 0; i < 9; i++) for (int e = -1; e <= 1; e += 2) s.By(r, "promenade", 150 + i * 24, e * 21, (x, z, yaw) => s.Plant(Plant.Palm, x, z, 9.5 + (i * 5 + e + 1) % 4));
+                        s.Houses(r, S("finish") + 34, S("finish") + 118, 1, 17, 5); for (int i = 0; i < 7; i++) s.By(r, "surf", 20 + i * 42, i % 2 == 0 ? -34 : 33, (x, z, yaw) => s.Plant(Plant.Palm, x, z, 8 + i % 3 * 1.6));
+                    });
                 }
             };
         }

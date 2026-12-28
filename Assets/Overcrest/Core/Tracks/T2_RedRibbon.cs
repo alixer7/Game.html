@@ -3,8 +3,9 @@ namespace Overcrest.Core
     public static partial class Campaign
     {
         /// <summary>
-        /// Rally through a canyon. Clay lets go early and keeps its speed, so corners are won before they begin. At the bottom lies
-        /// a dry river: its bed is deep sand, only the walls are fast, and the art is to swing from one wall to the other.
+        /// Rally through a canyon. Clay lets go early and keeps its speed, so corners are won before they begin. The track falls from a
+        /// table mountain, leaps over the canyon and comes back through it: at the bottom lies a dry river whose bed is deep sand. Only its
+        /// banks are fast, and the art is to swing from one to the other.
         /// </summary>
         private static TrackInfo RedRibbon()
         {
@@ -14,39 +15,57 @@ namespace Overcrest.Core
                 Surfaces = new[] { "Dirt", "Asphalt", "Sand" },
                 Design = b =>
                 {
-                    EdgeDef low = Low(Surf.Dirt), berm = Berm(Surf.Dirt), cliff = Wall(Surf.Dirt, 6), canyon = EdgeDef.Quarter(9, 58, 9, Surf.Dirt).With(EdgeKind.Glass, 1.6), loose = EdgeDef.Shoulder(Surf.Sand, 3.2), rail = EdgeDef.Rail, glass = EdgeDef.Glass;
-                    var r = b.Road("a", new V3(0, 96, 0), 0);
-                    // Mesa top: the first slide. Clay wants an early nose; the inside is sand and pays nobody.
-                    r.Speed(230).Width(16).Now().Edges(rail).Straight(24).Start().Straight(48).Boost(-12, 3);
-                    r.Surface(Surf.Dirt).Edges(loose, berm).Body(BodyKind.Ground).Mark("dust").Tip("Slide first, steer later").Slope(-5, 300).Turn(-66, 112, 6, -6).CP();
-                    // Switchbacks: the first one is flat and has to be braked for, the second leans on its berm. They link into one long
-                    // slide if the first exit is kept narrow.
-                    r.Mark("switchbacks").Speed(150).Edges(glass, loose).Slope(-9, 220).Straight(26).Width(18).Slope(-3, 160).Turn(162, 31, 7, -5, 0, 0.18).Straight(9).Edges(loose, berm).Straight(15).Turn(-150, 36, 10, -2, 0, 0.18).Width(16);
-                    // Whoops in a gully: brake to keep the wheels down, or take the pad at the edge and jump from crest to crest.
-                    var gully = EdgeDef.Quarter(7, 62, 1.2, Surf.Dirt).With(EdgeKind.Glass, 1.4);
-                    r.Mark("whoops").Tip("Brake for the waves, or jump them from the pad", 20).Speed(200).Edges(rail).Slope(0, 150).Straight(12).Edges(gully).Deploy(0, 0).Now().Deploy(1, 1).Straight(30).Boost(-10, 4.5, 4).CP();
-                    for (int i = 0; i < 3; i++) r.Hill(1.8, 27).Hill(-1.8, 27);
-                    r.Straight(34);
-                    // Leap over the canyon from a paved ramp, onto clay that falls away.
-                    r.Mark("ramp").Surface(Surf.Asphalt).Fold(glass, glass).Body(BodyKind.Slab).Width(18).Straight(26).Slope(4, 170).Straight(6);
-                    r.Mark("leap").Surface(Surf.Dirt).Width(22).Jump(300, 222, 0.66, 1.5, 0.45, -8).Edges(low).Body(BodyKind.Ground).Slope(-13, 420).Straight(84).Slope(-3, 260).CP();
+                    EdgeDef low = Low(Surf.Dirt), berm = Berm(Surf.Dirt), cliff = Wall(Surf.Dirt, 6), bank = EdgeDef.Quarter(10, 56, 5, Surf.Dirt).With(EdgeKind.Curb), gully = EdgeDef.Quarter(9, 48, 2, Surf.Dirt).With(EdgeKind.Curb);
+                    LaneDef tar = new LaneDef(Surf.Asphalt, 1), clay = new LaneDef(Surf.Dirt, 1); var bed = new[] { new LaneDef(Surf.Dirt, 0.2), new LaneDef(Surf.Sand, 0.6), new LaneDef(Surf.Dirt, 0.2) }; var g = b.Country(30, 50, 2.5);
+                    var r = b.Road("a", new V3(-10, 106, -118), 50);
+
+                    // Table mountain: the first slide. Clay wants an early nose, and the exit decides where the first switchback begins.
+                    r.Speed(230).Width(18).Now().Edges(low).Straight(24).Start().Straight(30).Boost(-10, 0);
+                    r.Surface(Surf.Dirt).Edges(low, berm).Mark("dust").Tip("Slide first, steer later").Slope(-5, 300).Turn(-70, 104, 5, -5).Edges(low).CP().Wide(18);
+
+                    // Switchbacks: one long slide each, linked by a short straight. Late in, early out.
+                    r.Mark("switchbacks").Speed(200).Width(20).Slope(-7, 240).Straight(24).Edges(berm, low).Compound(7, -6, 30, 40, 74, 110, 52).Edges(low).Straight(14).CP().Wide(20).Straight(20).Edges(low, berm).Compound(8, -5, 30, -100, 56, -50, 84).Edges(low).CP().Wide(18);
+
+                    // Whoops in a gully: brake to keep the wheels down, or take the pad and fly from crest to crest.
+                    r.Mark("whoops").Tip("Brake for the waves, or fly over them from the pad", 20).Speed(240).Width(15).Slope(0, 260).Edges(gully).Straight(26).Boost(-12, 4.5, 4);
+                    for (int i = 0; i < 3; i++) r.Hill(1.5, 28).Hill(-1.5, 28);
+
+                    // Leap over the canyon.
+                    r.Mark("ramp").Edges(low).Surface(Surf.Asphalt).Width(20).Straight(24).Slope(8, 190).Straight(5);
+                    r.Mark("leap").Surface(Surf.Dirt).Width(26).Jump(290, 232, 1.27, 1.5, 0.45, -9).Slope(-9, 400).Straight(60).CP().Wide(22);
+
                     // Two lanes: asphalt outside, clay inside. Grip or distance; boulders guard the short way.
-                    r.Mark("two lanes").Speed(220).Width(20).Edges(berm, loose).Lanes(new LaneDef(Surf.Asphalt, 1), new LaneDef(Surf.Dirt, 0.9)).Straight(40); double lanes = r.Length; r.Turn(142, 64, 6, -3, 0, 0.22);
-                    b.Boulder(r, lanes + 58, 4.6, 1.4, 2.8); b.Boulder(r, lanes + 122, 3.6, 1.4, 2.8);
-                    // Arched bridge, nothing left and right of it: the car is light on top and has to be down again when the wall begins.
-                    r.Mark("bridge").Surface(Surf.Asphalt).Body(BodyKind.Slab).Edges(EdgeDef.Open).Width(8.4).Slope(3, 150).Straight(8).Slope(-5, 150).Slope(-2, 150).Straight(6).CP();
+                    r.Mark("two lanes").Speed(260).Width(22).Edges(low, berm).Lanes(clay, tar).Slope(-2, 300).Straight(20); double lanes = r.Length; r.Turn(-140, 80, 6, -2, 0, 0.22);
+                    b.Boulder(r, lanes + 62, -4.6, 1.4, 2.8); b.Boulder(r, lanes + 132, -3.4, 1.4, 2.8);
+
+                    // A spine of rock leads down into the canyon, nothing left and right of it: light on its crest, and back on the wheels before the wall.
+                    r.Mark("spine").Surface(Surf.Asphalt).Edges(EdgeDef.Open).Width(11).Slope(3, 190).Straight(6).CP().Slope(-9, 200).Straight(38);
+
                     // Great wall: it carries the car round faster than any slide, and points it down the river.
-                    r.Mark("great wall").Speed(210).Surface(Surf.Dirt).Body(BodyKind.Ground).Edges(cliff, low).Width(14).Straight(18).Turn(112, 44, 0, -2, 0, 0.24);
-                    // Dry river: the bed is sand and swallows speed, the clay on both sides does not. Between the bends lies firm ground:
-                    // swing across it, and the wheels never touch the sand.
-                    r.Mark("river").Tip("Sand is slow: swing from wall to wall", 20).Speed(220).Width(10).Edges(canyon).Straight(30);
-                    r.Surface(Surf.Sand).Turn(-70, 72, 0, -2.5).Surface(Surf.Dirt).Straight(44).Surface(Surf.Sand).Turn(104, 66, 0, -2.5).CP().Surface(Surf.Dirt).Straight(44).Surface(Surf.Sand).Turn(-64, 76, 0, -2.5).Surface(Surf.Dirt).Straight(26);
-                    // Ford: the plank keeps the tyres dry but starts the hairpin from the wrong side.
-                    r.Mark("ford").Speed(170).Fold(glass, glass).Width(15).Slope(0, 200).Straight(20).CP().Surface(Surf.Asphalt).Pool(6, 26, -7.5, 3.4).Straight(38);
-                    r.Mark("last slide").Surface(Surf.Dirt).Edges(EdgeDef.Wall(1.2), loose).Turn(128, 34, 6, 4, 0, 0.2).Width(16);
-                    // Through the arch, off the last ledge, home.
-                    r.Mark("arch").Speed(240).Surface(Surf.Asphalt).Edges(rail).Slope(6, 180).Boost(-8, -3.2).Tunnel(9).Straight(30).Tunnel(0).Slope(0, 200).Straight(8).Gap(1, -2.8, 0, -4).Straight(44).Slope(0, 300).Mark("finish").Finish().Straight(120);
+                    r.Mark("great wall").Speed(250).Surface(Surf.Dirt).Edges(low, cliff).Width(16).Slope(-4, 300).Straight(12).Turn(-112, 84, 0, -4, 0, 0.24).CP();
+
+                    // Dry river: the bed is sand and swallows speed, the clay on both banks does not.
+                    r.Mark("river").Tip("Sand is slow: swing from bank to bank", 20).Speed(270).Width(13).Edges(bank).Slope(-1.5, 300).Straight(12);
+                    r.Lanes(bed).Turn(-64, 112, 0, -1.5).Surface(Surf.Dirt).Straight(10).CP().Straight(20).Lanes(bed).Turn(84, 112, 0, -1.5).CP().Surface(Surf.Dirt).Straight(40).Lanes(bed).Turn(-66, 118, 0, -1).Surface(Surf.Dirt).Straight(20);
+
+                    // Ford: a dry plank on the left, but the last slide begins on that side.
+                    r.Mark("ford").Edges(low).Width(18).CP().Wide(16).Surface(Surf.Asphalt).Pool(10, 26, -5, 9).Straight(44);
+                    r.Mark("last slide").Speed(210).Surface(Surf.Dirt).Edges(berm, low).Width(22).Compound(7, 3, 30, 44, 102, 84, 68);
+
+                    // Through the rock gate, off the last ledge, home.
+                    r.Mark("arch").Speed(250).Lanes(tar).Edges(low).Width(18).Slope(5, 260).Boost(-10, -3).Straight(26).Slope(0, 260).Gap(1, -2.4, 0, -3).Straight(56).Slope(0, 300).Mark("finish").Finish().Wide(24).Straight(120);
                     b.Route("main", (r, 24, -1));
+
+                    // The canyon the track leaps over and comes back through; it opens into a basin of rock with the finish in it.
+                    double S(string mark) => r.MarkS(mark); double x0 = 0, z0 = 0; void At(string mark, double on, double right) { var n = r.Sample(S(mark) + on); V3 p = n.Point(right, 0); x0 = p.x; z0 = p.z; }
+                    At("arch", 60, 0); var basin = Area.Round(x0 - 26, z0 - 52, 270, 470, 130, -11);
+                    b.Open.Canyon(Area.Along(r, S("great wall") - 10, S("last slide") + 30, 29, 29).Plus(Area.Beside(r, S("spine") + 40, S("great wall") + 12, -1, 2.5, 60)).Plus(Area.Beside(r, S("spine") + 40, S("great wall") + 12, 1, 2.5, 40)).Plus(basin));
+                    g.Paint(Area.Beside(r, S("last slide"), S("arch"), 1, 0, 26), Surf.Dirt); g.Paint(Area.Beside(r, S("last slide"), S("arch"), -1, 6, 16), Surf.Dirt);
+                    g.With(s =>
+                    {
+                        s.By(r, "arch", 44, 0, (x, z, yaw) => s.RockGate(x, z, yaw, 34, 19)); s.By(r, "two lanes", 118, 62, (x, z, yaw) => s.RockGate(x, z, yaw - 60, 26, 15));
+                        for (int i = 0; i < 4; i++) s.By(r, "dust", -60 + i * 52, -64 - i % 2 * 14, (x, z, yaw) => s.Telescope(x, z, 15, 215 + i * 4, 34)); s.By(r, "dust", -70, 46, (x, z, yaw) => s.Outpost(x, z, yaw + 200));
+                    });
                 }
             };
         }

@@ -30,7 +30,7 @@ namespace Overcrest.Core
         /// <summary>Tries positions around the wanted one until a stand fits.</summary>
         private bool StandNear(Road r, double s, int side, double length, int tiers, bool roof = true)
         {
-            for (int k = 0; k < 11; k++) { double q = s + ((k + 1) / 2) * 9 * ((k & 1) == 0 ? 1 : -1); if (StandBeside(r, q, side, length, tiers, 2.4, roof)) return true; }
+            for (int k = 0; k < 11; k++) { double q = s + ((k + 1) / 2) * 9 * ((k & 1) == 0 ? 1 : -1); if (StandBeside(r, q, side, length, tiers, _b.Open != null ? 15 : 2.4, roof)) return true; }
             return length > 26 && StandNear(r, s, side, length * 0.62, Math.Max(4, tiers - 2), roof);
         }
 
@@ -38,7 +38,7 @@ namespace Overcrest.Core
         {
             Road a = _d.Roads[0]; Gate fin = _d.Gates.Find(g => g.Kind == GateKind.Finish); double start = _d.Gates.Find(g => g.Kind == GateKind.Start).S;
             StandNear(a, start + 26, -1, 58, 9); StandNear(a, start + 26, 1, 58, 9); if (fin != null) { StandNear(fin.Road, fin.S - 34, 1, 48, 8); StandNear(fin.Road, fin.S - 34, -1, 48, 8); }
-            SideBoards();
+            if (_b.Open == null) SideBoards();
         }
 
         /// <summary>Low sponsor boards along straights. They flick past close to the car and make speed visible.</summary>

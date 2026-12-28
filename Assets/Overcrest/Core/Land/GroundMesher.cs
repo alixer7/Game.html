@@ -36,6 +36,19 @@ namespace Overcrest.Core
 
         private Field[] _fields; private byte[] _size; private Cuts[] _cuts; private int _bx, _bz, _nx, _nz; private Dictionary<Paint, int> _paintNo;
 
+        private bool[] _kept;
+        /// <summary>Whether the mesh has ground at a place (in whole blocks).</summary>
+        public bool Meshed(double x, double z) { if (_kept == null) return Covers(x, z); double b = Cell * K; int i = (int)Math.Floor((x - X0) / b), j = (int)Math.Floor((z - Z0) / b); return i >= 0 && j >= 0 && i < _bx && j < _bz && _kept[j * _bx + i]; }
+        /// <summary>
+        /// Set where another height field goes on beyond the last blocks: length of its squares, in squares of this mesh. Along the seam the
+        /// ground then keeps to the straight edges of that field.
+        /// </summary>
+        public int Seam;
+        /// <summary>Level of the sea; ground below it cannot be driven on. NaN: none.</summary>
+        public double Sea = double.NaN;
+        /// <summary>Up to this height above the sea the open land is beach: loose sand.</summary>
+        public double Beach;
+
         private double NodeX(int i) { return X0 + i * Cell; }
         private double NodeZ(int j) { return Z0 + j * Cell; }
 
@@ -53,10 +66,19 @@ namespace Overcrest.Core
                 f.H = new float[f.NI * f.NJ]; for (int i = 0; i < f.H.Length; i++) f.H[i] = float.NaN; _fields[k] = f;
             }
             Rows.Run(_bz, j => { for (int i = 0; i < _bx; i++) Divide(i, j, keep); });
+            _kept = new bool[_bx * _bz]; for (int j = 0; j < _bz; j++) for (int i = 0; i < _bx; i++) _kept[j * _bx + i] = _size[j * K * _nx + i * K] > 0; if (Seam > 0) Join();
             Balance();
             var chunks = new Builder[cx * cz]; Rows.Run(cx * cz, q => { var b = new Builder(this, look, q % cx, q / cx); b.Run(); chunks[q] = b; });
             foreach (var b in chunks) { set.Take(b.Set); col.Take(b.Col); }
             _fields = null; _size = null; _cuts = null;
+        }
+
+        /// <summary>Puts the points along the rim of the mesh on the straight edges of the field that goes on there.</summary>
+        private void Join()
+        {
+            var f = _fields[0]; bool Kept(int i, int j) => i >= 0 && j >= 0 && i < _bx && j < _bz && _kept[j * _bx + i];
+            void Line(int i, int j, int di, int dj) { for (int a = 0; a < K; a += Seam) { double h0 = f.At(i + di * a, j + dj * a), h1 = f.At(i + di * (a + Seam), j + dj * (a + Seam)); for (int q = 1; q < Seam; q++) { int x = i + di * (a + q) - f.I0, z = j + dj * (a + q) - f.J0; if (x >= 0 && z >= 0 && x < f.NI && z < f.NJ) f.H[z * f.NI + x] = (float)DM.Lerp(h0, h1, q / (double)Seam); } } }
+            for (int j = 0; j <= _bz; j++) for (int i = 0; i <= _bx; i++) { if (i < _bx && Kept(i, j) != Kept(i, j - 1)) Line(i * K, j * K, 1, 0); if (j < _bz && Kept(i, j) != Kept(i - 1, j)) Line(i * K, j * K, 0, 1); }
         }
 
         /// <summary>Lists what cuts through a block and divides it into squares: small ones along borders and where the land bends.</summary>
@@ -253,6 +275,7 @@ namespace Overcrest.Core
                     }
                     t = V3.Reject(t, n).Normalized; _v[i] = _index[key] = MeshSet.V(m, _p[i], n, t, -1f, u, v, aux, col);
                 }
+                if (land && !double.IsNaN(_g.Sea)) { double low = 1e9; for (int i = 0; i < s.N; i++) low = Math.Min(low, _p[i].y); if (low < _g.Sea - 0.5) surf = Surf.Deep; else if (low < _g.Sea - 0.06) surf = Surf.Water; else if (low < _g.Sea + _g.Beach) surf = Surf.Sand; }
                 for (int i = 1; i + 1 < s.N; i++) { if (_v[0] == _v[i] || _v[i] == _v[i + 1] || _v[0] == _v[i + 1]) continue; MeshSet.T(m, _v[0], _v[i], _v[i + 1]); Col.Tri(_p[0], _p[i], _p[i + 1], _n[0], _n[i], _n[i + 1], surf); }
             }
 

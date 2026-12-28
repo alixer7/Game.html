@@ -220,6 +220,7 @@ namespace Overcrest.Core
         {
             var top = Top(x, z); var host = top.Host ?? top;
             for (int i = Paints.Count - 1; i >= 0; i--) { var p = Paints[i]; if ((p.On == null || p.On == host) && p.Area.Has(x, z)) return p.Surface; }
+            if (host == Land && !double.IsNaN(Sea)) { double y = Height(Land, x, z); if (y < Sea - 0.5) return Surf.Deep; if (y < Sea - 0.06) return Surf.Water; if (y < Sea + Beach) return Surf.Sand; }
             return host.Surface;
         }
         public V3 NormalAt(double x, double z, double e = 0.4) { var s = Top(x, z); return new V3(Height(s, x - e, z) - Height(s, x + e, z), 2 * e, Height(s, x, z - e) - Height(s, x, z + e)).Normalized; }

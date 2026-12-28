@@ -34,6 +34,12 @@ namespace Overcrest.Core
         public Func<double, double, bool> Skip;
         public double Floor = -14;
         public bool Collide = true;
+        /// <summary>Height of land that the track has formed itself. It replaces everything that would be worked out from the roads.</summary>
+        public Func<double, double, double> Own;
+        /// <summary>Told when the wild land can be asked for its height, before any of it is needed.</summary>
+        public Action<Terrain> Ready;
+        /// <summary>How much the land at so many metres from a road looks like its verge. A verge does not grow on a beach.</summary>
+        public float Verge(in F4 paint, double dist) { return (float)((1 - DM.Smooth((dist - 1) / Soft)) * (Own != null ? 1 - 0.9 * paint.y : 1)); }
     }
 
     /// <summary>
@@ -63,7 +69,7 @@ namespace Overcrest.Core
 
         public Terrain(LandSpec spec, RoadField field, V3 min, V3 max)
         {
-            Spec = spec; Field = field; Water = spec.Water; Guide(min, max);
+            Spec = spec; Field = field; Water = spec.Water; Guide(min, max); spec.Ready?.Invoke(this);
             double c = spec.Cell, a = c * 2, x0 = Math.Floor((min.x - spec.Margin) / a) * a, x1 = Math.Ceiling((max.x + spec.Margin) / a) * a, z0 = Math.Floor((min.z - spec.Margin) / a) * a, z1 = Math.Ceiling((max.z + spec.Margin) / a) * a;
             Levels.Add(new Level { X0 = x0, Z0 = z0, Cell = c, NX = (int)Math.Round((x1 - x0) / c) + 1, NZ = (int)Math.Round((z1 - z0) / c) + 1 }); double out0 = 0;
             while (out0 < spec.Far)
@@ -85,7 +91,7 @@ namespace Overcrest.Core
         {
             double pad = Spec.Margin + 120; _gx = min.x - pad; _gz = min.z - pad; _gnx = (int)((max.x - min.x + pad * 2) / GC) + 2; _gnz = (int)((max.z - min.z + pad * 2) / GC) + 2; _g = new float[_gnx * _gnz];
             var pts = new List<double>(); int step = 0; double low = min.y;
-            foreach (var s in Field.All) { if (s.Flight || step++ % 4 != 0) continue; pts.Add(s.P.x); pts.Add(s.P.z); pts.Add(s.P.y); pts.Add(DM.Exp(-(s.P.y - low) / 30.0)); }
+            foreach (var s in Field.All) { if (s.Flight || step++ % 4 != 0) continue; pts.Add(s.P.x); pts.Add(s.P.z); pts.Add(s.P.y); pts.Add(Spec.Own != null ? 1 : DM.Exp(-(s.P.y - low) / 30.0)); }
             var points = pts.ToArray();
             Rows.Run(_gnz, j =>
             {
@@ -106,12 +112,16 @@ namespace Overcrest.Core
 
         // ---------------------------------------------------------------- heights
 
+        /// <summary>What the location alone would put at a place so many metres from the next road.</summary>
+        public double Wild(double x, double z, double dist) { return Spec.Height(x, z, GuideAt(x, z), dist); }
+
         private void Solve()
         {
             Level l = Levels[0]; int nx = l.NX, nz = l.NZ; l.H = new float[nx * nz]; l.D = new float[nx * nz]; var all = Field.All.ToArray();
             Rows.Run(nz, j => { var near = new List<int>(); for (int i = 0; i < nx; i++)
             {
-                double x = l.X0 + i * l.Cell, z = l.Z0 + j * l.Cell, dist = Reach, top = 1e9, floor = -1e9; Field.Gather(x, z, Reach + 14, near);
+                double x = l.X0 + i * l.Cell, z = l.Z0 + j * l.Cell, dist = Reach, top = 1e9, floor = -1e9; if (Spec.Own != null) { dist = Field.Distance(x, z, Reach); l.D[j * nx + i] = (float)dist; l.H[j * nx + i] = (float)(dist < 100 ? Spec.Own(x, z) : Wild(x, z, dist)); continue; }
+                Field.Gather(x, z, Reach + 14, near);
                 double rib = Spec.Rough > 0 ? Math.Max(0.35, 1 + Spec.Rough * (1.7 * Noise.Fbm(x / 62, z / 62, 4, 77) + 0.5 * Noise.Fbm(x / 210, z / 210, 2, 78))) : 1;
                 foreach (int k in near)
                 {
@@ -158,7 +168,7 @@ namespace Overcrest.Core
         private void Relax(Level l)
         {
             int nx = l.NX, nz = l.NZ; float a = (float)(Steepest * l.Cell); var h = l.H; var lim = new float[nx * nz];
-            Rows.Run(nz, j => { for (int i = 0; i < nx; i++) lim[j * nx + i] = Spec.Rough <= 0 ? a : a * (float)DM.Clamp(1 - Spec.Rough * (0.28 + 1.1 * Noise.Fbm((l.X0 + i * l.Cell) / 44, (l.Z0 + j * l.Cell) / 44, 3, 79)), 0.5, 1); });
+            Rows.Run(nz, j => { for (int i = 0; i < nx; i++) lim[j * nx + i] = Spec.Own != null && l.D[j * nx + i] < 100 ? 1e6f : Spec.Rough <= 0 ? a : a * (float)DM.Clamp(1 - Spec.Rough * (0.28 + 1.1 * Noise.Fbm((l.X0 + i * l.Cell) / 44, (l.Z0 + j * l.Cell) / 44, 3, 79)), 0.5, 1); });
             const float D = 1.4142f;
             for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++)
             {
@@ -231,7 +241,7 @@ namespace Overcrest.Core
             int k = (j - bj) * (B + 1) + i - bi; if (map[k] >= 0) return map[k];
             double x = l.X0 + i * l.Cell, z = l.Z0 + j * l.Cell, h = l.H[j * l.NX + i]; V3 n = NormalOf(l, i, j);
             F4 w = Spec.Paint != null ? Spec.Paint(x, z, h, 1 - n.y, l.D[j * l.NX + i]) : new F4(0, 0, 0, 0);
-            if (Spec.Soft > 0) w.w = (float)(1 - DM.Smooth((l.D[j * l.NX + i] - 1) / Spec.Soft));
+            if (Spec.Soft > 0) w.w = Spec.Verge(w, l.D[j * l.NX + i]);
             return map[k] = MeshSet.V(m, new V3(x, h, z), n, new V3(1, 0, 0), -1f, x, z, new F4((float)(double.IsNaN(Water) ? 50 : h - Water), Spec.Rings != null ? (float)Spec.Rings(x, z) : 0, 0, 0), C32.From(w.x, w.y, w.z, w.w));
         }
 
@@ -245,7 +255,7 @@ namespace Overcrest.Core
                 for (int j = bj; j < bj + B && j < l.NZ - 1; j += S) for (int i = bi; i < bi + B && i < nx - 1; i += S)
                 {
                     if (l.Hole(i, j)) continue; int i2 = Math.Min(nx - 1, i + S), j2 = Math.Min(l.NZ - 1, j + S); float low = 1e9f; if (l.Land != null) { bool dry = true; for (int b = j; b < j2; b++) for (int a = i; a < i2; a++) dry &= l.Land[b * nx + a]; if (dry) continue; low = -9; } else for (int b = j; b <= j2; b++) for (int a = i; a <= i2; a++) low = Math.Min(low, l.H[b * nx + a]);
-                    if (low > Water + 0.4) continue; if (Spec.Skip != null && Spec.Skip(l.X0 + (i + i2) * 0.5 * l.Cell, l.Z0 + (j + j2) * 0.5 * l.Cell)) continue;
+                    if (low > Water + 0.4) continue; if (Spec.Own == null && Spec.Skip != null && Spec.Skip(l.X0 + (i + i2) * 0.5 * l.Cell, l.Z0 + (j + j2) * 0.5 * l.Cell)) continue;
                     if (m == null) { set.At(new V3(l.X0 + (bi + Math.Min(nx - 1, bi + B)) * 0.5 * l.Cell, 0, l.Z0 + (bj + Math.Min(l.NZ - 1, bj + B)) * 0.5 * l.Cell)); m = set.Fresh(Mat.Water); }
                     int W(int a, int b)
                     {

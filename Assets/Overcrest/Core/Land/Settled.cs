@@ -11,19 +11,31 @@ namespace Overcrest.Core
     internal sealed class Settled
     {
         private const double Cell = 8, Soft = 7;
-        private readonly TrackBuilder _b; private readonly double _floor, _far, _wave; private readonly bool _rails; private double[] _h; private int _nx, _nz; private double _x0, _z0;
+        private readonly TrackBuilder _b; private readonly double _floor, _far, _wave; private readonly bool _rails; private double[] _h, _deep; private int _nx, _nz; private double _x0, _z0;
+        /// <summary>Set when there is no stadium: how the land runs out into the country.</summary>
+        public OpenCountry Open;
         public Settled(TrackBuilder b, double floor, double far, double wave, bool rails) { _b = b; _floor = floor; _far = far; _wave = wave; _rails = rails; }
 
         public double At(double x, double z)
         {
-            if (_h == null) return _floor; double u = DM.Clamp((x - _x0) / Cell, 1, _nx - 2.001), v = DM.Clamp((z - _z0) / Cell, 1, _nz - 2.001); int i = (int)u, j = (int)v; u -= i; v -= j;
+            if (Open == null || Open.Wild == null) return Smooth(x, z); double k = Open.Wildness(x, z, out double d); if (k <= 0) return Smooth(x, z); double w = Open.Wild(x, z, d); return k >= 1 ? w : DM.Lerp(Smooth(x, z), w, k);
+        }
+
+        /// <summary>The land that has settled around the roads, without the wild land beyond it.</summary>
+        internal double Smooth(double x, double z)
+        {
+            if (_deep == null) return Smooth(_h, x, z); double k = Open.Sunk(x, z); return k <= 0 ? Smooth(_h, x, z) : k >= 1 ? Smooth(_deep, x, z) : DM.Lerp(Smooth(_h, x, z), Smooth(_deep, x, z), k);
+        }
+        private double Smooth(double[] h, double x, double z)
+        {
+            if (h == null) return _floor; double u = DM.Clamp((x - _x0) / Cell, 1, _nx - 2.001), v = DM.Clamp((z - _z0) / Cell, 1, _nz - 2.001); int i = (int)u, j = (int)v; u -= i; v -= j;
             Weights(u, out double a0, out double a1, out double a2, out double a3); Weights(v, out double b0, out double b1, out double b2, out double b3);
-            double Row(int r) { int k = r * _nx + i; return a0 * _h[k - 1] + a1 * _h[k] + a2 * _h[k + 1] + a3 * _h[k + 2]; } return b0 * Row(j - 1) + b1 * Row(j) + b2 * Row(j + 1) + b3 * Row(j + 2);
+            double Row(int r) { int k = r * _nx + i; return a0 * h[k - 1] + a1 * h[k] + a2 * h[k + 1] + a3 * h[k + 2]; } return b0 * Row(j - 1) + b1 * Row(j) + b2 * Row(j + 1) + b3 * Row(j + 2);
         }
         /// <summary>A cubic B-spline: the land has no crease anywhere.</summary>
         private static void Weights(double t, out double a, out double b, out double c, out double d) { double o = 1 - t; a = o * o * o / 6; b = (3 * t * t * t - 6 * t * t + 4) / 6; c = (-3 * t * t * t + 3 * t * t + 3 * t + 1) / 6; d = t * t * t / 6; }
 
-        private struct Knot { public double X, Z, Y, W, S; public int Road; }
+        private struct Knot { public double X, Z, Y, W, S; public int Road; public bool Deep; }
         private enum Bed : byte { Bridge, Land, Low }
 
         public void Take(List<Road> roads)
@@ -39,21 +51,21 @@ namespace Overcrest.Core
                     for (int i = sp.I0; i <= sp.I1; i++)
                     {
                         var n = road.Nodes[i]; if (n.S - last < 2 && i < sp.I1) continue; last = n.S; double f = Math.Sqrt(n.R.x * n.R.x + n.R.z * n.R.z);
-                        var q = new Knot { X = n.P.x, Z = n.P.z, Y = n.P.y, W = Math.Max(n.WL + Slope(sp.Left, n.QL, n.KL), n.WR + Slope(sp.Right, n.QR, n.KR)) * Math.Max(0.25, f), S = n.S, Road = r }; long key = Key(q.X, q.Z); if (!map.TryGetValue(key, out var l)) map[key] = l = new List<int>(); l.Add(knots.Count); knots.Add(q);
+                        var q = new Knot { X = n.P.x, Z = n.P.z, Y = n.P.y, Deep = Open != null && Open.Below(n.P.x, n.P.z), W = Math.Max(n.WL + Slope(sp.Left, n.QL, n.KL), n.WR + Slope(sp.Right, n.QR, n.KR)) * Math.Max(0.25, f), S = n.S, Road = r }; long key = Key(q.X, q.Z); if (!map.TryGetValue(key, out var l)) map[key] = l = new List<int>(); l.Add(knots.Count); knots.Add(q);
                     }
                 }
             }
             // Whether another road lies so far below and so near that no bank of earth fits in between, measured from the rims of its slopes.
             bool Over(int r, in RNode n, Span sp)
             {
-                double f = Math.Max(0.25, Math.Sqrt(n.R.x * n.R.x + n.R.z * n.R.z)); Rim(sp.Left, n.QL, n.KL, out double la, out double lh); Rim(sp.Right, n.QR, n.KR, out double ra, out double rh); double wl = (n.WL + la) * f, wr = (n.WR + ra) * f, yl = n.P.y - n.R.y * (n.WL + la) + n.U.y * lh, yr = n.P.y + n.R.y * (n.WR + ra) + n.U.y * rh;
+                double f = Math.Max(0.25, Math.Sqrt(n.R.x * n.R.x + n.R.z * n.R.z)); Rim(sp.Left, n.QL, n.KL, out double la, out double lh); Rim(sp.Right, n.QR, n.KR, out double ra, out double rh); double wl = (n.WL + la) * f, wr = (n.WR + ra) * f, yl = n.P.y - n.R.y * (n.WL + la) + n.U.y * lh, yr = n.P.y + n.R.y * (n.WR + ra) + n.U.y * rh; bool deep = Open != null && Open.Below(n.P.x, n.P.z);
                 for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++)
                 {
                     if (!map.TryGetValue(Key(n.P.x + i * 40, n.P.z + j * 40), out var l)) continue;
                     foreach (int k in l)
                     {
                         var q = knots[k]; double dx = q.X - n.P.x, dz = q.Z - n.P.z, d = Math.Sqrt(dx * dx + dz * dz); if (q.Road == r && Math.Abs(q.S - n.S) < 1.35 * d + 8) continue; bool left = dx * n.R.x + dz * n.R.z < 0;
-                        if (n.P.y - q.Y > 2.2 && d < Math.Max(n.WL, n.WR) * f + q.W + 3) return true; double high = (left ? yl : yr) - q.Y; if (high > 2.2 && d < (left ? wl : wr) + q.W + 3 + 1.15 * (high - 2)) return true;
+                        if (n.P.y - q.Y > 2.2 && d < Math.Max(n.WL, n.WR) * f + q.W + 3) return true; if (q.Deep != deep) continue; /* a wall of rock stands between the two */ double high = (left ? yl : yr) - q.Y; if (high > 2.2 && d < (left ? wl : wr) + q.W + 3 + 1.15 * (high - 2)) return true;
                     }
                 }
                 return false;
@@ -110,13 +122,23 @@ namespace Overcrest.Core
             }
 
             // ---- the land itself: a mean of all that is near, and the floor of the stadium where nothing is
-            var v = _b.Venue; _x0 = v.X - v.A - 24; _z0 = v.Z - v.B - 24; _nx = (int)Math.Ceiling((v.A * 2 + 48) / Cell) + 1; _nz = (int)Math.Ceiling((v.B * 2 + 48) / Cell) + 1; var h = new double[_nx * _nz]; double still = 2 / (_far * _far);
+            var v = _b.Venue; double x1, z1; if (v != null) { _x0 = v.X - v.A - 24; _z0 = v.Z - v.B - 24; x1 = v.X + v.A + 24; z1 = v.Z + v.B + 24; }
+            else { _x0 = _z0 = 1e9; x1 = z1 = -1e9; double m = Open.Reach + 24; foreach (var q in knots) { _x0 = Math.Min(_x0, q.X - m); _z0 = Math.Min(_z0, q.Z - m); x1 = Math.Max(x1, q.X + m); z1 = Math.Max(z1, q.Z + m); } }
+            _nx = (int)Math.Ceiling((x1 - _x0) / Cell) + 1; _nz = (int)Math.Ceiling((z1 - _z0) / Cell) + 1; if (Open == null || !Open.Split) { _h = Mean(pts, share); return; }
+            var a0 = new List<V3>(); var a1 = new List<double>(); var b0 = new List<V3>(); var b1 = new List<double>(); for (int k = 0; k < pts.Count; k++) if (Open.Below(pts[k].x, pts[k].z)) { b0.Add(pts[k]); b1.Add(share[k]); } else { a0.Add(pts[k]); a1.Add(share[k]); }
+            _h = Mean(a0, a1); _deep = Mean(b0, b1);
+        }
+
+        private double[] Mean(List<V3> pts, List<double> share)
+        {
+            var v = _b.Venue; var h = new double[_nx * _nz]; double still = 2 / (_far * _far);
             for (int j = 0; j < _nz; j++) for (int i = 0; i < _nx; i++)
             {
-                double x = _x0 + i * Cell, z = _z0 + j * Cell, sw = 0, sy = 0; for (int k = 0; k < pts.Count; k++) { double dx = pts[k].x - x, dz = pts[k].z - z, d = dx * dx + dz * dz; if (d > 57600) continue; d += Soft * Soft; double w = share[k] / (d * Math.Sqrt(d)); sw += w; sy += w * pts[k].y; }
-                double free = still / (sw + still), hills = _wave * (DM.Sin(x / 41 + _b.Info.Seed) * DM.Sin(z / 47 + 1.7) + 0.6 * DM.Sin((x + z) / 63 + 0.4 * _b.Info.Seed)); h[j * _nx + i] = (sy + still * (_floor + hills)) / (sw + still);
+                double x = _x0 + i * Cell, z = _z0 + j * Cell, sw = 0, sy = 0; for (int k = 0; k < pts.Count; k++) { double dx = pts[k].x - x, dz = pts[k].z - z, d = dx * dx + dz * dz; if (d > 57600 && v != null) continue; d += Soft * Soft; double w = share[k] / (d * Math.Sqrt(d)); sw += w; sy += w * pts[k].y; }
+                double free = still / (sw + still), hills = _wave * (DM.Sin(x / 41 + _b.Info.Seed) * DM.Sin(z / 47 + 1.7) + 0.6 * DM.Sin((x + z) / 63 + 0.4 * _b.Info.Seed)); // without a stadium there is no floor to fall back to, only the hills
+                h[j * _nx + i] = v == null ? (sw > 0 ? sy / sw : _floor) + free * hills : (sy + still * (_floor + hills)) / (sw + still);
             }
-            _h = h;
+            return h;
         }
 
         /// <summary>The upper end of a slope beside the lane: how far out and how high.</summary>
@@ -145,6 +167,17 @@ namespace Overcrest.Core
         public Ground Settle(double halfX, double halfZ, Vista vista = Vista.None, double floor = 0, double square = 3, double far = 90, double wave = 2.5, bool rails = true)
         {
             var g = Stadium(halfX, halfZ, vista, floor, square, true); _settled = new Settled(this, floor, far, wave, rails); return g;
+        }
+
+        /// <summary>How the race's own land runs out into the country, null in a stadium.</summary>
+        public OpenCountry Open { get; private set; }
+        /// <summary>
+        /// Open country: the land grows around the finished roads as in a stadium, but runs out into the location's own land instead of
+        /// ending at a wall. near: metres beside every road that belong to it. far: metres over which they turn into the wild land.
+        /// </summary>
+        public Ground Country(double near = 34, double far = 46, double wave = 3, bool rails = true)
+        {
+            Open = new OpenCountry { Near = near, Far = far }; var s = _settled = new Settled(this, 0, 90, wave, rails) { Open = Open }; Open.Level = s.Smooth; return Shape((x, z) => _settled.At(x, z));
         }
     }
 }
