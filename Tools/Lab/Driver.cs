@@ -29,6 +29,17 @@ namespace Overcrest.Lab
             return x < from + Go ? from - 1.3 : x - 1.6;
         }
 
+        /// <summary>How far from the middle a road is free, up to its own edge: a house may stand on it. What a deck carries overhead does not count.</summary>
+        public static double Inside(TrackData t, Road r, double s, in RNode n, int side)
+        {
+            double w = side < 0 ? n.WL : n.WR; if (t.Ground == null || n.U.y < 0.7) return w; var g = t.Ground;
+            for (double x = 0; x <= w; x += 1)
+            {
+                var p = r.At(s, side * x).p; var top = g.Top(p.x, p.z); double h = g.Height(top, p.x, p.z); if (h > p.y + 0.62 && !(top.Thick > 0 && h - top.Thick > p.y + 2.5)) return Math.Max(0, x - 1);
+            }
+            return w;
+        }
+
         public static Line Create(TrackData t, Route route, int[] pick = null, int[] sides = null, double shoulder = 0, int[] take = null)
         {
             var l = new Line { Route = route, T0 = t, Tune = new VehicleTuning(), Surf = SurfaceTable.Default(), Shoulder = shoulder }; var soft = new List<(double a, double b)>();
@@ -49,6 +60,7 @@ namespace Overcrest.Lab
                         bool guide = sp.Body == BodyKind.Trace; bool Free(in EdgeDef e) => e.Kind == EdgeKind.None || e.Kind == EdgeKind.Open || e.Kind == EdgeKind.Curb;
                         // A guide over open land has no road: all of its width has to be looked at.
                         if (guide) { rl = Field(t, leg.Road, s, node, -1, 0, node.WL + 16); rr0 = Field(t, leg.Road, s, node, 1, 0, node.WR + 16); al = Math.Min(rl, node.WL - 1.3); ar = Math.Min(rr0, node.WR - 1.3); }
+                        else if (Inside(t, leg.Road, s, node, -1) < node.WL - 0.5 || Inside(t, leg.Road, s, node, 1) < node.WR - 0.5) { rl = al = Math.Max(0.2, Math.Min(rl, Inside(t, leg.Road, s, node, -1) - 1.8)); rr0 = ar = Math.Max(0.2, Math.Min(rr0, Inside(t, leg.Road, s, node, 1) - 1.8)); }
                         else { if (Free(sp.Left)) { rl = Math.Max(rl, Field(t, leg.Road, s, node, -1, node.WL, node.WL + 28)); al = Math.Min(rl, al + shoulder); } if (Free(sp.Right)) { rr0 = Math.Max(rr0, Field(t, leg.Road, s, node, 1, node.WR, node.WR + 28)); ar = Math.Min(rr0, ar + shoulder); } }
                     }
                     lo.Add(-rl); hi.Add(rr0); soft.Add((-al, ar));
@@ -283,6 +295,7 @@ namespace Overcrest.Lab
         }
 
         /// <summary>Goes around posts, obstacles and holes, on the side that is closer to the line unless told otherwise.</summary>
+        public static bool Tell;
         void Dodge(int[] sides)
         {
             FindBlocks(); Sides = sides != null && sides.Length == Blocks.Count ? sides : new int[Blocks.Count];
@@ -299,6 +312,8 @@ namespace Overcrest.Lab
                     double cl = 0, cr = 0; for (int i = q.i0; i <= q.i1; i++) { double a = At(i, -1), b = At(i, 1); cl += Math.Max(0, X[i] - a) + (a < Lo[i] ? 60 : 0); cr += Math.Max(0, b - X[i]) + (b > Hi[i] ? 60 : 0); }
                     Sides[k] = q.o != null && q.o.Side != 0 && Math.Min(cl, cr) < 60 && Math.Abs(cl - cr) < 60 * (q.i1 - q.i0 + 1) * 0.5 ? q.o.Side : cl < cr ? -1 : 1;
                 }
+                // Whatever was asked for: a side without any room is none, if there is room on the other. A hole in the road may also be flown over.
+                int noL = 0, noR = 0; for (int i = q.i0; i <= q.i1; i++) { if (At(i, -1) < Lo[i]) noL++; if (At(i, 1) > Hi[i]) noR++; } int was = Sides[k]; if (q.z != null) { } else if (Sides[k] < 0 && noL > 2 && noR == 0) Sides[k] = 1; else if (Sides[k] > 0 && noR > 2 && noL == 0) Sides[k] = -1; if (Tell && was != Sides[k]) Console.WriteLine($"    side of block {k} at {R[q.i0].Name} {S[q.i0]:0}-{S[q.i1]:0} ({(q.o != null ? "obstacle" : q.z != null ? "hole" : "clump")}): {was} has no room at {(was < 0 ? noL : noR)} of {q.i1 - q.i0 + 1}, lane {R[q.i0].Sample(S[q.i0]).WL:0.0}/{R[q.i0].Sample(S[q.i0]).WR:0.0}, left {At(q.i0, -1):0.0} lo {Lo[q.i0]:0.0}, right {At(q.i0, 1):0.0} hi {Hi[q.i0]:0.0}");
                 for (int i = q.i0; i <= q.i1; i++) { double x = At(i, Sides[k]); if (Sides[k] > 0) Lo[i] = Math.Min(Hi[i], Math.Max(Lo[i], x)); else Hi[i] = Math.Max(Lo[i], Math.Min(Hi[i], x)); X[i] = DM.Clamp(X[i], Lo[i], Hi[i]); }
             }
             foreach (var q in T0.Posts)

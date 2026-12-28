@@ -16,7 +16,7 @@ namespace Overcrest.Core
                 Design = b =>
                 {
                     const double P = 262; var g = b.Country(44, 34, 3); var o = b.Open; o.Ragged = 24; o.Clouds = 186; EdgeDef none = EdgeDef.None, low = Low(), dam = EdgeDef.Quarter(13, 80, 12, Surf.Mag).With(EdgeKind.Glass, 1.4), lean = EdgeDef.Bank(52, 9, EdgeKind.Glass, 1.6);
-                    LaneDef road = new LaneDef(Surf.Asphalt, 1); var plaza = g.Block(Area.Round(-30, -8, 250, 216, 54), P, Surf.Asphalt).Look(true).Walls(Mat.PanelLight); g.Level(Area.Blob(-172, -128, -128, -146, -84, -132, -30, -150, 24, -134, 72, -140, 112, -118, 124, -60, 112, -8, 122, 46, 108, 96, 62, 122, 10, 114, -40, 128, -96, 116, -148, 122, -176, 84, -170, 30, -186, -24, -172, -78), P - 0.3, 15);
+                    LaneDef road = new LaneDef(Surf.Asphalt, 1); /* two tongues reach out to where the road leaves it and comes back, so that no step runs across the lane */ var plaza = g.Block(Area.Round(-30, -8, 250, 216, 54).Plus(Area.Box(70.2, 91, 26, 32)).Plus(Area.Box(-139, -85, 34, 34)), P, Surf.Asphalt).Look(true).Walls(Mat.PanelLight); g.Level(Area.Blob(-172, -128, -128, -146, -84, -132, -30, -150, 24, -134, 72, -140, 112, -118, 124, -60, 112, -8, 122, 46, 108, 96, 62, 122, 10, 114, -40, 128, -96, 116, -148, 122, -176, 84, -170, 30, -186, -24, -172, -78), P - 0.3, 15);
 
                     // The station: round the foot of the cable, or straight through between its legs.
                     var r = b.Road("a", new V3(-50, P, 94), 180);

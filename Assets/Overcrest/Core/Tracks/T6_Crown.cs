@@ -30,7 +30,7 @@ namespace Overcrest.Core
                     r.Mark("roof 3").Land(roofs[2]).Surface(Surf.Grass).Straight(22).Slope(0, 300).CP().Wide(20).Turn(-40, 92).Straight(20).Mark("edge 3");
 
                     // Site: from the last roof down into the building pit, half way round it, and out again.
-                    r.Jump(225, 165, 1.12, 2, 0.5, -22).Mark("site").Land().Body(BodyKind.Slab).Surface(Surf.Dirt).Width(24).Now().Straight(4).Slope(0, 88).CP().Wide(26).Mark("pit").Speed(240).Turn(-180, 86, 7, 0, 0, 0.22).CP().Wide(24).Slope(9, 170).Straight(43).Slope(0, 210);
+                    r.Jump(225, 165, 1.12, 2, 0.5, -22).Mark("site").Land().Body(BodyKind.Slab).Surface(Surf.Dirt).Width(24).Now().Straight(4).Slope(0, 88).CP().Wide(38, 26).Mark("pit").Speed(240).Turn(-180, 86, 7, 0, 0, 0.22).CP().Wide(24).Slope(9, 170).Straight(43).Slope(0, 210);
 
                     // Glass front: the street climbs onto the curved face of a house. One window stands open low, the next one high.
                     r.Mark("facade").Tip("Over the first window, under the second", 20).Surface(Surf.Asphalt).Speed(310).Width(18).Straight(20).Lanes(tech).Body(BodyKind.Deck).Carried().Edges(glass, kerb);

@@ -180,6 +180,11 @@ Every one of them kept its idea and its best places, and lost its stilts, most o
   40 cm higher than the lip: slow cars were thrown ten metres up. `lab lips` flies every gap and finds such places.
 - Rings and masts over a leap stand outside the road plus the drift of a car in flight. Scattered trees keep 4 m from every lane (`Grove` checks it);
   whatever `lab report` calls an INTRUDER must be meant to be there.
+- A road that lies on a square must leave it across a straight edge. On a rounded corner it hung 30 cm above the lawn for 14 m, and the car was
+  thrown up where its own deck began. Squares get a tongue as wide as the lane plus 3 m a side (`Area.Plus(Area.Box(...))`); `lab seams` finds such steps.
+- Between a checkpoint and the next leap lie at least 50 m of straight road, and `Launch` gives a respawned car some 30 km/h more than the leap needs.
+  With 24 m, whoever steered at all after a respawn landed 20 m beside the ship, again and again.
+- Beside a landing nothing stands for the first 100 m: a crooked landing costs speed, it must not end behind a container.
 - Where a road forks, the wall of the one starts only behind the fork (`Road.Late`), so that both ways can be seen from afar.
 
 **Leaning and rolling**

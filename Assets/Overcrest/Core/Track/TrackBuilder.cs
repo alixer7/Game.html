@@ -184,6 +184,23 @@ namespace Overcrest.Core
             Gates.Add(new Gate { Kind = k, Road = r, S = s, HalfWidth = Math.Max(wl, wr) + 4, Group = group, Visual = visual });
         }
 
+        /// <summary>
+        /// Whoever starts anew at a checkpoint must be able to make the next leap. The run-up says how fast the car has to be sent off for that;
+        /// a tenth of the engine's pull is left for a line that is not perfect. Without the engine, and before boosters across the whole road, the design decides.
+        /// </summary>
+        private void SendOff(Gate g)
+        {
+            const double Reach = 260, Step = 2; Road.JumpInfo leap = null; foreach (var j in g.Road.Jumps) if (j.S0 > g.S && j.S0 < g.S + Reach && (leap == null || j.S0 < leap.S0)) leap = j; if (leap == null) return;
+            double last = -1; bool silent = false; foreach (var p in Pads) if (p.Road == g.Road && p.S < leap.S0) { if (p.Kind == PadKind.Coast || p.Kind == PadKind.Reset) { if (p.S > last) { last = p.S; silent = p.Kind == PadKind.Coast; } } else if (p.S > g.S && p.Gate) return; }
+            if (silent) return; var ground = SurfaceTable.Default(); double need = leap.MinKmh * 1.07 / 3.6, v = need;
+            for (double s = leap.S0 - Step * 0.5; s > g.S; s -= Step)
+            {
+                var n = g.Road.Sample(s); var sp = g.Road.SpanAt(s, out bool gap); double pull = v < 28 ? 18 : v < 56 ? 11.8 : v < 84 ? 7.3 : 6.4, on = sp != null && sp.Lanes != null && sp.Lanes.Length > 0 ? ground[(int)sp.Lanes[sp.Lanes.Length / 2].Surface].Drive : 0.9;
+                double a = gap ? 0 : pull * on * 0.9 - 24 * n.T.y; v = Math.Sqrt(Math.Max(100, v * v - 2 * a * Step));
+            }
+            double kmh = Math.Ceiling(v * 3.6 / 5) * 5; if (kmh > g.Launch) g.Launch = kmh;
+        }
+
         /// <summary>A gate counts for cars on the slopes and walls beside the lane as well.</summary>
         private static void Widen(Road road, double s, ref double wide, ref double top)
         {
@@ -387,7 +404,7 @@ namespace Overcrest.Core
             foreach (var g in Gates)
             {
                 g.Pose = g.Road.At(g.S); g.Wide = g.HalfWidth; g.Top = g.Height; if (g.Left <= 0) Widen(g.Road, g.S, ref g.Wide, ref g.Top);
-                if (g.Kind == GateKind.Start) data.Start = g.Pose;
+                if (g.Kind == GateKind.Start) data.Start = g.Pose; if (g.Kind == GateKind.Checkpoint) SendOff(g);
             }
             FinishRoutes(data);
 

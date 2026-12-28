@@ -44,11 +44,11 @@ namespace Overcrest.Core
 
                     // Loop, then up through the car park.
                     r.Mark("loop").Tip("Full speed into the loop").Speed(300).Width(14).Super(2, 0).Straight(36).Body(BodyKind.Slab).Edges(EdgeDef.Rail).Straight(14).Loop(13.5, 25, 16).Straight(18).Land(quay).Edges(none).CP().Wide(18).Mark("cranes").Straight(80);
-                    r.Mark("car park").Speed(290).Boost(-10, 0).Land(tower).Edges(ramp, low).Turn(200, 88, 5, 6, 0, 0.25).Slope(0, 300).Edges(open).Straight(10).CP().Wide(14);
+                    r.Mark("car park").Speed(290).Boost(-10, 0).Land(tower).Edges(ramp, low).Turn(200, 88, 5, 6, 0, 0.25).Slope(0, 300).Edges(open).Straight(10).CP().Launch(250).Wide(14);
 
                     // Roofs: over the road of the first corner, between the skylights of the terminal, and down onto the ship.
                     r.Mark("roof").Tip("Pick your line between the skylights").Straight(20).Jump(285, 215, 0.72, 1, 0.45, -4).Mark("hall").Width(22).Now().Land(hall).Slope(0, 320); double y = r.Sample(r.Length).P.y; hall.Base = (x, z) => y;
-                    r.Turn(45, 104).CP().Wide(16).Slope(4, 220).Straight(4).Mark("edge").Jump(300, 230, 1.1, 1.2, 0.45, -8).Mark("stern").Width(20).Now().Land(ship).Slope(0, 420).Straight(70).Mark("finish").Finish().Wide(15).Straight(150); double deck = r.Sample(r.Length).P.y; ship.Base = (x, z) => deck;
+                    r.Turn(45, 104).CP().Launch(240).Wide(16).Straight(36).Slope(4, 220).Straight(4).Mark("edge").Jump(300, 205, 1.1, 1.2, 0.45, -8).Mark("stern").Width(20).Now().Land(ship).Slope(0, 420).Straight(70).Mark("finish").Finish().Wide(15).Straight(150); double deck = r.Sample(r.Length).P.y; ship.Base = (x, z) => deck;
 
                     // The high road: up a ramp and over three rows of boxes.
                     var top = b.Road("top", r.Attach(r.MarkS("fork"), 8)); top.Speed(300).Width(10).Now().Land(boxes[0]).Edges(open).Turn(15, 150).Slope(10, 200).Straight(14).Slope(0, 200).Straight(20).Mark("gap 1").Gap(38, -4).Mark("box 2").Land(boxes[1]).Straight(26).Mark("gap 2").Gap(38, -4).Mark("box 3").Land(boxes[2]).Straight(26).Mark("gap 3").Gap(30, top.Sample(top.Length).P.y > Q ? Q - top.Sample(top.Length).P.y : 0).Mark("down").Land(quay).Edges(none);
@@ -91,11 +91,11 @@ namespace Overcrest.Core
                         s.Vessel(-10, south - 41, 90, 150, 16, 8, 0, 0x24506B, true, 9);
                         // two cranes over the road, one after the other, and the light of the port inside the car park
                         foreach (double d in new[] { 16.0, 62 }) s.By(r, "cranes", d, 0, (x, z, yaw) => s.PortCrane(x, z, yaw - 90, 46, 9, 14)); s.Lighthouse(-25, 392, 62);
-                        s.Vessel(r.Sample(S("stern")).P.x, r.Sample(S("stern")).P.z, -124, r.Length - S("stern") + 16, 21, deck, 14);
+                        s.Vessel(r.Sample(S("stern")).P.x, r.Sample(S("stern")).P.z, -124, r.Length - S("stern") + 16, 21, deck, 14, from: 105);
                         // glass roofs on the terminal: two stand in the way, the others shine beside it
                         s.Above(y, () =>
                         {
-                            s.By(r, "hall", 34, -7.5, (x, z, yaw) => s.Skylight(x, z, 6, 15, 2.8, yaw)); s.By(r, "hall", 98, 7.5, (x, z, yaw) => s.Skylight(x, z, 6, 15, 2.8, yaw));
+                            s.By(r, "hall", 34, -7.5, (x, z, yaw) => s.Skylight(x, z, 6, 15, 2.8, yaw)); s.By(r, "hall", 102, 7, (x, z, yaw) => s.Skylight(x, z, 6, 9, 2.8, yaw));
                             for (double x = -84; x < 70; x += 28) for (double z = 14; z < 200; z += 34) if (hall.Area.Depth(x, z) > 12 && !r.Plan.Nearest(x, z, S("hall") - 30, S("edge") + 30, 21, out _)) s.Skylight(x, z, 9, 18, 3.2);
                         });
                         // a line of light along the edges of the quays

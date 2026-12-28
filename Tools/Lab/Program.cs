@@ -56,6 +56,7 @@ namespace Overcrest.Lab
                 case "map": return MapPlan.Run(rest);
                 case "landcheck": return LandCheck.Run(rest);
                 case "lips": return Lips.Run(rest);
+                case "seams": return Seams.Run(rest);
                 case "cut": return LandCheck.Cut(rest);
                 case "plan": return Report.Plan(rest);
                 case "line": return Report.LineDump(rest);

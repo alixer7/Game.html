@@ -62,7 +62,7 @@ namespace Overcrest.Core
                     var roofB = g.Deck(Area.Ring(0, 0, In, Out, 270, 351.5).Plus(Area.Strip(LX, LZ, 230, 4, LipU, 32)), Roof, Surf.Asphalt, 1.5).Look(true);
                     var plate = g.Deck(Area.Disc(0, 0, 47).Plus(Area.Box(0, 62, 24, 44)), (x, z) => 65.6, Surf.Asphalt, 2.4).Look(true);
 
-                    g.Paint(Area.Disc(0, 0, 61), Surf.Asphalt, true); g.Paint(Area.Disc(HX, HZ, 70), Surf.Asphalt, true); g.Paint(Area.Box(0, 0, 25, 250), Surf.Asphalt, true);
+                    g.Paint(Area.Disc(0, 0, 61), Surf.Asphalt, true); g.Paint(Area.Disc(HX, HZ, 70), Surf.Asphalt, true); g.Paint(Area.Box(0, 17, 25, 284), Surf.Asphalt, true);
                     g.Paint(Area.Ring(WX, WZ, 34, 112, 120, 276), Surf.Dirt); g.Paint(Area.Poly(-354.5, -14, -276.5, -14, -276.5, 128, -354.5, 128), Surf.Dirt); g.Paint(Area.Ring(NX, NZ, 78, 156, 268, 318), Surf.Dirt); g.Paint(Area.Ring(NX, NZ, 84, 150, 318, 362), Surf.Asphalt);
                     g.Paint(Area.Ring(SX, SZ, 40, 118, 84, 276), Surf.Wet); g.Pond(Area.Disc(SX, SZ, 33), 1.7, 0.4, 7, 0.2, 0.2); g.Paint(Area.Box(KX + 76, 0, 40, 84), Surf.Polymer); g.Paint(Area.Ring(KX, KZ, 54, 104, -2, 92), Surf.Polymer);
 
@@ -103,8 +103,8 @@ namespace Overcrest.Core
                     r.Free().Leap(300, 200); way = r.Trace().Width(40).Course().To(-186, -52, 3).Do(q => q.CP().Wide(24)); Bend(way, 150, 262, 74, WX, WZ, 37).Do(q => q.CP().Wide(24)).To(WX - 72, 6, 2).To(WX - 70, 60, 2).To(WX - 70, 112, 2); Bend(way.Do(q => q.Width(30)), 276, 354, 116, NX, NZ).Do(q => q.CP().Wide(24).Width(12)).Tip("The dam is narrow: look two corners ahead", 6).To(-159, 240, 1)
                         .Do(q => q.Land(bridge).Surface(Surf.Asphalt).Width(12)).To(-84, 231, 1).To(-8, 249, 1).To(68, 231, 1).To(143, 240, 1).Do(q => q.Trace().Width(40).CP().Wide(24)); Bend(way, 10, 92, 110, OX, OZ).To(284, 90, 2).To(312, 6, 2).Do(q => q.CP().Wide(24)); Bend(way, 88, 272, 80, SX, SZ, 37).Do(q => q.CP().Wide(24)).To(KX + 76, 0, 2); Bend(way, 88, 4, 76, KX, KZ).To(38, 116, 1).Do(q => q.CP().Wide(24, 24).Width(24)).Tip("The magnet belt lets go above 280: enter it low").To(-14, 108, 0.3).End(254.3);
                     r.Free().Body(BodyKind.Slab).Carried().Surface(Surf.Mag).Width(18).Now().Width(14).Edges(EdgeDef.Curb).Pivot(0).Ribbon(245.6, new[] { -8.3, -29.7, -46.7, -57, -73, -82.8, -84.3, -88.3 }, new[] { 9.9, 3, 1.8, -1, 1.1, -4.6, -10.1, 0 }, new[] { 18.8, 49.6, 81.7, 90.1, 88.9, 72.1, 14.3, 0 });
-                    way = r.Trace().Width(30).Course().To(-85.5, -104, 2).Do(q => q.CP().Wide(20)); Bend(way, 262, 92, 43, HX, HZ).To(5, -90, 2).To(9, -30, 2).To(8, 26, 2).To(2, 84, 2).To(0, 126, 0.2).End(0);
-                    r.Free().Body(BodyKind.Slab).Surface(Surf.Mag).Width(14).Now().Edges(EdgeDef.Curb).Rise(24, 50).Bank(0, 52).Straight(4).Leap(230, 130, 0, plate);
+                    way = r.Trace().Width(30).Course().To(-85.5, -104, 2).Do(q => q.CP().Wide(20)); Bend(way, 262, 92, 43, HX, HZ).To(5, -90, 2).To(9, -30, 2).To(8, 26, 2).To(2, 84, 2).To(0, 158, 0.2).End(0);
+                    r.Free().Body(BodyKind.Slab).Surface(Surf.Mag).Width(14).Now().Edges(EdgeDef.Curb).Rise(24.8, 51.7).Bank(0, 84).Straight(4).Leap(230, 130, 0, plate);
                     r.Land(plate).Surface(Surf.Asphalt).Width(22).Follow().Course().To(0, 40, 1).Do(q => q.Finish().Wide(16)).To(0, -40).End();
                     b.Route("main", (r, 14, r.Length));
                 }

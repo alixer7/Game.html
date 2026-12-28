@@ -40,7 +40,7 @@ namespace Overcrest.Core
         /// A ship with its stern at a point, afloat along yaw. length: of the part with straight sides; the bow is 54 metres more. deck: height
         /// of its deck, which is a block or a plate of the ground of its own. free: metres to both sides of the middle that stay without cargo.
         /// </summary>
-        public void Vessel(double x, double z, double yaw, double length, double half, double deck, double free, uint paint = 0x1E2C46, bool bridge = true, int seed = 0)
+        public void Vessel(double x, double z, double yaw, double length, double half, double deck, double free, uint paint = 0x1E2C46, bool bridge = true, int seed = 0, double from = 40)
         {
             var q = Qd.AxisAngle(V3.Up, yaw * DM.DEG); V3 o = new V3(x, 0, z), u = V3.Up; V3 P(double a, double b, double c) { return o + q * new V3(a, b, c); } const int N = 26; double all = length + 54, w = half + 0.5; C32 hull = Kit.Paint(paint, 1.2), red = Kit.Paint(0x8E2B2B, 1.0); var r = new Rng(_seed + 31 + seed);
             V3 T(int k, int i, int row)
@@ -63,7 +63,7 @@ namespace Overcrest.Core
                 for (int i = -1; i <= 1; i += 2) { Kit.Prism(_m, Mat.PanelAccent, new Pose(b + u * 20 + q * new V3(i * 6, 0, 1), q), 2.0, 2.8, 1.6, 2.2, 6, 0.5, Kit.W); V3 l = b + u * 15.4 + q * new V3(i * half * 0.6, 0, -5.4); _m.Box(Mat.LightWhite, new Pose(l, q), new V3(1.4, 0.2, 0.1), Kit.W); _d.Lamps.Add(new Lamp(l - q.Forward * 0.4, (q * new V3(-i * 0.2, -0.45, -1)).Normalized, new F4(3.0f, 2.9f, 2.7f, 1), 60, 80, deck)); }
                 Kit.Board(_m, Mat.Screen, new Pose(b + u * 6 - q.Forward * 7.3, q * Qd.AxisAngle(u, DM.PI)), half, half * 0.12, Signs.Name, Accent, 0.3); Solid(new Pose(b + u * 9, q), new V3(half * 0.72, 9, 7));
             }
-            for (int side = -1; side <= 1; side += 2) for (double c = 40; c < length - 22; c += 13) for (double a = half - 1.7; a - 1.3 > free; a -= 2.6)
+            for (int side = -1; side <= 1; side += 2) for (double c = from; c < length - 22; c += 13) for (double a = half - 1.7; a - 1.3 > free; a -= 2.6)
             {
                 V3 p = P(side * a, deck, c); int n = r.Range(1, 5); if (r.Chance(0.12)) continue; while (n > 0 && !_field.Clear(p.x, p.z, 1.4, deck, deck + n * 2.62, 0.6)) n--; if (n > 0) Stack(p, q, n, r, true);
             }

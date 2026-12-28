@@ -15,24 +15,24 @@ namespace Overcrest.Core
                 Surfaces = new[] { "Asphalt", "Dirt", "Grass" },
                 Design = b =>
                 {
-                    var g = b.Settle(272, 378, Vista.Hills); EdgeDef low = Low(), berm = Berm(), clay = Berm(Surf.Dirt), wall = Wall();
+                    var g = b.Settle(272, 378, Vista.Hills); EdgeDef low = Low(), berm = Berm(), clay = Berm(Surf.Dirt), wall = Wall().With(EdgeKind.Glass);
                     var r = b.Road("a", new V3(-148, 27, -286), 0);
                     // Start hill: down onto the plateau, fast at once.
                     r.Speed(220).Width(22).Now().Edges(low).Straight(24).Start().Tip("", 0, "slide").Straight(24).Boost(0).Slope(-8, 190).Straight(22).Slope(-1, 230);
                     // First bend: opens late. Flat out for those who use the slope outside, a lift for all others.
-                    r.Mark("first slope").Tip("Lean on the painted slope to keep your speed", 10).Width(24).Edges(berm, low).Compound(4, 0, 24, 50, 66, 58, 58).Fold(low, low).CP().Launch(190);
+                    r.Mark("first slope").Tip("Lean on the painted slope to keep your speed", 10).Width(24).Edges(berm, low).Compound(4, 0, 24, 50, 66, 58, 58).Fold(low, low).CP().Launch(190).Wide(24);
                     // The road drops away by the height of a car, then turns: land straight, turn late.
                     r.Mark("step").Slope(3, 200).Gap(8, -2.4, 0, -3).Straight(30).Slope(0, 260);
                     // Asphalt to brake on, clay to turn on. The clay slope then runs on beside the waves, right into the next bend.
-                    r.Mark("clay bend").Tip("Steer and tap the brake to drift", 20, "brake").Speed(190).Edges(low, berm).Turn(-40, 84, 5, 0, 5, 0.3).Surface(Surf.Dirt).Edges(low, clay).Compound(9, 0, 24, -72, 74, -56, 64).CP().Launch(150);
+                    r.Mark("clay bend").Tip("Steer and tap the brake to drift", 20, "brake").Speed(190).Edges(low, berm).Turn(-40, 84, 5, 0, 5, 0.3).Surface(Surf.Dirt).Edges(low, clay).Compound(9, 0, 24, -72, 74, -56, 64).CP().Launch(150).Wide(24);
                     // Washboard: across the waves on the direct line, or around them on the smooth strip beside the slope.
                     r.Mark("washboard").Tip("A smooth strip leads round the waves").Speed(210).Width(26).Rollers(40, 4, 0.45, 18, -8, 5).Straight(120);
-                    r.Compound(8, -3, 26, -58, 72, -70, 86).Fold(low, low).Surface(Surf.Asphalt).Straight(6).CP().Launch(170).Boost(8).Straight(34);
+                    r.Compound(8, -3, 26, -58, 72, -70, 86).Fold(low, low).Surface(Surf.Asphalt).Straight(6).CP().Launch(170).Wide(24).Boost(8).Straight(34);
                     // The long wall: as high as a house, and at this speed it holds the car all the way round. It dips under the start hill's bridge.
-                    r.Mark("long wall").Tip("Do not brake: the wall holds you", 14).Speed(270).Width(18).Edges(wall, low).Straight(12).Compound(6, 3, 26, 80, 68, 112, 54).Fold(low, low).CP().Launch(200);
+                    r.Mark("long wall").Tip("Do not brake: the wall holds you", 14).Speed(270).Width(18).Edges(wall, low).Straight(12).Compound(6, 3, 26, 80, 68, 112, 54).Fold(low, low).CP().Launch(200).Wide(24);
                     // Platform with a hole: left is shorter, right has the better way out.
                     r.Mark("platform").Tip("Left is shorter, right has the better way out", 20).Speed(230).Body(BodyKind.Deck).Lanes(new LaneDef(Surf.Asphalt, 1, true)).Width(36).Slope(0, 220).Hole(24, 28, -5, 7).Straight(34).Hill(5, 60).Straight(12);
-                    r.Body(BodyKind.Slab).Lanes(new LaneDef(Surf.Asphalt, 1)).Width(22).Edges(wall, low).Compound(6, -8, 24, 70, 56, 70, 66).Fold(low, low).CP().Launch(190);
+                    r.Body(BodyKind.Slab).Lanes(new LaneDef(Surf.Asphalt, 1)).Width(22).Edges(wall, low).Compound(6, -8, 24, 70, 56, 70, 66).Fold(low, low).CP().Launch(190).Wide(24);
                     // Last drop, under the clay, and the exam: the fastest bend of the track. Clay lies on the short way, and only the slope can hold a fast car.
                     r.Mark("last drop").Tip("Start over at any time", 0, "restart").Speed(300).Straight(70).Slope(0, 230).Straight(4);
                     r.Mark("exam").Tip("Only the slope holds a fast car here", 6).Width(26).Edges(low, EdgeDef.Bank(54, 8, EdgeKind.Curb)).Patch(70, 96, -13, -3, Surf.Dirt).Compound(7, 0, 34, -84, 86, -90, 92).Fold(low, low);

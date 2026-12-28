@@ -93,7 +93,7 @@ namespace Overcrest.Core
                     var roof = g.Block(Area.Hex(-8.1, 239.9, 44, 85, 0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 1, -1, 2, -1, 3, -1, 4, -1, 5, -1, 6, -1, 2, -2, 3, -2, 4, -2, 5, -2, 6, -2, 7, -2), Lawn, Surf.Grass).Walls(Mat.Basalt);
                     // a stream crosses the lawn on top and falls over the cliff
                     g.Pond(Area.Strip(70.3, 227.7, 25, 0, 112, 15), 28.9, 0.25, 6, 0.1, 0.12, roof);
-                    var last = g.Block(Area.Hex(-121.6, 230, 44, 265, 0, 0, 1, 0, 0, 1, 1, -1), Ramp, Surf.Asphalt).Look(true, 55).Walls(Mat.Basalt);
+                    var last = g.Block(Area.Hex(-121.6, 230, 44, 265, 0, 0, 1, 0, 0, 1, 1, -1).Plus(Area.Box(-88.78, 232.86, 44, 38, 265)), Ramp, Surf.Asphalt).Look(true, 55).Walls(Mat.Basalt);
 
                     // ---- the way
                     var r = b.Road("main", new V3(371, 48, 211.1), 232); r.Speed(230).Width(20).Now().Land().Surface(Surf.Asphalt).Edges(EdgeDef.None).Follow().Straight(14).Start().Tip("Look where the next stone turns, before you fly", 60).Straight(9); r.Land(bridge).Follow().Straight(106.97); r.Land(nose).Follow().Straight(43.93);
@@ -102,9 +102,9 @@ namespace Overcrest.Core
                     r.Free().Leap(275, 200); r.Land(three).Follow().Course().To(-41, -80, 1).Do(q => q.CP().Wide(18)).To(-72.1, -116.5, 2).To(-127.4, -133, 0.2).End(265);
                     r.Free().Leap(275, 200); r.Land(sill).Surface(Surf.Dirt).Width(30).Follow().Course().To(-192, -140.5, 1).Do(q => q.Trace()).To(-244, -134, 2).Do(q => q.Land()).To(-275.6, -113, 3).Do(q => q.Mark("crater")).To(-304, -44.4, 3).Do(q => q.CP().Wide(24).Tip("The rim points at the gap: leave it straight", 90)).To(-275.6, 24.2, 3).To(-207, 52.6, 3).To(-151.5, 35.2, 2).To(-140, 27.2, 0.2).End(124.9);
                     r.Free().Leap(290, 190); r.Land().Surface(Surf.Asphalt).Width(18).Follow().Course().To(-52, -34, 1).Do(q => q.CP().Wide(14).Tip("Dry stones are faster than wet tyres", 10)).To(-38, -43.8, 0.3).Do(q => q.Trace()).To(-27, -51.5, 0.3).Do(q => q.Width(44)).To(At(100, 0).x, At(100, 0).z, 3).To(At(200, 0).x, At(200, 0).z, 2)
-                        .Do(q => q.Land().Width(20)).To(160, -181.9, 1).Lean(8).To(217.2, -199.9, 3).To(287.9, -170.6, 3).Do(q => q.Surface(Surf.Grass).Width(30)).To(317.2, -99.9, 3).Lean(0).Do(q => q.CP().Wide(24)).To(317.2, 0, 2).To(317.2, 100, 2).To(317.2, 179, 1).Do(q => q.Surface(Surf.Asphalt).Width(22)).To(294.2, 234.2, 3).To(236, 257, 2)
-                        .Do(q => q.Land(roof).Surface(Surf.Grass).Width(30)).To(196, 254, 1).Do(q => q.CP().Wide(20).Boost(82, -10.5, 5, 7).Tip("The booster lies at the cliff's edge", 20)).To(59.4, 244.3, 2).To(-30, 238, 0.2).End(265);
-                    r.Free().Leap(330, 255); r.Land(last).Surface(Surf.Asphalt).Width(26).Follow().Straight(40); r.Land().Follow().Straight(16).Finish().Wide(24).Straight(120);
+                        .Do(q => q.Land().Width(20)).To(160, -181.9, 1).Lean(8).To(217.2, -199.9, 3).To(287.9, -170.6, 3).Do(q => q.Surface(Surf.Grass).Width(30)).To(317.2, -99.9, 3).Lean(0).Do(q => q.CP().Wide(24)).To(317.2, 0, 2).To(317.2, 100, 2).To(317.2, 179, 1).Do(q => q.Surface(Surf.Asphalt).Width(22)).To(294.2, 234.2, 3).To(236, 260, 2)
+                        .Do(q => q.Land(roof).Surface(Surf.Grass).Width(30)).To(196, 261, 1).Do(q => q.CP().Wide(16, 24).Boost(82, -13, 5, 7).Tip("The booster lies at the cliff's edge", 20)).To(59.4, 247, 2).To(-30, 238, 0.2).End(265);
+                    r.Free().Leap(330, 205); r.Land(last).Surface(Surf.Asphalt).Width(26).Follow().Straight(40); r.Land().Follow().Straight(16).Finish().Wide(24).Straight(120);
                     b.Route("main", (r, 14, r.Length));
                     g.With(s =>
                     {

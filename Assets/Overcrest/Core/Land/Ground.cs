@@ -43,6 +43,9 @@ namespace Overcrest.Core
         public Sheet On;
         /// <summary>For the lanes of a road: which road and between which places, and the lane's share of the width.</summary>
         public Road Road; public double S0, S1, From, To = 1;
+        /// <summary>For water: its level. Where the ground was raised above it later on, there is none.</summary>
+        public double Level = double.NaN;
+        internal const double Wet = 0.12;
     }
 
     /// <summary>Standing water: a basin in the land whose shore falls away evenly.</summary>
@@ -126,7 +129,7 @@ namespace Overcrest.Core
             Box(a, around, out double x0, out double z0, out double x1, out double z1);
             double Bed(double x, double z, double h) { double d = a.Outside(x, z); if (d >= around) return h; if (d > 0) return DM.Lerp(level + rim, h, DM.Smooth(d / around)); return level + rim - Math.Min(rim + depth, a.Depth(x, z) * shore); }
             if (on != null) { var floor = on.Base; on.Base = (x, z) => Bed(x, z, floor(x, z)); } else Add(x0, z0, x1, z1, Bed);
-            var p = new Pond { Area = a.Grow(-rim / shore), Level = level, Depth = depth, On = on }; Ponds.Add(p); Paint(a.Grow(-(rim + 0.02) / shore), depth > 0.8 ? Surf.Deep : Surf.Water, on: on ?? Land); return p;
+            var p = new Pond { Area = a.Grow(-rim / shore), Level = level, Depth = depth, On = on }; Ponds.Add(p); Paint(a.Grow(-(rim + 0.02) / shore), depth > 0.8 ? Surf.Deep : Surf.Water, on: on ?? Land).Level = level; return p;
         }
 
         private static void Box(Area a, double grow, out double x0, out double z0, out double x1, out double z1)
@@ -219,7 +222,7 @@ namespace Overcrest.Core
         public Surf SurfaceAt(double x, double z)
         {
             var top = Top(x, z); var host = top.Host ?? top;
-            for (int i = Paints.Count - 1; i >= 0; i--) { var p = Paints[i]; if ((p.On == null || p.On == host) && p.Area.Has(x, z)) return p.Surface; }
+            for (int i = Paints.Count - 1; i >= 0; i--) { var p = Paints[i]; if ((p.On == null || p.On == host) && p.Area.Has(x, z) && (double.IsNaN(p.Level) || Height(top, x, z) < p.Level + Core.Paint.Wet)) return p.Surface; }
             if (host == Land && !double.IsNaN(Sea)) { double y = Height(Land, x, z); if (y < Sea - 0.5) return Surf.Deep; if (y < Sea - 0.06) return Surf.Water; if (y < Sea + Beach) return Surf.Sand; }
             return host.Surface;
         }

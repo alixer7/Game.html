@@ -255,7 +255,8 @@ namespace Overcrest.Core
 
             private void Emit(Sheet sheet, Paint paint, Area.Part area, Shape s)
             {
-                if (s.N < 3) return; Surf surf = paint != null ? paint.Surface : sheet.Surface; bool tiles = paint != null ? paint.Tiles : sheet.Tiles; bool land = paint == null && (sheet.Host ?? sheet) == _g.Land; Mat mat = tiles ? Mat.Plate : land && _g.LandMat != Mat.Count ? _g.LandMat : RoadMesher.SurfaceMat(surf); bool wild = false;
+                if (s.N < 3) return; if (paint != null && !double.IsNaN(paint.Level)) { double low = 1e9; for (int i = 0; i < s.N; i++) low = Math.Min(low, Lift(sheet, s, i, out _)); if (low > paint.Level + Core.Paint.Wet) { paint = null; area = null; } }
+                Surf surf = paint != null ? paint.Surface : sheet.Surface; bool tiles = paint != null ? paint.Tiles : sheet.Tiles; bool land = paint == null && (sheet.Host ?? sheet) == _g.Land; Mat mat = tiles ? Mat.Plate : land && _g.LandMat != Mat.Count ? _g.LandMat : RoadMesher.SurfaceMat(surf); bool wild = false;
                 if (land && !tiles && _g.Wild != null) { double wx = 0, wz = 0; for (int i = 0; i < s.N; i++) { wx += s.X[i]; wz += s.Z[i]; } wild = _g.Wild(wx / s.N, wz / s.N) > 0; if (wild) mat = Mat.Terrain; }
                 if (surf == Surf.Water || surf == Surf.Deep) mat = _g.PondMat; var m = Set.Part(mat);
                 int e0 = -1, e1 = -1; double cx = 0, cz = 0; for (int i = 0; i < s.N; i++) { cx += s.X[i]; cz += s.Z[i]; } cx /= s.N; cz /= s.N;
