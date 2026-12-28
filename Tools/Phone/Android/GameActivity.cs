@@ -299,7 +299,7 @@ namespace Overcrest.Phone
                 _session.Frame(seconds, _refresh, _w, _h, SafeArea());
                 _session.View.Draw(0, _w, _h, _srgb);
                 _activity.Driving(_session.Driving, _session.Driving && _session.App.Profile.Set.Steer == SteerMode.Tilt);
-                if (++_frames >= _nextReport) Report(now);
+                if (++_frames >= _nextReport) Report(now); if (_told != _session.App.Track) { _told = _session.App.Track; Android.Util.Log.Info("Overcrest", "track " + _told.Info.Id + " loaded in " + _session.App.LoadTime.ToString("0.0") + " s, on screen after " + now.ToString("0.0") + " s, managed memory " + GC.GetTotalMemory(false) / 1048576 + " MB"); }
                 Snapshot(now);
             }
             catch (Exception problem)
@@ -309,6 +309,7 @@ namespace Overcrest.Phone
             }
         }
 
+        private LoadedTrack _told;
         partial void Snapshot(double now);
 
         /// <summary>A line in the system log after the 1st, 10th, 100th... frame, for finding out why a device stays dark or is slow.</summary>

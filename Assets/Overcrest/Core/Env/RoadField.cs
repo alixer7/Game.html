@@ -114,7 +114,8 @@ namespace Overcrest.Core
                     bool side = j == cz - ring || j == cz + ring; int step = side || ring == 0 ? 1 : 2 * ring;
                     for (int i = cx - ring; i <= cx + ring; i += step)
                     {
-                        if (i < _cx0 || i >= _cx0 + _cnx) continue; int cell = (j - _cz0) * _cnx + i - _cx0, end = _start[cell + 1];
+                        if (i < _cx0 || i >= _cx0 + _cnx) continue; int cell = (j - _cz0) * _cnx + i - _cx0, end = _start[cell + 1]; if (_start[cell] == end) continue;
+                        double ox = Math.Max(0, Math.Max(i * Cell - x, x - (i + 1) * Cell)), oz = Math.Max(0, Math.Max(j * Cell - z, z - (j + 1) * Cell)), far = best + _widest + 1e-6; if (ox * ox + oz * oz > far * far) continue;
                         for (int k = _start[cell]; k < end; k++)
                         {
                             ref Edge s = ref _edges[k]; double dx = x - s.X, dz = z - s.Z, dd = dx * dx + dz * dz; if (dd > reach) continue;

@@ -26,9 +26,12 @@ namespace Overcrest.Core
         public double SceneTime; public FxMesh Fx; public Skids Marks; public double Black = 1; public string Wanted; public bool SettingsChanged;
         /// <summary>Outcome of the last finished run.</summary>
         public double FinalTime, PreviousBest; public int FinalPlace, FinalMedal, PreviousMedal; public bool NewRecord; public double ResultAge;
-        public bool Threads = true; public double FrameRate = 60; 
+        public bool Threads = true; public double FrameRate = 60;
+        /// <summary>How long the track on screen took to load, in seconds.</summary>
+        public double LoadTime { get { return _loadTime; } }
 
-        private readonly SceneCam _scene = new SceneCam(); private Task<LoadedTrack> _task; private string _loading; private bool _startWhenReady; private double _orbit, _orbitV, _sky = 1, _finishBlend; private int _probe; private readonly double[] _probes = new double[8]; private Pose _finishFrom; private bool _dirty; private double _dirtyAge;
+
+        private readonly SceneCam _scene = new SceneCam(); private Task<LoadedTrack> _task; private string _loading; private double _loadStart, _loadTime; private bool _startWhenReady; private double _orbit, _orbitV, _sky = 1, _finishBlend; private int _probe; private readonly double[] _probes = new double[8]; private Pose _finishFrom; private bool _dirty; private double _dirtyAge;
         public readonly Dictionary<string, double> CrestTimes = new Dictionary<string, double>(), ApexTimes = new Dictionary<string, double>();
 
         public App(IHost host)
@@ -53,14 +56,14 @@ namespace Overcrest.Core
             {
                 if (!_task.IsCompleted) return; if (_task.IsFaulted) { var e = _task.Exception; _task = null; throw e; } var done = _task.Result; _task = null; if (done.Info.Id == Wanted) Pending = done; else GC.Collect(); return;
             }
-            if (Pending != null || Wanted == null || Track != null && Track.Info.Id == Wanted) return; var info = FindTrack(Wanted); var medals = Host.Asset("Ghosts/" + info.Id); _loading = info.Id;
+            if (Pending != null || Wanted == null || Track != null && Track.Info.Id == Wanted) return; var info = FindTrack(Wanted); var medals = Host.Asset("Ghosts/" + info.Id); _loading = info.Id; _loadStart = Time;
             Rows.Threads = Threads; if (Threads) _task = Task.Factory.StartNew(() => LoadedTrack.Build(info, medals), TaskCreationOptions.LongRunning); else Pending = LoadedTrack.Build(info, medals);
         }
 
         /// <summary>The engine layer has uploaded the pending track: from now on it is the one on screen.</summary>
         public void Adopt()
         {
-            if (Pending == null) return; Track = Pending; Pending = null; Ui.Accent = Track.Theme.Accent; Race = new Race(Track, Profile.Set); Fx = Race.Fx.Mesh; Marks = Race.Fx.Marks; _scene.Reset(); Rivals(); Black = Math.Max(Black, 0.6); for (int i = 0; i < 8; i++) _probes[i] = 1; _sky = 1; if (_startWhenReady && Track.Info.Id == Wanted) { _startWhenReady = false; Go(Page.Race); }
+            if (Pending == null) return; Track = Pending; Pending = null; _loadTime = Time - _loadStart; Ui.Accent = Track.Theme.Accent; Race = new Race(Track, Profile.Set); Fx = Race.Fx.Mesh; Marks = Race.Fx.Marks; _scene.Reset(); Rivals(); Black = Math.Max(Black, 0.6); for (int i = 0; i < 8; i++) _probes[i] = 1; _sky = 1; if (_startWhenReady && Track.Info.Id == Wanted) { _startWhenReady = false; Go(Page.Race); }
         }
 
         public void Rivals() { if (Race != null) Race.Rivals(Profile.LoadGhost(Track.Info.Id), MedalOf(Track.Info.Id)); }
@@ -97,7 +100,7 @@ namespace Overcrest.Core
         {
             Time += dt; Load(); Sound.Begin(); FrameRate += (1 / Math.Max(dt, 1e-3) - FrameRate) * 0.05; Ui.Begin(f.PixelW, f.PixelH, f.Safe, f.Fingers, Math.Min(dt, 0.05)); Black = Math.Max(0, Black - dt * 3.4); if (_dirty && (_dirtyAge += dt) > 1.2) Flush(); double sdt = Math.Min(dt, 0.1); SettingsChanged = false;
             if (Race != null) { Race.Now = default(FrameEvents); if (Page == Page.Race) RaceFrame(sdt, f); else MenuFrame(sdt, f); } else { Ui.Rect(new Box(0, 0, Ui.W, Ui.H), Ink.Hex(0x0A0F17)); Menus.Splash(Ui); }
-            if (Race != null && Black > 0.001) { Ui.Alpha = 1; Ui.OffX = Ui.OffY = 0; Ui.Rect(new Box(-4, -4, Ui.W + 8, Ui.H + 8), Ink.Hex(0x05070B, DM.Smooth(Black))); } if (Profile.Set.ShowFps) Ui.Halo(Math.Round(FrameRate).ToString("0") + " fps", Ui.Safe.R - 20, Ui.H - 22, 24, Ink.White.Fade(0.8), Face.Text, 1);
+            if (Race != null && Black > 0.001) { Ui.Alpha = 1; Ui.OffX = Ui.OffY = 0; Ui.Rect(new Box(-4, -4, Ui.W + 8, Ui.H + 8), Ink.Hex(0x05070B, DM.Smooth(Black))); } if (Profile.Set.ShowFps) Ui.Halo(Math.Round(FrameRate).ToString("0") + " fps" + (Page == Page.Home && _loadTime > 0 ? "  ·  track loaded in " + _loadTime.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s" : ""), Ui.Safe.R - 20, Ui.H - 22, 24, Ink.White.Fade(0.8), Face.Text, 1);
             if (Ui.Clicked) { Sound.Play(Hit.Click, 0.5 * Profile.Set.Master * Profile.Set.Effects); Buzz(0.3, 12); } Sound.Frame(Page == Page.Race && !(Track == null) ? Race : null, dt, Profile.Set, Paused); Sound.Ambience = Track != null ? Track.Theme.Id : -1;
         }
 

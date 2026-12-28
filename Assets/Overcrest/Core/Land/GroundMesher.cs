@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 
 namespace Overcrest.Core
@@ -76,8 +77,9 @@ namespace Overcrest.Core
             Rows.Run(_bz, j => { for (int i = 0; i < _bx; i++) Divide(i, j, keep); });
             _kept = new bool[_bx * _bz]; for (int j = 0; j < _bz; j++) for (int i = 0; i < _bx; i++) _kept[j * _bx + i] = _size[j * K * _nx + i * K] > 0; if (Seam > 0) Join();
             Balance();
-            var chunks = new Builder[cx * cz]; Rows.Run(cx * cz, q => { var b = new Builder(this, look, q % cx, q / cx); b.Run(); chunks[q] = b; });
-            foreach (var b in chunks) { set.Take(b.Set); col.Take(b.Col); }
+            var chunks = new Builder[cx * cz]; var desks = new ConcurrentBag<Desk>();
+            Rows.Run(cx * cz, q => { if (!desks.TryTake(out var desk)) desk = new Desk(); var b = new Builder(this, look, q % cx, q / cx, desk); b.Run(); chunks[q] = b; desk.Clear(); desks.Add(desk); });
+            for (int q = 0; q < chunks.Length; q++) { set.Take(chunks[q].Set); col.Take(chunks[q].Col); chunks[q] = null; }
             _fields = null; _size = null; _cuts = null;
         }
 
@@ -152,16 +154,26 @@ namespace Overcrest.Core
             public void Copy(Shape o, int i) { Add(o.X[i], o.Z[i], o.U[i], o.V[i], o.W[i], o.Bits[i]); }
         }
 
+        /// <summary>What a thread needs while it builds a chunk; the next chunk takes it over.</summary>
+        private sealed class Desk
+        {
+            public readonly Dictionary<long, int> Index = new Dictionary<long, int>(); public readonly Dictionary<long, Node> Nodes = new Dictionary<long, Node>();
+            public readonly Stack<Shape> Pool = new Stack<Shape>(); public readonly Stack<List<Shape>> Lists = new Stack<List<Shape>>();
+            public void Clear() { Index.Clear(); Nodes.Clear(); }
+        }
+
         /// <summary>Mesh and collision of one chunk. Chunks do not share anything, so they can be built side by side.</summary>
         private sealed class Builder
         {
             public readonly MeshSet Set = new MeshSet(); public readonly CollisionMesh.Builder Col = new CollisionMesh.Builder();
             private readonly Ground _g; private readonly LandLook _look; private readonly int _ci, _cj;
-            private readonly Dictionary<long, int> _index = new Dictionary<long, int>(4096); private readonly Dictionary<long, Node> _nodes = new Dictionary<long, Node>(4096);
-            private readonly Stack<Shape> _pool = new Stack<Shape>(); private readonly double[] _f = new double[Shape.Most];
+            private readonly Dictionary<long, int> _index; private readonly Dictionary<long, Node> _nodes; private readonly Stack<Shape> _pool; private readonly Stack<List<Shape>> _lists; private readonly double[] _f = new double[Shape.Most];
             private readonly int[] _ti = new int[3], _tj = new int[3]; private readonly double[] _tx = new double[3], _tz = new double[3]; private readonly double[] _side = new double[8];
 
-            public Builder(Ground g, LandLook look, int ci, int cj) { _g = g; _look = look; _ci = ci; _cj = cj; }
+            public Builder(Ground g, LandLook look, int ci, int cj, Desk desk) { _g = g; _look = look; _ci = ci; _cj = cj; _index = desk.Index; _nodes = desk.Nodes; _pool = desk.Pool; _lists = desk.Lists; }
+
+            private List<Shape> Fresh() { var l = _lists.Count > 0 ? _lists.Pop() : new List<Shape>(); l.Clear(); return l; }
+            private List<Shape> Next(List<Shape> old, List<Shape> next) { _lists.Push(old); return next; }
 
             private Shape New() { var s = _pool.Count > 0 ? _pool.Pop() : new Shape(); s.N = 0; return s; }
 
@@ -198,14 +210,14 @@ namespace Overcrest.Core
                 if (!c.Any) { Emit(_g.Land, null, null, whole); _pool.Push(whole); return; }
                 foreach (var p in c.Ponds) { var q = Cut(whole, p.Value, null); if (q != null) { Water(p.Key, q); _pool.Push(q); } }
                 foreach (var p in c.Sheets) if (p.Key.Thick > 0) { var q = Cut(whole, p.Value, null); if (q != null) { Lanes(c, p.Key, p.Value, q); Under(p.Key, p.Value, q); _pool.Push(q); } }
-                var rest = new List<Shape> { whole };
+                var rest = Fresh(); rest.Add(whole);
                 foreach (var p in c.Sheets)
                 {
-                    if (p.Key.Thick > 0) continue; var next = new List<Shape>();
-                    foreach (var r in rest) { var q = Cut(r, p.Value, next); if (q != null) { Walls(p.Key, p.Value, q); Lanes(c, p.Key, p.Value, q); _pool.Push(q); } }
-                    rest = next; if (rest.Count == 0) break;
+                    if (p.Key.Thick > 0) continue; var next = Fresh();
+                    foreach (var r in rest) { var q = Cut(r, p.Value, next); if (q != null) { Walls(p.Key, p.Value, q); Lanes(c, p.Key, p.Value, q); _pool.Push(q); } _pool.Push(r); }
+                    rest = Next(rest, next); if (rest.Count == 0) break;
                 }
-                if (!_g.Afloat) foreach (var r in rest) Lanes(c, _g.Land, null, r);
+                foreach (var r in rest) { if (!_g.Afloat) Lanes(c, _g.Land, null, r); _pool.Push(r); } _lists.Push(rest);
             }
 
             /// <summary>The part of a piece inside an area; what is left goes to the list. Null when nothing is inside. The piece itself is not changed.</summary>
@@ -215,7 +227,7 @@ namespace Overcrest.Core
                 for (int e = 0; e < part.Edges.Length; e++)
                 {
                     int n = cur.N; double lo = 1e18, hi = -1e18; for (int i = 0; i < n; i++) { double d = part.Edges[e].At(cur.X[i], cur.Z[i]); if (Math.Abs(d) < Eps) { d = 0; cur.Bits[i] |= 1 << e; } _f[i] = d; if (d < lo) lo = d; if (d > hi) hi = d; }
-                    if (hi <= 0) continue; if (lo >= 0) { if (outside != null) outside.Add(cur); return null; }
+                    if (hi <= 0) continue; if (lo >= 0) { if (outside != null) outside.Add(cur); else _pool.Push(cur); return null; }
                     var a = New(); var b = New();
                     for (int i = 0; i < n; i++)
                     {
@@ -236,11 +248,11 @@ namespace Overcrest.Core
                 List<Shape> rest = null; var host = sheet.Host ?? sheet;
                 foreach (var p in c.Paints)
                 {
-                    if (p.Key.On == null ? sheet.Thick > 0 : p.Key.On != host) continue; if (rest == null) { rest = new List<Shape> { s }; } var next = new List<Shape>();
-                    foreach (var r in rest) { var q = Cut(r, p.Value, next); if (q != null) { if (!p.Key.Void) Emit(sheet, p.Key, p.Value, q); _pool.Push(q); } }
-                    rest = next; if (rest.Count == 0) return;
+                    if (p.Key.On == null ? sheet.Thick > 0 : p.Key.On != host) continue; if (rest == null) { rest = Fresh(); rest.Add(s); } var next = Fresh();
+                    foreach (var r in rest) { var q = Cut(r, p.Value, next); if (q != null) { if (!p.Key.Void) Emit(sheet, p.Key, p.Value, q); _pool.Push(q); } if (r != s) _pool.Push(r); }
+                    rest = Next(rest, next); if (rest.Count == 0) { _lists.Push(rest); return; }
                 }
-                if (rest == null) Emit(sheet, null, area, s); else foreach (var r in rest) Emit(sheet, null, area, r);
+                if (rest == null) { Emit(sheet, null, area, s); return; } foreach (var r in rest) { Emit(sheet, null, area, r); if (r != s) _pool.Push(r); } _lists.Push(rest);
             }
 
             private double Lift(Sheet s, Shape p, int i, out V3 n)

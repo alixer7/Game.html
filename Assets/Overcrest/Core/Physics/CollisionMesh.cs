@@ -39,9 +39,7 @@ namespace Overcrest.Core
 
         public sealed class Builder
         {
-            public readonly List<float> V = new List<float>(1 << 16);
-            public readonly List<float> N = new List<float>(1 << 16);
-            public readonly List<byte> S = new List<byte>(1 << 14), B = new List<byte>(1 << 14);
+            public readonly List<float> V = new List<float>(), N = new List<float>(); public readonly List<byte> S = new List<byte>(), B = new List<byte>();
             /// <summary>Triangles added while this is set are parts of a curved surface.</summary>
             public bool Soft;
 
@@ -84,12 +82,15 @@ namespace Overcrest.Core
                 Quad(p100, p110, p111, p101, s); // right (+x)
             }
 
+            /// <summary>Hands everything over to a new mesh; the lists are empty afterwards.</summary>
             public CollisionMesh Build()
             {
-                var m = new CollisionMesh { V = V.ToArray(), N = N.ToArray(), Surface = S.ToArray(), Bent = B.ToArray(), TriCount = S.Count };
+                var m = new CollisionMesh { V = V.ToArray(), N = N.ToArray(), Surface = S.ToArray(), Bent = B.ToArray(), TriCount = S.Count }; Release();
                 m.BuildBvh();
                 return m;
             }
+
+            internal void Release() { V.Clear(); N.Clear(); S.Clear(); B.Clear(); V.TrimExcess(); N.TrimExcess(); S.TrimExcess(); B.TrimExcess(); }
         }
 
         public void BoundsOf(out V3 min, out V3 max)
@@ -101,152 +102,137 @@ namespace Overcrest.Core
 
         // ---------------------------------------------------------------- build
 
+        /// <summary>
+        /// Builds the tree over all triangles. The upper parts are divided side by side, level by level, then every branch grows on its own.
+        /// In the end the nodes are numbered in the order in which a single thread would have made them, so that the tree is always the same.
+        /// </summary>
         private void BuildBvh()
         {
             int n = TriCount;
             if (n == 0) { _nodeCount = 0; _bounds = new float[6]; _first = new int[1]; _count = new int[1]; return; }
-            var order = new int[n];
-            var tb = new float[n * 6];
-            var cen = new float[n * 3];
-            for (int i = 0; i < n; i++)
+            var w = new Log[n]; const int Row = 16384; int rows = (n + Row - 1) / Row;
+            Rows.Run(rows, r =>
             {
-                order[i] = i;
-                int o = i * 9;
-                for (int k = 0; k < 3; k++)
+                for (int i = r * Row, end = Math.Min(n, i + Row); i < end; i++)
                 {
-                    float a = V[o + k], b = V[o + 3 + k], c = V[o + 6 + k];
-                    float lo = Math.Min(a, Math.Min(b, c)), hi = Math.Max(a, Math.Max(b, c));
-                    tb[i * 6 + k] = lo; tb[i * 6 + 3 + k] = hi;
-                    cen[i * 3 + k] = (lo + hi) * 0.5f;
+                    int o = i * 9; float ax = V[o], ay = V[o + 1], az = V[o + 2], bx = V[o + 3], by = V[o + 4], bz = V[o + 5], cx = V[o + 6], cy = V[o + 7], cz = V[o + 8]; ref Log t = ref w[i]; t.Tri = i;
+                    t.X0 = Math.Min(ax, Math.Min(bx, cx)); t.X1 = Math.Max(ax, Math.Max(bx, cx)); t.Y0 = Math.Min(ay, Math.Min(by, cy)); t.Y1 = Math.Max(ay, Math.Max(by, cy)); t.Z0 = Math.Min(az, Math.Min(bz, cz)); t.Z1 = Math.Max(az, Math.Max(bz, cz));
+                    t.X = (t.X0 + t.X1) * 0.5f; t.Y = (t.Y0 + t.Y1) * 0.5f; t.Z = (t.Z0 + t.Z1) * 0.5f;
                 }
+            });
+
+            // the upper parts
+            int small = Math.Max(2048, n / 48); var parts = new List<Branch> { new Branch { S = 0, E = n } };
+            for (int from = 0; from < parts.Count;)
+            {
+                int to = parts.Count, at = from; Rows.Run(to - at, k => { var p = parts[at + k]; if (p.E - p.S > small) { p.Root = new float[6]; p.Cut = new Saw(w).Divide(p.S, p.E, p.Root, 0, out p.M); } });
+                for (int k = from; k < to; k++) { var p = parts[k]; if (!p.Cut) continue; p.Left = parts.Count; parts.Add(new Branch { S = p.S, E = p.M }); parts.Add(new Branch { S = p.M, E = p.E }); }
+                from = to;
             }
+            // the branches
+            var free = new List<Branch>(); foreach (var p in parts) if (!p.Cut) free.Add(p); Rows.Run(free.Count, k => free[k].Grow(w));
 
-            int cap = n * 2 + 2;
-            _bounds = new float[cap * 6]; _first = new int[cap]; _count = new int[cap];
-            _nodeCount = 1;
-            var stack = new Stack<int>();
-            var start = new int[cap]; var end = new int[cap];
-            start[0] = 0; end[0] = n; stack.Push(0);
-            const int Bins = 16;
-            var binCount = new int[Bins];
-            var binB = new float[Bins * 6];
-            var rightArea = new float[Bins];
-            var rightCount = new int[Bins];
-
+            int nodes = 1; foreach (var p in parts) nodes += p.Cut ? 2 : p.Nodes - 1;
+            _bounds = new float[nodes * 6]; _first = new int[nodes]; _count = new int[nodes]; _nodeCount = 1;
+            var stack = new Stack<KeyValuePair<int, int>>(); stack.Push(new KeyValuePair<int, int>(0, 0));
             while (stack.Count > 0)
             {
-                int node = stack.Pop();
-                int s = start[node], e = end[node], cnt = e - s;
-                float x0 = float.MaxValue, y0 = float.MaxValue, z0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue, z1 = float.MinValue;
-                float cx0 = float.MaxValue, cy0 = float.MaxValue, cz0 = float.MaxValue, cx1 = float.MinValue, cy1 = float.MinValue, cz1 = float.MinValue;
-                for (int i = s; i < e; i++)
+                var next = stack.Pop(); var p = parts[next.Key]; int node = next.Value, left = _nodeCount;
+                if (p.Cut)
                 {
-                    int t = order[i] * 6, c = order[i] * 3;
-                    if (tb[t] < x0) x0 = tb[t]; if (tb[t + 1] < y0) y0 = tb[t + 1]; if (tb[t + 2] < z0) z0 = tb[t + 2];
-                    if (tb[t + 3] > x1) x1 = tb[t + 3]; if (tb[t + 4] > y1) y1 = tb[t + 4]; if (tb[t + 5] > z1) z1 = tb[t + 5];
-                    if (cen[c] < cx0) cx0 = cen[c]; if (cen[c + 1] < cy0) cy0 = cen[c + 1]; if (cen[c + 2] < cz0) cz0 = cen[c + 2];
-                    if (cen[c] > cx1) cx1 = cen[c]; if (cen[c + 1] > cy1) cy1 = cen[c + 1]; if (cen[c + 2] > cz1) cz1 = cen[c + 2];
+                    Array.Copy(p.Root, 0, _bounds, node * 6, 6); _nodeCount += 2; _first[node] = left; _count[node] = 0;
+                    stack.Push(new KeyValuePair<int, int>(p.Left + 1, left + 1)); stack.Push(new KeyValuePair<int, int>(p.Left, left)); continue;
                 }
-                int b = node * 6;
-                _bounds[b] = x0; _bounds[b + 1] = y0; _bounds[b + 2] = z0; _bounds[b + 3] = x1; _bounds[b + 4] = y1; _bounds[b + 5] = z1;
-
-                int bestAxis = -1, bestSplit = 0;
-                float bestCost = float.MaxValue;
-                if (cnt > 4)
-                {
-                    for (int axis = 0; axis < 3; axis++)
-                    {
-                        float c0 = axis == 0 ? cx0 : axis == 1 ? cy0 : cz0;
-                        float c1 = axis == 0 ? cx1 : axis == 1 ? cy1 : cz1;
-                        if (c1 - c0 < 1e-5f) continue;
-                        float k = Bins * 0.9999f / (c1 - c0);
-                        for (int i = 0; i < Bins; i++)
-                        {
-                            binCount[i] = 0;
-                            binB[i * 6] = binB[i * 6 + 1] = binB[i * 6 + 2] = float.MaxValue;
-                            binB[i * 6 + 3] = binB[i * 6 + 4] = binB[i * 6 + 5] = float.MinValue;
-                        }
-                        for (int i = s; i < e; i++)
-                        {
-                            int t = order[i];
-                            int bi = (int)((cen[t * 3 + axis] - c0) * k);
-                            binCount[bi]++;
-                            int q = bi * 6; t *= 6;
-                            for (int d = 0; d < 3; d++)
-                            {
-                                if (tb[t + d] < binB[q + d]) binB[q + d] = tb[t + d];
-                                if (tb[t + 3 + d] > binB[q + 3 + d]) binB[q + 3 + d] = tb[t + 3 + d];
-                            }
-                        }
-                        float ax0 = float.MaxValue, ay0 = float.MaxValue, az0 = float.MaxValue, ax1 = float.MinValue, ay1 = float.MinValue, az1 = float.MinValue;
-                        int acc = 0;
-                        for (int i = Bins - 1; i > 0; i--)
-                        {
-                            int q = i * 6;
-                            if (binCount[i] > 0)
-                            {
-                                ax0 = Math.Min(ax0, binB[q]); ay0 = Math.Min(ay0, binB[q + 1]); az0 = Math.Min(az0, binB[q + 2]);
-                                ax1 = Math.Max(ax1, binB[q + 3]); ay1 = Math.Max(ay1, binB[q + 4]); az1 = Math.Max(az1, binB[q + 5]);
-                            }
-                            acc += binCount[i];
-                            rightCount[i] = acc;
-                            rightArea[i] = acc > 0 ? Area(ax1 - ax0, ay1 - ay0, az1 - az0) : 0;
-                        }
-                        ax0 = ay0 = az0 = float.MaxValue; ax1 = ay1 = az1 = float.MinValue; acc = 0;
-                        for (int i = 0; i < Bins - 1; i++)
-                        {
-                            int q = i * 6;
-                            if (binCount[i] > 0)
-                            {
-                                ax0 = Math.Min(ax0, binB[q]); ay0 = Math.Min(ay0, binB[q + 1]); az0 = Math.Min(az0, binB[q + 2]);
-                                ax1 = Math.Max(ax1, binB[q + 3]); ay1 = Math.Max(ay1, binB[q + 4]); az1 = Math.Max(az1, binB[q + 5]);
-                            }
-                            acc += binCount[i];
-                            if (acc == 0 || rightCount[i + 1] == 0) continue;
-                            float cost = Area(ax1 - ax0, ay1 - ay0, az1 - az0) * acc + rightArea[i + 1] * rightCount[i + 1];
-                            if (cost < bestCost) { bestCost = cost; bestAxis = axis; bestSplit = i; }
-                        }
-                    }
-                }
-
-                bool leaf = bestAxis < 0;
-                if (!leaf && cnt <= 8 && bestCost >= Area(x1 - x0, y1 - y0, z1 - z0) * cnt) leaf = true;
-                if (leaf && cnt <= 16) { _first[node] = s; _count[node] = cnt; continue; }
-
-                int mid;
-                if (leaf) mid = s + cnt / 2; // coincident centroids: split by index
-                else
-                {
-                    float c0 = bestAxis == 0 ? cx0 : bestAxis == 1 ? cy0 : cz0;
-                    float c1 = bestAxis == 0 ? cx1 : bestAxis == 1 ? cy1 : cz1;
-                    float k = Bins * 0.9999f / (c1 - c0);
-                    int i = s, j = e - 1;
-                    while (i <= j)
-                    {
-                        if ((int)((cen[order[i] * 3 + bestAxis] - c0) * k) <= bestSplit) i++;
-                        else { int tmp = order[i]; order[i] = order[j]; order[j] = tmp; j--; }
-                    }
-                    mid = i;
-                    if (mid == s || mid == e) mid = s + cnt / 2;
-                }
-                int left = _nodeCount; _nodeCount += 2;
-                _first[node] = left; _count[node] = 0;
-                start[left] = s; end[left] = mid; start[left + 1] = mid; end[left + 1] = e;
-                stack.Push(left + 1); stack.Push(left);
+                _nodeCount += p.Nodes - 1; Array.Copy(p.Bounds, 0, _bounds, node * 6, 6); Array.Copy(p.Bounds, 6, _bounds, left * 6, (p.Nodes - 1) * 6);
+                for (int i = 0; i < p.Nodes; i++) { int j = i == 0 ? node : left + i - 1; _count[j] = p.Count[i]; _first[j] = p.Count[i] > 0 ? p.First[i] : left + p.First[i] - 1; }
             }
 
             // Reorder triangle data so leaves reference contiguous memory.
             var nv = new float[n * 9]; var nn = new float[n * 9]; var ns = new byte[n]; var nb = new byte[n];
-            for (int i = 0; i < n; i++)
+            Rows.Run(rows, r =>
             {
-                Array.Copy(V, order[i] * 9, nv, i * 9, 9);
-                Array.Copy(N, order[i] * 9, nn, i * 9, 9);
-                ns[i] = Surface[order[i]]; nb[i] = Bent[order[i]];
-            }
+                for (int i = r * Row, end = Math.Min(n, i + Row); i < end; i++)
+                {
+                    int from = w[i].Tri, a = from * 9, b = i * 9; for (int k = 0; k < 9; k++) { nv[b + k] = V[a + k]; nn[b + k] = N[a + k]; }
+                    ns[i] = Surface[from]; nb[i] = Bent[from];
+                }
+            });
             V = nv; N = nn; Surface = ns; Bent = nb;
-            Array.Resize(ref _bounds, _nodeCount * 6);
-            Array.Resize(ref _first, _nodeCount);
-            Array.Resize(ref _count, _nodeCount);
+        }
+
+        /// <summary>What the tree is made of: box and centre of a triangle. The logs themselves are put in order, so that every step finds its own side by side.</summary>
+        private struct Log { public float X0, Y0, Z0, X1, Y1, Z1, X, Y, Z; public int Tri; }
+
+        /// <summary>Triangles S to E of the pile: either cut in two parts or grown to a small tree of its own, whose first node is number 0.</summary>
+        private sealed class Branch
+        {
+            public int S, E, M, Left; public bool Cut; public float[] Root; public int Nodes; public float[] Bounds; public int[] First, Count;
+
+            public void Grow(Log[] w)
+            {
+                int cap = Math.Max(4, E - S); Bounds = new float[cap * 6]; First = new int[cap]; Count = new int[cap]; var start = new int[cap]; var end = new int[cap];
+                var saw = new Saw(w); var stack = new Stack<int>(); Nodes = 1; start[0] = S; end[0] = E; stack.Push(0);
+                while (stack.Count > 0)
+                {
+                    int node = stack.Pop(), s = start[node], e = end[node]; if (!saw.Divide(s, e, Bounds, node * 6, out int mid)) { First[node] = s; Count[node] = e - s; continue; }
+                    int left = Nodes; Nodes += 2; if (Nodes > cap) { cap *= 2; Array.Resize(ref Bounds, cap * 6); Array.Resize(ref First, cap); Array.Resize(ref Count, cap); Array.Resize(ref start, cap); Array.Resize(ref end, cap); }
+                    First[node] = left; Count[node] = 0; start[left] = s; end[left] = mid; start[left + 1] = mid; end[left + 1] = e; stack.Push(left + 1); stack.Push(left);
+                }
+            }
+        }
+
+        private sealed class Saw
+        {
+            private const int Bins = 16;
+            private struct Bin
+            {
+                public float X0, Y0, Z0, X1, Y1, Z1; public int Count;
+                public void Clear() { X0 = Y0 = Z0 = float.MaxValue; X1 = Y1 = Z1 = float.MinValue; Count = 0; }
+                public void Add(in Log t) { if (t.X0 < X0) X0 = t.X0; if (t.Y0 < Y0) Y0 = t.Y0; if (t.Z0 < Z0) Z0 = t.Z0; if (t.X1 > X1) X1 = t.X1; if (t.Y1 > Y1) Y1 = t.Y1; if (t.Z1 > Z1) Z1 = t.Z1; Count++; }
+                public void Add(in Bin t) { if (t.X0 < X0) X0 = t.X0; if (t.Y0 < Y0) Y0 = t.Y0; if (t.Z0 < Z0) Z0 = t.Z0; if (t.X1 > X1) X1 = t.X1; if (t.Y1 > Y1) Y1 = t.Y1; if (t.Z1 > Z1) Z1 = t.Z1; Count += t.Count; }
+                public float Skin { get { return Area(X1 - X0, Y1 - Y0, Z1 - Z0); } }
+            }
+
+            private readonly Log[] _w; private readonly Bin[] _bins = new Bin[Bins * 3]; private readonly float[] _right = new float[Bins]; private readonly int[] _count = new int[Bins];
+            public Saw(Log[] w) { _w = w; }
+
+            private static float Scale(float a, float b) { return b - a < 1e-5f ? 0 : Bins * 0.9999f / (b - a); }
+
+            /// <summary>Writes down the box around the triangles s to e and divides them where rays have the least to do. False: they stay together.</summary>
+            public bool Divide(int s, int e, float[] bounds, int b, out int mid)
+            {
+                int cnt = e - s; mid = 0; var w = _w; var all = new Bin(); all.Clear(); float cx0 = float.MaxValue, cy0 = float.MaxValue, cz0 = float.MaxValue, cx1 = float.MinValue, cy1 = float.MinValue, cz1 = float.MinValue;
+                for (int i = s; i < e; i++) { ref Log t = ref w[i]; all.Add(t); if (t.X < cx0) cx0 = t.X; if (t.Y < cy0) cy0 = t.Y; if (t.Z < cz0) cz0 = t.Z; if (t.X > cx1) cx1 = t.X; if (t.Y > cy1) cy1 = t.Y; if (t.Z > cz1) cz1 = t.Z; }
+                bounds[b] = all.X0; bounds[b + 1] = all.Y0; bounds[b + 2] = all.Z0; bounds[b + 3] = all.X1; bounds[b + 4] = all.Y1; bounds[b + 5] = all.Z1;
+
+                int axis = -1, split = 0; float best = float.MaxValue, kx = Scale(cx0, cx1), ky = Scale(cy0, cy1), kz = Scale(cz0, cz1);
+                if (cnt > 4 && kx + ky + kz > 0)
+                {
+                    var bins = _bins; for (int i = 0; i < bins.Length; i++) bins[i].Clear();
+                    for (int i = s; i < e; i++) { ref Log t = ref w[i]; if (kx > 0) bins[(int)((t.X - cx0) * kx)].Add(t); if (ky > 0) bins[Bins + (int)((t.Y - cy0) * ky)].Add(t); if (kz > 0) bins[2 * Bins + (int)((t.Z - cz0) * kz)].Add(t); }
+                    for (int k = 0; k < 3; k++)
+                    {
+                        if ((k == 0 ? kx : k == 1 ? ky : kz) <= 0) continue; var side = new Bin(); side.Clear(); int first = k * Bins;
+                        for (int i = Bins - 1; i > 0; i--) { if (bins[first + i].Count > 0) side.Add(bins[first + i]); _count[i] = side.Count; _right[i] = side.Count > 0 ? side.Skin : 0; }
+                        side.Clear();
+                        for (int i = 0; i < Bins - 1; i++)
+                        {
+                            if (bins[first + i].Count > 0) side.Add(bins[first + i]); if (side.Count == 0 || _count[i + 1] == 0) continue;
+                            float cost = side.Skin * side.Count + _right[i + 1] * _count[i + 1]; if (cost < best) { best = cost; axis = k; split = i; }
+                        }
+                    }
+                }
+
+                bool leaf = axis < 0; if (!leaf && cnt <= 8 && best >= all.Skin * cnt) leaf = true; if (leaf && cnt <= 16) return false;
+                if (leaf) { mid = s + cnt / 2; return true; } // they all lie in one place: split by number
+                float from = axis == 0 ? cx0 : axis == 1 ? cy0 : cz0, scale = axis == 0 ? kx : axis == 1 ? ky : kz; int lo = s, hi = e - 1;
+                while (lo <= hi)
+                {
+                    ref Log t = ref w[lo]; if ((int)(((axis == 0 ? t.X : axis == 1 ? t.Y : t.Z) - from) * scale) <= split) { lo++; continue; }
+                    var tmp = t; t = w[hi]; w[hi] = tmp; hi--;
+                }
+                mid = lo; if (mid == s || mid == e) mid = s + cnt / 2; return true;
+            }
         }
 
         private static float Area(float dx, float dy, float dz) { return dx * dy + dy * dz + dz * dx; }

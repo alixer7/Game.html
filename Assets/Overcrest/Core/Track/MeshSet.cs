@@ -23,6 +23,9 @@ namespace Overcrest.Core
         public F3 Min = new F3(1e9f, 1e9f, 1e9f), Max = new F3(-1e9f, -1e9f, -1e9f);
 
         public int VertexCount { get { return Pos.Count; } }
+
+        /// <summary>Gives the memory back once the part has been packed.</summary>
+        internal void Release() { Pos.Clear(); Nrm.Clear(); Tan.Clear(); Uv.Clear(); Aux.Clear(); Col.Clear(); Idx.Clear(); Pos.TrimExcess(); Nrm.TrimExcess(); Tan.TrimExcess(); Uv.TrimExcess(); Aux.TrimExcess(); Col.TrimExcess(); Idx.TrimExcess(); Light = null; }
     }
 
     /// <summary>

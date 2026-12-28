@@ -181,13 +181,18 @@ namespace Overcrest.Core
 
         // ---------------------------------------------------------------- roads in the land
 
+        /// <summary>A place on a run: middle, direction to the right, half widths, height and reach of the slope on both sides.</summary>
+        internal struct Knot { public double S, X, Z, RX, RZ, WL, WR, YL, YR, BL, BR; }
+        /// <summary>Whoever stands further from the middle of a few samples than the root of this is out of reach of all of them.</summary>
+        internal struct Round { public double X, Z, Out; public const int Of = 8; }
+
         /// <summary>A stretch of road that is part of the ground, with samples for blending the land into it.</summary>
         internal sealed class Run
         {
             public Road Road; public double S0, S1; public Sheet Sheet;
             /// <summary>The ground breaks off at the beginning or the end, because the road goes on through the air or on a bridge.</summary>
             public bool BreakStart, BreakEnd;
-            public double[] X, Z, RX, RZ, WL, WR, YL, YR, BL, BR, S; public bool[] DL, DR; public double Step, X0, Z0, X1, Z1, Deep, Far; public RoadPlan.Line A, E; public double SlopeA, SlopeE;
+            public Knot[] P; public Round[] B; public bool[] DL, DR; public double Step, X0, Z0, X1, Z1, Deep, Far; public RoadPlan.Line A, E; public double SlopeA, SlopeE;
         }
 
         /// <summary>A road that passes above the land; the land keeps below it.</summary>
@@ -248,12 +253,16 @@ namespace Overcrest.Core
                 double from = r.S0, to = r.S1, past = (x - r.E.X) * r.E.FX + (z - r.E.Z) * r.E.FZ, before = -((x - r.A.X) * r.A.FX + (z - r.A.Z) * r.A.FZ);
                 if (r.BreakEnd && past > (ext ? -1e-7 : -r.Deep * 0.5) && !(ext && self.CutEnd) && Near(r.E, x, z)) to = r.S1 - Reach - 6;
                 if (r.BreakStart && before > (ext ? -1e-7 : -r.Deep * 0.5) && !(ext && !self.CutEnd) && Near(r.A, x, z)) from = r.S0 + Reach + 6;
-                if (to <= from) continue; int n = r.X.Length;
-                for (int i = 0; i < n; i++)
+                if (to <= from) continue; var at = r.P; int n = at.Length;
+                for (int b = 0; b < r.B.Length; b++)
                 {
-                    if (r.S[i] < from || r.S[i] > to) continue; double dx = x - r.X[i], dz = z - r.Z[i]; if (dx * dx + dz * dz > (Reach + 40) * (Reach + 40)) continue;
-                    double lat = DM.Clamp(dx * r.RX[i] + dz * r.RZ[i], -r.WL[i], r.WR[i]); dx -= r.RX[i] * lat; dz -= r.RZ[i] * lat; double d2 = dx * dx + dz * dz; if (d2 > Reach * Reach) continue;
-                    double u = (lat + r.WL[i]) / Math.Max(0.01, r.WL[i] + r.WR[i]), q = r.Step / ((d2 + 1) * (d2 + 1)); sq += q; sh += q * (r.YL[i] + (r.YR[i] - r.YL[i]) * u); sb += q * (r.BL[i] + (r.BR[i] - r.BL[i]) * u);
+                    ref Round o = ref r.B[b]; double ox = x - o.X, oz = z - o.Z; if (ox * ox + oz * oz > o.Out) continue;
+                    for (int i = b * Round.Of, end = Math.Min(n, i + Round.Of); i < end; i++)
+                    {
+                        ref Knot k = ref at[i]; if (k.S < from || k.S > to) continue; double dx = x - k.X, dz = z - k.Z; if (dx * dx + dz * dz > (Reach + 40) * (Reach + 40)) continue;
+                        double lat = DM.Clamp(dx * k.RX + dz * k.RZ, -k.WL, k.WR); dx -= k.RX * lat; dz -= k.RZ * lat; double d2 = dx * dx + dz * dz; if (d2 > Reach * Reach) continue;
+                        double u = (lat + k.WL) / Math.Max(0.01, k.WL + k.WR), q = r.Step / ((d2 + 1) * (d2 + 1)); sq += q; sh += q * (k.YL + (k.YR - k.YL) * u); sb += q * (k.BL + (k.BR - k.BL) * u);
+                    }
                 }
                 int c = r.Road.Plan.Collect(x, z, from, to, Exact + r.Far, tmp.Spots, 0);
                 for (int i = 0; i < c; i++) { ref var p = ref tmp.Spots[i]; double over = p.Lat < 0 ? -p.Lat - p.WL : p.Lat - p.WR; double y = r.Road.GroundAt(p.S, p.Lat, over, out over); if (over >= Exact) continue; if (over > 0 && (p.Lat < 0 ? r.DL : r.DR)[(int)DM.Clamp((p.S - r.S0) / r.Step + 0.5, 0, n - 1)]) y -= Math.Min(0.25, over * 0.4); Take(y, over, ref sa, ref ta, ref near); }
@@ -322,12 +331,18 @@ namespace Overcrest.Core
         private Run Sampled(Road road, double s0, double s1, Sheet on)
         {
             int n = Math.Max(2, (int)Math.Ceiling((s1 - s0) / 4) + 1);
-            var r = new Run { Road = road, S0 = s0, S1 = s1, Sheet = on, X = new double[n], Z = new double[n], RX = new double[n], RZ = new double[n], WL = new double[n], WR = new double[n], YL = new double[n], YR = new double[n], BL = new double[n], BR = new double[n], S = new double[n], DL = new bool[n], DR = new bool[n], Step = (s1 - s0) / (n - 1), X0 = 1e9, Z0 = 1e9, X1 = -1e9, Z1 = -1e9 };
+            var r = new Run { Road = road, S0 = s0, S1 = s1, Sheet = on, P = new Knot[n], B = new Round[(n + Round.Of - 1) / Round.Of], DL = new bool[n], DR = new bool[n], Step = (s1 - s0) / (n - 1), X0 = 1e9, Z0 = 1e9, X1 = -1e9, Z1 = -1e9 };
             for (int i = 0; i < n; i++)
             {
-                double s = s0 + (s1 - s0) * i / (n - 1); var l = road.Plan.At(s); var q = road.Sample(s); r.S[i] = s; r.X[i] = l.X; r.Z[i] = l.Z; r.RX[i] = l.RX; r.RZ[i] = l.RZ; r.WL[i] = l.WL; r.WR[i] = l.WR; r.BL[i] = q.BL; r.BR[i] = q.BR;
+                double s = s0 + (s1 - s0) * i / (n - 1); var l = road.Plan.At(s); var q = road.Sample(s); var k = new Knot { S = s, X = l.X, Z = l.Z, RX = l.RX, RZ = l.RZ, WL = l.WL, WR = l.WR, BL = q.BL, BR = q.BR };
                 var sp = road.SpanAt(s, out _); r.DL[i] = sp.Left.Kind == EdgeKind.Quarter && !sp.Left.Earth; r.DR[i] = sp.Right.Kind == EdgeKind.Quarter && !sp.Right.Earth;
-                r.YL[i] = road.GroundAt(s, -l.WL, 0, out _); r.YR[i] = road.GroundAt(s, l.WR, 0, out _); if (road.Rim(q, -1, out _, out double high, out double far)) { r.WL[i] += far; r.YL[i] = high; r.Far = Math.Max(r.Far, far); } if (road.Rim(q, 1, out _, out high, out far)) { r.WR[i] += far; r.YR[i] = high; r.Far = Math.Max(r.Far, far); } double m = Math.Max(r.WL[i], r.WR[i]) + Reach; r.X0 = Math.Min(r.X0, l.X - m); r.X1 = Math.Max(r.X1, l.X + m); r.Z0 = Math.Min(r.Z0, l.Z - m); r.Z1 = Math.Max(r.Z1, l.Z + m);
+                k.YL = road.GroundAt(s, -l.WL, 0, out _); k.YR = road.GroundAt(s, l.WR, 0, out _); if (road.Rim(q, -1, out _, out double high, out double far)) { k.WL += far; k.YL = high; r.Far = Math.Max(r.Far, far); } if (road.Rim(q, 1, out _, out high, out far)) { k.WR += far; k.YR = high; r.Far = Math.Max(r.Far, far); }
+                r.P[i] = k; double m = Math.Max(k.WL, k.WR) + Reach; r.X0 = Math.Min(r.X0, l.X - m); r.X1 = Math.Max(r.X1, l.X + m); r.Z0 = Math.Min(r.Z0, l.Z - m); r.Z1 = Math.Max(r.Z1, l.Z + m);
+            }
+            for (int b = 0; b < r.B.Length; b++)
+            {
+                int i0 = b * Round.Of, i1 = Math.Min(n, i0 + Round.Of); var o = new Round(); double reach = 0; for (int i = i0; i < i1; i++) { o.X += r.P[i].X / (i1 - i0); o.Z += r.P[i].Z / (i1 - i0); }
+                for (int i = i0; i < i1; i++) { ref Knot k = ref r.P[i]; reach = Math.Max(reach, Math.Sqrt(DM.Sq(k.X - o.X) + DM.Sq(k.Z - o.Z)) + Math.Max(Math.Abs(k.WL), Math.Abs(k.WR))); } o.Out = DM.Sq(Reach + reach + 0.01); r.B[b] = o;
             }
             r.Deep = Math.Min(Cell * 4.5, (s1 - s0) * 0.45); r.A = road.Plan.At(s0); r.E = road.Plan.At(s1); double Rise(double s) { V3 t = road.Sample(s).T; return t.y / Math.Max(0.05, Math.Sqrt(t.x * t.x + t.z * t.z)); } r.SlopeA = Rise(s0); r.SlopeE = Rise(s1); return r;
         }

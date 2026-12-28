@@ -38,6 +38,17 @@ principles and the rules S1 to S14 are in `Summer2026.md`, the plan and everythi
 ## Verified so far
 
 <!-- verified: figures of version 0.3 -->
+- **Every track can be driven:** all 25 stored lines (Neon Tide has two routes) reach the finish on the final geometry, and so do the four medal ghosts and the
+  apex run of each track. The ghosts' times were matched to the medal times; the largest correction of a run is 4.5 %.
+- **People get home:** 1,152 runs by simulated people (48 per track, a third of them beginners) all reached the finish, with 0.16 returns to a checkpoint per run on
+  average and 0.8 in the worst group (good drivers on Zenith). Figures per track in `Tracks.md`.
+- **Collisions:** `lab crash` meets every requirement: 3,600 runs into borders, none left the road; 567 landings on top of borders, none got stuck; no needless spin.
+- **Same input, same result:** `lab check` passes, with the determinism, storage, input and text checks.
+- **Random play:** 202 minutes by two random players (tapping, dragging, leaving, 87 new starts, 202 races on all kinds of tracks) without a problem.
+- **Drawing cost** per picture over a whole race, on average (at most): Whiteout 878,000 triangles (1,586,000) in 348 calls (610), Skyhook 843,000 (1,400,000) in 337,
+  Red Ribbon 793,000 (1,286,000) in 315, Grand Tour 742,000 (1,096,000) in 348, Zenith 703,000 (1,061,000) in 341; all others are lighter. The heaviest of version 0.2, which ran
+  smoothly on the owner's phone, was Zenith with 982,000 (1,413,000) in 425 calls.
+- **Shadows:** `lab shade` traces the light from up to 5,000 points of the roads of every track: none lost its shade by the lighter shadow maps.
 <!-- end of verified -->
 - **Unity layer:** all scripts compile for editor, Android and iOS; every shader variant compiles with the real pipeline
   includes; `lab stage` runs the layer against a stand-in for the engine.

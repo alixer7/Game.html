@@ -137,12 +137,13 @@ namespace Overcrest.Core
         private double[] Mean(List<V3> pts, List<double> share, bool rest)
         {
             var v = _b.Venue; var h = new double[_nx * _nz]; double still = 2 / (_far * _far);
-            for (int j = 0; j < _nz; j++) for (int i = 0; i < _nx; i++)
+            var at = pts.ToArray(); var weight = share.ToArray();
+            Rows.Run(_nz, j => { for (int i = 0; i < _nx; i++)
             {
-                double x = _x0 + i * Cell, z = _z0 + j * Cell, sw = 0, sy = 0; for (int k = 0; k < pts.Count; k++) { double dx = pts[k].x - x, dz = pts[k].z - z, d = dx * dx + dz * dz; if (d > 57600 && rest) continue; d += Soft * Soft; double w = share[k] / (d * Math.Sqrt(d)); sw += w; sy += w * pts[k].y; }
+                double x = _x0 + i * Cell, z = _z0 + j * Cell, sw = 0, sy = 0; for (int k = 0; k < at.Length; k++) { ref V3 p = ref at[k]; double dx = p.x - x, dz = p.z - z, d = dx * dx + dz * dz; if (d > 57600 && rest) continue; d += Soft * Soft; double w = weight[k] / (d * Math.Sqrt(d)); sw += w; sy += w * p.y; }
                 double free = still / (sw + still), hills = _wave * (DM.Sin(x / 41 + _b.Info.Seed) * DM.Sin(z / 47 + 1.7) + 0.6 * DM.Sin((x + z) / 63 + 0.4 * _b.Info.Seed)); // without a stadium there is no floor to fall back to, only the hills
                 h[j * _nx + i] = !rest ? (sw > 0 ? sy / sw : _floor) + free * hills : (sy + still * (_floor + hills)) / (sw + still);
-            }
+            } });
             return h;
         }
 

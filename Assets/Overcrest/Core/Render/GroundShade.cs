@@ -31,8 +31,8 @@ namespace Overcrest.Core
                 if (road) { x0 = Math.Min(x0, m.Min.x); z0 = Math.Min(z0, m.Min.z); x1 = Math.Max(x1, m.Max.x); z1 = Math.Max(z1, m.Max.z); }
             }
             if (ground.Count == 0 || x1 < x0) return;
-            var map = new Lows(x0 - Margin, z0 - Margin, x1 + Margin, z1 + Margin); foreach (var m in ground) map.Add(m, true);
-            map.Peaks(); foreach (var m in meshes) if (!ground.Contains(m) && map.Reaches(m)) map.Add(m, false); map.Finish(theme.Env.SunDir);
+            var map = new Lows(x0 - Margin, z0 - Margin, x1 + Margin, z1 + Margin); map.Add(ground, true);
+            map.Peaks(); var known = new HashSet<PackedMesh>(ground); var others = new List<PackedMesh>(); foreach (var m in meshes) if (!known.Contains(m) && map.Reaches(m)) others.Add(m); map.Add(others, false); map.Finish(theme.Env.SunDir);
 
             var chosen = new List<int>[ground.Count]; Rows.Run(ground.Count, k => chosen[k] = map.Choose(ground[k]));
             var tiles = new Dictionary<long, Tiled>(); var order = new List<Tiled>();
@@ -76,8 +76,16 @@ namespace Overcrest.Core
                 _bx = (_nx + Block - 1) / Block; _bz = (_nz + Block - 1) / Block; _y = new float[_nx * _nz]; for (int i = 0; i < _y.Length; i++) _y[i] = float.PositiveInfinity;
             }
 
-            /// <summary>Enters all surfaces of a mesh that face up. Of the ground every triangle, of other things those that lie lower than it.</summary>
-            public void Add(PackedMesh m, bool all)
+            /// <summary>Enters all surfaces of some meshes that face up. Of the ground every triangle, of other things those that lie lower than it.</summary>
+            public void Add(List<PackedMesh> meshes, bool all)
+            {
+                const int Band = 48; Rows.Run((_nz + Band - 1) / Band, k =>
+                {
+                    int from = k * Band, to = Math.Min(_nz, from + Band) - 1; double z0 = _z0 + (from - 1) * _cell, z1 = _z0 + (to + 1) * _cell;
+                    foreach (var m in meshes) if (m.Max.z >= z0 && m.Min.z <= z1) Add(m, all, from, to);
+                });
+            }
+            private void Add(PackedMesh m, bool all, int from, int to)
             {
                 for (int t = 0; t < m.Indices.Length; t += 3)
                 {
@@ -85,7 +93,7 @@ namespace Overcrest.Core
                     double ax = (p.Position.x - _x0) * _inv, az = (p.Position.z - _z0) * _inv, bx = (q.Position.x - _x0) * _inv, bz = (q.Position.z - _z0) * _inv, cx = (r.Position.x - _x0) * _inv, cz = (r.Position.z - _z0) * _inv;
                     double area = (bx - ax) * (cz - az) - (bz - az) * (cx - ax); if (Math.Abs(area) < 1e-9) continue; double inv = 1 / area, ay = p.Position.y, by = q.Position.y, cy = r.Position.y;
                     int i0 = Math.Max(0, (int)Math.Ceiling(Math.Min(ax, Math.Min(bx, cx)) - 1e-3)), i1 = Math.Min(_nx - 1, (int)Math.Floor(Math.Max(ax, Math.Max(bx, cx)) + 1e-3));
-                    int j0 = Math.Max(0, (int)Math.Ceiling(Math.Min(az, Math.Min(bz, cz)) - 1e-3)), j1 = Math.Min(_nz - 1, (int)Math.Floor(Math.Max(az, Math.Max(bz, cz)) + 1e-3));
+                    int j0 = Math.Max(from, (int)Math.Ceiling(Math.Min(az, Math.Min(bz, cz)) - 1e-3)), j1 = Math.Min(to, (int)Math.Floor(Math.Max(az, Math.Max(bz, cz)) + 1e-3));
                     for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++)
                     {
                         double v = ((i - ax) * (cz - az) - (j - az) * (cx - ax)) * inv, w = ((bx - ax) * (j - az) - (bz - az) * (i - ax)) * inv; if (v < -1e-3 || w < -1e-3 || v + w > 1.001) continue;

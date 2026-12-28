@@ -57,11 +57,12 @@ namespace Overcrest.Core
 
         /// <summary>
         /// keepSmall names materials whose parts must stay in their cells, because they are sorted by distance. whole joins
-        /// everything of one material, for objects that are always seen as a unit.
+        /// everything of one material, for objects that are always seen as a unit. consume empties the lists on the way, so that the
+        /// memory never has to hold both.
         /// </summary>
-        public static List<PackedMesh> Pack(MeshSet set, Func<Mat, bool> keepSmall = null, bool whole = false)
+        public static List<PackedMesh> Pack(MeshSet set, Func<Mat, bool> keepSmall = null, bool whole = false, bool consume = false)
         {
-            var result = new List<PackedMesh>();
+            var ready = new List<List<MeshPart>>();
             var open = new List<MeshPart>();
             foreach (var p in set.Parts) if (p.Idx.Count > 0) open.Add(p);
 
@@ -84,11 +85,13 @@ namespace Overcrest.Core
                     int vertices = 0;
                     foreach (var p in g) vertices += p.VertexCount;
                     bool final = level >= 2 || g[0].Detail && level == 1 || keepSmall != null && keepSmall(g[0].Material);
-                    if (vertices < Small && !final) rest.AddRange(g); else Join(g, result);
+                    if (vertices < Small && !final) rest.AddRange(g); else ready.Add(g);
                 }
                 open = rest;
             }
-            return result;
+            var packed = new List<PackedMesh>[ready.Count];
+            Rows.Run(packed.Length, k => { Join(ready[k], packed[k] = new List<PackedMesh>()); if (consume) foreach (var p in ready[k]) p.Release(); });
+            var result = new List<PackedMesh>(); foreach (var l in packed) result.AddRange(l); return result;
         }
 
         private static long Key(MeshPart p, int level)

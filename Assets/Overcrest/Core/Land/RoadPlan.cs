@@ -12,19 +12,27 @@ namespace Overcrest.Core
         public struct Line { public double S, X, Z, RX, RZ, FX, FZ, WL, WR, Flat; }
         public struct Spot { public double S, Lat, WL, WR, Flat; }
 
-        private const int Block = 8;
-        private readonly Line[] _l; private readonly double[] _bx, _bz, _br; private readonly double _wide;
+        /// <summary>Lines in a block, blocks in a group. Searches pass over whole groups and blocks that lie too far away.</summary>
+        private const int Block = 8, Group = 8;
+        private struct Disc { public double X, Z, R; public bool Beyond(double x, double z, double reach) { x -= X; z -= Z; reach += R; return x * x + z * z > reach * reach; } }
+        private readonly Line[] _l; private readonly Disc[] _b, _g; private readonly double _wide;
 
         public RoadPlan(Road road)
         {
             int n = road.Nodes.Count; _l = new Line[n];
             for (int i = 0; i < n; i++) { _l[i] = Of(road.Nodes[i]); _wide = Math.Max(_wide, Math.Max(_l[i].WL, _l[i].WR)); }
-            int b = (n + Block - 2) / Block; _bx = new double[Math.Max(1, b)]; _bz = new double[Math.Max(1, b)]; _br = new double[Math.Max(1, b)];
-            for (int k = 0; k < b; k++)
+            _b = new Disc[Math.Max(1, (n + Block - 2) / Block)];
+            for (int k = 0; k < _b.Length; k++)
             {
                 int i0 = k * Block, i1 = Math.Min(n - 1, i0 + Block); double x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9, r = 0;
                 for (int i = i0; i <= i1; i++) { x0 = Math.Min(x0, _l[i].X); x1 = Math.Max(x1, _l[i].X); z0 = Math.Min(z0, _l[i].Z); z1 = Math.Max(z1, _l[i].Z); }
-                _bx[k] = (x0 + x1) * 0.5; _bz[k] = (z0 + z1) * 0.5; for (int i = i0; i <= i1; i++) r = Math.Max(r, Math.Sqrt(DM.Sq(_l[i].X - _bx[k]) + DM.Sq(_l[i].Z - _bz[k]))); _br[k] = r;
+                var d = new Disc { X = (x0 + x1) * 0.5, Z = (z0 + z1) * 0.5 }; for (int i = i0; i <= i1; i++) r = Math.Max(r, Math.Sqrt(DM.Sq(_l[i].X - d.X) + DM.Sq(_l[i].Z - d.Z))); d.R = r; _b[k] = d;
+            }
+            _g = new Disc[(_b.Length + Group - 1) / Group];
+            for (int k = 0; k < _g.Length; k++)
+            {
+                int i0 = k * Group, i1 = Math.Min(_b.Length, i0 + Group); var d = new Disc(); for (int i = i0; i < i1; i++) { d.X += _b[i].X / (i1 - i0); d.Z += _b[i].Z / (i1 - i0); }
+                for (int i = i0; i < i1; i++) d.R = Math.Max(d.R, Math.Sqrt(DM.Sq(_b[i].X - d.X) + DM.Sq(_b[i].Z - d.Z)) + _b[i].R + 1e-6); _g[k] = d;
             }
         }
 
@@ -41,6 +49,9 @@ namespace Overcrest.Core
             while (hi - lo > 1) { int m = (lo + hi) >> 1; if (_l[m].S <= s) lo = m; else hi = m; }
             double d = _l[hi].S - _l[lo].S; return Mix(lo, d < 1e-9 ? 0 : (s - _l[lo].S) / d);
         }
+
+        /// <summary>The first block that does not end before s.</summary>
+        private int From(double s) { int lo = 0, hi = _b.Length - 1; while (lo < hi) { int m = (lo + hi) >> 1; if (_l[Math.Min(_l.Length - 1, (m + 1) * Block)].S < s) lo = m + 1; else hi = m; } return lo; }
 
         /// <summary>Between two lines: the middle follows a smooth curve, everything else changes evenly.</summary>
         private Line Mix(int i, double t)
@@ -60,10 +71,10 @@ namespace Overcrest.Core
         /// </summary>
         public int Collect(double x, double z, double s0, double s1, double reach, Spot[] into, int count)
         {
-            for (int k = 0; k < _bx.Length; k++)
+            for (int k = From(s0); k < _b.Length; k++)
             {
-                int i0 = k * Block, i1 = Math.Min(_l.Length - 1, i0 + Block); if (_l[i1].S < s0 || _l[i0].S > s1) continue;
-                double bx = x - _bx[k], bz = z - _bz[k], r = reach + _wide + _br[k]; if (bx * bx + bz * bz > r * r) continue;
+                int i0 = k * Block, i1 = Math.Min(_l.Length - 1, i0 + Block); if (_l[i0].S > s1) break; if (k % Group == 0 && _g[k / Group].Beyond(x, z, reach + _wide)) { k += Group - 1; continue; }
+                if (_l[i1].S < s0 || _b[k].Beyond(x, z, reach + _wide)) continue;
                 double g0 = Ahead(i0, x, z);
                 for (int i = i0; i < i1; i++)
                 {
@@ -81,16 +92,17 @@ namespace Overcrest.Core
         /// </summary>
         public bool Nearest(double x, double z, double s0, double s1, double reach, out Spot best)
         {
-            best = default(Spot); double near = reach; bool any = false;
-            for (int k = 0; k < _bx.Length; k++)
+            best = default(Spot); double near = reach; bool any = false; int first = From(s0);
+            for (int k = first; k < _b.Length; k++)
             {
-                int i0 = k * Block, i1 = Math.Min(_l.Length - 1, i0 + Block); if (_l[i1].S < s0 || _l[i0].S > s1) continue;
-                double bx = x - _bx[k], bz = z - _bz[k], r = near + _br[k]; if (bx * bx + bz * bz > r * r) continue;
+                int i0 = k * Block, i1 = Math.Min(_l.Length - 1, i0 + Block); if (_l[i0].S > s1) break; if (k % Group == 0 && _g[k / Group].Beyond(x, z, near)) { k += Group - 1; continue; }
+                if (_l[i1].S < s0 || _b[k].Beyond(x, z, near)) continue;
                 double g0 = Ahead(i0, x, z);
                 for (int i = i0; i < i1; i++) { double g1 = Ahead(i + 1, x, z); if (g0 >= 0 && g1 < 0 && Solve(i, g0, g1, x, z, out Spot p) && p.S >= s0 && p.S <= s1 && Math.Abs(p.Lat) < near) { near = Math.Abs(p.Lat); best = p; any = true; } g0 = g1; }
             }
             for (int e = 0; e < 2; e++)
             {
+                if (_b[e == 0 ? first : From(s1)].Beyond(x, z, near + 1)) continue; // the end lies in this block, give or take the bend between two lines
                 var l = At(e == 0 ? s0 : s1); double dx = x - l.X, dz = z - l.Z, f = dx * l.FX + dz * l.FZ, lat = dx * l.RX + dz * l.RZ; if (e == 0 ? f > 0 : f < 0) continue;
                 double d = Math.Sqrt(f * f + lat * lat); if (d < near) { near = d; best = new Spot { S = l.S, Lat = lat, WL = l.WL, WR = l.WR, Flat = l.Flat }; any = true; }
             }
