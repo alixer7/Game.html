@@ -21,11 +21,11 @@ namespace Overcrest.Core
             _b = b; _d = d; _m = b.Mesh; _seed = d.Info.Seed; _rng = new Rng(_seed); _field = new RoadField(b.Roads);
             var spec = Land(); if (b.Open != null) Join(spec, b.Open, d.Ground);
             _land = new Terrain(spec, _field, d.Min, d.Max); d.Terrain = _land; d.Water = spec.Water; TrackBuilder.Step?.Invoke("land");
-            if (d.Ground != null) { Field(d.Ground); if (b.Open != null) _land.Mesh(_m, b.Collision); else if (b.Venue != null && b.Venue.Shaped) _land.Mesh(_m, null); } else _land.Mesh(_m, b.Collision); TrackBuilder.Step?.Invoke("land mesh");
+            if (d.Ground != null) { Field(d.Ground); if (b.Open != null) _land.Mesh(_m, b.Collision); else if (b.Venue != null && b.Venue.Shaped) _land.Mesh(_m, null); } else _land.Mesh(_m, b.Collision); if (Summits) new Terrain(CloudLand(), _field, d.Min, d.Max).Mesh(_m, null); TrackBuilder.Step?.Invoke("land mesh");
             if (_theme.Id == 5) CityBlocks();
             Pads(); Gates(); CornerBoards(); WallRibs(7.5, Mat.PanelDark); Girders(8, Mat.Steel); if (_theme.Arena) Stilts(44); else if (_theme.Id == 4) Supports(84, SkyMast); else Supports(30, Pier);
             TrackBuilder.Step?.Invoke("furniture"); Places(); TrackBuilder.Step?.Invoke("place"); if (_theme.Env.Night > 0) { d.Glow = GlowMap.Bake(d, b.Open != null && b.Open.Port ? new Func<double, double, double>(LandAt) : _land.At); TrackBuilder.Step?.Invoke("lanterns"); }
-            if (d.Ground != null && (b.Open == null || double.IsNaN(spec.Water))) d.KillY = d.Min.y - 40; else if (!double.IsNaN(spec.Water)) d.KillY = spec.Water - 1.2; else d.KillY = d.Min.y - 40;
+            if (d.Ground != null && (b.Open == null || double.IsNaN(spec.Water))) d.KillY = d.Min.y - 40; else if (!double.IsNaN(spec.Water)) d.KillY = spec.Water - 1.2; else d.KillY = d.Min.y - 40; if (Summits) d.KillY = CloudTop - 4;
         }
 
         /// <summary>
@@ -58,7 +58,7 @@ namespace Overcrest.Core
         }
 
         /// <summary>Height of the land, whichever kind it is.</summary>
-        private double LandAt(double x, double z) { var g = _d.Ground; return g != null && g.Covers(x, z) ? g.At(x, z) : _land.At(x, z); }
+        private double LandAt(double x, double z) { if (!double.IsNaN(_above)) return LandAt(x, z, _above); var g = _d.Ground; return g != null && g.Covers(x, z) && (_b.Open == null || g.Meshed(x, z)) ? g.At(x, z) : _land.At(x, z); }
         /// <summary>The same for something that stands at a height: on a plate, if one lies there.</summary>
         private double LandAt(double x, double z, double near) { var g = _d.Ground; return g != null && g.Covers(x, z) ? g.Height(g.Near(x, z, near), x, z) : _land.At(x, z); }
         private V3 LandNormal(double x, double z) { var g = _d.Ground; return g != null && g.Covers(x, z) ? g.NormalAt(x, z, 2) : _land.NormalAt(x, z); }
@@ -89,7 +89,7 @@ namespace Overcrest.Core
                 case 1: return MesaLand();
                 case 2: return GlacierLand();
                 case 3: return HarborLand();
-                case 4: return CloudLand();
+                case 4: return Summits ? SummitLand() : CloudLand();
                 case 5: return CityLand();
                 case 0: return CoastLand();
                 default: return ArenaLand();
@@ -185,12 +185,48 @@ namespace Overcrest.Core
 
         private LandSpec CloudLand()
         {
-            int sd = _seed; double y = _d.Min.y - 26;
+            int sd = _seed; bool open = Summits; double y = open ? CloudTop - 18 : _d.Min.y - 26;
+            var spec = new LandSpec
+            {
+                Material = Mat.Cloud, Cell = open ? 18 : 13, Margin = 420, Far = 7000, Collide = false, Clear = 14, Cutting = 0.6,
+                Height = (x, z, g, d) =>
+                {
+                    double h = y + 34 * Noise.Billow(x / 210, z / 210, 4, sd) + 26 * Noise.Fbm(x / 700, z / 700, 3, sd + 3) - 14 + DM.Smooth((d - 300) / 1500) * 40 * Noise.Fbm(x / 1500, z / 1500, 2, sd + 5); if (!open) return h;
+                    double under = CloudTop - h; return CloudTop - (under > 8 ? under : 64 / (16 - under)); // no billow reaches the lowest road
+                },
+                Paint = (x, z, h, s, d) => new F4((float)DM.Clamp01(1 - Noise.Billow(x / 210, z / 210, 4, sd) * 2.4), 0, 0, 0)
+            };
+            if (open) spec.Own = (x, z) => spec.Height(x, z, 0, 50); return spec; // clouds do not rise to meet a road
+        }
+
+        /// <summary>Whether this is the location above the clouds with real mountains in it.</summary>
+        private bool Summits { get { return _theme.Id == 4 && _b.Open != null; } }
+        private double CloudTop { get { return double.IsNaN(_b.Open.Clouds) ? _d.Min.y - 36 : _b.Open.Clouds; } }
+
+        /// <summary>
+        /// The tops of mountains that stand out of a sea of clouds. Around the race they are meadows with an edge; below it rock falls away
+        /// into the white. Further out other summits rise, and on the horizon a range.
+        /// </summary>
+        private LandSpec SummitLand()
+        {
+            int sd = _seed; double top = CloudTop;
             return new LandSpec
             {
-                Material = Mat.Cloud, Cell = 13, Margin = 420, Far = 7000, Collide = false, Clear = 14, Cutting = 0.6,
-                Height = (x, z, g, d) => y + 34 * Noise.Billow(x / 210, z / 210, 4, sd) + 26 * Noise.Fbm(x / 700, z / 700, 3, sd + 3) - 14 + DM.Smooth((d - 300) / 1500) * 40 * Noise.Fbm(x / 1500, z / 1500, 2, sd + 5),
-                Paint = (x, z, h, s, d) => new F4((float)DM.Clamp01(1 - Noise.Billow(x / 210, z / 210, 4, sd) * 2.4), 0, 0, 0)
+                Cell = 5, Soft = 10, Rough = 0.6, Far = 5200, Hidden = top - 34,
+                Height = (x, z, g, d) =>
+                {
+                    double deep = top - 62 + 24 * Noise.Fbm(x / 90, z / 90, 3, sd + 2), m = Noise.Fbm(x / 300, z / 300, 4, sd + 5) - 0.10 * DM.Smooth((260 - d) / 160);
+                    // lone summits: a plinth in the clouds, walls, a rounded top
+                    double foot = DM.SmoothStep(0.05, 0.17, m), wall = DM.SmoothStep(0.13, 0.19, m), high = 34 + 96 * N01(x, z, 380, sd + 8) + 46 * DM.SmoothStep(0.19, 0.42, m);
+                    double crag = Noise.Ridged(x / 96, z / 96, 3, sd + 6), lone = foot * (34 + 22 * crag) + wall * high * (0.62 + 0.62 * crag);
+                    double range = DM.Smooth((d - 520) / 1500) * 940 * Noise.Ridged(x / 1250, z / 1250, 6, sd + 9);
+                    return deep + Math.Max(lone * DM.Smooth((d - 70) / 60), range);
+                },
+                Paint = (x, z, h, s, d) =>
+                {
+                    double dry = DM.Clamp01(Noise.Fbm(x / 90, z / 90, 3, sd + 7) * 1.3 + 0.12 + DM.Smooth((h - top - 90) / 60) * 0.25), mist = DM.Smooth((top + 14 - h) / 20);
+                    return new F4((float)(dry * (1 - 0.3 * mist)), 0, (float)(DM.Smooth((s - 0.10) / 0.16) * 0.8), 0);
+                }
             };
         }
 

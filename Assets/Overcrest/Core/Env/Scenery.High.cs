@@ -18,7 +18,7 @@ namespace Overcrest.Core
 
         private void HighAir()
         {
-            var r = new Rng(_seed + 3); Venue(); Road a = _d.Roads[0]; var put = new List<V3>();
+            var r = new Rng(_seed + 3); Venue(); if (_b.Open != null) { Highland(); return; } Road a = _d.Roads[0]; var put = new List<V3>();
             // The long bends turn round something: a tower with a garden at its waist, seen from the first to the last metre of the slide.
             Heart(a, a.MarkS("first slide") + 235, -176, 26, -20, r, put); Heart(a, a.MarkS("wall") + 285, 140, 40, -34, r, put); Heart(a, a.MarkS("needle") + 376, 232, 46, -16, r, put); Heart(a, a.MarkS("hook") + 190, 205, 30, -22, r, put);
             // hanging gardens beside the road

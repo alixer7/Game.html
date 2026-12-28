@@ -95,10 +95,11 @@ Shader "Overcrest/Terrain"
                 half2 gn = (na.xy * 2 - 1) * _Slope.z;
 
                 // Rock is projected from the two sides that matter for a steep face.
-                float2 ux = p.zy * _Tile.w, uz = p.xy * _Tile.w;
+                // From 288 metres on neither the small pattern nor its bumps are left: the same samples then draw the gullies and spurs of a whole mountain.
+                float2 ux = p.zy * _Tile.w * (dist > 288 ? 0.0617 : 1), uz = p.xy * _Tile.w * (dist > 288 ? 0.0617 : 1); half off = saturate(dist * 0.0022 - 0.6336);
                 half3 r = SAMPLE_TEXTURE2D(_Rock, sampler_Rock, ux).rgb * side.x + SAMPLE_TEXTURE2D(_Rock, sampler_Rock, uz).rgb * side.y;
-                half3 r2 = SAMPLE_TEXTURE2D(_Rock, sampler_Rock, (side.x > side.y ? ux : uz) * 0.23 + 0.37).rgb;
-                r = lerp(lerp(r, r * (r2 * 1.5 + 0.3), 0.6), r2, saturate(far * 1.6)) * _TintR.rgb; // far away the small pattern would show its repetition
+                half3 r2 = SAMPLE_TEXTURE2D(_Rock, sampler_Rock, wall * _Tile.w * 0.23 + 0.37).rgb;
+                r = lerp(lerp(r, r * (r2 * 1.5 + 0.3), 0.6), lerp(r2, r * (0.72 + 0.56 * macro.g), off), saturate(far * 1.6)) * _TintR.rgb;
                 half band = SAMPLE_TEXTURE2D(_OcNoise, sampler_OcNoise, float2(p.y * _Strata.w + macro.r * 0.12, 0.37 + macro.g * 0.04)).r;
                 r = lerp(r, r * lerp(_Strata.rgb, half3(1.12, 1.1, 1.06), smoothstep(0.32, 0.66, band)), _Slope.w);
                 half4 nx = SAMPLE_TEXTURE2D(_NormalR, sampler_NormalR, ux), nz = SAMPLE_TEXTURE2D(_NormalR, sampler_NormalR, uz);
@@ -113,7 +114,7 @@ Shader "Overcrest/Terrain"
                 s.albedo = lerp(ground, r, wr) * (0.82 + 0.36 * macro.b);
                 half fade = saturate(1.15 - dist * 0.004);
                 half3 nn = n + half3(gn.x, 0, gn.y) * (1 - wr) * fade;
-                half2 a1 = (nx.xy * 2 - 1) * wr * side.x * fade * 1.15, a2 = (nz.xy * 2 - 1) * wr * side.y * fade * 1.15;
+                half2 a1 = (nx.xy * 2 - 1) * wr * side.x * (fade + off * 0.9) * 1.15, a2 = (nz.xy * 2 - 1) * wr * side.y * (fade + off * 0.9) * 1.15;
                 nn += half3(a2.x, a1.y + a2.y, a1.x);
                 s.normal = normalize(nn);
                 s.rough = lerp(lerp(0.78, 1.0, na.b), 0.72 + 0.25 * nx.b, wr);

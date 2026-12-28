@@ -13,6 +13,10 @@ namespace Overcrest.Core
         public double Near = 34, Far = 46;
         /// <summary>A port: nothing but water around what the track builds itself.</summary>
         public bool Port;
+        /// <summary>Height of the sea of clouds. Only the location above the clouds uses it; not given, it lies 36 metres below the lowest road.</summary>
+        public double Clouds = double.NaN;
+        /// <summary>So many metres at most the edge of the race's own land moves closer to a road here and there: spurs and coves instead of a parallel line.</summary>
+        public double Ragged;
         /// <summary>Where the sea is, seen from above. Only locations with a shore use it.</summary>
         public Area Sea;
 
@@ -100,10 +104,22 @@ namespace Overcrest.Core
         /// </summary>
         public OpenCountry Drop(Road road, double s0, double s1, int side, double near, double far) { _brinks.Add(new Brink { Road = road, S0 = s0, S1 = s1, Side = side, Near = near, Far = far }); return this; }
 
+        /// <summary>
+        /// Beside this stretch of road the race's own land goes on for so many metres, whatever lies there in the wild: room for a lake behind
+        /// a dam, a terrace, a car park. near + far may not be more than what the country has.
+        /// </summary>
+        public OpenCountry Shelf(Road road, double s0, double s1, int side, double near, double far) { _shelves.Add(new Brink { Road = road, S0 = s0, S1 = s1, Side = side, Near = near, Far = far }); return this; }
+        private readonly List<Brink> _shelves = new List<Brink>();
+
         /// <summary>0 on the race's own land, 1 in the wild.</summary>
         internal double Wildness(double x, double z, out double d)
         {
-            d = Distance(x, z, Reach + 60); if (d >= Near + Far) return 1; double k = DM.Smooth((d - Near) / Far);
+            d = Distance(x, z, Reach + 60); if (Ragged > 0 && d < Near + Far) d += Ragged * DM.Clamp01(0.5 + 1.1 * Noise.Fbm(x / 58, z / 58, 3, 19)); if (d >= Near + Far) return 1; double k = DM.Smooth((d - Near) / Far);
+            foreach (var b in _shelves)
+            {
+                if (k <= 0 || !b.Road.Plan.Nearest(x, z, b.S0, b.S1, Reach + 30, out RoadPlan.Spot p)) continue; double over = b.Side * p.Lat - (b.Side < 0 ? p.WL : p.WR); if (over <= 0) continue;
+                k = DM.Lerp(k, DM.Smooth((over - b.Near) / b.Far), DM.Smooth(Math.Min(p.S - b.S0, b.S1 - p.S) / 18));
+            }
             foreach (var b in _brinks)
             {
                 if (k >= 1 || !b.Road.Plan.Nearest(x, z, b.S0 - Fade, b.S1 + Fade, Reach + 30, out RoadPlan.Spot p)) continue; double over = b.Side * p.Lat - (b.Side < 0 ? p.WL : p.WR); if (over <= 0) continue;

@@ -109,6 +109,14 @@ namespace Overcrest.Lab
             l.Place(); l.Speeds(1); return l;
         }
 
+        /// <summary>On which side this line passes what stands between two stations. Lines with different room do not count the same obstacles.</summary>
+        int SideAt(int i0, int i1, int m, int or)
+        {
+            if (m < Blocks.Count && Blocks[m].i0 == i0 && Blocks[m].i1 == i1) return Sides[m]; int best = 0, side = or;
+            for (int k = 0; k < Blocks.Count; k++) { int both = Math.Min(i1, Blocks[k].i1) - Math.Max(i0, Blocks[k].i0) + 1; if (both > best) { best = both; side = Sides[k]; } }
+            return side;
+        }
+
         /// <summary>Two drives over the same route in one: that of b between two stations, this one elsewhere.</summary>
         public Line Mix(Line b, int i0, int i1)
         {
@@ -117,7 +125,7 @@ namespace Overcrest.Lab
             else
             {
                 var pk = (int[])Pick.Clone(); for (int m = 0; m < pk.Length; m++) if (In((Multi[m].i0 + Multi[m].i1) / 2)) pk[m] = b.Pick[m];
-                var sd = (int[])Sides.Clone(); for (int m = 0; m < sd.Length; m++) if (In((Blocks[m].i0 + Blocks[m].i1) / 2)) sd[m] = b.Sides[m];
+                var sd = (int[])Sides.Clone(); for (int m = 0; m < sd.Length; m++) if (In((Blocks[m].i0 + Blocks[m].i1) / 2)) sd[m] = b.SideAt(Blocks[m].i0, Blocks[m].i1, m, sd[m]);
                 var tk = (int[])Take.Clone(); for (int m = 0; m < tk.Length; m++) if (In(Spots[m].at)) tk[m] = b.Take[m]; l = Create(T0, Route, pk, sd, Shoulder, tk);
             }
             // Lines that give the band different room start from different places: the way itself is what counts.

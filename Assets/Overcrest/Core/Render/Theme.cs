@@ -224,7 +224,7 @@ namespace Overcrest.Core
             e.Sky = "Cloud"; e.SkyScale = 3.416f; e.SunDir = Dir(-35, 13); e.Sun = Rgb(4.3f, 3.0f, 1.85f); e.SunDisc = new F4(1, 0.82f, 0.55f, 0.00008f); e.AmbSky = Rgb(0.414f, 0.514f, 0.612f); e.AmbGround = Rgb(0.42f, 0.40f, 0.40f); e.Bounce = Rgb(0.62f, 0.56f, 0.50f);
             e.Fog = new F4(0.00075f, 0.022f, -8, 0.94f); e.FogTint = Rgb(0.86f, 0.80f, 0.76f, 0.55f); e.FogSun = new F4(0.75f, 0.50f, 0.26f, 6); e.GroundTint = Rgb(0.75f, 0.70f, 0.68f); e.Exposure = 0.744f; e.BloomIntensity = 0.42f;
             Add(t, Mat.Cloud, "Overcrest/Cloud").Set("_Color", 0.70f, 0.69f, 0.70f).Set("_Shade", 0.62f, 0.74f, 0.95f).Set("_Look", 0.55f, 0.85f, 3, 0.7f).NoShadow();
-            t.Land("Grass", "Meadow", "Beach", "Limestone").Set("_TintA", 0.80f, 0.92f, 0.62f).Set("_TintB", 0.95f, 0.95f, 0.78f).Set("_TintR", 1.2f, 1.18f, 1.1f);
+            t.Land("Grass", "Meadow", "Beach", "Limestone").Key("_LAND_ALPINE").Set("_Snow", 345, 26, 0, 600).Set("_TintA", 0.72f, 0.96f, 0.56f).Set("_TintB", 0.92f, 0.97f, 0.72f).Set("_TintR", 1.05f, 1.06f, 1.04f);
             return t;
         }
 

@@ -88,6 +88,36 @@ namespace Overcrest.Core
             }
         }
 
+        /// <summary>Painted lines on flat ground from place to place.</summary>
+        public void Stripe(double wide, uint colour, params double[] xz)
+        {
+            C32 c = Kit.Paint(colour, 1.0); var no = new F4(0, 0, 0, 0);
+            for (int k = 0; k + 3 < xz.Length; k += 2)
+            {
+                double dx = xz[k + 2] - xz[k], dz = xz[k + 3] - xz[k + 1], l = Math.Sqrt(dx * dx + dz * dz); if (l < 0.01) continue; int n = Math.Max(1, (int)Math.Ceiling(l / 40)); V3 t = new V3(dx / l, 0, dz / l), s = new V3(t.z, 0, -t.x);
+                for (int i = 0; i < n; i++)
+                {
+                    double x0 = xz[k] + dx * i / n, z0 = xz[k + 1] + dz * i / n, x1 = xz[k] + dx * (i + 1) / n, z1 = xz[k + 1] + dz * (i + 1) / n; _m.At(On((x0 + x1) * 0.5, (z0 + z1) * 0.5), true); var p = _m.Part(Mat.Fabric); int first = p.Pos.Count;
+                    for (int e = 0; e < 4; e++) { double x = (e < 2 ? x0 : x1) + s.x * wide * ((e & 1) - 0.5), z = (e < 2 ? z0 : z1) + s.z * wide * ((e & 1) - 0.5); MeshSet.V(p, new V3(x, LandAt(x, z) + 0.03, z), V3.Up, s, 1f, x, z, no, c); }
+                    MeshSet.T(p, first, first + 2, first + 3); MeshSet.T(p, first, first + 3, first + 1);
+                }
+            }
+        }
+
+        /// <summary>Painted places for containers: so many beside each other and behind each other, round a middle.</summary>
+        public void Bays(double x, double z, double yaw, int across, int along, double wide = 3.4, double deep = 14, uint colour = 0xC9D2DA)
+        {
+            DM.SinCos(yaw * DM.DEG, out double s, out double c); double w = across * wide * 0.5, d = along * deep * 0.5; double X(double a, double b) => x + c * a + s * b; double Z(double a, double b) => z - s * a + c * b;
+            for (int i = 0; i <= across; i++) { double a = i * wide - w; Stripe(0.16, colour, X(a, -d), Z(a, -d), X(a, d), Z(a, d)); } for (int k = 0; k <= along; k++) { double b = k * deep - d; Stripe(0.16, colour, X(-w, b), Z(-w, b), X(w, b), Z(w, b)); }
+        }
+
+        /// <summary>A forbidden zone: a frame with slanted stripes.</summary>
+        public void Hatch(double x, double z, double yaw, double wide, double length, uint colour = 0xE2A81E)
+        {
+            DM.SinCos(yaw * DM.DEG, out double s, out double c); double w = wide * 0.5, d = length * 0.5; double X(double a, double b) => x + c * a + s * b; double Z(double a, double b) => z - s * a + c * b;
+            Stripe(0.3, colour, X(-w, -d), Z(-w, -d), X(w, -d), Z(w, -d), X(w, d), Z(w, d), X(-w, d), Z(-w, d), X(-w, -d), Z(-w, -d)); for (double b = -d; b < d; b += 3.2) { double top = Math.Min(d, b + wide), share = (top - b) / wide; Stripe(0.45, colour, X(-w, b), Z(-w, b), X(-w + wide * share, top), Z(-w + wide * share, top)); }
+        }
+
         /// <summary>A line of neon through a number of points, x, y, z after each other.</summary>
         public void Neon(double thick, bool second, params double[] xyz) { for (int i = 0; i + 5 < xyz.Length; i += 3) { V3 a = new V3(xyz[i], xyz[i + 1], xyz[i + 2]), b = new V3(xyz[i + 3], xyz[i + 4], xyz[i + 5]); _m.At((a + b) * 0.5); _m.Beam(second ? Mat.Holo : Mat.LightAccent, a, b, Math.Abs((b - a).Normalized.y) > 0.9 ? V3.Forward : V3.Up, thick, thick, Kit.W); } }
 

@@ -33,6 +33,8 @@ namespace Overcrest.Core
         /// <summary>Cells for which it returns true are left out of the picture: something else lies there.</summary>
         public Func<double, double, bool> Skip;
         public double Floor = -14;
+        /// <summary>Squares that lie below this height everywhere are left out of the picture: something else covers them. NaN for none.</summary>
+        public double Hidden = double.NaN;
         public bool Collide = true;
         /// <summary>Height of land that the track has formed itself. It replaces everything that would be worked out from the roads.</summary>
         public Func<double, double, double> Own;
@@ -224,7 +226,7 @@ namespace Overcrest.Core
                 for (int k = 0; k < map.Length; k++) map[k] = -1;
                 for (int j = bj; j < ej; j++) for (int i = bi; i < ei; i++)
                 {
-                    if (l.Hole(i, j) || !l.Dry(i, j)) continue; int q = j * nx + i; float a = l.H[q], b = l.H[q + nx], c = l.H[q + nx + 1], d = l.H[q + 1], hi = Math.Max(Math.Max(a, b), Math.Max(c, d)); if (wet && hi < Water - 9) continue; if (Spec.Skip != null && Spec.Skip(l.X0 + (i + 0.5) * l.Cell, l.Z0 + (j + 0.5) * l.Cell)) continue;
+                    if (l.Hole(i, j) || !l.Dry(i, j)) continue; int q = j * nx + i; float a = l.H[q], b = l.H[q + nx], c = l.H[q + nx + 1], d = l.H[q + 1], hi = Math.Max(Math.Max(a, b), Math.Max(c, d)); if (wet && hi < Water - 9 || hi < Spec.Hidden) continue; if (Spec.Skip != null && Spec.Skip(l.X0 + (i + 0.5) * l.Cell, l.Z0 + (j + 0.5) * l.Cell)) continue;
                     if (m == null) { set.At(new V3(l.X0 + (bi + ei) * 0.5 * l.Cell, 0, l.Z0 + (bj + ej) * 0.5 * l.Cell)); m = set.Fresh(Spec.Material); }
                     int q0 = Vert(l, m, map, B, bi, bj, i, j), q1 = Vert(l, m, map, B, bi, bj, i, j + 1), q2 = Vert(l, m, map, B, bi, bj, i + 1, j + 1), q3 = Vert(l, m, map, B, bi, bj, i + 1, j); bool flip = Math.Abs(a - c) > Math.Abs(b - d); // cut each cell along its flatter diagonal
                     if (flip) { MeshSet.T(m, q0, q1, q3); MeshSet.T(m, q1, q2, q3); } else { MeshSet.T(m, q0, q1, q2); MeshSet.T(m, q0, q2, q3); }

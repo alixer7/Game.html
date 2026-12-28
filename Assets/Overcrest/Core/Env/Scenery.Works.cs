@@ -13,6 +13,10 @@ namespace Overcrest.Core
     public sealed partial class Scenery
     {
         private V3 On(double x, double z, double up = 0) { return new V3(x, LandAt(x, z) + up, z); }
+        private double _above = double.NaN;
+
+        /// <summary>Everything placed within stands on the plate at about this height instead of the ground below it.</summary>
+        public void Above(double y, Action place) { _above = y; place(); _above = double.NaN; }
         private void Around(double x, double z, double r) { _b.Solids.Add(new V3(x, r, z)); }
 
         /// <summary>A place seen from a road: metres behind one of its marks and metres to the right of its middle.</summary>
