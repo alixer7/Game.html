@@ -49,6 +49,20 @@ namespace Overcrest.Lab
                 Page page = Page.Home;
                 RacePhase phase = RacePhase.Countdown;
 
+                // On a phone the drawing context and all that belongs to it is gone by then. Here all starts share one.
+                static unsafe void Wipe(int texture, int target)
+                {
+                    int[] All(int but) => Enumerable.Range(1, 50000).Where(i => i != but).ToArray();
+                    fixed (int* buffers = All(0), textures = All(texture), frames = All(target))
+                    {
+                        P.glBindVertexArray(0);
+                        P.glDeleteBuffers(50000, buffers); P.glDeleteVertexArrays(50000, buffers); P.glDeleteRenderbuffers(50000, buffers);
+                        P.glDeleteTextures(49999, textures); P.glDeleteFramebuffers(49999, frames);
+                    }
+                    P.glUseProgram(0); for (int i = 1; i < 4000; i++) { P.glDeleteProgram(i); P.glDeleteShader(i); }
+                    while (P.glGetError() != 0) { }
+                }
+
                 void Note(string what) { history.Enqueue(frames + ": " + what); if (history.Count > 24) history.Dequeue(); }
 
                 // Without help the monkey would never see a finish line.
@@ -102,11 +116,17 @@ namespace Overcrest.Lab
                     if (key == 8) input.Up = true;
                     if (key == 9) input.Down = true;
                     if (dice.Next(1500) == 0) { session.Suspend(); Note("left the app and came back"); }
-                    if (dice.Next(9000) == 0)
+                    if (dice.Next(a.Length > 3 ? 1500 : 9000) == 0)
                     {
                         // The system has thrown everything away; the player starts again from the saved state.
                         session.Suspend();
                         fingers.Clear();
+                        Wipe(texture, target);
+                        if (a.Length > 3 && a[3] == "memory")
+                        {
+                            session = null; GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); var me = Process.GetCurrentProcess();
+                            Console.WriteLine($"{clock.Elapsed.TotalSeconds,6:0} s, start {sessions + 1}: managed {GC.GetTotalMemory(true) / 1048576.0,6:0} MB, kept by the collector {GC.GetGCMemoryInfo().TotalCommittedBytes / 1048576.0,6:0} MB, process {me.WorkingSet64 / 1048576.0,6:0} MB");
+                        }
                         session = new Session(files, files, mixer);
                         sessions++;
                         Note("new start");

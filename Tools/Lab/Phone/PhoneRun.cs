@@ -62,6 +62,12 @@ namespace Overcrest.Lab
                             }
                             Console.WriteLine($"{app.Track.Info.Id}: game {game / n:0.000} ms, scene {scene / n:0.000} ms, sound {sound / n:0.000} ms per frame; slowest frame without sound {worst:0.0} ms"); break;
                         }
+                        case "memory":
+                        {
+                            // What is alive on the managed side and what the whole process holds, graphics driver included.
+                            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); var me = Process.GetCurrentProcess(); me.Refresh();
+                            Console.WriteLine($"{app.Track?.Info.Id,-16} managed {GC.GetTotalMemory(true) / 1048576.0,7:0} MB, process {me.WorkingSet64 / 1048576.0,7:0} MB, items {view.Renderer.Items.Count}"); break;
+                        }
                         case "tally":
                         {
                             // Which materials the triangles of a race belong to, on average per picture; one picture for every second.
