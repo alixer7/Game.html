@@ -179,7 +179,7 @@ namespace Overcrest.Core
         }
         /// <summary>A single hump or, with a negative height, a dip.</summary>
         public Road Hump(double ahead, double height, double length, double x0 = double.NaN, double x1 = double.NaN) { return Rollers(ahead, 1, height, length, x0, x1); }
-        public Road Moguls(double ahead, int count, double height, double wave, double pitch) { return Add(new Relief { Kind = ReliefKind.Moguls, S0 = _s + ahead, S1 = _s + ahead + count * wave, H = height, Wave = wave, Pitch = pitch }); }
+        public Road Moguls(double ahead, int count, double height, double wave, double pitch, double x0 = double.NaN, double x1 = double.NaN) { return Add(new Relief { Kind = ReliefKind.Moguls, S0 = _s + ahead, S1 = _s + ahead + count * wave, H = height, Wave = wave, Pitch = pitch, X0 = x0, X1 = x1 }); }
         /// <summary>Tilts the road to the right and back to the left, count times. Height is that of the raised edge.</summary>
         public Road Twist(double ahead, int count, double height, double wave) { return Add(new Relief { Kind = ReliefKind.Twist, S0 = _s + ahead, S1 = _s + ahead + count * wave, H = height, Wave = wave }); }
         /// <summary>A long hump that follows the road at offset x and splits it into two lines.</summary>

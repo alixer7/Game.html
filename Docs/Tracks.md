@@ -89,7 +89,8 @@ the exam: clay on the short way, only the slope holds a fast car.
 
 ### 2 Clay Court: read the ground
 A field of clay from stand to stand. Clay grips a third less than asphalt and is never level. Banks of earth turn the car, moguls want an exact line
-between their tops, rollers an exact speed, two bands of asphalt through the grass want both. No fence anywhere: whoever runs wide is still on clay.
+between their tops, rollers an exact speed, two bands of asphalt through the grass want both. Beside them lie lawns, and the inside of the pit is a hill
+that leans the wrong way: going round a problem costs as much as solving it. Whoever runs wide is still on clay.
 
 ### 3 Patchwork: mind the basins
 Paved terraces with basins in them, laid across a quilt of lawn, clay and plastic. The straight way is never there: every basin asks which side to

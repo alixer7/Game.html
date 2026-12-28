@@ -233,6 +233,25 @@ Every one of them kept its idea and its best places, and lost its stilts, most o
   of it made things worse, because it turned small mistakes into large ones; a shorter gap helped at once.
 - A pool lies on level ground. On a slope of 4° its water covers only the lower end, and a road that dips below the sea shows the sea instead.
 
+**Where the last cars were lost** (the round before version 0.3, driven on the finished land)
+
+- A wall must not begin like the eye of a needle. Where it began right beside the road, a car that came along 10 m further out got behind it, was thrown
+  over it and lost: 15 of 40 runs on Clay Court. A wider mouth alone made it worse, because the fastest line moved out with it. What works is a bank that
+  starts low 160 m before the bend, where nobody is near it, and grows into the wall (`Edges(low, wall).Deploy(0, 0.16)`).
+- Beside every difficult stretch of road the land must be more difficult still. The fastest line went round the humps of Clay Court over smooth clay, and
+  cut across a bend through a little wood. Now lawns lie beside the humps, and the inside of that bend is a hill that leans the wrong way.
+- A bank of 40° is a ramp for a car that arrives at 350 km/h, and even at 200 km/h when it comes in crooked. Where a fast stretch ends in a bend, the outside is a
+  round wall of 62 to 76° with glass on top.
+- The foot of a ramp over a gap is as wide as the cars arrive, 38 m behind three waves, not as wide as the road: a third of all losses on Red Ribbon were
+  cars that drove past a ramp of 20 m into the canyon.
+- An obstacle behind a landing stands on the outside of the bend, never at its inside: whoever lands fast drifts towards the outside, and everybody
+  steers for the inside.
+- No trees, stones or gaps in the ground where cars slide out of a bend, least of all on ice. Eight metres of missing deck beside a road of sixteen stop a
+  car dead, so a bridge is as wide as the slides on it.
+- Behind the last bend the bank of the stadium itself rises 18 m. A free-standing rim of snow in the same place was flown over, however high it was.
+- What scenery puts into the way must be known to the line planner, too (`b.Obstacles.Add`), or the simulated people aim at it.
+- A respawn gives back the speed of the gate only to a car that passed it straight. Handed back in the middle of a slide it left the road a second time.
+
 **Ice channels**
 
 - Floor 2.6 m, walls with a radius of 6 to 13 m, 70 to 88° high, glass on the rim, bends of 85 to 110 m eased over 100 m, bank 0 to 44°: the channel carries
