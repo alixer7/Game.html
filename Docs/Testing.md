@@ -82,6 +82,8 @@ Search and judgement need all cores. Run one track at a time; two at once find w
 they gather. Such dots flicker while driving: usually a bright line or surf that has become thinner than a pixel.
 
 `Tools/Unity/ApiCheck` compiles the Unity scripts against Unity's published assemblies, for the editor, Android and iOS.
+In that folder: `dotnet build RuntimeCheck.csproj -p:Player=Editor` (then `Android`, `iOS`) and `dotnet build EditorCheck.csproj`. Judge it by the exit
+code: with a wrong option the build ends at once without printing an error, which looks like success when only errors are counted.
 `Tools/Unity/check_files.py` compares the generated settings with files written by Unity itself.
 
 ## The runtime of phones
