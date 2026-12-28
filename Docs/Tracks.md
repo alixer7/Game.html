@@ -56,7 +56,7 @@ flight. Whoever falls off a roof lands on the square and drives on.
 
 ### 5 White Hollow: down the ski jump and out on the ice
 A winter sports ground. The slide on the frozen lake has to begin in the air. Then a ploughed road with cold tyres, the ice slope below the stands, a
-hollow in the snow, and a long leap over one's own way down to the lodge.
+hollow in the snow whose rim holds a car that slides wide, and a long leap over one's own way down to the lodge.
 
 ### 6 Cascade: fall with the water, finish behind it
 From a terrace 56 metres up a leap onto a steep meadow, through a green bowl and over a stone stair onto a roof that is itself a bowl, with an opening
@@ -128,7 +128,8 @@ is deep sand. Only its banks are fast, and the art is to swing from one to the o
 
 ### 3 Neon Tide: high road or low road
 A port at spring tide. It starts under the roof of the terminal and ends on that roof. In between the magnetic wall round the great crane, then the
-split: the drained dock with its dry walls, or the boxes above it with their gaps. Barges, a loop and a car park to climb.
+split: over the boxes with their gaps, or through the drained dock below. The tide left a pool on the inside of the dock's bend: straight through it is short
+and wet, round it on the wall is dry and leads onto a booster. Barges, a loop and a car park to climb.
 
 ### 4 Whiteout: let the wall do the steering
 Down a mountain. Snow gives half the grip of a road, ice almost none. Three linked slides along the cornice, open slopes with islands of rock and fir, a

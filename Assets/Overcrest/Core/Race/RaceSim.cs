@@ -285,10 +285,10 @@ namespace Overcrest.Core
             Tracker.From = from; Tracker.To = to; _past = false;
         }
 
-        /// <summary>Was the car on its wheels and heading down the road?</summary>
+        /// <summary>Was the car on its wheels, heading down the road and not sliding across it?</summary>
         private static bool Tidy(in VehicleState s, in Pose gate)
         {
-            return s.Ground > 0.5 && V3.Dot(s.Q.Up, gate.q.Up) > 0.9 && V3.Dot(s.Q.Forward, gate.q.Forward) > 0.87 && s.Speed > 8 && V3.Dot(s.V, gate.q.Forward) > 0.94 * s.Speed;
+            return s.Ground > 0.5 && V3.Dot(s.Q.Up, gate.q.Up) > 0.9 && V3.Dot(s.Q.Forward, gate.q.Forward) > 0.87 && s.Speed > 8 && V3.Dot(s.V, gate.q.Forward) > 0.94 * s.Speed && V3.Dot(s.V, s.Q.Forward) > 0.88 * s.Speed;
         }
 
         /// <summary>

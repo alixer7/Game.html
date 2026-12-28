@@ -61,6 +61,8 @@ namespace Overcrest.Core
                     quay.Area = Area.Poly(pier.x - 30, south - 21, east + 40, south - 21, east + 40, north + 38, 190, north + 38, 190, 300, 85, 300, 85, wall + 24, far.x - 52, wall + 24, far.x - 52, far.z, shore, far.z, shore, pier.z, pier.x - 30, pier.z);
                     boxes[0].Area = Area.Along(top, 6, T("gap 1"), 0.6, 0.6); boxes[1].Area = Area.Along(top, T("box 2"), T("gap 2"), 0.6, 0.6); boxes[2].Area = Area.Along(top, T("box 3"), T("gap 3"), 0.6, 0.6);
                     tower.Area = Area.Along(r, S("car park"), S("hall") - 40, 14, 14); hall.Area = Area.Poly(rim.x - 4, -14, 74, -14, 74, At("hall").z + 6, rim.x - 4, At("hall").z + 6); ship.Area = Area.Along(r, S("stern") + 0.5, r.Length, 14.5, 14.5);
+                    // two skylights on the terminal's roof stand in the way; planners of lines have to know them (see By(r, "hall", …) below)
+                    b.Obstacles.Add(new Obstacle { Road = r, S0 = S("hall") + 28, X0 = -7.5, S1 = S("hall") + 40, X1 = -7.5, R = 3.2 }); b.Obstacles.Add(new Obstacle { Road = r, S0 = S("hall") + 99, X0 = -2.4, S1 = S("hall") + 105, X1 = -2.4, R = 3.2 });
                     // dry ground under the roof
                     g.Paint(hall.Area, Surf.Asphalt, on: quay); { double e = S("grid"); while (r.Sample(e).P.z < At("hall").z + 6 && e < S("yard")) e += 1; r.Zones.Add(new Zone { S0 = 0, S1 = e, X0 = -10, X1 = 10, Surface = Surf.Asphalt }); }
                     // the wet dock inside the crane wall, and the two slips that cross the road
@@ -72,7 +74,7 @@ namespace Overcrest.Core
                     // what the tide left in the dock lies on the inside of the bend: short and wet, or round the wall and dry
                     { double p0 = S("dock") + 172, ebb = 1e9; for (double d = 0; d <= 68; d += 4) ebb = Math.Min(ebb, r.Sample(p0 + d).P.y); g.Ponds.Add(new Pond { Area = Area.Lane(r, p0, p0 + 68, 4.5 / 15, 1), Level = ebb + 0.04, Depth = 0.3, On = quay }); }
                     // three barges, tied together by the hatches; who leaves the plastic drives on over their decks
-                    { var n = r.Sample(S("pier")); double length = S("pier end") - S("pier"); raft.Area = Area.Along(r, S("pier"), S("pier end"), 1, 1); for (int i = 0; i < 3; i++) { var m = r.Sample(S("pier") + 28 + i * 56); raft.Area = raft.Area.Plus(Area.Box(m.P.x, m.P.z, 46, 48, -9)); } raft.Base = (x, z) => { double t = (x - n.P.x) * n.T.x + (z - n.P.z) * n.T.z; return Q - 1.2 * DM.Smooth(t / 24) * DM.Smooth((length - t) / 24); }; }
+                    { var n = r.Sample(S("pier")); double length = S("pier end") - S("pier"); raft.Area = Area.Along(r, S("pier"), S("pier end"), 9, 9); for (int i = 0; i < 3; i++) { var m = r.Sample(S("pier") + 28 + i * 56); raft.Area = raft.Area.Plus(Area.Box(m.P.x, m.P.z, 46, 48, -9)); } raft.Base = (x, z) => { double t = (x - n.P.x) * n.T.x + (z - n.P.z) * n.T.z; return Q - 1.2 * DM.Smooth(t / 24) * DM.Smooth((length - t) / 24); }; }
 
                     g.With(s =>
                     {
@@ -95,7 +97,7 @@ namespace Overcrest.Core
                         // glass roofs on the terminal: two stand in the way, the others shine beside it
                         s.Above(y, () =>
                         {
-                            s.By(r, "hall", 34, -7.5, (x, z, yaw) => s.Skylight(x, z, 6, 15, 2.8, yaw)); s.By(r, "hall", 102, 7, (x, z, yaw) => s.Skylight(x, z, 6, 9, 2.8, yaw));
+                            s.By(r, "hall", 34, -7.5, (x, z, yaw) => s.Skylight(x, z, 6, 15, 2.8, yaw)); s.By(r, "hall", 102, -2.4, (x, z, yaw) => s.Skylight(x, z, 6, 9, 2.8, yaw));
                             for (double x = -84; x < 70; x += 28) for (double z = 14; z < 200; z += 34) if (hall.Area.Depth(x, z) > 12 && !r.Plan.Nearest(x, z, S("hall") - 30, S("edge") + 30, 21, out _)) s.Skylight(x, z, 9, 18, 3.2);
                         });
                         // a line of light along the edges of the quays

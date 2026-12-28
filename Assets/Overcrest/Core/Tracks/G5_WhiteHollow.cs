@@ -16,7 +16,7 @@ namespace Overcrest.Core
                 Id = "white-hollow", Name = "White Hollow", Tagline = "Down the ski jump and out on the ice", Difficulty = 3, Grounds = true, Theme = 9, Seed = 118, Accent = 0xFF3355, Accent2 = 0x2C8DFF, Surfaces = new[] { "Ice", "Asphalt", "Snow" },
                 Design = b =>
                 {
-                    var g = b.Stadium(372, 262, Vista.Peaks); b.Venue.Put(Side.Bowl, 318, 46).Put(Side.Stand, 150, 214).Put(Side.Open, 62, 128).Lift(316, 46, 22, 20).Lift(238, 296, 20, 20); b.Venue.Rest = Side.Bank;
+                    var g = b.Stadium(372, 262, Vista.Peaks); b.Venue.Put(Side.Bowl, 318, 46).Put(Side.Stand, 150, 214).Put(Side.Open, 62, 128).Lift(316, 46, 22, 20).Lift(238, 296, 20, 20).Lift(83, 111, 18, 10); b.Venue.Rest = Side.Bank;
                     double Far(double x, double z, double ox, double oz) => Math.Sqrt(DM.Sq(x - ox) + DM.Sq(z - oz)); double Turn(double x, double z, double ox, double oz) { double a = DM.Atan2(x - ox, z - oz) * DM.RAD2DEG; return a < 0 ? a + 360 : a; }
                     double Between(double a, double from, double to, double soft) { double m = ((a - (from + to) * 0.5) % 360 + 540) % 360 - 180; return DM.Smooth(((to - from) * 0.5 - Math.Abs(m)) / soft + 0.5); }
                     // the ice slope below the great stand, and the hill with the landing of the ski jump
@@ -25,8 +25,8 @@ namespace Overcrest.Core
                     var lake = Area.Round(-20, -138, 330, 146, 70); g.Level(lake, -0.4, 22);
                     g.Change((x, z, h) => { double d = Far(x, z, 14, -22); return h + 8.5 * DM.Smooth((d - 92) / 46) * DM.Smooth((184 - d) / 44) * Between(Turn(x, z, 14, -22), 116, 200, 40); });
                     g.Change((x, z, h) => { double d = Far(x, z, -150, 45); return h + 13 * DM.Smooth((d - 66) / 62) * DM.Smooth((184 - d) / 50) * Between(Turn(x, z, -150, 45), 226, 330, 40); });
-                    // the last hollow: whoever comes down too fast is carried round the bend by its rim
-                    g.Change((x, z, h) => { double d = Far(x, z, 222, -46); return h + 11 * DM.Smooth((d - 77) / 44) * DM.Smooth((150 - d) / 24) * Between(Turn(x, z, 222, -46), 18, 172, 34); });
+                    // the last hollow: whoever comes down too fast is carried round the bend by the bank of the stadium, which rises behind it
+                    g.Change((x, z, h) => { double d = Far(x, z, 222, -46), back = DM.Smooth((x - 322) / 34) * DM.Smooth((152 - Math.Abs(z + 46)) / 62); return h + 18 * DM.Smooth((d - 77) / 54) * Math.Max(DM.Smooth((166 - d) / 36), back) * Between(Turn(x, z, 222, -46), 18, 172, 34); });
                     g.Paint(lake, Surf.Ice); g.Paint(Area.Ring(14, -22, 60, 142, 90, 200), Surf.Ice); g.Paint(Area.Ring(-42, 73, 92, 176, 300, 62), Surf.Ice);
                     // waves in the snow, the hill the ploughed road climbs, the ramp and its landing
                     g.Ridge(-192, 156, -164, 128, 22, 1.4); g.Ridge(-222, 128, -190, 98, 22, 1.5); g.Hill(166, 62, 92, 78, 5, 0); g.Hill(216, 20, 54, 64, 4.6, 78);
@@ -40,7 +40,7 @@ namespace Overcrest.Core
                     b.Route("main", (r, 9, r.Length));
                     g.With(s =>
                     {
-                        s.Grove(Plant.Fir, Area.Blob(20, -74, 40, -84, 62, -74, 66, -54, 50, -40, 28, -46, 16, -58), 9, 8, 15); s.Rock(-62, -110, 6, 5, 30);
+                        s.Rock(-62, -110, 6, 5, 30);
                         s.Grove(Plant.Fir, Area.Blob(-150, 60, -122, 66, -108, 44, -124, 16, -152, 18, -166, 40), 10, 9, 16); s.Grove(Plant.Fir, Area.Blob(204, 70, 232, 92, 224, 132, 196, 128, 188, 94), 11, 9, 16);
                         s.Spire(-352, -90, 44, 100, 8); s.Flags(-140, -20, -40, -10, 22, 9);
                     });
