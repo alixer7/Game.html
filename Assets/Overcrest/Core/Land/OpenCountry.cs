@@ -30,7 +30,7 @@ namespace Overcrest.Core
 
         /// <summary>Height of the land that has settled around the roads, canyons included, also far away from any road.</summary>
         internal Func<double, double, double> Level;
-        private struct Rift { public Lattice Rim; public double Edge, Depth; public int Seed; }
+        private struct Rift { public Lattice Rim, Floor; public double Edge, Depth; public int Seed; public bool Built; }
         private struct Rise { public double X, Z, R, H; public int Seed; }
         private readonly List<Rift> _rifts = new List<Rift>(); private readonly List<Rise> _rises = new List<Rise>();
 
@@ -39,6 +39,16 @@ namespace Overcrest.Core
         /// ledge half way up. edge: metres from the rim to the foot of the wall.
         /// </summary>
         public OpenCountry Canyon(Area area, double edge = 17) { _rifts.Add(new Rift { Rim = new Lattice(area), Edge = edge, Seed = _rifts.Count * 7 + 3 }); return this; }
+        /// <summary>A cutting that people have made, with plain slopes: a canal, a building pit, the way down to a station. edge: metres from its rim to the foot of the slope.</summary>
+        public OpenCountry Cut(Area area, double edge) { _rifts.Add(new Rift { Rim = new Lattice(area, 2), Edge = edge, Built = true }); return this; }
+        /// <summary>A cutting along a road whose floor lies level with the road all the way. beside: metres from the edges of the lane to the rim, edge: how many of them the slope takes.</summary>
+        public OpenCountry Cut(Road road, double s0, double s1, double beside, double edge)
+        {
+            var area = Area.Along(road, s0, s1, beside, beside); double Bed(double x, double z) { return road.Sample(road.Plan.Nearest(x, z, s0, s1, 120, out RoadPlan.Spot p) ? DM.Clamp(p.S, s0, s1) : s0).P.y; }
+            _rifts.Add(new Rift { Rim = new Lattice(area, 2), Floor = new Lattice(area, 3, Bed), Edge = edge, Built = true }); return this;
+        }
+        /// <summary>Whether the floor of a cutting has been laid out at a place, and how high it lies.</summary>
+        internal bool Floor(double x, double z, out double y) { foreach (var r in _rifts) if (r.Floor != null && r.Rim.At(x, z) < 0) { y = r.Floor.At(x, z); return true; } y = 0; return false; }
         /// <summary>A place where the land simply falls away by so many metres: a crevasse, a cirque below a ridge. No road runs at its bottom.</summary>
         public OpenCountry Chasm(Area area, double depth, double edge = 5) { _chasms.Add(new Rift { Rim = new Lattice(area), Edge = edge, Depth = depth, Seed = _chasms.Count * 9 + 4 }); return this; }
         private readonly List<Rift> _chasms = new List<Rift>();
@@ -60,11 +70,14 @@ namespace Overcrest.Core
         {
             double most = 0; foreach (var r in _rifts)
             {
-                double depth = -r.Rim.At(x, z); if (depth <= 0) continue; if (depth > r.Edge + 9) return 1; depth -= 1 + 2.5 * (1 + Noise.Fbm(x / 34, z / 34, 3, r.Seed)); double t = DM.Clamp01(depth / r.Edge);
+                double depth = -r.Rim.At(x, z); if (depth <= 0) continue; if (r.Built) { most = Math.Max(most, Slope(depth / r.Edge)); continue; } if (depth > r.Edge + 9) return 1; depth -= 1 + 2.5 * (1 + Noise.Fbm(x / 34, z / 34, 3, r.Seed)); double t = DM.Clamp01(depth / r.Edge);
                 most = Math.Max(most, 0.46 * DM.Smooth(t / 0.36) + 0.10 * t + 0.44 * DM.Smooth((t - 0.60) / 0.40));
             }
             return most;
         }
+
+        /// <summary>A plain slope from 0 to 1 with a rounded foot and rim.</summary>
+        private static double Slope(double t) { const double E = 0.16; if (t <= 0) return 0; if (t >= 1) return 1; double k = 1 / (1 - E); return t < E ? k * t * t / (2 * E) : t > 1 - E ? 1 - k * (1 - t) * (1 - t) / (2 * E) : k * (t - E * 0.5); }
 
         /// <summary>A table mountain with steep walls out in the wild land.</summary>
         public OpenCountry Butte(double x, double z, double radius, double height) { _rises.Add(new Rise { X = x, Z = z, R = radius, H = height, Seed = _rises.Count * 5 + 11 }); return this; }
@@ -78,14 +91,14 @@ namespace Overcrest.Core
             return most;
         }
 
-        /// <summary>Metres from the outline of an area, negative inside, worked out once in squares of four metres: the land asks for it very often.</summary>
+        /// <summary>Metres from the outline of an area, negative inside, or any other value, worked out once in squares of a few metres: the land asks for it very often.</summary>
         private sealed class Lattice
         {
-            private const double Cell = 4, Around = 24; private readonly double _x0, _z0; private readonly int _nx, _nz; private readonly float[] _v;
-            public Lattice(Area a)
+            private const double Around = 24; private readonly double Cell, _x0, _z0; private readonly int _nx, _nz; private readonly float[] _v;
+            public Lattice(Area a, double cell = 4, Func<double, double, double> value = null)
             {
-                _x0 = _z0 = 1e9; double x1 = -1e9, z1 = -1e9; foreach (var p in a.Parts) { _x0 = Math.Min(_x0, p.X0 - Around); _z0 = Math.Min(_z0, p.Z0 - Around); x1 = Math.Max(x1, p.X1 + Around); z1 = Math.Max(z1, p.Z1 + Around); }
-                _nx = (int)((x1 - _x0) / Cell) + 2; _nz = (int)((z1 - _z0) / Cell) + 2; _v = new float[_nx * _nz]; for (int j = 0; j < _nz; j++) for (int i = 0; i < _nx; i++) _v[j * _nx + i] = (float)Signed(a, _x0 + i * Cell, _z0 + j * Cell);
+                value ??= (x, z) => Signed(a, x, z); Cell = cell; _x0 = _z0 = 1e9; double x1 = -1e9, z1 = -1e9; foreach (var p in a.Parts) { _x0 = Math.Min(_x0, p.X0 - Around); _z0 = Math.Min(_z0, p.Z0 - Around); x1 = Math.Max(x1, p.X1 + Around); z1 = Math.Max(z1, p.Z1 + Around); }
+                _nx = (int)((x1 - _x0) / Cell) + 2; _nz = (int)((z1 - _z0) / Cell) + 2; _v = new float[_nx * _nz]; for (int j = 0; j < _nz; j++) for (int i = 0; i < _nx; i++) _v[j * _nx + i] = (float)value(_x0 + i * Cell, _z0 + j * Cell);
             }
             public double At(double x, double z)
             {

@@ -377,7 +377,7 @@ namespace Overcrest.Core
             foreach (var j in road.Jumps)
             {
                 double len = V3.Distance(j.Lip, j.Touch), time = len / Math.Max(10, j.Kmh / 3.6); int n = Math.Max(2, (int)(len / 3)); var a = road.Sample(j.S0); V3 t = (j.Touch - j.Lip).Normalized, right = V3.Cross(V3.Up, t).Normalized;
-                for (int i = 1; i < n; i++) { double u = i / (double)n; V3 p = V3.Lerp(j.Lip, j.Touch, u) + V3.Up * (12.0 * time * time * u * (1 - u)); Note(new Over { X = p.x, Z = p.z, RX = right.x, RZ = right.z, WL = a.WL + 2, WR = a.WR + 2, Y = p.y, Tilt = 0, Room = 2.2 * DM.Smooth(Math.Min(u, 1 - u) * 5), Soft = 0.5 }); }
+                for (int i = 1; i < n; i++) { double u = i / (double)n; V3 p = V3.Lerp(j.Lip, j.Touch, u) + V3.Up * (12.0 * time * time * u * (1 - u)); /* the road may level out before the flight reaches the plane it was aimed at */ if (road.Plan.Nearest(p.x, p.z, j.S1, Math.Min(road.Length, j.S1 + 260), 12, out RoadPlan.Spot q) && q.S > j.S1 + 1 && road.Sample(q.S).P.y > p.y) break; Note(new Over { X = p.x, Z = p.z, RX = right.x, RZ = right.z, WL = a.WL + 2, WR = a.WR + 2, Y = p.y, Tilt = 0, Room = 2.2 * DM.Smooth(Math.Min(u, 1 - u) * 5), Soft = 0.5 }); }
             }
         }
 

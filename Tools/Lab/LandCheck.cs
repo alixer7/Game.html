@@ -48,7 +48,7 @@ namespace Overcrest.Lab
             double D(int i) => double.Parse(a[i], System.Globalization.CultureInfo.InvariantCulture); var t = Report.Dress(Report.Find(a[0])); var w = t.NewWorld(); V3 p0 = new V3(D(1), 0, D(2)), p1 = new V3(D(3), 0, D(4)), dir = p1 - p0; double len = dir.Length, every = a.Length > 5 ? D(5) : len / 40; dir = dir.Normalized;
             for (double d = 0; d <= len + 1e-6; d += every)
             {
-                V3 p = p0 + dir * d; string row = $"{d,6:0.0}  x {p.x,7:0.0} z {p.z,7:0.0} "; double y = 400;
+                V3 p = p0 + dir * d; string row = $"{d,6:0.0}  x {p.x,7:0.0} z {p.z,7:0.0} "; if (t.Ground != null) row += $"before the roads {t.Ground.Natural(p.x, p.z),7:0.00}, top {t.Ground.At(p.x, p.z),7:0.00} "; double y = 400;
                 for (int k = 0; k < 5; k++) { if (!w.Raycast(new V3(p.x, y, p.z), -V3.Up, 900, out RayHit h)) break; V3 n = h.N; double slope = n.y > 0.01 ? -V3.Dot(n, dir) / n.y : 99; row += $"| {h.P.y,7:0.00} {h.Surface,-8} {Math.Atan(slope) * 57.3,4:0}\u00b0 "; y = h.P.y - 0.6; }
                 Console.WriteLine(row);
             }

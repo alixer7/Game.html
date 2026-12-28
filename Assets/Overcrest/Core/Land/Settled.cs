@@ -14,18 +14,21 @@ namespace Overcrest.Core
         private readonly TrackBuilder _b; private readonly double _floor, _far, _wave; private readonly bool _rails; private double[] _h, _deep; private int _nx, _nz; private double _x0, _z0;
         /// <summary>Set when there is no stadium: how the land runs out into the country.</summary>
         public OpenCountry Open;
+        /// <summary>A city: whatever no road pulls down lies at street level.</summary>
+        public bool Paved;
         public Settled(TrackBuilder b, double floor, double far, double wave, bool rails) { _b = b; _floor = floor; _far = far; _wave = wave; _rails = rails; }
 
         public double At(double x, double z)
         {
-            if (Open == null || Open.Wild == null) return Smooth(x, z); double k = Open.Wildness(x, z, out double d); if (k <= 0) return Smooth(x, z); double w = Open.Wild(x, z, d); return k >= 1 ? w : DM.Lerp(Smooth(x, z), w, k);
+            if (Open == null || Open.Wild == null || Paved) return Smooth(x, z); double k = Open.Wildness(x, z, out double d); if (k <= 0) return Smooth(x, z); double w = Open.Wild(x, z, d); return k >= 1 ? w : DM.Lerp(Smooth(x, z), w, k);
         }
 
         /// <summary>The land that has settled around the roads, without the wild land beyond it.</summary>
         internal double Smooth(double x, double z)
         {
-            if (Open == null) return Smooth(_h, x, z); double k = _deep == null ? 0 : Open.Sunk(x, z); return (k <= 0 ? Smooth(_h, x, z) : k >= 1 ? Smooth(_deep, x, z) : DM.Lerp(Smooth(_h, x, z), Smooth(_deep, x, z), k)) - Open.Fallen(x, z, out _);
+            if (Open == null) return Smooth(_h, x, z); double k = _deep == null ? 0 : Open.Sunk(x, z); return (k <= 0 ? Smooth(_h, x, z) : k >= 1 ? Deep(x, z) : DM.Lerp(Smooth(_h, x, z), Deep(x, z), k)) - Open.Fallen(x, z, out _);
         }
+        private double Deep(double x, double z) { return Open.Floor(x, z, out double y) ? y : Smooth(_deep, x, z); }
         private double Smooth(double[] h, double x, double z)
         {
             if (h == null) return _floor; double u = DM.Clamp((x - _x0) / Cell, 1, _nx - 2.001), v = DM.Clamp((z - _z0) / Cell, 1, _nz - 2.001); int i = (int)u, j = (int)v; u -= i; v -= j;
@@ -116,7 +119,7 @@ namespace Overcrest.Core
                 // ---- what the land has to pass through
                 for (int k = 0; k < spans.Count; k++)
                 {
-                    if (gaps[k] || spans[k].Body != BodyKind.Land && !spans[k].Low) continue; double last = -9;
+                    if (gaps[k] || spans[k].On != null || spans[k].Body != BodyKind.Land && !spans[k].Low) continue; double last = -9;
                     for (int i = spans[k].I0; i <= spans[k].I1; i++) { var n = road.Nodes[i]; double step = n.S - last; if (step < 5 && i < spans[k].I1) continue; last = n.S; step = Math.Min(step, 6); for (int side = -1; side <= 1; side++) { double x = side < 0 ? -n.WL : side > 0 ? n.WR : 0; V3 p = n.Point(x, road.HeightAt(n, x)); if (side != 0 && road.Rim(n, side, out double far, out double high)) { V3 o = new V3(n.R.x, 0, n.R.z).Normalized; p += o * (side * far); p.y = high; } pts.Add(p); share.Add(step / 3); } }
                 }
             }
@@ -124,19 +127,19 @@ namespace Overcrest.Core
             // ---- the land itself: a mean of all that is near, and the floor of the stadium where nothing is
             var v = _b.Venue; double x1, z1; if (v != null) { _x0 = v.X - v.A - 24; _z0 = v.Z - v.B - 24; x1 = v.X + v.A + 24; z1 = v.Z + v.B + 24; }
             else { _x0 = _z0 = 1e9; x1 = z1 = -1e9; double m = Open.Reach + 24; foreach (var q in knots) { _x0 = Math.Min(_x0, q.X - m); _z0 = Math.Min(_z0, q.Z - m); x1 = Math.Max(x1, q.X + m); z1 = Math.Max(z1, q.Z + m); } }
-            _nx = (int)Math.Ceiling((x1 - _x0) / Cell) + 1; _nz = (int)Math.Ceiling((z1 - _z0) / Cell) + 1; if (Open == null || !Open.Split) { _h = Mean(pts, share); return; }
+            _nx = (int)Math.Ceiling((x1 - _x0) / Cell) + 1; _nz = (int)Math.Ceiling((z1 - _z0) / Cell) + 1; if (Open == null || !Open.Split) { _h = Mean(pts, share, _b.Venue != null || Paved); return; }
             var a0 = new List<V3>(); var a1 = new List<double>(); var b0 = new List<V3>(); var b1 = new List<double>(); for (int k = 0; k < pts.Count; k++) if (Open.Below(pts[k].x, pts[k].z)) { b0.Add(pts[k]); b1.Add(share[k]); } else { a0.Add(pts[k]); a1.Add(share[k]); }
-            _h = Mean(a0, a1); _deep = Mean(b0, b1);
+            _h = Mean(a0, a1, _b.Venue != null || Paved); _deep = Mean(b0, b1, _b.Venue != null);
         }
 
-        private double[] Mean(List<V3> pts, List<double> share)
+        private double[] Mean(List<V3> pts, List<double> share, bool rest)
         {
             var v = _b.Venue; var h = new double[_nx * _nz]; double still = 2 / (_far * _far);
             for (int j = 0; j < _nz; j++) for (int i = 0; i < _nx; i++)
             {
-                double x = _x0 + i * Cell, z = _z0 + j * Cell, sw = 0, sy = 0; for (int k = 0; k < pts.Count; k++) { double dx = pts[k].x - x, dz = pts[k].z - z, d = dx * dx + dz * dz; if (d > 57600 && v != null) continue; d += Soft * Soft; double w = share[k] / (d * Math.Sqrt(d)); sw += w; sy += w * pts[k].y; }
+                double x = _x0 + i * Cell, z = _z0 + j * Cell, sw = 0, sy = 0; for (int k = 0; k < pts.Count; k++) { double dx = pts[k].x - x, dz = pts[k].z - z, d = dx * dx + dz * dz; if (d > 57600 && rest) continue; d += Soft * Soft; double w = share[k] / (d * Math.Sqrt(d)); sw += w; sy += w * pts[k].y; }
                 double free = still / (sw + still), hills = _wave * (DM.Sin(x / 41 + _b.Info.Seed) * DM.Sin(z / 47 + 1.7) + 0.6 * DM.Sin((x + z) / 63 + 0.4 * _b.Info.Seed)); // without a stadium there is no floor to fall back to, only the hills
-                h[j * _nx + i] = v == null ? (sw > 0 ? sy / sw : _floor) + free * hills : (sy + still * (_floor + hills)) / (sw + still);
+                h[j * _nx + i] = !rest ? (sw > 0 ? sy / sw : _floor) + free * hills : (sy + still * (_floor + hills)) / (sw + still);
             }
             return h;
         }
@@ -178,6 +181,15 @@ namespace Overcrest.Core
         public Ground Country(double near = 34, double far = 46, double wave = 3, bool rails = true)
         {
             Open = new OpenCountry { Near = near, Far = far }; var s = _settled = new Settled(this, 0, 90, wave, rails) { Open = Open }; Open.Level = s.Smooth; return Shape((x, z) => _settled.At(x, z));
+        }
+
+        /// <summary>
+        /// A city. The streets and squares lie at one level, and all of it can be driven on; cuttings follow the roads that run in them (see
+        /// OpenCountry.Cut), and roofs are blocks. near: metres beside every road that are drawn with care.
+        /// </summary>
+        public Ground City(double near = 60)
+        {
+            Open = new OpenCountry { Near = near, Far = 20 }; var s = _settled = new Settled(this, 0, 60, 0, false) { Open = Open, Paved = true }; Open.Level = s.Smooth; return Shape((x, z) => _settled.At(x, z));
         }
 
         /// <summary>A port in open water: quays, piers and buildings are blocks and decks of the ground, and there is no land between them.</summary>

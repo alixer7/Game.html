@@ -21,7 +21,7 @@ Shader "Overcrest/Terrain"
         _Verge ("Verge colour, which layer has its texture", Vector) = (0.6, 0.6, 0.5, 0)
         _Verge2 ("Verge second colour", Vector) = (0.2, 0.2, 0.1, 1)
         _VergeMix ("Verge texture colour share, variation", Vector) = (1, 0.3, 0, 0)
-        _Snow ("Snow line: height, softness, how much higher it lies outside, distance where outside begins", Vector) = (70, 12, 0, 600)
+        _Snow ("Snow line: height, softness, how much higher it lies outside, distance where outside begins. In a city: metres from street to street, width of a street", Vector) = (70, 12, 0, 600)
     }
     SubShader
     {
@@ -43,7 +43,7 @@ Shader "Overcrest/Terrain"
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
-            #pragma multi_compile_local _LAND_PLAIN _LAND_SNOW _LAND_ALPINE
+            #pragma multi_compile_local _LAND_PLAIN _LAND_SNOW _LAND_ALPINE _LAND_TOWN
 
             TEXTURE2D(_LayerA); SAMPLER(sampler_LayerA);
             TEXTURE2D(_LayerB); SAMPLER(sampler_LayerB);
@@ -86,6 +86,15 @@ Shader "Overcrest/Terrain"
                 // Height of each texture pushes the border around, so grounds interlock instead of cross fading.
                 half wb = saturate((i.color.r * 1.5 + (fray.g - 0.5) * 0.9 + (OcLuma(b) - OcLuma(a)) * 1.2 - 0.38) * 2.6 + 0.1) * step(0.02, i.color.r);
                 half wc = saturate((i.color.g * 1.5 + (fray.r - 0.5) * 0.7 + (OcLuma(c) - OcLuma(a)) * 0.8 - 0.38) * 2.6 + 0.1) * step(0.02, i.color.g);
+            #if defined(_LAND_TOWN)
+                // Streets on a grid with pavements between them: sharp edges, a kerb stone, slabs, dashes along the middle, stripes where people cross. r says where the grid is.
+                float2 axis = _Snow.x * 0.5 - abs(frac(p.xz / _Snow.x) - 0.5) * _Snow.x; bool north = axis.x < axis.y; float lat = north ? axis.x : axis.y, other = north ? axis.y : axis.x, run = north ? p.z : p.x, hw = _Snow.y * 0.5;
+                half grid = step(0.5, i.color.r), walk = OcStep(lat - hw), stone = walk * OcStep(hw + 0.42 - lat); float2 slab = abs(frac(p.xz * 0.4167) - 0.5) * 2.4;
+                b *= (1 - 0.35 * (1 - far) * OcLine(1.2 - max(slab.x, slab.y), 0.03)) * (0.86 + 0.28 * OcHash(floor(p.xz * 0.4167)) * (1 - far)); b = lerp(b, _TintB.rgb * 0.34, stone * 0.7);
+                half worn = 0.55 + 0.45 * saturate(fray.g * 1.6 - 0.2), white = OcLine(lat, 0.09) * step(0.5, frac(run * 0.1)) * OcStep(other - hw - 6);
+                white = max(white, OcStep(other - hw - 1) * OcStep(hw + 4.6 - other) * OcStep(hw - 0.7 - lat) * OcStep(abs(frac(lat * 0.77) - 0.5) - 0.25)); a = lerp(a, _TintB.rgb * 0.42, white * worn * 0.75);
+                wb = grid * walk; c = OcLuma(c) * _TintC.rgb;
+            #endif
                 half3 ground = lerp(lerp(a, b, wb), c, wc);
                 // The road shader draws the verge itself. Beside it the land wears the same colours and turns wild over a few metres.
                 half3 verge = lerp(_Verge.rgb * (0.5 + OcLuma(raw) * 1.2), raw * _Verge.rgb * 2.0, _VergeMix.x); verge = lerp(verge, verge * (raw * 1.6 + 0.35), 0.45);
@@ -102,6 +111,11 @@ Shader "Overcrest/Terrain"
                 r = lerp(lerp(r, r * (r2 * 1.5 + 0.3), 0.6), lerp(r2, r * (0.72 + 0.56 * macro.g), off), saturate(far * 1.6)) * _TintR.rgb;
                 half band = SAMPLE_TEXTURE2D(_OcNoise, sampler_OcNoise, float2(p.y * _Strata.w + macro.r * 0.12, 0.37 + macro.g * 0.04)).r;
                 r = lerp(r, r * lerp(_Strata.rgb, half3(1.12, 1.1, 1.06), smoothstep(0.32, 0.66, band)), _Slope.w);
+            #if defined(_LAND_TOWN)
+                // Slopes are cast concrete: panels with joints, none quite like the next, and streaks where rain runs down.
+                float2 cast = float2(wall.x / 6, p.y / 1.7), edge = (0.5 - abs(frac(cast) - 0.5)) * float2(6, 1.7); half streak = SAMPLE_TEXTURE2D(_OcNoise, sampler_OcNoise, float2(wall.x * 0.11, p.y * 0.006)).g;
+                r = OcLuma(r) * _TintR.rgb; r *= (0.84 + 0.32 * OcHash(floor(cast))) * (1 - 0.5 * OcLine(min(edge.x, edge.y), 0.05) * (1 - far)) * (0.62 + 0.62 * streak);
+            #endif
                 half4 nx = SAMPLE_TEXTURE2D(_NormalR, sampler_NormalR, ux), nz = SAMPLE_TEXTURE2D(_NormalR, sampler_NormalR, uz);
 
                 half wr = saturate((max(slope, i.color.b * 0.9) + (fray.b - 0.5) * 0.16 + (OcLuma(r) - 0.3) * 0.12 - _Slope.x) / ((_Slope.y - _Slope.x) * (1 + 0.5 * far)));

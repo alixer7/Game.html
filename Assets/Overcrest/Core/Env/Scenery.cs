@@ -21,8 +21,7 @@ namespace Overcrest.Core
             _b = b; _d = d; _m = b.Mesh; _seed = d.Info.Seed; _rng = new Rng(_seed); _field = new RoadField(b.Roads);
             var spec = Land(); if (b.Open != null) Join(spec, b.Open, d.Ground);
             _land = new Terrain(spec, _field, d.Min, d.Max); d.Terrain = _land; d.Water = spec.Water; TrackBuilder.Step?.Invoke("land");
-            if (d.Ground != null) { Field(d.Ground); if (b.Open != null) _land.Mesh(_m, b.Collision); else if (b.Venue != null && b.Venue.Shaped) _land.Mesh(_m, null); } else _land.Mesh(_m, b.Collision); if (Summits) new Terrain(CloudLand(), _field, d.Min, d.Max).Mesh(_m, null); TrackBuilder.Step?.Invoke("land mesh");
-            if (_theme.Id == 5) CityBlocks();
+            if (d.Ground != null) { Field(d.Ground); if (b.Open != null) _land.Mesh(_m, b.Collision); else if (b.Venue != null && b.Venue.Shaped) _land.Mesh(_m, null); } else _land.Mesh(_m, b.Collision); if (Summits) new Terrain(CloudLand(), _field, d.Min, d.Max).Mesh(_m, null); if (_theme.Id == 5) new Terrain(CityLand(), _field, d.Min, d.Max).Mesh(_m, null); TrackBuilder.Step?.Invoke("land mesh");
             Pads(); Gates(); CornerBoards(); WallRibs(7.5, Mat.PanelDark); Girders(8, Mat.Steel); if (_theme.Arena) Stilts(44); else if (_theme.Id == 4) Supports(84, SkyMast); else Supports(30, Pier);
             TrackBuilder.Step?.Invoke("furniture"); Places(); TrackBuilder.Step?.Invoke("place"); if (_theme.Env.Night > 0) { d.Glow = GlowMap.Bake(d, b.Open != null && b.Open.Port ? new Func<double, double, double>(LandAt) : _land.At); TrackBuilder.Step?.Invoke("lanterns"); }
             if (d.Ground != null && (b.Open == null || double.IsNaN(spec.Water))) d.KillY = d.Min.y - 40; else if (!double.IsNaN(spec.Water)) d.KillY = spec.Water - 1.2; else d.KillY = d.Min.y - 40; if (Summits) d.KillY = CloudTop - 4;
@@ -90,7 +89,7 @@ namespace Overcrest.Core
                 case 2: return GlacierLand();
                 case 3: return HarborLand();
                 case 4: return Summits ? SummitLand() : CloudLand();
-                case 5: return CityLand();
+                case 5: return TownLand();
                 case 0: return CoastLand();
                 default: return ArenaLand();
             }
@@ -228,12 +227,6 @@ namespace Overcrest.Core
                     return new F4((float)(dry * (1 - 0.3 * mist)), 0, (float)(DM.Smooth((s - 0.10) / 0.16) * 0.8), 0);
                 }
             };
-        }
-
-        private LandSpec CityLand()
-        {
-            double y = _d.Min.y - 12;
-            return new LandSpec { Material = Mat.Street, Cell = 42, Margin = 420, Height = (x, z, g, d) => y, Collide = false, Paint = (x, z, h, s, d) => new F4(1, 1, 1, 1) };
         }
     }
 }

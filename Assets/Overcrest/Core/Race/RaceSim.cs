@@ -177,7 +177,9 @@ namespace Overcrest.Core
         private const int WildTicks = 80;
         /// <summary>Ticks in deep water.</summary>
         private const int DeepTicks = 30;
-        private int _lost, _wild, _down, _deep;
+        /// <summary>Ticks that a car stands without an engine. It cannot drive on by itself.</summary>
+        private const int DeadTicks = 60;
+        private int _lost, _wild, _down, _deep, _dead;
         private bool _past;
         /// <summary>How far past the next checkpoint the tracker follows a car (m), and after how many metres the driver is told.</summary>
         private const double Beyond = 90, Tell = 25;
@@ -213,7 +215,7 @@ namespace Overcrest.Core
             Car.S = _startState;
             Phase = RacePhase.Countdown; Tick = skipCountdown ? 0 : -CountdownTicks;
             if (skipCountdown) Phase = RacePhase.Running;
-            FinishTime = 0; CheckpointsHit = 0; Respawns = 0; Hold = 0; _lost = 0; _wild = 0; _down = 0; _deep = 0; _hasCp = false; _tries = 0;
+            FinishTime = 0; CheckpointsHit = 0; Respawns = 0; Hold = 0; _lost = 0; _wild = 0; _down = 0; _deep = 0; _dead = 0; _hasCp = false; _tries = 0;
             Array.Clear(Hit, 0, Hit.Length); Array.Clear(Splits, 0, Splits.Length);
             Tracker.Reset(); Window();
             Events.Clear(); Car.Events.Clear();
@@ -253,7 +255,7 @@ namespace Overcrest.Core
             }
             else Car.S = _cpState;
             Car.S.Tick = tick;
-            Hold = RespawnHold; Respawns++; _tries++; _lost = 0; _wild = 0; _down = 0; _deep = 0; _past = false;
+            Hold = RespawnHold; Respawns++; _tries++; _lost = 0; _wild = 0; _down = 0; _deep = 0; _dead = 0; _past = false;
             Events.Respawned = true;
         }
 
@@ -285,7 +287,7 @@ namespace Overcrest.Core
         private bool Lost()
         {
             ref VehicleState c = ref Car.S;
-            return c.P.y < Track.KillY || Tracker.Position.Off > LostOff || _down > DownTicks || _wild > WildTicks || _deep > DeepTicks;
+            return c.P.y < Track.KillY || Tracker.Position.Off > LostOff || _down > DownTicks || _wild > WildTicks || _deep > DeepTicks || _dead > DeadTicks;
         }
 
         /// <summary>Rolling over the open ground beside or below the track.</summary>
@@ -330,6 +332,7 @@ namespace Overcrest.Core
             if (Car.S.Ground > 0) _wild = OnLand(Car.S) ? _wild + 1 : 0;
             _down = Down(Car) ? _down + 1 : Math.Max(0, _down - 3);
             _deep = On(Car.S, Surf.Deep) >= 2 ? _deep + 1 : Math.Max(0, _deep - 2);
+            _dead = Car.S.EngineCut > 0 && Car.S.Speed < 2.5 ? _dead + 1 : 0;
             if (!Lost()) { _lost = 0; return; }
             if (_lost++ == 0) Events.OutOfBounds = true;
             if (_lost >= LostHold) Respawn(false);
