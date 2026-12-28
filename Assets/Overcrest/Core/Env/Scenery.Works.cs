@@ -139,6 +139,68 @@ namespace Overcrest.Core
             }
         }
 
+        /// <summary>A sewing needle that stands with its eye round the road. wide: clear width of the eye at the ground; yaw: direction of the road through it.</summary>
+        public void Eye(double x, double z, double yaw, double wide, double height)
+        {
+            V3 p = On(x, z); DM.SinCos(yaw * DM.DEG, out double s, out double c); V3 f = new V3(s, 0, c), side = new V3(c, 0, -s); double oval = wide * 1.05, w = wide * 0.5; const int N = 16; _m.At(p + V3.Up * (height * 0.35));
+            for (int e = -1; e <= 1; e += 2)
+            {
+                // from the foot along the oval of the eye, then up the shaft where both halves are one
+                var line = new V3[N + 1]; var size = new double[(N + 1) * 2];
+                for (int k = 0; k <= N; k++)
+                {
+                    double t = k / (double)N, y, o, thick; if (k <= 10) { double a = k / 10.0; DM.SinCos(-0.42 + a * (DM.HALF_PI + 0.42), out double sa, out double ca); y = oval * (0.36 + 0.64 * sa); o = (w + 1.1) * ca / 0.913 * DM.Lerp(1, 0.95, a) + 0.55 * a; thick = DM.Lerp(2.2, 2.6, a); if (k == 0) y = -2; } else { double a = (k - 10) / 6.0; y = DM.Lerp(oval, height, a); o = DM.Lerp(0.55, 0.05, a); thick = DM.Lerp(2.6, 0.24, a); }
+                    line[k] = p + V3.Up * y + side * (e * o); size[k * 2] = DM.Lerp(3.0, 0.24, DM.Pow(t, 1.6)); size[k * 2 + 1] = thick;
+                }
+                Kit.Loft(_m, Mat.PanelLight, line, f, size, Kit.W); for (int k = 0; k < 10; k++) { V3 a = line[k] - side * (e * (size[k * 2 + 1] * 0.5 + 0.02)), b = line[k + 1] - side * (e * (size[k * 2 + 3] * 0.5 + 0.02)); if (k == 9) break; _m.Beam(Mat.LightAccent, a, b, f, 0.34, 0.07, Kit.W); }
+                V3 foot = p + side * (e * (w + 1.1)); _m.Beam(Mat.PanelDark, foot - f * 2.4, foot + f * 2.4, V3.Up, 3.4, 1.6, Kit.W, 0.2); Solid(new Pose(foot + V3.Up * 3, Qd.Look(f, V3.Up)), new V3(1.2, 5, 1.7)); Around(foot.x, foot.z, 2.6);
+            }
+        }
+
+        /// <summary>A thread as thick as an arm that sags from point to point: x, height above sea level, z, and again. Smooth all the way.</summary>
+        public void Thread(double thick, params double[] xyz)
+        {
+            int n = xyz.Length / 3; V3 P(int i) { i = Math.Max(0, Math.Min(n - 1, i)); return new V3(xyz[i * 3], xyz[i * 3 + 1], xyz[i * 3 + 2]); }
+            for (int i = 0; i + 1 < n; i++)
+            {
+                V3 a = P(i - 1), b = P(i), c = P(i + 1), d = P(i + 2); int m = Math.Max(4, (int)((c - b).Length / 6)); V3 last = b; _m.At((b + c) * 0.5);
+                for (int k = 1; k <= m; k++) { double t = k / (double)m; V3 q = (b * 2 + (c - a) * t + (a * 2 - b * 5 + c * 4 - d) * (t * t) + (b * 3 - a - c * 3 + d) * (t * t * t)) * 0.5; _m.Tube(Mat.PanelAccent, last, q, thick, thick, 7, Kit.W); last = q; }
+            }
+        }
+
+        /// <summary>One stitch: a glowing thread that comes out of the ground, spans what lies between, and goes back into it.</summary>
+        public void Stitch(double x0, double z0, double x1, double z1, double height, double thick = 0.34)
+        {
+            V3 a = On(x0, z0, -1), b = On(x1, z1, -1), last = a; const int N = 14; _m.At((a + b) * 0.5);
+            for (int i = 1; i <= N; i++) { double t = i / (double)N, u = 2 * t - 1, k = 1 - u * u * u * u; V3 q = V3.Lerp(a, b, DM.Lerp(t, DM.Smooth(t), 0.35)); q.y = DM.Lerp(a.y, b.y, t) + height * k; _m.Tube(Mat.LightAccent, last, q, thick, thick, 7, Kit.W); last = q; }
+            foreach (V3 p in new[] { a, b }) { V3 g = p + V3.Up; _m.At(g); _m.Lathe(Mat.PanelDark, new Pose(g, Qd.Identity), new[] { 1.1, -0.5, 1.1, 0.3, 0.8, 0.6, 0, 0.6 }, 14, Kit.W); Drum(g, 0.9, 1, 4); Around(g.x, g.z, 1.4); }
+        }
+
+        /// <summary>A reel wound with thread, big as a house.</summary>
+        public void Reel(double x, double z, double radius, double height)
+        {
+            V3 p = On(x, z); var o = new Pose(p, Qd.Identity); double r = radius, h = height, rim = h * 0.09; _m.At(p + V3.Up * (h * 0.5));
+            _m.Lathe(Mat.PanelLight, o, new[] { r * 0.99, -2, r * 0.99, 0.1, r, 0.3, r, rim, r * 0.97, rim + 0.2, r * 0.5, rim + 0.2 }, 32, Kit.W); _m.Lathe(Mat.PanelLight, o, new[] { r * 0.5, h - rim - 0.2, r * 0.97, h - rim - 0.2, r, h - rim, r, h - 0.3, r * 0.97, h, r * 0.42, h, r * 0.38, h - 0.9, 0, h - 0.9 }, 32, Kit.W);
+            _m.Lathe(Mat.LightAccent, o, new[] { r + 0.02, rim - 0.5, r + 0.07, rim - 0.45, r + 0.07, rim - 0.25, r + 0.02, rim - 0.2 }, 32, Kit.W); int turns = Math.Max(6, (int)((h - 2 * rim) / 1.1)); var w = new double[(turns * 4 + 1) * 2]; double y0 = rim + 0.2, y1 = h - rim - 0.2;
+            for (int i = 0; i <= turns * 4; i++) { double t = i / (turns * 4.0); w[i * 2] = r * (0.80 + 0.06 * (1 - DM.Sq(2 * t - 1))) + 0.26 * Math.Abs(DM.Sin(t * turns * DM.PI)); w[i * 2 + 1] = DM.Lerp(y0, y1, t); }
+            _m.Lathe(Mat.PanelAccent, o, w, 32, Kit.W); Drum(p, r, 4, 12); Around(x, z, r + 0.5);
+        }
+
+        /// <summary>A button that stands on its edge, with its face towards yaw. The ground holds a sixth of it.</summary>
+        public void Button(double x, double z, double yaw, double radius)
+        {
+            V3 p = On(x, z); double r = radius; var q = Qd.AxisAngle(V3.Up, yaw * DM.DEG); V3 f = q.Forward, side = q.Right, m = p + V3.Up * (r * 0.7); _m.At(m); var face = new Pose(m, Qd.Look(V3.Up, f)); double d = r * 0.13;
+            var shape = new[] { r * 0.70, d * 0.55, r * 0.76, d * 0.62, r * 0.84, d, r * 0.93, d * 0.98, r * 0.99, d * 0.5, r, 0, r * 0.99, -d * 0.5, r * 0.93, -d * 0.98, r * 0.84, -d, r * 0.76, -d * 0.62, r * 0.70, -d * 0.55 };
+            var turned = new double[shape.Length]; for (int i = 0; i < shape.Length; i += 2) { turned[i] = shape[shape.Length - 2 - i]; turned[i + 1] = shape[shape.Length - 1 - i]; }
+            _m.Lathe(Mat.PanelAccent, face, turned, 40, Kit.W); foreach (int e in new[] { -1, 1 })
+            {
+                V3 c = m + f * (e * d * 0.55), n = f * e; _m.Disc(Mat.PanelLight, c, n, r * 0.705, 40, Kit.W);
+                for (int i = 0; i < 4; i++) { V3 h = c + side * ((i & 1) == 0 ? r * 0.24 : -r * 0.24) + V3.Up * (i < 2 ? r * 0.24 : -r * 0.24) + n * 0.04; _m.Disc(Mat.PanelDark, h, n, r * 0.13, 20, Kit.W); }
+                for (int i = -1; i <= 1; i += 2) { V3 a = c + side * (r * 0.24) + V3.Up * (r * 0.24 * i) + n * 0.12, b = c - side * (r * 0.24) - V3.Up * (r * 0.24 * i) + n * 0.12; _m.Beam(Mat.LightAccent, a, b, n, r * 0.06, 0.16, Kit.W); }
+            }
+            Solid(new Pose(m, q), new V3(r * 0.86, r * 0.9, d)); Around(x, z, r * 0.9);
+        }
+
         /// <summary>A lighthouse in bands of white and the colour of the track, with a gallery below its lantern.</summary>
         public void Lighthouse(double x, double z, double height)
         {

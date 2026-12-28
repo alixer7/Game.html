@@ -39,6 +39,20 @@ namespace Overcrest.Core
             });
         }
 
+        /// <summary>A giant pin with a glowing head. For the car it is a pillar: its padded foot takes the blow, the arrows on it say where to pass.</summary>
+        public void Pin(Road r, double s, double x, double radius = 0.8, double height = 6, int side = 0, bool white = false)
+        {
+            Obstacles.Add(new Obstacle { Road = r, S0 = s, X0 = x, S1 = s, X1 = x, R = radius, Side = side });
+            Late.Add(() => { Pose p = r.At(s, x); PinAt(p, radius, height, white); double w = Math.Max(1.1, radius * 1.5); if (side != 0) Arrow(new Pose(p.p + p.q.Up * 0.62 - p.q.Forward * (radius * 0.92 + 0.16), p.q), w * 0.9, side); });
+        }
+
+        internal void PinAt(in Pose p, double k, double height, bool white)
+        {
+            Mat glow = white ? Mat.LightWhite : Mat.LightAccent; Mesh.At(p.p); const int N = 16; double b = k * 0.95, y = height - b; var ball = new double[18]; for (int i = 0; i <= 8; i++) { DM.SinCos(-DM.HALF_PI + 0.24 + i / 8.0 * (DM.PI - 0.24), out double s, out double c); ball[i * 2] = b * c; ball[i * 2 + 1] = y + b * s; }
+            Mesh.Lathe(Mat.PanelDark, p, new[] { k * 1.02, -0.4, k * 1.02, 0.10, k, 0.16 }, N, MeshSet.White); Mesh.Lathe(Mat.PanelAccent, p, new[] { k, 0.16, k, 1.00, k * 0.86, 1.16, 0.3, 1.34 }, N, MeshSet.White);
+            Mesh.Lathe(Mat.PanelLight, p, new[] { 0.19, 1.2, 0.17, y }, 10, MeshSet.White); Mesh.Lathe(glow, p, ball, N, MeshSet.White); Round(p, k, -0.4, 1.18, height, Surf.Barrier);
+        }
+
         /// <summary>
         /// Boulder that has come to rest on the road. A steel collar round its foot takes the blow and says that it is meant to be
         /// here; the arrows say where to pass, as on a pillar.
@@ -230,12 +244,17 @@ namespace Overcrest.Core
             });
         }
 
+        private readonly List<(Road road, double s)> _narrow = new List<(Road, double)>();
+        /// <summary>Where the narrow gates of a road stand, for what the landscape adds beside them.</summary>
+        public IEnumerable<double> Gaps(Road r) { foreach (var g in _narrow) if (g.road == r) yield return g.s; }
+
         /// <summary>
         /// Narrow gate: wedges reach in from both edges and leave a gap. Their fronts are slanted, so aiming badly costs speed
         /// instead of ending the run.
         /// </summary>
         public void Narrow(Road r, double s, double gap, double x = 0, double lead = 9, double hold = 5, double height = 1.3)
         {
+            _narrow.Add((r, s));
             var n = r.Sample(s); var sp = r.SpanAt(s, out bool _);
             foreach (int g in new[] { -1, 1 })
             {

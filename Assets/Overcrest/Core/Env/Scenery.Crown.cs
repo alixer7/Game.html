@@ -78,14 +78,14 @@ namespace Overcrest.Core
             if (_theme.Env.Night <= 0) return; var c = MaterialDef.Colour(_theme.Accent); float m = Math.Max(c.x, Math.Max(c.y, c.z)), b = (float)bright; _d.Lamps.Add(new Lamp(p, -V3.Up, new F4((0.45f + 0.55f * c.x / m) * b, (0.40f + 0.55f * c.y / m) * b, (0.30f + 0.55f * c.z / m) * b, 1), 180, reach, foot));
         }
 
-        /// <summary>Lanterns beside a road, in turn on its left and right (both = on both sides), so many metres from its edge.</summary>
+        /// <summary>Lanterns beside a road, in turn on its left and right (both = on both sides), so many metres from its edge. On the inside of a bend they stand further back, where nobody cuts the corner.</summary>
         public void Lanterns(Road road, double from, double to, double gap, double outside = 3, bool both = false, double height = 6, double reach = 32, double bright = 1.2)
         {
             int n = Math.Max(1, (int)Math.Round((to - from) / gap));
             for (int i = 0; i <= n; i++)
             {
-                double s = from + (to - from) * i / n; var sp = road.SpanAt(s, out bool hole); if (hole || sp == null) continue; var a = road.Sample(s);
-                foreach (int side in new[] { -1, 1 }) { if (!both && (side < 0) == ((i & 1) == 0)) continue; V3 p = a.Point(side < 0 ? -a.WL - outside : a.WR + outside, 0); if (Clear(p.x, p.z, Math.Min(2, outside * 0.8))) Lantern(p.x, p.z, height, reach, bright); }
+                double s = from + (to - from) * i / n; var sp = road.SpanAt(s, out bool hole); if (hole || sp == null) continue; var a = road.Sample(s); V3 t0 = road.Sample(s - 8).T, t1 = road.Sample(s + 8).T; double bend = (t0.z * t1.x - t0.x * t1.z) / 16;
+                foreach (int side in new[] { -1, 1 }) { if (!both && (side < 0) == ((i & 1) == 0)) continue; double off = outside + (bend * side > 0.003 ? 8 : 0); V3 p = a.Point(side < 0 ? -a.WL - off : a.WR + off, 0); if (Clear(p.x, p.z, Math.Min(2, outside * 0.8))) Lantern(p.x, p.z, height, reach, bright); }
             }
         }
 
