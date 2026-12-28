@@ -186,7 +186,7 @@ namespace Overcrest.Core
         }
 
         /// <summary>A road that passes above the land; the land keeps below it.</summary>
-        private struct Over { public double X, Z, RX, RZ, WL, WR, Y, Tilt, Room; }
+        private struct Over { public double X, Z, RX, RZ, WL, WR, Y, Tilt, Room, Soft; }
 
         private readonly List<Over> _over = new List<Over>(); private const double OverCell = 24; private readonly Dictionary<long, List<int>> _overMap = new Dictionary<long, List<int>>();
         /// <summary>Furthest distance at which a road still pulls the land towards it.</summary>
@@ -280,12 +280,12 @@ namespace Overcrest.Core
 
         private double Below(double x, double z, double h)
         {
-            int cx = (int)Math.Floor(x / OverCell), cz = (int)Math.Floor(z / OverCell); if (!_overMap.TryGetValue(((long)(cx + 100000) << 24) | (long)(cz + 100000), out var l)) return h; double top = 1e9;
+            int cx = (int)Math.Floor(x / OverCell), cz = (int)Math.Floor(z / OverCell); if (!_overMap.TryGetValue(((long)(cx + 100000) << 24) | (long)(cz + 100000), out var l)) return h; double top = 1e9, soft = 0.5;
             foreach (int k in l)
             {
-                var o = _over[k]; double dx = x - o.X, dz = z - o.Z, lat = DM.Clamp(dx * o.RX + dz * o.RZ, -o.WL, o.WR); dx -= o.RX * lat; dz -= o.RZ * lat; double e = Math.Sqrt(dx * dx + dz * dz), y = o.Y + o.Tilt * lat - o.Room + Math.Max(0, e - 1.5) * 0.9; if (y < top) top = y;
+                var o = _over[k]; double dx = x - o.X, dz = z - o.Z, lat = DM.Clamp(dx * o.RX + dz * o.RZ, -o.WL, o.WR); dx -= o.RX * lat; dz -= o.RZ * lat; double e = Math.Sqrt(dx * dx + dz * dz), y = o.Y + o.Tilt * lat - o.Room + Math.Max(0, e - 1.5) * 0.9; if (y < top) { top = y; soft = o.Soft; }
             }
-            if (top > 1e8) return h; double q = h - top; return q > 0.5 ? top : q > -0.5 ? h - (q + 0.5) * (q + 0.5) / 2 : h;
+            if (top > 1e8) return h; double q = h - top; return q > soft ? top : q > -soft ? h - (q + soft) * (q + soft) / (4 * soft) : h;
         }
 
         // ---------------------------------------------------------------- once the roads are final
@@ -367,12 +367,15 @@ namespace Overcrest.Core
             for (int i = 0; i < road.Spans.Count; i++)
             {
                 var sp = road.Spans[i]; if (road.SpanGap[i] || sp.Body == BodyKind.Land || sp.Body == BodyKind.Trace) continue; double last = -1e9;
-                for (int k = sp.I0; k <= sp.I1; k++) { var n = road.Nodes[k]; if (n.S - last < 1.8 && k != sp.I1) continue; last = n.S; if (n.U.y < 0.15) continue; double f = Math.Max(0.05, Math.Sqrt(n.R.x * n.R.x + n.R.z * n.R.z)); Note(new Over { X = n.P.x, Z = n.P.z, RX = n.R.x / f, RZ = n.R.z / f, WL = n.WL * f + 0.6, WR = n.WR * f + 0.6, Y = n.P.y + Math.Min(0, road.LowestAt(n)), Tilt = n.R.y / f, Room = 0.30 }); }
+                // Where the road goes over from the ground onto the bridge the land comes up to it, so that no wheel falls into a notch.
+                bool Joins(int k) => k >= 0 && k < road.Spans.Count && !road.SpanGap[k] && (road.Spans[k].Body == BodyKind.Land || road.Spans[k].Body == BodyKind.Trace);
+                double sa = Joins(i - 1) ? road.Nodes[sp.I0].S : -1e9, sb = Joins(i + 1) ? road.Nodes[sp.I1].S : 1e9; double Off(double s) => 0.03 + 0.97 * DM.Smooth(Math.Min(s - sa, sb - s) / 6);
+                for (int k = sp.I0; k <= sp.I1; k++) { var n = road.Nodes[k]; if (n.S - last < 1.8 && k != sp.I1) continue; last = n.S; if (n.U.y < 0.15) continue; double f = Math.Max(0.05, Math.Sqrt(n.R.x * n.R.x + n.R.z * n.R.z)); Note(new Over { X = n.P.x, Z = n.P.z, RX = n.R.x / f, RZ = n.R.z / f, WL = n.WL * f + 0.6, WR = n.WR * f + 0.6, Y = n.P.y + Math.Min(0, road.LowestAt(n)) * Off(n.S), Tilt = n.R.y / f, Room = 0.30 * Off(n.S) + 0.01, Soft = 0.5 * Off(n.S) }); }
             }
             foreach (var j in road.Jumps)
             {
                 double len = V3.Distance(j.Lip, j.Touch), time = len / Math.Max(10, j.Kmh / 3.6); int n = Math.Max(2, (int)(len / 3)); var a = road.Sample(j.S0); V3 t = (j.Touch - j.Lip).Normalized, right = V3.Cross(V3.Up, t).Normalized;
-                for (int i = 1; i < n; i++) { double u = i / (double)n; V3 p = V3.Lerp(j.Lip, j.Touch, u) + V3.Up * (12.0 * time * time * u * (1 - u)); Note(new Over { X = p.x, Z = p.z, RX = right.x, RZ = right.z, WL = a.WL + 2, WR = a.WR + 2, Y = p.y, Tilt = 0, Room = 2.2 * DM.Smooth(Math.Min(u, 1 - u) * 5) }); }
+                for (int i = 1; i < n; i++) { double u = i / (double)n; V3 p = V3.Lerp(j.Lip, j.Touch, u) + V3.Up * (12.0 * time * time * u * (1 - u)); Note(new Over { X = p.x, Z = p.z, RX = right.x, RZ = right.z, WL = a.WL + 2, WR = a.WR + 2, Y = p.y, Tilt = 0, Room = 2.2 * DM.Smooth(Math.Min(u, 1 - u) * 5), Soft = 0.5 }); }
             }
         }
 

@@ -81,6 +81,8 @@ namespace Overcrest.Core
         public double Rough = 0.0;
         /// <summary>Water: speed (m/s) at which the car begins to rise onto the surface and at which it skims across it, and the share of Roll and Drag that is left then. SkimTo 0 = never.</summary>
         public double SkimFrom = 0, SkimTo = 0, SkimLeft = 1;
+        /// <summary>Water: below this speed (m/s) a car wades. The resistance fades, so that it always gets out by itself, slowly. 0 = never.</summary>
+        public double WadeTo = 0;
         /// <summary>Restitution of a slow hit and friction of the bodywork on this surface.</summary>
         public double Bounce = 0.10;
         public double BodyFriction = 0.12;
@@ -194,7 +196,7 @@ namespace Overcrest.Core
                 Name = "Water", Drive = 0.35, Brake = 16,
                 GripLat = new Curve(0, 34, 25, 38, 45, 32, 65, 21, 90, 16, 140, 12), SlideLat = new Curve(0, 28, 25, 34, 45, 30, 65, 20, 90, 15, 140, 11),
                 Stiffness = 12, SlideStiffness = 4, Steer = 0.9, YawGrip = 10, YawSlide = 6, SlideAngle = new Curve(0, 18, 25, 26, 55, 24, 90, 16, 140, 10), SlideLoss = 0.6, RegripAngle = 7, RegripRate = 4,
-                Roll = 9, Drag = 0.30, SkimFrom = 50, SkimTo = 72, SkimLeft = 0.42, Loose = true, SlipGain = 0, Bounce = 0, BodyFriction = 0.4
+                Roll = 9, Drag = 0.30, SkimFrom = 50, SkimTo = 72, SkimLeft = 0.42, WadeTo = 24, Loose = true, SlipGain = 0, Bounce = 0, BodyFriction = 0.4
             };
             t[(int)Surf.Deep] = new SurfaceParams
             {

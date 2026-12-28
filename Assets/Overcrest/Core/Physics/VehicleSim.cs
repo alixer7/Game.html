@@ -220,7 +220,7 @@ namespace Overcrest.Core
                 drive += sp.Drive * k; brake += sp.Brake * k; grip += sp.GripLat.Eval(v0) * k; slideLat += sp.SlideLat.Eval(v0) * k;
                 stiff += sp.Stiffness * k; sStiff += sp.SlideStiffness * k; steerK += sp.Steer * k; yawG += sp.YawGrip * k; yawS += sp.YawSlide * k; swing += sp.Swing * k; edge += sp.Edge * k;
                 sAngle += sp.SlideAngle.Eval(v0) * k; sLoss += sp.SlideLoss * k; regA += sp.RegripAngle * k; regR += sp.RegripRate * k;
-                double skim = sp.SkimTo > 0 ? 1 - (1 - sp.SkimLeft) * DM.SmoothStep(sp.SkimFrom, sp.SkimTo, v0) : 1; roll += sp.Roll * k * skim; drag += sp.Drag * k * skim; scrub += sp.Scrub * k; adhesion += sp.Adhesion * k; loose += (sp.Loose ? 1 : 0) * k; rough += sp.Rough * k;
+                double skim = sp.SkimTo > 0 ? 1 - (1 - sp.SkimLeft) * DM.SmoothStep(sp.SkimFrom, sp.SkimTo, v0) : 1; roll += sp.Roll * k * skim * (sp.WadeTo > 0 ? 0.2 + 0.8 * DM.SmoothStep(5, sp.WadeTo, v0) : 1); drag += sp.Drag * k * skim; scrub += sp.Scrub * k; adhesion += sp.Adhesion * k; loose += (sp.Loose ? 1 : 0) * k; rough += sp.Rough * k;
                 sdFrom += sp.SlipFrom * k; sdGain += sp.SlipGain * k; dryer += (hit.Surface == Surf.Ice || hit.Surface == Surf.Wet || hit.Surface == Surf.Water || hit.Surface == Surf.Deep ? 0 : 1) * k;
             }
 

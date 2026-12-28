@@ -42,6 +42,12 @@ namespace Overcrest.Core
 
         public void Reset() { _pos = default(TrackPosition); if (_t.Routes.Count > 0 && _t.Routes[0].Legs.Count > 0) _pos.S = _t.Routes[0].Legs[0].S0; _since = 0; }
 
+        /// <summary>The car is put down at a gate.</summary>
+        public void Place(Gate g)
+        {
+            for (int ri = 0; ri < _t.Routes.Count; ri++) for (int li = 0; li < _t.Routes[ri].Legs.Count; li++) { var leg = _t.Routes[ri].Legs[li]; if (leg.Road != g.Road || g.S < leg.S0 - 0.01 || g.S > leg.S1 + 0.01) continue; _pos = default(TrackPosition); _pos.Route = ri; _pos.Leg = li; _pos.S = g.S; _pos.Distance = g.Progress; _since = 0; return; }
+        }
+
         private static double Eval(Road r, int i, in V3 p, out double s, out double lat, out double h)
         {
             var a = r.Nodes[i]; var b = r.Nodes[i + 1];
@@ -211,6 +217,13 @@ namespace Overcrest.Core
             Array.Clear(Hit, 0, Hit.Length); Array.Clear(Splits, 0, Splits.Length);
             Tracker.Reset(); Window();
             Events.Clear(); Car.Events.Clear();
+        }
+
+        /// <summary>For tests and practice: as if the car had just come through a checkpoint, straight and in the middle, with this speed.</summary>
+        public void StartAt(Gate gate, double kmh)
+        {
+            Restart(true); for (int i = 0; i < Track.Gates.Count; i++) { var g = Track.Gates[i]; if (g.Kind == GateKind.Checkpoint && g.Progress <= gate.Progress + 1 && !Hit[g.Group]) { Hit[g.Group] = true; CheckpointsHit++; } }
+            VehicleState s = _startState; s.P = gate.Pose.p + gate.Pose.q.Up * Car.T.RideHeight; s.Q = gate.Pose.q; s.GroundN = gate.Pose.q.Up; s.V = gate.Pose.q.Forward * (kmh / 3.6); Car.S = s; Tracker.Place(gate); Window();
         }
 
         /// <summary>After the line the car looks after itself: it follows the road and stops within some 60 m.</summary>

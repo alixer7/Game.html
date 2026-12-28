@@ -373,6 +373,26 @@ namespace Overcrest.Core
             return this;
         }
 
+        /// <summary>
+        /// A free ribbon in one piece: turn (against the direction in which it begins), slope and roll at equal steps of its length, the last
+        /// value at its end, with a smooth curve through all of them. Where a road has to rise, turn and roll over at the same time every
+        /// joint between simple pieces is felt; here there are none.
+        /// </summary>
+        public Road Ribbon(double len, double[] turnDeg, double[] pitchDeg, double[] rollDeg)
+        { Own();
+            double y0 = _yaw; var yaw = Curve(0, turnDeg); var pitch = Curve(_pitch * DM.RAD2DEG, pitchDeg); var roll = Curve(_roll * DM.RAD2DEG, rollDeg);
+            Emit(len, u => y0 + yaw(u) * DM.DEG, u => pitch(u) * DM.DEG, u => roll(u) * DM.DEG); return this;
+        }
+
+        /// <summary>Smooth curve through values at equal steps of 0..1 that begins and ends level.</summary>
+        private static Func<double, double> Curve(double first, double[] more)
+        {
+            int n = more.Length; var v = new double[n + 1]; v[0] = first; for (int i = 0; i < n; i++) v[i + 1] = more[i];
+            // slopes from the condition that the curvature has no steps
+            var c = new double[n + 1]; var m = new double[n + 1]; for (int i = 1; i < n; i++) { double d = 4 - c[i - 1]; c[i] = 1 / d; m[i] = (3 * (v[i + 1] - v[i - 1]) - m[i - 1]) / d; } for (int i = n - 1; i > 0; i--) m[i] -= c[i] * m[i + 1];
+            return u => { double x = DM.Clamp01(u) * n; int i = Math.Min(n - 1, (int)x); double t = x - i, q = 1 - t; return v[i] * (1 + 2 * t) * q * q + m[i] * t * q * q + v[i + 1] * t * t * (3 - 2 * t) - m[i + 1] * t * t * q; };
+        }
+
         /// <summary>Length of a loop from its beginning to the point where the road has turned by so many degrees (180 = top).</summary>
         public static double LoopAt(double top, double bottom, double degrees, double power = 2.2)
         {

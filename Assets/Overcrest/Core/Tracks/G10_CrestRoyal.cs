@@ -18,7 +18,7 @@ namespace Overcrest.Core
                 {
                     var g = b.Stadium(430, 405, Vista.Hills); b.Venue.Put(Side.Bowl, 322, 38).Put(Side.Stand, 66, 118).Put(Side.Stand, 236, 300); b.Venue.Rest = Side.Bank;
                     // the ring, the place where the way leaves its roof, the centres of the bends in the gardens
-                    const double In = 62, Out = 100, LX = -52, LZ = 62, WX = -242.5, WZ = -6.4, NX = -197.5, NZ = 125, OX = 170, OZ = 130, SX = 218, SZ = -40, KX = 80, KZ = 36, LipU = 70;
+                    const double In = 62, Out = 100, LX = -52, LZ = 62, WX = -242.5, WZ = -6.4, NX = -197.5, NZ = 125, OX = 170, OZ = 130, SX = 218, SZ = -40, KX = 80, KZ = 36, HX = -38, HZ = -118, LipU = 70;
                     void Exit(double x, double z, out double u, out double w) => Axis(x, z, LX, LZ, 230, out u, out w);
                     double Roof(double x, double z)
                     {
@@ -38,7 +38,7 @@ namespace Overcrest.Core
                     g.Change((x, z, h) => { double d = Far(x, z, OX, OZ), bend = z > OZ ? d : x - OX; return h + (11 * East(x, z) + Rise(bend, 88, 56, 7) * Between(Turn(x, z, OX, OZ), 4, 96, 30) * (z > OZ - 60 ? 1 : 0)) * DM.Smooth((bend - 50) / 34) * (1 - DM.Smooth((bend - 156) / 40)); });
                     g.Change((x, z, h) => { double d = Far(x, z, SX, SZ), a = Turn(x, z, SX, SZ); return h + Rise(d, 44, 52, 8) * Between(a, 96, 268, 46) * (1 - DM.Smooth((d - 100) / 30)); });
                     g.Change((x, z, h) => { double d = Far(x, z, KX, KZ), a = Turn(x, z, KX, KZ); return h + Rise(d, 60, 50, 6) * Between(a, 4, 88, 40) * (1 - DM.Smooth((d - 108) / 26)); });
-                    g.Change((x, z, h) => { double d = Far(x, z, -26, -112), a = Turn(x, z, -26, -112); return h + Rise(d, 26, 36, 6) * Between(a, 96, 262, 40) * (1 - DM.Smooth((d - 62) / 26)) * DM.Smooth((Far(x, z, 0, 0) - 104) / 10); });
+                    g.Change((x, z, h) => { double d = Far(x, z, HX, HZ), a = Turn(x, z, HX, HZ); return h + Rise(d, 28, 38, 7) * Between(a, 120, 268, 44) * (1 - DM.Smooth((d - 66) / 26)) * DM.Smooth((Far(x, z, 0, 0) - 104) / 10); });
                     // the riding ring has low waves on its straight
                     g.Change((x, z, h) => h + 1.0 * (Crest(z, 28, 19) + Crest(z, 66, 19) + Crest(z, 104, 19)) * DM.Smooth((34 - Math.Abs(x + 312)) / 12));
 
@@ -61,14 +61,15 @@ namespace Overcrest.Core
                     var roofB = g.Deck(Area.Ring(0, 0, In, Out, 270, 351.5).Plus(Area.Strip(LX, LZ, 230, 4, LipU, 32)), Roof, Surf.Asphalt, 1.5).Look(true);
                     var plate = g.Deck(Area.Disc(0, 0, 47).Plus(Area.Box(0, 62, 24, 44)), (x, z) => 65.6, Surf.Asphalt, 2.4).Look(true);
 
-                    g.Paint(Area.Disc(0, 0, 61), Surf.Asphalt, true); g.Paint(Area.Box(0, 0, 25, 250), Surf.Asphalt, true);
+                    g.Paint(Area.Disc(0, 0, 61), Surf.Asphalt, true); g.Paint(Area.Disc(HX, HZ, 70), Surf.Asphalt, true); g.Paint(Area.Box(0, 0, 25, 250), Surf.Asphalt, true);
                     g.Paint(Area.Ring(WX, WZ, 34, 112, 120, 276), Surf.Dirt); g.Paint(Area.Poly(-354.5, -14, -276.5, -14, -276.5, 128, -354.5, 128), Surf.Dirt); g.Paint(Area.Ring(NX, NZ, 78, 156, 268, 318), Surf.Dirt); g.Paint(Area.Ring(NX, NZ, 84, 150, 318, 362), Surf.Asphalt);
                     g.Paint(Area.Ring(SX, SZ, 30, 100, 84, 276), Surf.Wet); g.Paint(Area.Box(KX + 76, 0, 40, 84), Surf.Polymer); g.Paint(Area.Ring(KX, KZ, 54, 104, -2, 92), Surf.Polymer);
 
                     // ---- the mirror in the north and the dam that crosses it in a zigzag
-                    g.Pond(Area.Round(-18, 240, 268, 60, 24), 1.4, 0.3, 14, 0.2, 0.25);
-                    double[] zig = { -168, 240, -92, 231, -16, 249, 60, 231, 134, 240 }; Area dam = null; for (int i = 0; i + 3 < zig.Length; i += 2) { double dx = zig[i + 2] - zig[i], dz = zig[i + 3] - zig[i + 1], l = Math.Sqrt(dx * dx + dz * dz); var s = Area.Strip(zig[i], zig[i + 1], DM.Atan2(dx, dz) * DM.RAD2DEG, -3, l + 3, 13); dam = dam == null ? s : dam.Plus(s); }
-                    var bridge = g.Block(dam, (x, z) => 1.95 + 0.25 * DM.Smooth((Math.Abs(x + 17) - 140) / 14), Surf.Asphalt).Look(true).Walls(Mat.PanelLight);
+                    g.Pond(Area.Round(-9, 240, 268, 60, 24), 1.4, 0.3, 14, 0.2, 0.25);
+                    double[] zig = { -159, 240, -84, 231, -8, 249, 68, 231, 143, 240 }; Area dam = null; for (int i = 0; i + 3 < zig.Length; i += 2) { double dx = zig[i + 2] - zig[i], dz = zig[i + 3] - zig[i + 1], l = Math.Sqrt(dx * dx + dz * dz); var s = Area.Strip(zig[i], zig[i + 1], DM.Atan2(dx, dz) * DM.RAD2DEG, -3, l + 3, 13); dam = dam == null ? s : dam.Plus(s); }
+                    dam = dam.Plus(Area.Poly(-163, 224, -163, 256, -150, 254, -104, 240, -106, 226.5, -150, 225));
+                    var bridge = g.Block(dam, (x, z) => 1.95 + 0.25 * DM.Smooth((Math.Abs(x + 8) - 140) / 14), Surf.Asphalt).Look(true).Walls(Mat.PanelLight);
 
                     // ---- the way
                     var r = b.Road("main", new V3(50, 31, -364), 0); r.Speed(200).Width(24).Now().Land(t0).Edges(EdgeDef.None).Follow().Straight(14).Start().Straight(16); r.Course().To(50, -300, 0.2).End(0);
@@ -78,12 +79,12 @@ namespace Overcrest.Core
                     r.Free().Body(BodyKind.Slab).Speed(270).Width(14).Now().Edges(EdgeDef.Curb).Pivot(1).Straight(20).Turn(-262, 50, 70, 2.1, 14, 0.15, 0.3, 0.2).Straight(2).Leap(260, 170, 0, roofA);
                     (double x, double z) At(double a, double d, double ox = 0, double oz = 0) { DM.SinCos(a * DM.DEG, out double s, out double c); return (ox + s * d, oz + c * d); }
                     Road.Way Bend(Road.Way w, double from, double to, double d, double ox, double oz, double gap = 26) { int n = (int)Math.Round(Math.Abs(to - from) / gap); for (int i = 1; i <= n; i++) { var p = At(from + (to - from) * i / n, d, ox, oz); w.To(p.x, p.z, 2); } return w; }
-                    var way = r.Land(roofA).Follow().Width(30).Course(); Bend(way, 150, 20, 82, 0, 0).Do(q => q.CP().Wide(18)); var lip = At(8.5, 81); way.To(lip.x, lip.z, 0.2).End(278.5);
+                    var way = r.Land(roofA).Follow().Width(30).Course(); Bend(way, 150, 118, 82, 0, 0).Do(q => q.CP().Wide(17)); Bend(way, 118, 20, 82, 0, 0); var lip = At(8.5, 81); way.To(lip.x, lip.z, 0.2).End(278.5);
                     r.Free().Leap(285, 200, -12, roofB); r.Land(roofB).Follow().Course().To(-33, 74, 1).To(LX, LZ, 1).To(LX - 0.766 * LipU, LZ - 0.643 * LipU, 0.2).End(230);
-                    r.Free().Leap(300, 200); way = r.Trace().Width(40).Course().To(-186, -52, 3); Bend(way, 150, 262, 74, WX, WZ, 37).Do(q => q.CP().Wide(24)).To(WX - 72, 6, 2).To(WX - 70, 60, 2).To(WX - 70, 112, 2); Bend(way, 276, 354, 116, NX, NZ).Do(q => q.CP().Wide(24)).To(-168, 240, 1)
-                        .Do(q => q.Land(bridge).Surface(Surf.Asphalt).Width(12)).To(-92, 231, 1).To(-16, 249, 1).To(60, 231, 1).To(134, 240, 1).Do(q => q.Trace().Width(40).CP().Wide(24)); Bend(way, 10, 92, 110, OX, OZ).To(270, 80, 3).Do(q => q.CP().Wide(24)).To(290, 24, 3).To(SX + 62, SZ + 20, 2); Bend(way, 92, 268, 64, SX, SZ, 35).Do(q => q.CP().Wide(24)).To(KX + 76, 0, 2); Bend(way, 88, 4, 76, KX, KZ).To(40, 115, 1).Do(q => q.CP().Wide(20)).To(0, 112.6, 1).To(-14, 110, 0.3).End(255.9);
-                    r.Free().Body(BodyKind.Slab).Surface(Surf.Mag).Width(14).Now().Edges(EdgeDef.Curb).Pivot(0).Arc(39, -19.3, 11.3, 44, 0.14).Arc(38, -17.9, 0.4, 90, 0.14).Arc(107, -53.4, 0.9, 90, 0.14).Arc(41, -14, -10.9, 44, 0.14).Arc(36, 13.6, -4.7, 0, 0.14);
-                    r.Trace().Width(36).Course().To(-62.7, -121.8, 2).Do(q => q.CP().Wide(20)).To(-45, -145, 2).To(-16, -148.7, 2).To(7, -131, 2).To(12, -108, 2).To(9, -60, 2).To(2, 80, 2).To(0, 126, 0.2).End(0);
+                    r.Free().Leap(300, 200); way = r.Trace().Width(40).Course().To(-186, -52, 3).Do(q => q.CP().Wide(24)); Bend(way, 150, 262, 74, WX, WZ, 37).Do(q => q.CP().Wide(24)).To(WX - 72, 6, 2).To(WX - 70, 60, 2).To(WX - 70, 112, 2); Bend(way.Do(q => q.Width(30)), 276, 354, 116, NX, NZ).Do(q => q.CP().Wide(24).Width(12)).To(-159, 240, 1)
+                        .Do(q => q.Land(bridge).Surface(Surf.Asphalt).Width(12)).To(-84, 231, 1).To(-8, 249, 1).To(68, 231, 1).To(143, 240, 1).Do(q => q.Trace().Width(40).CP().Wide(24)); Bend(way, 10, 92, 110, OX, OZ).To(270, 80, 3).Do(q => q.CP().Wide(24)).To(290, 24, 3).To(SX + 62, SZ + 20, 2); Bend(way, 92, 268, 64, SX, SZ, 35).Do(q => q.CP().Wide(24)).To(KX + 76, 0, 2); Bend(way, 88, 4, 76, KX, KZ).To(38, 113, 1).Do(q => q.CP().Wide(22, 24)).To(-14, 107.8, 0.3).End(256.2);
+                    r.Free().Body(BodyKind.Slab).Surface(Surf.Mag).Width(18).Now().Width(14).Edges(EdgeDef.Curb).Pivot(0).Ribbon(247, new[] { -8.5, -31, -49.6, -60, -75.7, -85.7, -85.9, -87.8 }, new[] { 9.1, 3.2, 3.9, 1.7, -2.4, -4.3, -11.1, 0 }, new[] { 16.9, 41.5, 76.6, 89.7, 89.5, 77.4, 21.3, 0 });
+                    way = r.Trace().Width(30).Course().To(-80, -104, 2).Do(q => q.CP().Wide(20)); Bend(way, 262, 92, 43, HX, HZ).To(5, -90, 2).To(3, 10, 2).To(1, 90, 2).To(0, 126, 0.2).End(0);
                     r.Free().Body(BodyKind.Slab).Surface(Surf.Mag).Width(14).Now().Edges(EdgeDef.Curb).Rise(24, 50).Bank(0, 52).Straight(4).Leap(230, 130, 0, plate);
                     r.Land(plate).Surface(Surf.Asphalt).Width(22).Follow().Course().To(0, 40, 1).Do(q => q.Finish().Wide(16)).To(0, -40).End();
                     b.Route("main", (r, 14, r.Length));
