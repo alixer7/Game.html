@@ -11,6 +11,7 @@
 
 TEXTURECUBE(_OcSky); SAMPLER(sampler_OcSky);
 TEXTURE2D(_OcNoise); SAMPLER(sampler_OcNoise);
+TEXTURE2D(_OcGlowMap); SAMPLER(sampler_OcGlowMap);
 
 float4 _OcSkyParams;   // x highest mip, y reflection scale, z ambient scale, w bake present
 float4 _OcFog;         // x density per metre, y height falloff, z base height, w maximum
@@ -24,6 +25,8 @@ float4 _OcWorld;       // x seconds, y lights on (night), z wetness, w snow
 float4 _OcLampAt;      // headlights of the player: xyz position between them, w brightness, 0 by day
 float4 _OcLampAhead;   // xyz direction, w reach in metres
 float4 _OcLampSide;    // xyz to the right, w half the distance between the lamps
+float4 _OcGlowRect;    // lanterns of the place seen from above: x and z of the corner, one divided by the size, w brightness, 0 without any
+float4 _OcGlowSpan;    // x lowest height that they light, y range of heights
 
 struct OcSurface
 {
@@ -122,6 +125,20 @@ half3 OcShade(OcSurface s, half3 v, half4 light)
     return direct + diff * amb + env * OcEnvBrdf(f0, s.rough, nv) + s.emission;
 }
 
+// What the lanterns of the place give at a point (up: how much the surface looks up). One picture holds the light of all of
+// them; it only counts near the ground for which it was made.
+half3 OcGlow(float3 p, half up)
+{
+    half3 c = 0;
+    UNITY_BRANCH if (_OcGlowRect.w > 0.001)
+    {
+        half4 g = SAMPLE_TEXTURE2D_LOD(_OcGlowMap, sampler_OcGlowMap, (p.xz - _OcGlowRect.xy) * _OcGlowRect.z, 0);
+        float above = p.y - (_OcGlowSpan.x + g.a * _OcGlowSpan.y);
+        c = g.rgb * g.rgb * (_OcGlowRect.w * saturate(1.75 - abs(above - 1.0) * 0.3) * (0.6 + 0.4 * up));
+    }
+    return c;
+}
+
 // Headlights: a wide, flat beam that fades with distance. Surfaces seen at a shallow angle get more than their physical
 // share, or the road would stay black beyond a few metres.
 half3 OcLamps(OcSurface s, float3 p)
@@ -136,7 +153,7 @@ half3 OcLamps(OcSurface s, float3 p)
         half nl = dot(s.normal, normalize(-d));
         c = (s.albedo * (1 - s.metallic) * 0.8 + 0.055) * half3(1.0, 0.96, 0.88) * (beam * fall * _OcLampAt.w * 2.4 * saturate(nl * 16 + 0.15) * (0.62 + 0.38 * saturate(nl)));
     }
-    return c;
+    return c + (s.albedo * (1 - s.metallic) + 0.02) * OcGlow(p, s.normal.y);
 }
 
 // ---------------------------------------------------------------- air

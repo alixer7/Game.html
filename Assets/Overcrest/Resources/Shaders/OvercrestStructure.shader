@@ -85,6 +85,21 @@ Shader "Overcrest/Structure"
                 base = lerp(_Color.rgb, _Color2.rgb, k) * i.color.rgb;
                 half chip = saturate(grime.b * 2.2 - 1.45); base = lerp(base, half3(0.2, 0.2, 0.21), chip * 0.7); s.rough += chip * 0.2;
             #elif defined(_PAT_FACADE)
+                UNITY_BRANCH if (_Look.w > 0.5)
+                {
+                    // a palace: tall windows with round heads between pilasters, a cornice above every storey, light behind most of the panes
+                    float2 g = i.uv / float2(4.2, 6.2), id = floor(g), q = (frac(g) - float2(0.5, 0)) * float2(4.2, 6.2); half2 fw = fwidth(i.uv); half blur = saturate(max(fw.x, fw.y) * 0.8 - 0.25), h0 = OcHash(id);
+                    float d = max(q.y > 3.7 ? length(float2(q.x, q.y - 3.7)) - 1.15 : abs(q.x) - 1.15, 0.9 - q.y);
+                    half pane = 1 - OcStep(d), frame = OcStep(d) * (1 - OcStep(d - 0.26)), pilaster = OcStep(abs(q.x) - 1.70), cornice = OcStep(q.y - 5.45), shade = OcStep(q.y - 5.1) * (1 - cornice);
+                    half bars = max(OcLine(q.x, 0.05), max(OcLine(q.y - 2.2, 0.05), OcLine(q.y - 3.7, 0.06))); half relief = lerp(saturate(frame + pilaster + cornice), 0.45, blur);
+                    pane = lerp(pane * (1 - bars), 0.30, blur); shade = lerp(shade, 0.06, blur); h0 = lerp(h0, 0.5, blur);
+                    half lit = lerp(step(0.16, h0), 0.84, blur) * _OcWorld.y;
+                    base = lerp(_Color.rgb * i.color.rgb * (0.80 + 0.30 * relief) * (1 - 0.45 * shade), _Color2.rgb, pane); s.metallic = 0; s.specular = lerp(1, 2.2, pane); s.rough = lerp(0.6, 0.08, pane); dirt *= 1 - pane;
+                    nts.x += (OcLine(abs(q.x) - 1.66, 0.09) - OcLine(d - 0.29, 0.07) * step(q.y, 3.7)) * sign(q.x) * -0.9 * (1 - blur); nts = lerp(nts, half3(0, 0, 1), pane);
+                    s.emission = pane * lit * half3(1.0, 0.62, 0.28) * (0.45 + 0.75 * h0) * lerp(1.15 - 0.16 * (float)q.y, 0.8, blur);
+                }
+                else
+                {
                 // curtain wall: glass bays with mullions, a few lit at night. Everything fades to its average before it can shimmer.
                 float2 g = i.uv / float2(1.6, 3.4); float2 c = frac(g); float2 id = floor(g); half2 fw = fwidth(g); half blur = saturate(max(fw.x, fw.y) * 1.3 - 0.35);
                 half mull = max(OcLine((c.x - 0.5) * 1.6 - sign(c.x - 0.5) * 0.8, 0.05), OcLine((c.y - 0.5) * 3.4 - sign(c.y - 0.5) * 1.7, 0.32)); mull = lerp(mull, 0.26, blur);
@@ -96,6 +111,7 @@ Shader "Overcrest/Structure"
                 s.rough = lerp(0.06 + 0.05 * h0, 0.6, mull); nts = lerp(half3((h0 - 0.5) * 0.03, (OcHash(id + 3.3) - 0.5) * 0.03, 1), nts, mull);
                 half3 lamp = lerp(half3(1.0, 0.60, 0.30), half3(0.62, 0.80, 1.0), lerp(step(0.86, h0), 0.18, blur)); half drape = lerp(0.55 + 0.45 * saturate(c.y * 1.4), 0.8, blur);
                 s.emission = lit * (1 - mull) * lamp * (0.35 + h0 * 0.9) * drape * 0.85; dirt *= mull;
+                }
             #elif defined(_PAT_CORR)
                 // pressed steel sheet of containers and sheds
                 float w = i.uv.x / _Look.y; half keep = saturate(1.2 - fwidth(w) * 2.4); half wave = abs(frac(w) - 0.5) * 2; half face = smoothstep(0.30, 0.42, wave) - smoothstep(0.58, 0.70, wave);

@@ -51,7 +51,7 @@ namespace Overcrest.Core
         private LaneDef[] _lanes = { new LaneDef(Surf.Asphalt, 1) };
         private EdgeDef _left = EdgeDef.Curb, _right = EdgeDef.Curb;
         private BodyKind _body = BodyKind.Slab;
-        private double _tunnel, _pivot = 1;
+        private double _tunnel, _pivot = 1; private bool _carried;
         private int _style;
         // Nodes from _run on are still provisional: their roll is filtered and their height corrected by Settle.
         private struct Raw { public V3 P; public double Yaw, Pitch, Roll, Pivot, Sigma, Speed, Camber, Sink; public Sheet On; }
@@ -134,7 +134,7 @@ namespace Overcrest.Core
             {
                 var o = Spans[i];
                 if (SpanGap[i] || n <= o.I0 || n >= o.I1) continue;
-                Spans.Insert(i + 1, new Span { I0 = n, I1 = o.I1, Lanes = o.Lanes, Left = o.Left, Right = o.Right, Body = o.Body, Tunnel = o.Tunnel, Style = o.Style, On = o.On, Bare = o.Bare });
+                Spans.Insert(i + 1, new Span { I0 = n, I1 = o.I1, Lanes = o.Lanes, Left = o.Left, Right = o.Right, Body = o.Body, Tunnel = o.Tunnel, Style = o.Style, On = o.On, Bare = o.Bare, Carried = o.Carried });
                 SpanGap.Insert(i + 1, false); o.I1 = n;
                 break;
             }
@@ -142,6 +142,8 @@ namespace Overcrest.Core
         }
         public Road Body(BodyKind b) { _body = b; _dirty = true; return this; }
         public Road Tunnel(double height) { _tunnel = height; _dirty = true; return this; }
+        /// <summary>From here a building beside the road carries it: no supports are put under it.</summary>
+        public Road Carried(bool on = true) { _carried = on; _dirty = true; return this; }
         public Road Style(int s) { _style = s; _dirty = true; return this; }
         public Road Mark(string name) { Marks[name] = _s; return this; }
 
@@ -609,7 +611,7 @@ namespace Overcrest.Core
             if (_fresh || Nodes.Count == 0) PushCursor();
             Spans.Add(new Span
             {
-                I0 = Nodes.Count - 1, I1 = Nodes.Count - 1, Lanes = _lanes, Left = _left, Right = _right, Body = _body, Tunnel = _tunnel, Style = _style, On = _on, Bare = _bare
+                I0 = Nodes.Count - 1, I1 = Nodes.Count - 1, Lanes = _lanes, Left = _left, Right = _right, Body = _body, Tunnel = _tunnel, Style = _style, On = _on, Bare = _bare, Carried = _carried
             });
             SpanGap.Add(false);
             _dirty = false; _fresh = false;

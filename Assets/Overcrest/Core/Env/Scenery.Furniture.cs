@@ -155,7 +155,7 @@ namespace Overcrest.Core
             {
                 // floodlights under the truss
                 Kit.Prism(_m, Mat.PanelDark, new Pose(g.TransformPoint(new V3(x, H - 0.55, -0.4)), g.q), 0.32, 0.26, 0.22, 0.2, 0.4, 0.05, Kit.W); _m.Box(Mat.LightWhite, new Pose(g.TransformPoint(new V3(x, H - 0.58, -0.4)), g.q), new V3(0.26, 0.02, 0.2), Kit.W);
-                if (_theme.Env.Night > 0) _d.Lamps.Add(new Lamp { P = g.TransformPoint(new V3(x, H - 0.8, -0.4)), Dir = -g.q.Up, Colour = new F4(9, 8.6f, 8, 1), Cone = 62, Range = 26 });
+                if (_theme.Env.Night > 0) _d.Lamps.Add(new Lamp(g.TransformPoint(new V3(x, H - 0.8, -0.4)), -g.q.Up, new F4(0.9f, 0.86f, 0.8f, 1), 75, 24, g.p.y));
             }
             // paint on the road
             if (start)
@@ -337,7 +337,7 @@ namespace Overcrest.Core
             int n = Math.Max(2, (int)Math.Round(length / 9)); double rh = top + 4.2;
             for (int i = 0; i <= n; i++) { V3 c = bk + r * (-hw + length * i / n) - f * 0.4; _m.Beam(Mat.Steel, c, c + u * rh, f, 0.3, 0.34, Kit.W); _m.Beam(Mat.Steel, c + u * rh, c + u * (rh + 0.9) + f * (depth + 2.6), u, 0.22, 0.34, Kit.W); _m.Beam(Mat.Steel, c + u * (rh - 2.2), c + u * (rh + 0.35) + f * (depth * 0.5), u, 0.14, 0.14, Kit.W); }
             V3 ra = bk + u * (rh + 0.2) - f * 0.8, rb = bk + u * (rh + 1.15) + f * (depth + 2.8); V3 mid = (ra + rb) * 0.5; _m.Box(Mat.PanelLight, new Pose(mid, Qd.Look((rb - ra).Normalized, u)), new V3(hw + 1, 0.12, (rb - ra).Length * 0.5), Kit.W); _m.Box(Mat.LightAccent, new Pose(rb + f * 0.05, p.q), new V3(hw + 1, 0.09, 0.05), Kit.W);
-            if (_theme.Env.Night > 0) for (int i = 0; i < n; i++) { V3 c = mid + r * (-hw + length * (i + 0.5) / n) - u * 0.4; _m.Box(Mat.LightWhite, new Pose(c, p.q), new V3(1.2, 0.04, 0.12), Kit.W); _d.Lamps.Add(new Lamp { P = c - u * 0.2, Dir = -u, Colour = new F4(4.5f, 4.2f, 3.8f, 1), Cone = 75, Range = 18 }); }
+            if (_theme.Env.Night > 0) for (int i = 0; i < n; i++) { V3 c = mid + r * (-hw + length * (i + 0.5) / n) - u * 0.4; _m.Box(Mat.LightWhite, new Pose(c, p.q), new V3(1.2, 0.04, 0.12), Kit.W); _d.Lamps.Add(new Lamp(c - u * 0.2, -u, new F4(0.9f, 0.84f, 0.76f, 1), 75, 18)); }
         }
 
         /// <summary>Tall light mast beside the road. Contributes to the bake at night.</summary>
@@ -347,7 +347,7 @@ namespace Overcrest.Core
             double g = Math.Max(Ground(b.x, b.z), double.IsNaN(_land.Water) ? -1e9 : _land.Water - 2), top = n.P.y + height; if (!_field.Clear(b.x, b.z, 0.4, g, top, 0.4, r, s - 14, s + 14)) return; V3 head = new V3(b.x, top, b.z) + inward * arm; if (!_field.Clear(head.x, head.z, 1.2, top - 1, top + 1, 0.5, r, s - 14, s + 14)) return;
             bool low = b.y - g > 8; double y0 = low ? b.y - 1.6 : g - 0.5; _m.At(b); Kit.Prism(_m, Mat.PanelDark, new Pose(new V3(b.x, y0, b.z), Qd.Look(inward, V3.Up)), 0.26, 0.26, 0.14, 0.14, top - y0, 0.08, Kit.W); if (low) _m.Beam(Mat.PanelDark, new V3(b.x, y0 + 0.3, b.z), n.Point((side > 0 ? n.WR : -n.WL) + side * 0.2, -0.8), V3.Up, 0.5, 0.3, Kit.W);
             _m.Beam(Mat.PanelDark, new V3(b.x, top - 0.1, b.z), head + V3.Up * 0.25, V3.Up, 0.16, 0.2, Kit.W); var hp = new Pose(head + V3.Up * 0.1, Qd.Look(inward, V3.Up)); _m.Bevel(Mat.PanelDark, hp, new V3(0.42, 0.10, 1.0), 0.05, Kit.W); _m.Box(Mat.LightWhite, new Pose(hp.p - V3.Up * 0.11, hp.q), new V3(0.32, 0.02, 0.86), Kit.W);
-            _d.Lamps.Add(new Lamp { P = head - V3.Up * 0.2, Dir = -V3.Up, Colour = colour, Cone = 64, Range = height * 2.6 });
+            _d.Lamps.Add(new Lamp(head - V3.Up * 0.2, -V3.Up, colour, 64, height * 2.6, n.P.y));
         }
 
         /// <summary>Little lamps set along both edges.</summary>

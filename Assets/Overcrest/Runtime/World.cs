@@ -91,7 +91,7 @@ namespace Overcrest
             _track = _next;
             _next = null;
             _track.Show();
-            _atmosphere.Apply(_track.Track.Theme, false);
+            _atmosphere.Apply(_track.Track.Theme, _track.Track.Data.Glow, false);
             _warm = false;
             app.Adopt();
 

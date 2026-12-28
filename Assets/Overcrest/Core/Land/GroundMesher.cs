@@ -268,19 +268,22 @@ namespace Overcrest.Core
                     var other = _g.Land; for (int k = sheet.Index - 1; k > 0; k--) { var q = _g.Sheets[k]; if (q.Thick <= 0 && q.Area.Has(mx + ox * 0.03, mz + oz * 0.03)) { other = q; break; } }
                     double a1 = Lift(sheet, s, i, out _), b1 = Lift(sheet, s, j, out _), a0 = Lift(other, s, i, out _), b0 = Lift(other, s, j, out _); if (Math.Max(Math.Abs(a1 - a0), Math.Abs(b1 - b0)) < 0.012) continue;
                     bool up = a1 + b1 >= a0 + b0; V3 at = up ? new V3(s.X[i], a1, s.Z[i]) : new V3(s.X[i], a0, s.Z[i]), bt = up ? new V3(s.X[j], b1, s.Z[j]) : new V3(s.X[j], b0, s.Z[j]), al = new V3(s.X[i], Math.Min(a0, a1) - (up ? 0.25 : 0.05), s.Z[i]), bl = new V3(s.X[j], Math.Min(b0, b1) - (up ? 0.25 : 0.05), s.Z[j]), face = new V3(ox, 0, oz) * (up ? 1 : -1);
-                    Face(sheet, at, bt, bl, al, face, true);
+                    Face(sheet, at, bt, bl, al, face, true, part.Edges[e]);
                 }
             }
 
             /// <summary>A strip of wall with its two upper and two lower corners.</summary>
-            private void Face(Sheet sheet, V3 at, V3 bt, V3 bl, V3 al, V3 face, bool trim)
+            private void Face(Sheet sheet, V3 at, V3 bt, V3 bl, V3 al, V3 face, bool trim, Border line)
             {
-                if (V3.Dot(V3.Cross(at - al, bt - al), face) < 0) { V3 t = at; at = bt; bt = t; t = al; al = bl; bl = t; } V3 along = (bl - al); along = new V3(along.x, 0, along.z).Normalized; double u = V3.Dot(al, along); const double Band = 0.42;
+                if (V3.Dot(V3.Cross(at - al, bt - al), face) < 0) { V3 t = at; at = bt; bt = t; t = al; al = bl; bl = t; } V3 along = (bl - al); along = new V3(along.x, 0, along.z).Normalized; const double Band = 0.42;
+                // the pattern runs along the outline in the direction in which the strip is written
+                double u = line.Along(al.x, al.z, out double round), w = line.Along(bl.x, bl.z, out _), l = Math.Sqrt(DM.Sq(bl.x - al.x) + DM.Sq(bl.z - al.z)); if (double.IsNaN(u) || double.IsNaN(w)) { u = V3.Dot(al, along); w = u + l; }
+                else { if (round > 0) w += Math.Round((u - w) / round) * round; if (w < u) { u = -u; w = -w; } }
                 if (sheet.Trim && trim && Math.Max(at.y - al.y, bt.y - bl.y) > 1.0)
                 {
-                    V3 am = at - V3.Up * Math.Min(Band, at.y - al.y), bm = bt - V3.Up * Math.Min(Band, bt.y - bl.y); Set.Quad(Mat.PanelAccent, am, at, bt, bm, MeshSet.White, u, am.y); Set.Quad(sheet.Wall, al, am, bm, bl, MeshSet.White, u, al.y);
+                    V3 am = at - V3.Up * Math.Min(Band, at.y - al.y), bm = bt - V3.Up * Math.Min(Band, bt.y - bl.y); Set.Quad(Mat.PanelAccent, am, at, bt, bm, MeshSet.White, u, am.y); Set.Strip(sheet.Wall, al, am, bm, bl, MeshSet.White, u, w);
                 }
-                else Set.Quad(sheet.Wall, al, at, bt, bl, MeshSet.White, u, al.y);
+                else Set.Strip(sheet.Wall, al, at, bt, bl, MeshSet.White, u, w);
                 Col.Soft = false; Col.Quad(al, at, bt, bl, Surf.Wall); Col.Soft = true;
             }
 
@@ -295,7 +298,7 @@ namespace Overcrest.Core
                 {
                     int j = i + 1 == s.N ? 0 : i + 1; int bits = s.Bits[i] & s.Bits[j]; if (bits == 0) continue; int e = 0; while ((bits >> e & 1) == 0) e++; if (part.Edges[e].Inner) continue;
                     double dx = s.X[j] - s.X[i], dz = s.Z[j] - s.Z[i], l = Math.Sqrt(dx * dx + dz * dz); if (l < 0.002) continue; double ox = dz / l, oz = -dx / l; if (((s.X[i] + s.X[j]) * 0.5 - cx) * ox + ((s.Z[i] + s.Z[j]) * 0.5 - cz) * oz < 0) { ox = -ox; oz = -oz; }
-                    V3 at = _p[i] + V3.Up * sheet.Thick, bt = _p[j] + V3.Up * sheet.Thick; Face(sheet, at, bt, _p[j], _p[i], new V3(ox, 0, oz), false);
+                    V3 at = _p[i] + V3.Up * sheet.Thick, bt = _p[j] + V3.Up * sheet.Thick; Face(sheet, at, bt, _p[j], _p[i], new V3(ox, 0, oz), false, part.Edges[e]);
                 }
             }
 

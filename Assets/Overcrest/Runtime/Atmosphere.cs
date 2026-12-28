@@ -12,6 +12,9 @@ namespace Overcrest
     {
         private static readonly int SkyId = Shader.PropertyToID("_OcSky");
         private static readonly int NoiseId = Shader.PropertyToID("_OcNoise");
+        private static readonly int GlowId = Shader.PropertyToID("_OcGlowMap");
+        private static readonly int GlowRectId = Shader.PropertyToID("_OcGlowRect");
+        private static readonly int GlowSpanId = Shader.PropertyToID("_OcGlowSpan");
         private static readonly int SkyParamsId = Shader.PropertyToID("_OcSkyParams");
         private static readonly int FogId = Shader.PropertyToID("_OcFog");
         private static readonly int FogTintId = Shader.PropertyToID("_OcFogTint");
@@ -35,6 +38,7 @@ namespace Overcrest
         private readonly ColorAdjustments _adjustments;
         private readonly Vignette _vignette;
 
+        private Texture2D _glow;
         private EnvDef _environment;
         private bool _baked;
 
@@ -68,16 +72,37 @@ namespace Overcrest
             _materials.FindTexture("Noise");
         }
 
-        public void Apply(Theme theme, bool baked)
+        public void Apply(Theme theme, GlowMap glow, bool baked)
         {
             _environment = theme.Env;
             _baked = baked;
+            ApplyGlow(glow);
             ApplySun();
             ApplySky();
             ApplyGrading();
             Shader.SetGlobalVector(AccentId, MaterialDef.Colour(theme.Accent).ToUnity());
             Shader.SetGlobalVector(Accent2Id, MaterialDef.Colour(theme.Accent2).ToUnity());
             Animate(0);
+        }
+
+        /// <summary>The light of a place's lanterns, null = none.</summary>
+        private void ApplyGlow(GlowMap glow)
+        {
+            if (glow != null)
+            {
+                if (_glow == null)
+                {
+                    _glow = _bag.Keep(new Texture2D(GlowMap.N, GlowMap.N, TextureFormat.RGBA32, false, true));
+                    _glow.name = "Glow";
+                    _glow.filterMode = FilterMode.Bilinear;
+                    _glow.wrapMode = TextureWrapMode.Clamp;
+                }
+                _glow.SetPixelData(glow.Pixels, 0);
+                _glow.Apply(false, false);
+            }
+            Shader.SetGlobalTexture(GlowId, glow != null ? _glow : Texture2D.whiteTexture);
+            Shader.SetGlobalVector(GlowRectId, glow != null ? glow.Rect.ToUnity() : default);
+            Shader.SetGlobalVector(GlowSpanId, glow != null ? glow.Span.ToUnity() : default);
         }
 
         /// <summary>Moves clouds, water and lights to a point in time.</summary>

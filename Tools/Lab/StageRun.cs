@@ -54,7 +54,7 @@ namespace Overcrest.Lab
 
         public void Save(string path)
         {
-            var env = Environment(); _rend.Environment(env, U.Shader.GlobalVectors["_OcSkyParams"].w > 0); _rend.Time = U.Shader.GlobalVectors["_OcWorld"].x; foreach (var v in U.Shader.GlobalVectors) _rend.Glob[v.Key] = new[] { v.Value.x, v.Value.y, v.Value.z, v.Value.w };
+            var env = Environment(); _rend.Environment(env, U.Shader.GlobalVectors["_OcSkyParams"].w > 0); _rend.Time = U.Shader.GlobalVectors["_OcWorld"].x; foreach (var v in U.Shader.GlobalVectors) _rend.Glob[v.Key] = new[] { v.Value.x, v.Value.y, v.Value.z, v.Value.w }; _rend.GlowPixels(U.Shader.GlobalTextures.TryGetValue("_OcGlowMap", out var lanterns) ? (lanterns as U.Texture2D)?.Data : null);
             var materials = new Dictionary<U.Material, MaterialDef>(); var list = new List<Draw>(); Objects = 0; var ranges = _camera.layerCullDistances;
             foreach (var r in U.Object.Living.OfType<U.MeshRenderer>().ToArray())
             {

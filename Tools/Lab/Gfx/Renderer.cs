@@ -140,6 +140,15 @@ namespace Overcrest.Lab
             Texture("Cube:" + e.Sky);
         }
 
+        int _glow;
+        /// <summary>The light of the lanterns, null = none.</summary>
+        public void Glow(GlowMap g) { G("_OcGlowRect", g != null ? g.Rect : new F4()); G("_OcGlowSpan", g != null ? g.Span : new F4()); GlowPixels(g?.Pixels); }
+        public void GlowPixels(byte[] pixels)
+        {
+            if (_glow != 0) { int d = _glow; glDeleteTextures(1, ref d); _glow = 0; } if (pixels == null) return;
+            glGenTextures(1, out _glow); glBindTexture(TEX2D, _glow); fixed (byte* p = pixels) glTexImage2D(TEX2D, 0, 0x8058, GlowMap.N, GlowMap.N, 0, 0x1908, UBYTE, p); glTexParameteri(TEX2D, 0x2801, 0x2601); glTexParameteri(TEX2D, 0x2800, 0x2601); glTexParameteri(TEX2D, 0x2802, 0x812F); glTexParameteri(TEX2D, 0x2803, 0x812F);
+        }
+
         static bool Visible(M4 vp, in V3 mn, in V3 mx)
         {
             // clip space test of the box against each plane
@@ -194,7 +203,7 @@ namespace Overcrest.Lab
             foreach (var s in p.Samplers)
             {
                 glActiveTexture(TEX0 + s.unit); int id;
-                if (s.name == "_OcSky") id = Texture("Cube:" + Env.Sky).id; else if (s.name == "_OcNoise") id = Texture("Noise").id; else if (s.name == "_MainLightShadowmapTexture") id = _shadowTex;
+                if (s.name == "_OcSky") id = Texture("Cube:" + Env.Sky).id; else if (s.name == "_OcNoise") id = Texture("Noise").id; else if (s.name == "_MainLightShadowmapTexture") id = _shadowTex; else if (s.name == "_OcGlowMap") id = _glow != 0 ? _glow : _white;
                 else id = d.Mat.Textures.TryGetValue(s.name, out var tn) ? Texture(tn).id : _white;
                 glBindTexture(s.cube ? CUBE : TEX2D, id);
             }
@@ -294,6 +303,7 @@ void main(){ vec3 c = texture(a, uv).rgb + texture(b, uv).rgb*k.x; vec2 d = abs(
             var skyMat = new MaterialDef("Sky", "Overcrest/Sky").Tex("_MainTex", e.Sky).Set("_Exposure", e.SkyScale, 0, 0.47f, 1).Set("_SunDisc", new F4(e.Sun.x * e.SunDisc.x, e.Sun.y * e.SunDisc.y, e.Sun.z * e.SunDisc.z, e.SunDisc.w)).Set("_Ground", e.GroundTint);
             list.Add((Bank.Get("Overcrest/Sky", "UniversalForward"), new Draw { Mesh = _dome, Mat = skyMat }, 0));
             }
+            Most = string.Join(" ", list.GroupBy(x => x.d.Mat.Name).OrderByDescending(x => x.Count()).Take(12).Select(x => $"{x.Key} {x.Count()}"));
             foreach (var x in list.OrderBy(x => x.d.Mat.Queue >= 0 ? x.d.Mat.Queue : x.p.Queue).ThenBy(x => x.d.Mat.Transparent ? -x.dist : x.dist)) DrawOne(x.p, x.d);
             Check("draw");
             glBindFramebuffer(READ_FB, _msFb); glBindFramebuffer(DRAW_FB, _fb); glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, COLOR_BIT, 0x2600);
@@ -311,6 +321,9 @@ void main(){ vec3 c = texture(a, uv).rgb + texture(b, uv).rgb*k.x; vec2 d = abs(
         }
 
         public void Save(string path, Cam cam, List<Draw> draws, int w, int h, List<Draw> overlay = null) => Images.SavePng(path, w, h, Frame(cam, draws, w, h, overlay), true);
+
+        /// <summary>Which materials the last picture spent its calls on.</summary>
+        public string Most = "";
 
         /// <summary>Clip space matrix used for the overlay.</summary>
         public M4 OverlayMatrix = new M4 { E = new double[] { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 } };

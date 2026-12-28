@@ -60,6 +60,13 @@ namespace UnityEngine
         private static Texture2D _white;
         /// <summary>Where the picture lies in the project.</summary>
         public string Path;
+        /// <summary>The pixels of a picture that the game made itself.</summary>
+        public byte[] Data;
+        private readonly int _size;
+        public Texture2D() { }
+        public Texture2D(int width, int height, TextureFormat format, bool mipChain, bool linear) { if (format != TextureFormat.RGBA32) throw new NotSupportedException(format.ToString()); this.width = width; _size = width * height * 4; }
+        public void SetPixelData<T>(T[] data, int mipLevel, int sourceDataStartIndex = 0) where T : struct { Alive(); byte[] b = MemoryMarshal.AsBytes(data.AsSpan(sourceDataStartIndex)).ToArray(); if (mipLevel != 0 || b.Length != _size) throw new ArgumentException("wrong amount of pixel data"); Data = b; }
+        public void Apply(bool updateMipmaps, bool makeNoLongerReadable) { if (Data == null) throw new InvalidOperationException("never written"); }
         public static Texture2D whiteTexture => _white != null ? _white : _white = new Texture2D { name = "white" };
     }
 

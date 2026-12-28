@@ -160,6 +160,7 @@ namespace Overcrest.Phone
             if (old != null) Drop(old);
             foreach (Item i in _scene.Items) _renderer.Items.Add(i);
             _renderer.Environment(_scene.Track.Theme, _scene.Track.Baked);
+            _renderer.Glow(_scene.Track.Data.Glow);
             _warm = false;
             _app.Adopt();
 

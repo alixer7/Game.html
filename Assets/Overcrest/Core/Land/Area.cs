@@ -11,6 +11,13 @@ namespace Overcrest.Core
         public virtual void Prepare() { }
         /// <summary>True where two parts of one area touch: nothing is painted or built along such a line.</summary>
         public bool Inner;
+        /// <summary>
+        /// Metres along the line, for the pattern of the wall below it: windows go round a building without a break. Stretched a little,
+        /// so that whole bays fit between two corners. NaN when the line does not know. Round: after so many metres it begins anew.
+        /// </summary>
+        public virtual double Along(double x, double z, out double round) { round = 0; return double.NaN; }
+        public const double Bay = 4.2;
+        internal static double Whole(double length) { double n = Math.Max(1, Math.Round(length / Bay)) * Bay / length; return n > 0.75 && n < 1.34 ? n : 1; }
     }
 
     public sealed class LineBorder : Border
@@ -19,6 +26,10 @@ namespace Overcrest.Core
         /// <summary>Through a point, with the outside in the direction of (nx, nz).</summary>
         public LineBorder(double x, double z, double nx, double nz) { double l = Math.Sqrt(nx * nx + nz * nz); _nx = nx / l; _nz = nz / l; _d = _nx * x + _nz * z; }
         public override double At(double x, double z) { return _nx * x + _nz * z - _d; }
+        private double _x, _z, _run = double.NaN, _scale;
+        /// <summary>Where the line begins, how much of the outline lies before that, and the stretch.</summary>
+        public void Run(double x, double z, double run, double scale) { _x = x; _z = z; _run = run; _scale = scale; }
+        public override double Along(double x, double z, out double round) { round = 0; return (_run + Math.Sqrt(DM.Sq(x - _x) + DM.Sq(z - _z))) * _scale; }
     }
 
     /// <summary>Rounded rectangle; a circle when both halves equal the radius.</summary>
@@ -33,6 +44,13 @@ namespace Overcrest.Core
         {
             double dx = x - _x, dz = z - _z, u = Math.Abs(dx * _c - dz * _s) - _hx, v = Math.Abs(dx * _s + dz * _c) - _hz;
             return (u > 0 && v > 0 ? Math.Sqrt(u * u + v * v) : Math.Max(u, v)) - _r;
+        }
+        public override double Along(double x, double z, out double round)
+        {
+            double dx = x - _x, dz = z - _z, a = dx * _c - dz * _s, b = dx * _s + dz * _c, u = Math.Abs(a) - _hx, v = Math.Abs(b) - _hz, q = DM.PI * 0.5 * _r, all = 4 * (_hx + _hz + q), k = Whole(all), s; round = all * k;
+            // clockwise from the middle of the northern side
+            if (u > 0 && v > 0) { double f = DM.Atan2(u, v) * _r; s = a > 0 ? b > 0 ? _hx + f : _hx + 2 * q + 2 * _hz - f : b < 0 ? 3 * _hx + 2 * q + 2 * _hz + f : 3 * _hx + 4 * q + 4 * _hz - f; }
+            else if (u > v) s = a > 0 ? _hx + q + _hz - b : 3 * _hx + 3 * q + 3 * _hz + b; else s = b > 0 ? a : 2 * _hx + 2 * q + 2 * _hz - a; return s * k;
         }
     }
 
@@ -78,6 +96,7 @@ namespace Overcrest.Core
         public ShiftBorder(Border of, double by, bool flip = false) { _of = of; _by = by; _flip = flip; }
         public override void Prepare() { _of.Prepare(); }
         public override double At(double x, double z) { double d = _of.At(x, z); return (_flip ? -d : d) - _by; }
+        public override double Along(double x, double z, out double round) { return _of.Along(x, z, out round); }
     }
 
     /// <summary>
@@ -93,6 +112,7 @@ namespace Overcrest.Core
             if (!Place(_road, x, z, _s0, _s1, out RoadPlan.Spot p)) return 90;
             double line = -p.WL + (p.WL + p.WR) * _share + _side * _out; return _side < 0 ? line - p.Lat : p.Lat - line;
         }
+        public override double Along(double x, double z, out double round) { round = 0; return Place(_road, x, z, _s0, _s1, out RoadPlan.Spot p) ? p.S : double.NaN; }
 
         private sealed class Last { public Road Road; public double X = double.NaN, Z, S0, S1; public bool Any; public RoadPlan.Spot Spot; }
         [ThreadStatic] private static Last _last;
@@ -240,13 +260,17 @@ namespace Overcrest.Core
             double X(int i) => xz[i * 2]; double Z(int i) => xz[i * 2 + 1];
             double Turn(int i, int j, int k) => (X(j) - X(i)) * (Z(k) - Z(i)) - (X(k) - X(i)) * (Z(j) - Z(i));
             bool Outer(int i, int j) { int d = Math.Abs(i - j); return d == 1 || d == n - 1; }
+            // stretches of the outline without a sharp corner, each with whole bays of the wall's pattern
+            var run = new double[n]; var fit = new double[n]; int first = 0; bool Sharp(int i) { int u = pts[(i + n - 1) % n], v = pts[i % n], w = pts[(i + 1) % n]; double ax = X(v) - X(u), az = Z(v) - Z(u), bx = X(w) - X(v), bz = Z(w) - Z(v); return ax * bx + az * bz < 0.9 * Math.Sqrt((ax * ax + az * az) * (bx * bx + bz * bz)); }
+            while (first < n && !Sharp(first)) first++; first %= n;
+            for (int i = 0; i < n;) { double l = 0; int j = i; do { int u = pts[(first + j) % n], w = pts[(first + j + 1) % n]; run[u] = l; l += Math.Sqrt(DM.Sq(X(w) - X(u)) + DM.Sq(Z(w) - Z(u))); j++; } while (j < n && !Sharp(first + j)); double k = Border.Whole(l); for (; i < j; i++) fit[pts[(first + i) % n]] = k; }
             bool convex = true; for (int i = 0; i < n; i++) if (Turn(pts[i], pts[(i + 1) % n], pts[(i + 2) % n]) < -1e-9) convex = false;
             void Add(List<int> ring)
             {
                 int m = ring.Count; var p = new Part { Edges = new Border[m], Corners = new double[m * 2], X0 = 1e9, Z0 = 1e9, X1 = -1e9, Z1 = -1e9 };
                 for (int i = 0; i < m; i++)
                 {
-                    int q = ring[i], r = ring[(i + 1) % m]; p.Edges[i] = new LineBorder(X(q), Z(q), Z(r) - Z(q), X(q) - X(r)) { Inner = !Outer(q, r) }; p.Corners[i * 2] = X(q); p.Corners[i * 2 + 1] = Z(q);
+                    int q = ring[i], r = ring[(i + 1) % m]; var line = new LineBorder(X(q), Z(q), Z(r) - Z(q), X(q) - X(r)) { Inner = !Outer(q, r) }; line.Run(X(q), Z(q), run[q], fit[q]); p.Edges[i] = line; p.Corners[i * 2] = X(q); p.Corners[i * 2 + 1] = Z(q);
                     p.X0 = Math.Min(p.X0, X(q)); p.X1 = Math.Max(p.X1, X(q)); p.Z0 = Math.Min(p.Z0, Z(q)); p.Z1 = Math.Max(p.Z1, Z(q));
                 }
                 a.Parts.Add(p);

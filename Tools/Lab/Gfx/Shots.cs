@@ -31,7 +31,7 @@ namespace Overcrest.Lab
         public static int Run(string[] a)
         {
             var info = Report.Find(a[0]); int theme = int.Parse(a[1]); string outp = a[2]; var wh = a[3].Split('x').Select(int.Parse).ToArray();
-            var sw = Stopwatch.StartNew(); if (theme < 0) theme = info.Theme; var th = Theme.Get(theme, info.Accent, info.Accent2); var t = new TrackBuilder(info).Build(new Scenery(th)); long built = sw.ElapsedMilliseconds; var rend = new Rend(Root()); rend.Environment(th, t.Mesh.Parts.Count > 0 && t.Mesh.Parts[0].Light != null); var draws = rend.Track(t, th); draws.AddRange(rend.Moving(t, th, rend.Time));
+            var sw = Stopwatch.StartNew(); if (theme < 0) theme = info.Theme; var th = Theme.Get(theme, info.Accent, info.Accent2); var t = new TrackBuilder(info).Build(new Scenery(th)); long built = sw.ElapsedMilliseconds; var rend = new Rend(Root()); rend.Environment(th, t.Mesh.Parts.Count > 0 && t.Mesh.Parts[0].Light != null); rend.Glow(t.Glow); var draws = rend.Track(t, th); draws.AddRange(rend.Moving(t, th, rend.Time));
             Console.WriteLine($"build {built} ms, setup {sw.ElapsedMilliseconds} ms, {t.Mesh.TriangleCount} triangles in {draws.Count} parts: " + string.Join(" ", t.Mesh.Parts.GroupBy(p => p.Material).Select(g => (g.Key, n: g.Sum(p => p.Idx.Count / 3))).OrderByDescending(x => x.n).Take(9).Select(x => $"{x.Key} {x.n / 1000}k")));
             int k = 0;
             foreach (var v in a.Skip(4))
@@ -46,7 +46,7 @@ namespace Overcrest.Lab
                     var o = f[3].Split(',').Select(double.Parse).ToArray(); var n0 = rd.Sample(s0); V3 h = new V3(n0.T.x, 0, n0.T.z).Normalized, sd = V3.Cross(V3.Up, h); c = Look(n0.P + sd * o[0] + V3.Up * o[1] + h * o[2], rd.Sample(Math.Min(rd.Length, s0 + double.Parse(f[4]))).P, f.Length > 5 ? double.Parse(f[5]) : 60);
                 }
                 else { V3 P(string s) { var q = s.Split(',').Select(double.Parse).ToArray(); return new V3(q[0], q[1], q[2]); } c = Look(P(f[1]), P(f[2]), f.Length > 3 ? double.Parse(f[3]) : 55); }
-                sw.Restart(); string path = a.Length > 5 ? outp.Replace(".png", $"_{k}.png") : outp; rend.Save(path, c, draws, wh[0], wh[1]); Console.WriteLine($"{path} {sw.ElapsedMilliseconds} ms, {rend.Triangles} triangles, {rend.Calls} calls"); k++;
+                sw.Restart(); string path = a.Length > 5 ? outp.Replace(".png", $"_{k}.png") : outp; rend.Save(path, c, draws, wh[0], wh[1]); Console.WriteLine($"{path} {sw.ElapsedMilliseconds} ms, {rend.Triangles} triangles, {rend.Calls} calls: {rend.Most}"); k++;
             }
             return 0;
         }

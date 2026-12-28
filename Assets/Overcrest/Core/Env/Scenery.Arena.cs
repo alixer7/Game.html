@@ -159,7 +159,7 @@ namespace Overcrest.Core
                 double at = i + 0.75 + k * 1.5; V3 o = w.Out(at), t = V3.Cross(V3.Up, o), p = w.Mid(at, RoofFront + 0.9, 63.2); V3 dir = (o * -0.62 - V3.Up * 0.78).Normalized; var q = new Pose(p, Qd.Look(dir, V3.Up)); _m.At(p);
                 _m.Bevel(Mat.PanelDark, q, new V3(3.3, 0.85, 0.28), 0.08, Kit.W); for (int j = 0; j < 4; j++) _m.Quad(Mat.LightWhite, q.TransformPoint(new V3(3.05 - j * 1.55, -0.62, 0.30)), q.TransformPoint(new V3(3.05 - j * 1.55, 0.62, 0.30)), q.TransformPoint(new V3(1.68 - j * 1.55, 0.62, 0.30)), q.TransformPoint(new V3(1.68 - j * 1.55, -0.62, 0.30)), Kit.W);
                 _m.Beam(Mat.PanelDark, p + o * 0.4 + t * 2, w.Mid(at + 0.25, RoofFront + 0.6, 64.6), t, 0.16, 0.16, Kit.W); _m.Beam(Mat.PanelDark, p + o * 0.4 - t * 2, w.Mid(at - 0.25, RoofFront + 0.6, 64.6), t, 0.16, 0.16, Kit.W);
-                if (_theme.Env.Night > 0) _d.Lamps.Add(new Lamp { P = p + dir * 0.6, Dir = dir, Colour = new F4(900, 880, 850, 1), Cone = 58, Range = 900 });
+                if (_theme.Env.Night > 0) _d.Lamps.Add(new Lamp(p + dir * 0.6, dir, new F4(900, 880, 850, 1), 58, 900));
             }
         }
 

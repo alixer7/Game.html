@@ -44,8 +44,9 @@ namespace Overcrest.Core
         public double KillY;
         /// <summary>Water surface, NaN when there is none.</summary>
         public double Water = double.NaN;
-        /// <summary>Lights that only the bake sees.</summary>
+        /// <summary>Lights that only the bake sees, and what they give at night (null = nothing).</summary>
         public readonly List<Lamp> Lamps = new List<Lamp>();
+        public GlowMap Glow;
         public Terrain Terrain;
         /// <summary>Land that belongs to the track, null when the roads merely stand in scenery.</summary>
         public Venue Venue;
@@ -61,13 +62,19 @@ namespace Overcrest.Core
         public CollisionWorld NewWorld() { return new CollisionWorld(Collision); }
     }
 
-    /// <summary>A light source for the bake: a spot when Cone is below 180 degrees, otherwise a point.</summary>
+    /// <summary>
+    /// A light source for the bake: a spot when Cone is below 180 degrees, otherwise a point. Its colour is the brightness close below
+    /// it. The light fades more slowly than that of a real lamp, which gives wide, even pools.
+    /// </summary>
     public struct Lamp
     {
+        public Lamp(V3 p, V3 dir, F4 colour, double cone, double range, double foot = double.NaN) { P = p; Dir = dir; Colour = colour; Cone = cone; Range = range; Foot = foot; }
         public V3 P, Dir;
         public F4 Colour;
         /// <summary>Half angle in degrees and the distance at which nothing is left.</summary>
         public double Cone, Range;
+        /// <summary>Height of the ground that it lights where there are several levels, NaN = the uppermost.</summary>
+        public double Foot;
     }
 
     /// <summary>A mesh on a simple loop: it spins about an axis, swings along a line, or travels between two points.</summary>

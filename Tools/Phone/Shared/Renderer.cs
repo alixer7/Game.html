@@ -238,12 +238,13 @@ namespace Overcrest.Phone
             }
         }
 
-        private const int SkySampler = -1, ShadowSampler = -2;
+        private const int SkySampler = -1, ShadowSampler = -2, GlowSampler = -3;
 
         private int Resolve(MaterialDef def, string sampler)
         {
             if (sampler == "_OcSky") return SkySampler;
             if (sampler == "_MainLightShadowmapTexture") return ShadowSampler;
+            if (sampler == "_OcGlowMap") return GlowSampler;
             if (sampler == "_OcNoise") return Textures.Find("Noise");
             return def.Textures.TryGetValue(sampler, out string name) ? Textures.Find(name) : Textures.White;
         }
@@ -326,6 +327,25 @@ namespace Overcrest.Phone
             else DeleteBuffer(_dome.Material.Buffer);
             _dome.Material = Create(sky);
             if (!Items.Contains(_dome)) Items.Add(_dome);
+        }
+
+        private int _glow;
+
+        /// <summary>The light of a place's lanterns, null = none.</summary>
+        public void Glow(GlowMap map)
+        {
+            if (_glow != 0) { int old = _glow; glDeleteTextures(1, &old); _glow = 0; }
+            Set("_OcGlowRect", map != null ? map.Rect : new F4());
+            Set("_OcGlowSpan", map != null ? map.Span : new F4());
+            if (map == null) return;
+            _glow = Texture();
+            glActiveTexture(Unit0);
+            glBindTexture(Texture2D, _glow);
+            fixed (byte* p = map.Pixels) glTexImage2D(Texture2D, 0, Rgba8, GlowMap.N, GlowMap.N, 0, Rgba, UByte, p);
+            glTexParameteri(Texture2D, 0x2801, 0x2601);
+            glTexParameteri(Texture2D, 0x2800, 0x2601);
+            glTexParameteri(Texture2D, 0x2802, 0x812F);
+            glTexParameteri(Texture2D, 0x2803, 0x812F);
         }
 
         private static Mesh Dome()
@@ -434,7 +454,7 @@ namespace Overcrest.Phone
                 {
                     glActiveTexture(Unit0 + i);
                     if (p.Cubes[i]) glBindTexture(CubeMap, ids[i] == SkySampler ? _sky : ids[i]);
-                    else glBindTexture(Texture2D, ids[i] == ShadowSampler ? _shadowTexture : ids[i]);
+                    else glBindTexture(Texture2D, ids[i] == ShadowSampler ? _shadowTexture : ids[i] == GlowSampler ? _glow != 0 ? _glow : Textures.White : ids[i]);
                 }
                 _material = m;
             }

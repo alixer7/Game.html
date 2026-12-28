@@ -248,6 +248,8 @@ namespace Overcrest.Core
         public int Style;
         /// <summary>Roads in the ground: the terrace they run on, and whether their lanes are left unpainted.</summary>
         public Sheet On; public bool Bare;
+        /// <summary>Held by a building beside it: the scenery puts no supports under it.</summary>
+        public bool Carried;
         /// <summary>Lies on or in the land, with no space below it.</summary>
         public bool Grounded { get { return Body == BodyKind.Ground || Body == BodyKind.Land || Body == BodyKind.Trace; } }
     }

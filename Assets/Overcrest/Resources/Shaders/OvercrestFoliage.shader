@@ -74,7 +74,7 @@ Shader "Overcrest/Foliage"
                 half wrap = saturate(nl * 0.62 + 0.38); wrap *= wrap;
                 half back = pow(saturate(dot(-v, l)), 3) * saturate(0.5 - nl * 0.6) * _Look.y * (1 - snow);
                 half3 lit = base * _MainLightColor.rgb * sun * (wrap * lerp(0.55, 1, i.open) + back * half3(1.15, 1.2, 0.55));
-                half3 amb = base * i.light.rgb * lerp(0.35, 1, i.open);
+                half3 amb = base * (i.light.rgb * lerp(0.35, 1, i.open) + OcGlow(i.positionWS, n.y));
                 return half4(OcApplyFog(lit + amb, i.fog), saturate(a));
             }
             ENDHLSL

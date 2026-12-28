@@ -89,6 +89,13 @@ namespace Overcrest.Core
         public static readonly C32 White = new C32(255, 255, 255, 255);
 
         /// <summary>Flat quad a-b-c-d with front side Cross(b-a, c-a). U runs a to d, V runs a to b, in metres.</summary>
+        /// <summary>A strip of wall: a and d below, b and c above them. Its pattern runs from u0 to u1, and upward with the height above zero.</summary>
+        public void Strip(Mat mat, in V3 a, in V3 b, in V3 c, in V3 d, C32 col, double u0, double u1)
+        {
+            V3 n = V3.Cross(b - a, c - a); if (n.LengthSq < 1e-12) n = V3.Cross(c - a, d - a); if (n.LengthSq < 1e-12) return; n = n.Normalized; V3 t = d - a; t = new V3(t.x, 0, t.z).Normalized; var m = Part(mat); float w = V3.Dot(V3.Cross(n, t), V3.Up) >= 0 ? 1f : -1f; var ax = new F4(0, 0, 0, 0);
+            int i0 = V(m, a, n, t, w, u0, a.y, ax, col), i1 = V(m, b, n, t, w, u0, b.y, ax, col), i2 = V(m, c, n, t, w, u1, c.y, ax, col), i3 = V(m, d, n, t, w, u1, d.y, ax, col); T(m, i0, i1, i2); T(m, i0, i2, i3);
+        }
+
         public void Quad(Mat mat, in V3 a, in V3 b, in V3 c, in V3 d, C32 col, double u0 = 0, double v0 = 0, double uvScale = 1)
         {
             V3 n = V3.Cross(b - a, c - a);

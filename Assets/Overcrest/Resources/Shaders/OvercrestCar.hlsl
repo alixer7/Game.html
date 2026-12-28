@@ -40,7 +40,7 @@ half3 Livery(float3 p, half3 n, half kind, out half trim)
 half4 frag(Varyings i, bool front : SV_IsFrontFace) : SV_Target
 {
     half3 v = normalize(_WorldSpaceCameraPos - i.positionWS); half3 n = normalize(i.normalWS); half ao = i.color.a;
-    half sun = OcSun(i.positionWS, i.light.a) * saturate(i.light.a); half4 light = half4(i.light.rgb, sun); half4 fog = OcFog(i.positionWS);
+    half sun = OcSun(i.positionWS, i.light.a) * saturate(i.light.a); half4 light = half4(i.light.rgb + OcGlow(i.positionWS, n.y), sun); half4 fog = OcFog(i.positionWS);
     OcSurface s; s.metallic = 0; s.occlusion = 1; s.emission = 0; s.specular = 1; s.normal = n; s.rough = 0.5; s.albedo = 0.5;
 #if defined(_CAR_PAINT) || defined(_CAR_DECAL)
     half trim; s.albedo = Livery(i.local, i.normalOS, i.aux.x, trim); s.rough = _Look.y;
