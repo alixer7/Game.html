@@ -18,6 +18,8 @@ namespace Overcrest.Core
         private Sheet _on; private bool _bare, _follow; private double _camber = 1, _soft = 0.05, _sink0, _sink1, _sinkS, _sinkL = 1;
         /// <summary>Roll of the land under a road that follows it, on top of the bank its segments ask for.</summary>
         private double _tilt;
+        /// <summary>The node at which a run ended and the bank of its own that the road had there, without the tilt of the land: the next run goes on with that.</summary>
+        private int _seam = -1; private double _seamRoll;
 
         /// <summary>
         /// The road from here on is part of the ground. The land is carved to its lanes, which are painted onto it, and blends back
@@ -44,7 +46,7 @@ namespace Overcrest.Core
         public Road Follow(double camber = 1, double soft = 0.05)
         {
             if (B.Ground == null) throw new InvalidOperationException($"{B.Info.Id}/{Name}: there is no land to follow");
-            Settle(); if (!_follow) { _tilt = _roll; _roll = 0; } _follow = true; _camber = camber; _soft = soft; return this;
+            Settle(); if (!_follow) { _tilt = _roll; _roll = 0; _seam = Nodes.Count - 1; _seamRoll = 0; } _follow = true; _camber = camber; _soft = soft; return this;
         }
         /// <summary>
         /// From here on a road that follows the land lies deeper than it by so many metres, like a lane ploughed through snow; negative: on

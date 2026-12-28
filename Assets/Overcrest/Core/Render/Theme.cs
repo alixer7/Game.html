@@ -93,7 +93,7 @@ namespace Overcrest.Core
         /// <summary>Land material: textures for three grounds and the rock underneath.</summary>
         private MaterialDef Land(string a, string b, string c, string rock, bool snow = false)
         {
-            return Add(Mat.Terrain, "Overcrest/Terrain", snow ? "_LAND_SNOW" : "_LAND_PLAIN").Tex("_LayerA", a + "_c").Tex("_LayerB", b + "_c").Tex("_LayerC", c + "_c").Tex("_Rock", rock + "_c").Tex("_NormalA", a + "_n").Tex("_NormalR", rock + "_n")
+            return Add(Mat.Terrain, "Overcrest/Terrain", snow ? "_LAND_SNOW" : "_LAND_PLAIN").Set("_Snow", 1000, 12, 0, 600).Tex("_LayerA", a + "_c").Tex("_LayerB", b + "_c").Tex("_LayerC", c + "_c").Tex("_Rock", rock + "_c").Tex("_NormalA", a + "_n").Tex("_NormalR", rock + "_n")
                 .Set("_TintA", 1, 1, 1).Set("_TintB", 1, 1, 1).Set("_TintC", 1, 1, 1).Set("_TintR", 1, 1, 1).Set("_Tile", 0.11f, 0.13f, 0.12f, 0.07f).Set("_Slope", 0.26f, 0.42f, 1.1f, 0).Set("_Strata", 0.6f, 0.4f, 0.3f, 0.05f);
         }
 
@@ -113,7 +113,7 @@ namespace Overcrest.Core
 
         private static F4 Rgb(float r, float g, float b, float a = 1) { return new F4(r, g, b, a); }
 
-        public static readonly string[] Names = { "Azure Coast", "Red Mesa", "Glacier Pass", "Night Harbor", "Cloudline", "Dusk City", "Crest Arena, Midday", "Crest Arena, Golden Hour", "Crest Arena, Floodlight", "Crest Arena, Winter", "Sundown", "Daybreak", "Last Light", "After the Rain" };
+        public static readonly string[] Names = { "Azure Coast", "Red Mesa", "Glacier Pass", "Night Harbor", "Cloudline", "Dusk City", "Crest Arena, Midday", "Crest Arena, Golden Hour", "Crest Arena, Floodlight", "Crest Arena, Winter", "Sundown", "Daybreak", "Last Light", "After the Rain", "Mountain Air" };
         /// <summary>First of the themes that are set in the arena.</summary>
         public const int ArenaFirst = 6;
         /// <summary>The one whose land lies under snow.</summary>
@@ -123,7 +123,7 @@ namespace Overcrest.Core
         public static Theme For(TrackInfo info)
         {
             // Around open grounds the third layer of the land is the woods.
-            var t = Get(info.Theme, info.Accent, info.Accent2); if (info.Grounds && t.Env.Snow <= 0) t.Material(Mat.Terrain).Tex("_LayerC", "Meadow_c").Set("_TintC", 0.30f, 0.42f, 0.20f).Set("_Slope", 0.50f, 0.74f, 1.1f, 0); if (info.Grounds && info.Theme == 7) { t.Material(Mat.Terrain).Set("_TintR", 1.55f, 1.28f, 0.98f); t.Material(Mat.Rock).Set("_Color", 0.50f, 0.40f, 0.30f); } return t;
+            var t = Get(info.Theme, info.Accent, info.Accent2); if (info.Grounds && t.Env.Snow <= 0) t.Material(Mat.Terrain).Tex("_LayerC", "Meadow_c").Set("_TintC", 0.30f, 0.42f, 0.20f).Set("_Slope", 0.50f, 0.74f, 1.1f, 0); if (info.Grounds && info.Theme == 14) t.Material(Mat.Terrain).Set("_Slope", 0.24f, 0.44f, 1.1f, 0.25f); if (info.Grounds && info.Theme == 7) { t.Material(Mat.Terrain).Set("_TintR", 1.55f, 1.28f, 0.98f); t.Material(Mat.Rock).Set("_Color", 0.50f, 0.40f, 0.30f); } return t;
         }
 
         public static Theme Get(int id, uint accent = 0, uint accent2 = 0)
@@ -156,6 +156,7 @@ namespace Overcrest.Core
                 case 11: return Daybreak(accent, accent2);
                 case 12: return LastLight(accent, accent2);
                 case 13: return Clearing(accent, accent2);
+                case 14: return Alpine(accent, accent2);
                 default: return Coast();
             }
         }
@@ -348,6 +349,19 @@ namespace Overcrest.Core
             t.Material(Mat.Plate).Set("_Color", 0.092f, 0.096f, 0.106f).Set("_Scale", 0.5f, 0.55f, 0.34f, 0.66f).Set("_Mix", 1, 0.3f, 0.8f, 1); t.Material(Mat.Rock).Set("_Color", 0.13f, 0.13f, 0.14f);
             t.Material(Mat.Lawn).Set("_Color", 0.085f, 0.175f, 0.034f).Set("_Color2", 0.20f, 0.25f, 0.055f);
             t.Land("Grass", "Meadow", "Beach", "Basalt").Set("_TintA", 0.82f, 0.98f, 0.52f).Set("_TintB", 0.95f, 1.0f, 0.62f).Set("_TintC", 0.21f, 0.215f, 0.225f).Set("_TintR", 0.42f, 0.42f, 0.45f); t.Material(Mat.Sand).Set("_Color", 0.135f, 0.138f, 0.145f).Set("_Color2", 0.085f, 0.088f, 0.095f, 0); t.Sea(0.030f, 0.28f, 0.31f, 0.007f, 0.066f, 0.105f).Set("_Waves", 0.045f, 0.040f, 0.16f, 0.6f);
+            t.Turf(0.62f, 0.95f, 0.36f);
+            return t;
+        }
+
+        /// <summary>Thin air and a deep sky over a mountain that is green at its foot and white on top.</summary>
+        private static Theme Alpine(uint a, uint b)
+        {
+            var t = new Theme(14, Names[14], Or(a, 0xE8308C), Or(b, 0x21B7FF)) { Ground = Surf.Grass };
+            var e = t.Env;
+            e.Sky = "Summit"; e.SkyScale = 2.282f; e.SunDir = Dir(142, 33); e.Sun = Rgb(3.75f, 3.4f, 2.9f); e.AmbSky = Rgb(0.31f, 0.43f, 0.70f); e.AmbGround = Rgb(0.20f, 0.20f, 0.19f); e.Bounce = Rgb(0.19f, 0.19f, 0.16f);
+            e.Fog = new F4(0.00024f, 0.0042f, 0, 0.9f); e.FogTint = Rgb(0.58f, 0.70f, 0.86f, 0.45f); e.FogSun = new F4(0.24f, 0.22f, 0.18f, 6); e.GroundTint = Rgb(0.22f, 0.26f, 0.24f); e.Exposure = 0.78f; e.Saturation = 1.12f; e.Contrast = 1.08f; e.BloomIntensity = 0.36f;
+            t.Material(Mat.Dirt).Set("_Color", 0.62f, 0.33f, 0.22f).Tex("_ColorMap", "Laterite_c").Tex("_DetailMap", "Laterite_n").Set("_Color2", 0.30f, 0.11f, 0.065f, 0);
+            t.Land("Grass", "Meadow", "Scree", "Limestone").Key("_LAND_ALPINE").Set("_Snow", 62, 9, 130, 560).Set("_TintA", 0.50f, 0.68f, 0.40f).Set("_TintB", 0.60f, 0.66f, 0.42f).Set("_TintR", 0.76f, 0.78f, 0.84f); t.Sea(0.04f, 0.34f, 0.38f, 0.008f, 0.075f, 0.13f).Set("_Waves", 0.045f, 0.040f, 0.16f, 0.6f);
             t.Turf(0.62f, 0.95f, 0.36f);
             return t;
         }

@@ -11,7 +11,7 @@ namespace Overcrest.Core
         /// </summary>
         public Way Course() { return new Way(this); }
 
-        public sealed class Way
+        public sealed partial class Way
         {
             private struct Stop { public double X, Z, Loose, Y, Slope, Lean; public Action<Road> Do; }
             private readonly Road _r; private readonly List<Stop> _stops = new List<Stop>(); private double _lean0;

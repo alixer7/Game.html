@@ -21,6 +21,7 @@ Shader "Overcrest/Terrain"
         _Verge ("Verge colour, which layer has its texture", Vector) = (0.6, 0.6, 0.5, 0)
         _Verge2 ("Verge second colour", Vector) = (0.2, 0.2, 0.1, 1)
         _VergeMix ("Verge texture colour share, variation", Vector) = (1, 0.3, 0, 0)
+        _Snow ("Snow line: height, softness, how much higher it lies outside, distance where outside begins", Vector) = (70, 12, 0, 600)
     }
     SubShader
     {
@@ -28,7 +29,7 @@ Shader "Overcrest/Terrain"
         HLSLINCLUDE
         #include "OvercrestCore.hlsl"
         CBUFFER_START(UnityPerMaterial)
-        float4 _TintA, _TintB, _TintC, _TintR, _Tile, _Slope, _Strata, _Verge, _Verge2, _VergeMix;
+        float4 _TintA, _TintB, _TintC, _TintR, _Tile, _Slope, _Strata, _Verge, _Verge2, _VergeMix, _Snow;
         float4 _LayerA_ST, _LayerB_ST, _LayerC_ST, _Rock_ST, _NormalA_ST, _NormalR_ST;
         CBUFFER_END
         ENDHLSL
@@ -42,7 +43,7 @@ Shader "Overcrest/Terrain"
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
-            #pragma multi_compile_local _LAND_PLAIN _LAND_SNOW
+            #pragma multi_compile_local _LAND_PLAIN _LAND_SNOW _LAND_ALPINE
 
             TEXTURE2D(_LayerA); SAMPLER(sampler_LayerA);
             TEXTURE2D(_LayerB); SAMPLER(sampler_LayerB);
@@ -75,11 +76,13 @@ Shader "Overcrest/Terrain"
                 macro = lerp(macro, SAMPLE_TEXTURE2D(_OcNoise, sampler_OcNoise, wall * 0.0053 + 0.27), steep);
                 fray = 0.5 + (fray - 0.5) * (1 - 0.7 * far) + (macro - 0.5) * (0.8 * far);
 
-                half3 a = SAMPLE_TEXTURE2D(_LayerA, sampler_LayerA, p.xz * _Tile.x).rgb, raw = a;
-                half3 aw = SAMPLE_TEXTURE2D(_LayerA, sampler_LayerA, (p.zx * 0.83 + p.xz * float2(0.55, -0.55)) * _Tile.x * 0.19).rgb;
+                // Steep faces take their ground from the side as well. The change lies where both projections stretch it equally.
+                float2 g = slope + (fray.a - 0.5) * 0.08 > 0.29 ? wall : p.xz;
+                half3 a = SAMPLE_TEXTURE2D(_LayerA, sampler_LayerA, g * _Tile.x).rgb, raw = a;
+                half3 aw = SAMPLE_TEXTURE2D(_LayerA, sampler_LayerA, (g.yx * 0.83 + g * float2(0.55, -0.55)) * _Tile.x * 0.19).rgb;
                 a = lerp(a, aw, 0.3 + 0.35 * far) * _TintA.rgb; a = lerp(a, OcLuma(a) * _TintA.rgb * half3(1.04, 1.03, 0.9), 0.3 * far);
-                half3 b = SAMPLE_TEXTURE2D(_LayerB, sampler_LayerB, (p.xz * 0.9 + p.zx * float2(0.44, -0.44)) * _Tile.y).rgb; raw = lerp(raw, b, _Verge.w); b = lerp(b, aw * 0.5 + b * 0.5, far * 0.7) * _TintB.rgb;
-                half3 c = SAMPLE_TEXTURE2D(_LayerC, sampler_LayerC, p.xz * _Tile.z).rgb * _TintC.rgb;
+                half3 b = SAMPLE_TEXTURE2D(_LayerB, sampler_LayerB, (g * 0.9 + g.yx * float2(0.44, -0.44)) * _Tile.y).rgb; raw = lerp(raw, b, _Verge.w); b = lerp(b, aw * 0.5 + b * 0.5, far * 0.7) * _TintB.rgb;
+                half3 c = SAMPLE_TEXTURE2D_BIAS(_LayerC, sampler_LayerC, g * _Tile.z, far * 5).rgb * _TintC.rgb; c *= lerp(1, 0.55 + OcLuma(aw) * 1.6, far); // far away only its colour is left: the tile would show
                 // Height of each texture pushes the border around, so grounds interlock instead of cross fading.
                 half wb = saturate((i.color.r * 1.5 + (fray.g - 0.5) * 0.9 + (OcLuma(b) - OcLuma(a)) * 1.2 - 0.38) * 2.6 + 0.1) * step(0.02, i.color.r);
                 half wc = saturate((i.color.g * 1.5 + (fray.r - 0.5) * 0.7 + (OcLuma(c) - OcLuma(a)) * 0.8 - 0.38) * 2.6 + 0.1) * step(0.02, i.color.g);
@@ -88,7 +91,7 @@ Shader "Overcrest/Terrain"
                 half3 verge = lerp(_Verge.rgb * (0.5 + OcLuma(raw) * 1.2), raw * _Verge.rgb * 2.0, _VergeMix.x); verge = lerp(verge, verge * (raw * 1.6 + 0.35), 0.45);
                 verge = lerp(verge, _Verge2.rgb * (0.5 + OcLuma(raw)), saturate(macro.g * 1.1 - 0.15) * _VergeMix.y * 0.8) * (1.12 + (macro.r - 0.5) * _VergeMix.y);
                 ground = lerp(ground, verge, smoothstep(0.25, 0.75, i.color.a + (fray.r - 0.5) * 0.5));
-                half4 na = SAMPLE_TEXTURE2D(_NormalA, sampler_NormalA, p.xz * _Tile.x);
+                half4 na = SAMPLE_TEXTURE2D(_NormalA, sampler_NormalA, g * _Tile.x);
                 half2 gn = (na.xy * 2 - 1) * _Slope.z;
 
                 // Rock is projected from the two sides that matter for a steep face.
@@ -117,6 +120,12 @@ Shader "Overcrest/Terrain"
                 half cover = saturate((s.normal.y - 0.70 + (fray.g - 0.5) * 0.35 + (macro.r - 0.5) * 0.2) * 5.0) * wr; s.albedo = lerp(s.albedo, half3(0.72, 0.76, 0.82), cover); s.rough = lerp(s.rough, 0.65, cover * 0.6);
                 half white = saturate(1 - wr + cover); s.emission = white * half3(0.02, 0.035, 0.055) * _MainLightColor.rgb * i.light.a * 0.5;
                 float2 cell = floor(p.xz * 22.0); half h0 = OcHash(cell); s.emission += step(0.985, h0) * white * _MainLightColor.rgb * i.light.a * saturate(1 - dist * 0.03) * pow(saturate(dot(reflect(-v, normalize(n + (OcHash(cell + 3.1) - 0.5) * 0.9)), _MainLightPosition.xyz)), 12) * 2.5;
+            #endif
+            #if defined(_LAND_ALPINE)
+                // Above the snow line everything flat enough is white; the line itself wanders with the shape of the ground.
+                float over = (p.y - _Snow.x - _Snow.z * smoothstep(_Snow.w, _Snow.w * 1.5, length(p.xz))) / _Snow.y + (macro.r - 0.5) * 1.6 + (fray.g - 0.5) * 1.1;
+                half lies = saturate(over * 1.5 + 0.5) * saturate((s.normal.y - 0.66 + (fray.g - 0.5) * 0.30 + (macro.r - 0.5) * 0.2) * 5.0); s.albedo = lerp(s.albedo, half3(0.74, 0.78, 0.84), lies); s.rough = lerp(s.rough, 0.7, lies * 0.7); s.occlusion = lerp(s.occlusion, 1, lies);
+                s.emission = lies * half3(0.02, 0.035, 0.055) * _MainLightColor.rgb * i.light.a * 0.5;
             #endif
                 half damp = saturate(1.1 - i.wet * 0.8 + (mid.r - 0.5) * 0.8) * step(i.wet, 40); s.albedo *= 1 - 0.45 * damp; s.rough = lerp(s.rough, 0.35, damp * 0.7);
                 half4 light = half4(i.light.rgb, OcSun(p, i.light.a));

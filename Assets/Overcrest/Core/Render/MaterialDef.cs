@@ -27,6 +27,7 @@ namespace Overcrest.Core
         /// <summary>Colour from an sRGB hex code, stored linear and optionally scaled for HDR.</summary>
         public MaterialDef Hex(string n, uint rgb, float scale = 1, float alpha = 1) { Vectors[n] = Colour(rgb, scale, alpha); return this; }
         public MaterialDef Tex(string n, string path) { Textures[n] = path; return this; }
+        public MaterialDef Key(params string[] keywords) { Keywords = keywords; return this; }
         public MaterialDef NoShadow() { CastShadows = false; return this; }
         public MaterialDef Order(int queue) { Queue = queue; return this; }
         public MaterialDef Alpha() { Transparent = true; CastShadows = false; return this; }

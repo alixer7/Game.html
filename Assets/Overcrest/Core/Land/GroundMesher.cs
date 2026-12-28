@@ -115,7 +115,9 @@ namespace Overcrest.Core
         /// <summary>A convex piece of a triangle. Corners are weights of the triangle's own corners; bits tell which borders they lie on.</summary>
         private sealed class Shape
         {
-            public double[] X = new double[20], Z = new double[20], U = new double[20], V = new double[20], W = new double[20]; public int[] Bits = new int[20]; public int N;
+            /// <summary>A road that runs along the border of a painted strip leaves pieces with a corner for each of its own short parts.</summary>
+            public const int Most = 72;
+            public double[] X = new double[Most], Z = new double[Most], U = new double[Most], V = new double[Most], W = new double[Most]; public int[] Bits = new int[Most]; public int N;
             public void Add(double x, double z, double u, double v, double w, int bits) { X[N] = x; Z[N] = z; U[N] = u; V[N] = v; W[N] = w; Bits[N++] = bits; }
             public void Copy(Shape o, int i) { Add(o.X[i], o.Z[i], o.U[i], o.V[i], o.W[i], o.Bits[i]); }
         }
@@ -126,7 +128,7 @@ namespace Overcrest.Core
             public readonly MeshSet Set = new MeshSet(); public readonly CollisionMesh.Builder Col = new CollisionMesh.Builder();
             private readonly Ground _g; private readonly LandLook _look; private readonly int _ci, _cj;
             private readonly Dictionary<long, int> _index = new Dictionary<long, int>(4096); private readonly Dictionary<long, Node> _nodes = new Dictionary<long, Node>(4096);
-            private readonly Stack<Shape> _pool = new Stack<Shape>(); private readonly double[] _f = new double[20];
+            private readonly Stack<Shape> _pool = new Stack<Shape>(); private readonly double[] _f = new double[Shape.Most];
             private readonly int[] _ti = new int[3], _tj = new int[3]; private readonly double[] _tx = new double[3], _tz = new double[3]; private readonly double[] _side = new double[8];
 
             public Builder(Ground g, LandLook look, int ci, int cj) { _g = g; _look = look; _ci = ci; _cj = cj; }
@@ -219,18 +221,20 @@ namespace Overcrest.Core
                 n = new V3(-(a.GX * u + b.GX * v + c.GX * w), 1, -(a.GZ * u + b.GZ * v + c.GZ * w)).Normalized; return Math.Round((flat + bent) * 0.5 * 2048) / 2048;
             }
 
-            private readonly V3[] _p = new V3[20], _n = new V3[20]; private readonly int[] _v = new int[20];
+            private readonly V3[] _p = new V3[Shape.Most], _n = new V3[Shape.Most]; private readonly int[] _v = new int[Shape.Most];
 
             private void Emit(Sheet sheet, Paint paint, Area.Part area, Shape s)
             {
-                if (s.N < 3) return; Surf surf = paint != null ? paint.Surface : sheet.Surface; bool tiles = paint != null ? paint.Tiles : sheet.Tiles; bool land = paint == null && (sheet.Host ?? sheet) == _g.Land; Mat mat = tiles ? Mat.Plate : land && _g.LandMat != Mat.Count ? _g.LandMat : RoadMesher.SurfaceMat(surf); if (surf == Surf.Water || surf == Surf.Deep) mat = _g.PondMat; var m = Set.Part(mat);
+                if (s.N < 3) return; Surf surf = paint != null ? paint.Surface : sheet.Surface; bool tiles = paint != null ? paint.Tiles : sheet.Tiles; bool land = paint == null && (sheet.Host ?? sheet) == _g.Land; Mat mat = tiles ? Mat.Plate : land && _g.LandMat != Mat.Count ? _g.LandMat : RoadMesher.SurfaceMat(surf); bool wild = false;
+                if (land && !tiles && _g.Wild != null) { double wx = 0, wz = 0; for (int i = 0; i < s.N; i++) { wx += s.X[i]; wz += s.Z[i]; } wild = _g.Wild(wx / s.N, wz / s.N) > 0; if (wild) mat = Mat.Terrain; }
+                if (surf == Surf.Water || surf == Surf.Deep) mat = _g.PondMat; var m = Set.Part(mat);
                 int e0 = -1, e1 = -1; double cx = 0, cz = 0; for (int i = 0; i < s.N; i++) { cx += s.X[i]; cz += s.Z[i]; } cx /= s.N; cz /= s.N;
                 if (!land && (paint == null || paint.Road == null))
                 {
                     // the two nearest edges of the area, for lines along them
                     var part = paint != null ? area : area; double d0 = 1e18, d1 = 1e18; for (int e = 0; part != null && e < part.Edges.Length; e++) { if (part.Edges[e].Inner) continue; double d = -part.Edges[e].At(cx, cz); if (d < d0) { d1 = d0; e1 = e0; d0 = d; e0 = e; } else if (d < d1) { d1 = d; e1 = e; } }
                 }
-                long tag = ((long)sheet.Index << 57) | ((long)(paint == null ? 0 : _g._paintNo[paint]) << 48) | ((long)(e0 + 1 & 7) << 45) | ((long)(e1 + 1 & 7) << 42);
+                long tag = ((long)sheet.Index << 57) | ((long)(wild ? 511 : paint == null ? 0 : _g._paintNo[paint]) << 48) | ((long)(e0 + 1 & 7) << 45) | ((long)(e1 + 1 & 7) << 42);
                 for (int i = 0; i < s.N; i++)
                 {
                     double x = s.X[i], z = s.Z[i]; double y = Lift(sheet, s, i, out V3 n); _p[i] = new V3(x, y, z); _n[i] = n; long key = tag | ((long)Math.Round((x - _g.X0 - _ci * 80) * 2048) + 1024 & 0x1fffff) << 21 | ((long)Math.Round((z - _g.Z0 - _cj * 80) * 2048) + 1024 & 0x1fffff);
@@ -244,6 +248,7 @@ namespace Overcrest.Core
                     {
                         DM.SinCos((paint != null ? paint.Yaw : sheet.Yaw) * DM.DEG, out double sn, out double cs); u = x * cs - z * sn; v = x * sn + z * cs; t = new V3(cs, 0, -sn);
                         if (land && _look != null) { u = x; v = z; t = V3.Right; _look(x, z, y, n, out aux, out col); }
+                        else if (wild) { u = x; v = z; t = V3.Right; aux = new F4(60, 0, 0, 0); col = new C32((byte)(DM.Clamp01(0.25 + y / 90) * 255), 0, 0, (byte)(255 * (1 - DM.Clamp01(_g.Wild(x, z))))); }
                         else { double d0 = e0 < 0 ? 50 : -area.Edges[e0].At(x, z), d1 = e1 < 0 ? d0 : -area.Edges[e1].At(x, z); aux = new F4((float)Math.Max(0, d0), (float)Math.Max(0, d1), 1000, 0); }
                     }
                     t = V3.Reject(t, n).Normalized; _v[i] = _index[key] = MeshSet.V(m, _p[i], n, t, -1f, u, v, aux, col);
@@ -259,6 +264,7 @@ namespace Overcrest.Core
                 {
                     int j = i + 1 == s.N ? 0 : i + 1; int bits = s.Bits[i] & s.Bits[j]; if (bits == 0) continue; int e = 0; while ((bits >> e & 1) == 0) e++; if (part.Edges[e].Inner) continue;
                     double dx = s.X[j] - s.X[i], dz = s.Z[j] - s.Z[i], l = Math.Sqrt(dx * dx + dz * dz); if (l < 0.002) continue; double ox = dz / l, oz = -dx / l; double mx = (s.X[i] + s.X[j]) * 0.5, mz = (s.Z[i] + s.Z[j]) * 0.5; if ((mx - cx) * ox + (mz - cz) * oz < 0) { ox = -ox; oz = -oz; }
+                    if (sheet.Area.Parts.Count > 1 && sheet.Area.Has(mx + ox * 0.03, mz + oz * 0.03)) continue; // two parts of one terrace meet here
                     var other = _g.Land; for (int k = sheet.Index - 1; k > 0; k--) { var q = _g.Sheets[k]; if (q.Thick <= 0 && q.Area.Has(mx + ox * 0.03, mz + oz * 0.03)) { other = q; break; } }
                     double a1 = Lift(sheet, s, i, out _), b1 = Lift(sheet, s, j, out _), a0 = Lift(other, s, i, out _), b0 = Lift(other, s, j, out _); if (Math.Max(Math.Abs(a1 - a0), Math.Abs(b1 - b0)) < 0.012) continue;
                     bool up = a1 + b1 >= a0 + b0; V3 at = up ? new V3(s.X[i], a1, s.Z[i]) : new V3(s.X[i], a0, s.Z[i]), bt = up ? new V3(s.X[j], b1, s.Z[j]) : new V3(s.X[j], b0, s.Z[j]), al = new V3(s.X[i], Math.Min(a0, a1) - (up ? 0.25 : 0.05), s.Z[i]), bl = new V3(s.X[j], Math.Min(b0, b1) - (up ? 0.25 : 0.05), s.Z[j]), face = new V3(ox, 0, oz) * (up ? 1 : -1);
@@ -302,6 +308,8 @@ namespace Overcrest.Core
 
         /// <summary>Material of the open land; Mat.Count = that of its surface.</summary>
         public Mat LandMat = Mat.Count;
+        /// <summary>How wild the open land is at a place: 0 = mown lawn, 1 = a mountainside on which rock and snow show. null = lawn everywhere.</summary>
+        public Func<double, double, double> Wild;
         /// <summary>Material of the floor of ponds.</summary>
         public Mat PondMat = Mat.Sand;
     }

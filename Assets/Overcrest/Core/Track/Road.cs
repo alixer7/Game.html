@@ -676,7 +676,7 @@ namespace Overcrest.Core
             if (_run < 0) return;
             int i0 = _run, i1 = Nodes.Count - 1; _run = -1;
             if (i1 <= i0) { return; }
-            int n = i1 - i0 + 1; if (_follow) { var a = _raw[i0]; var b = _raw[i0 + 1]; a.On = b.On; if (Guided(i0)) { a.Roll = b.Roll; a.Sink = b.Sink; } _raw[i0] = a; }
+            int n = i1 - i0 + 1; if (_follow) { var a = _raw[i0]; var b = _raw[i0 + 1]; a.On = b.On; if (Guided(i0)) { a.Roll = b.Roll; a.Sink = b.Sink; } else if (_seam == i0) a.Roll = _seamRoll; _raw[i0] = a; }
             var s = new double[n]; var r = new double[n]; var o = new double[n]; var lift = new double[n]; double[] tilt = null;
             for (int i = 0; i < n; i++) { s[i] = Nodes[i0 + i].S; r[i] = _raw[i0 + i].Roll; }
             if (_follow) tilt = Lie(i0, n, s);
@@ -715,7 +715,7 @@ namespace Overcrest.Core
                 nd.P = w.P; nd.T = t; nd.R = rr; nd.U = V3.Cross(t, rr);
                 Nodes[i0 + i] = nd;
             }
-            _p = _raw[i1].P; if (tilt != null) { _tilt = tilt[n - 1]; _pitch = _raw[i1].Pitch; }
+            _p = _raw[i1].P; if (tilt != null) { _tilt = tilt[n - 1]; _pitch = _raw[i1].Pitch; _seam = i1; _seamRoll = o[n - 1]; }
         }
 
         private static double Lookup(double[] s, double[] r, double x)
