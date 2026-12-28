@@ -19,7 +19,7 @@ namespace Overcrest.Core
         public int Quality = -1; public double Scale = 1; public int Fps = 60; public bool ShowFps;
         // sound
         public double Master = 0.9, Effects = 0.9, Engine = 0.75, Music = 0.55;
-        public int Look; public string Name = "You"; public string LastTrack = "kickoff"; public bool Tips = true;
+        public int Look; public string Name = "You"; public string LastTrack = "meadow-line"; public bool Tips = true;
     }
 
     public struct Score { public double Time; public long Day; }

@@ -17,6 +17,8 @@ namespace Overcrest.Core
         Crowd, Lawn,
         /// <summary>Water in a basin of the road, and water that falls.</summary>
         Pool, Fall,
+        /// <summary>Columns of cooled lava.</summary>
+        Basalt,
         Count
     }
 

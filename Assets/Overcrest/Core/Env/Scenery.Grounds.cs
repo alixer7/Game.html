@@ -44,7 +44,7 @@ namespace Overcrest.Core
             }
             if (closed) Hangings();
             if (_d.Ground.Works.Count > 0) foreach (var f in _d.Ground.Works) f(this);
-            Woods(); BendFlags();
+            Cliffs(); Woods(); BendFlags();
         }
 
         /// <summary>The building below a stand that begins high above the land: a plain foot, storeys of glass between piers, a light along the top.</summary>

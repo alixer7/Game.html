@@ -45,10 +45,10 @@ namespace Overcrest.Core
 
                     var r = b.Road("main", new V3(-312, 63, 142), 36); r.Speed(220).Width(22).Now().Land().Edges(EdgeDef.None).Follow().Straight(16).Start().Straight(20);
                     r.Course().To(-252, 206, 2).Do(q => q.Trace()).To(-200, 220, 2).To(-150, 200, 1).Do(q => q.Bare(false).Land()).To(-101, 208, 0.2).End(78); r.Free().Leap(235, 165);
-                    r.Land().Bare().Surface(Surf.Grass).Width(34).Follow().Course().To(4, 228, 4).Do(q => q.CP().Wide(22)).To(70, 230, 4).To(152, 128, 4).To(140, 76, 4).To(94, 41, 2).Do(q => q.Trace().Width(60).CP().Wide(30)).To(-74, -39, 2)
+                    r.Land().Bare().Surface(Surf.Grass).Width(34).Follow().Course().To(4, 228, 4).Do(q => q.CP().Wide(22).Tip("The meadow falls with you: stay off the brake", 20)).To(70, 230, 4).To(152, 128, 4).To(140, 76, 4).To(94, 41, 2).Do(q => q.Trace().Width(60).CP().Wide(30)).To(-74, -39, 2)
                         .Do(q => q.Bare(false).Land(roof).Surface(Surf.Asphalt).Width(24)).To(-146, -74, 2).To(-184, -143, 2).To(-146, -208, 2).Do(q => q.CP().Wide(18)).To(-84, -212, 2).To(-24, -175, 0.2).End(55);
-                    r.Free().Leap(235, 160); r.Land().Surface(Surf.Dirt).Width(28).Follow().Course().To(98, -90, 3).Do(q => q.CP().Wide(20)).Lean(8).To(150, -60, 3).To(210, -50, 3).Do(q => q.Edges(EdgeDef.Quarter(8.5, 82, 4, Surf.Asphalt), EdgeDef.None)).To(298, -142, 3).To(212, -236, 3)
-                        .Do(q => q.Edges(EdgeDef.None).Surface(Surf.Asphalt).Width(22)).To(130, -240, 3).Do(q => q.CP().Wide(18).Blend(3.5, 14)).Lean(0).To(0, -230, 2).To(-108, -220, 2).To(-185, -143, 2).Do(q => q.CP().Wide(18)).To(-108, -70, 2).To(-20, -74, 1).To(40, -58, 2).Do(q => q.Finish().Wide(18)).To(116, -20).End();
+                    r.Free().Leap(235, 160); r.Land().Surface(Surf.Dirt).Width(28).Follow().Course().To(98, -90, 3).Do(q => q.CP().Wide(20)).Lean(8).To(150, -60, 3).To(210, -50, 3).Do(q => q.Edges(EdgeDef.Quarter(8.5, 82, 4, Surf.Asphalt), EdgeDef.None).Tip("The outer bank is asphalt: it grips better")).To(298, -142, 3).To(212, -236, 3)
+                        .Do(q => q.Edges(EdgeDef.None).Surface(Surf.Asphalt).Width(22)).To(130, -240, 3).Do(q => q.CP().Wide(18).Blend(3.5, 14)).Lean(0).To(0, -230, 2).To(-108, -220, 2).To(-185, -143, 2).Do(q => q.CP().Wide(18).Tip("Through the curtain of water to the finish", 30)).To(-108, -70, 2).To(-20, -74, 1).To(40, -58, 2).Do(q => q.Finish().Wide(18)).To(116, -20).End();
                     b.Route("main", (r, 16, r.Length));
                     g.With(s =>
                     {

@@ -31,9 +31,9 @@ namespace Overcrest.Core
 
                     var wet = new[] { new LaneDef(Surf.Asphalt, 1), new LaneDef(Surf.Wet, 0.8), new LaneDef(Surf.Asphalt, 1) }; var pipe = EdgeDef.Quarter(9, 62, 1.5, Surf.Asphalt);
                     var r = b.Road("main", new V3(-276, 10, 158), 90); r.Speed(220).Width(20).Now().Land().Edges(EdgeDef.None).Follow().Straight(18).Start().Straight(40);
-                    r.Course().To(-172, 168, 1).Do(q => q.Mark("a")).To(-96, 150, 1).Do(q => q.Mark("b")).To(-20, 168, 1).Do(q => q.Mark("c")).To(46, 152, 2).To(104, 108, 2).Do(q => q.CP().Wide(18).Lanes(wet).Width(22).Edges(pipe).Follow(0)).To(150, 66, 2)
-                        .To(214, 44, 2).Lean(12).To(262, -28, 2).To(222, -98, 2).To(150, -114, 2).Lean(0).Do(q => q.CP().Edges(EdgeDef.None).Surface(Surf.Asphalt).Width(20).Follow(0)).To(94, -90, 2).End();
-                    r.Free().Slope(8, 200).Straight(18).Leap(250, 175); r.Trace().Width(26).Course().To(-72, -24, 2).Do(q => q.Mark("d").CP().Wide(16)).To(-140, 8, 2).Do(q => q.Mark("e")).To(-200, 19, 2).To(-274, -24, 3).To(-293, -104, 3).To(-256, -176, 3).To(-196, -200, 2).To(-146, -201, 2).Do(q => q.Mark("stairs").CP().Wide(30))
+                    r.Course().To(-172, 168, 1).Do(q => q.Mark("a")).To(-96, 150, 1).Do(q => q.Mark("b")).To(-20, 168, 1).Do(q => q.Mark("c")).To(46, 152, 2).To(104, 108, 2).Do(q => q.CP().Wide(18).Lanes(wet).Width(22).Edges(pipe).Follow(0).Tip("Water takes your grip: the walls are dry", 10)).To(150, 66, 2)
+                        .To(214, 44, 2).Lean(12).To(262, -28, 2).To(222, -98, 2).To(150, -114, 2).Lean(0).Do(q => q.CP().Edges(EdgeDef.None).Surface(Surf.Asphalt).Width(20).Follow(0).Tip("Aim at the gap in the hedge before you jump", 30)).To(94, -90, 2).End();
+                    r.Free().Slope(8, 200).Straight(18).Leap(250, 175); r.Trace().Width(26).Course().To(-72, -24, 2).Do(q => q.Mark("d").CP().Wide(16)).To(-140, 8, 2).Do(q => q.Mark("e")).To(-200, 19, 2).Tip("The lawn rises: let it turn you", 20).To(-274, -24, 3).To(-293, -104, 3).To(-256, -176, 3).To(-196, -200, 2).To(-146, -201, 2).Do(q => q.Mark("stairs").CP().Wide(30).Tip("Down the steps straight: wet tyres slide"))
                         .To(0, -197, 2).Do(q => q.Mark("quay").Land().Surface(Surf.Asphalt).Width(20).CP().Wide(24)).To(66, -206, 2).Do(q => q.Mark("g")).To(156, -190, 2).Do(q => q.Mark("h")).To(222, -200, 2).Do(q => q.Finish().Wide(18)).To(280, -178).End();
                     b.Route("main", (r, 18, r.Length));
                     g.With(s =>

@@ -172,9 +172,14 @@ Shader "Overcrest/Road"
 
             #elif defined(_SURF_PLATE)
                 // platform tiles, four metres square, framed in the colour of the track
-                float2 g = i.uv / 4.0, id = floor(g), c = (abs(frac(g) - 0.5) - 0.5) * 4.0; half h0 = OcHash(id + 0.37);
-                half grain = OcLuma(col.rgb), seam = max(OcLine(c.x, 0.016), OcLine(c.y, 0.016)), blur = saturate(max(fwidth(g.x), fwidth(g.y)) * 1.5 - 0.4);
-                half chk = abs(frac((id.x + id.y) * 0.5) * 2.0), inner = OcLine(max(c.x, c.y) + 0.24, 0.014);
+                float2 g = i.uv / 4.0, id = floor(g), c = (abs(frac(g) - 0.5) - 0.5) * 4.0; half chk = abs(frac((id.x + id.y) * 0.5) * 2.0);
+                if (_Mix.w > 0.5)
+                {
+                    // _Mix.w = 1: tops of basalt columns instead, hexagons of the same size
+                    const float2 q = float2(1, 1.7320508); float4 hc = floor(float4(g, g - float2(0.5, 1)) / q.xyxy) + 0.5, ho = float4(g - hc.xy * q, g - (hc.zw + 0.5) * q); bool a = dot(ho.xy, ho.xy) < dot(ho.zw, ho.zw);
+                    float2 o = a ? ho.xy : ho.zw, e = abs(o); id = a ? hc.xy * 2.0 : hc.zw * 2.0 + 0.5; c = (max(dot(e, q * 0.5), e.x) - 0.5) * 4.0; chk = OcHash(id + 4.1);
+                }
+                half h0 = OcHash(id + 0.37), grain = OcLuma(col.rgb), seam = max(OcLine(c.x, 0.016), OcLine(c.y, 0.016)), blur = saturate(max(fwidth(i.uv.x), fwidth(i.uv.y)) * 0.375 - 0.4), inner = OcLine(max(c.x, c.y) + 0.24, 0.014);
                 half3 base = _Color.rgb * (0.62 + grain * 0.75) * (1 + var * 0.5) * lerp((0.80 + 0.30 * chk) * (0.92 + 0.16 * h0), 1, blur) * (1 - 0.3 * inner);
                 // rubber on the racing line, bolts in the corners of every tile
                 base *= 1 - 0.35 * wear; float2 q = c + 0.22; half bolt = saturate((0.05 - length(q)) / max(fwidth(i.uv.x) + fwidth(i.uv.y), 0.004) + 0.5) * saturate(1.5 - pix * 18.0); base *= 1 - 0.55 * bolt;

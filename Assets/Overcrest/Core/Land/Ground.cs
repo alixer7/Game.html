@@ -117,13 +117,14 @@ namespace Overcrest.Core
 
         /// <summary>
         /// A pond. Its rim lies some centimetres above the water, the shore falls at 1 in 5 down to the depth. Shallow ones can be
-        /// crossed at speed, in deep ones the race is over.
+        /// crossed at speed, in deep ones the race is over. on: the terrace whose floor holds it instead of the open land.
         /// </summary>
-        public Pond Pond(Area a, double level, double depth, double around = 10, double rim = 0.25, double shore = 0.2)
+        public Pond Pond(Area a, double level, double depth, double around = 10, double rim = 0.25, double shore = 0.2, Sheet on = null)
         {
             Box(a, around, out double x0, out double z0, out double x1, out double z1);
-            Add(x0, z0, x1, z1, (x, z, h) => { double d = a.Outside(x, z); if (d >= around) return h; if (d > 0) return DM.Lerp(level + rim, h, DM.Smooth(d / around)); return level + rim - Math.Min(rim + depth, a.Depth(x, z) * shore); });
-            var p = new Pond { Area = a.Grow(-rim / shore), Level = level, Depth = depth }; Ponds.Add(p); Paint(a.Grow(-(rim + 0.02) / shore), depth > 0.8 ? Surf.Deep : Surf.Water, on: Land); return p;
+            double Bed(double x, double z, double h) { double d = a.Outside(x, z); if (d >= around) return h; if (d > 0) return DM.Lerp(level + rim, h, DM.Smooth(d / around)); return level + rim - Math.Min(rim + depth, a.Depth(x, z) * shore); }
+            if (on != null) { var floor = on.Base; on.Base = (x, z) => Bed(x, z, floor(x, z)); } else Add(x0, z0, x1, z1, Bed);
+            var p = new Pond { Area = a.Grow(-rim / shore), Level = level, Depth = depth }; Ponds.Add(p); Paint(a.Grow(-(rim + 0.02) / shore), depth > 0.8 ? Surf.Deep : Surf.Water, on: on ?? Land); return p;
         }
 
         private static void Box(Area a, double grow, out double x0, out double z0, out double x1, out double z1)

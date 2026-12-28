@@ -235,7 +235,10 @@ namespace Overcrest.Lab
         /// </summary>
         void FindClumps()
         {
-            var all = T0.Solids; if (all == null || all.Count == 0) return; int n = all.Count; var up = Enumerable.Range(0, n).ToArray(); int Root(int k) { while (up[k] != k) k = up[k] = up[up[k]]; return k; }
+            var all = new List<(double x, double y, double z, double at)>(); var g0 = T0.Ground; if (T0.Solids != null) foreach (var q in T0.Solids) all.Add((q.x, q.y, q.z, g0 != null ? g0.At(q.x, q.z) : 0));
+            // holes in terraces are passed on one side, too
+            if (g0 != null) foreach (var sh in g0.Sheets) if (sh.Area != null) foreach (var q in sh.Area.Holes) all.Add((q.x, q.y, q.z, sh.Base(q.x, q.z)));
+            if (all.Count == 0) return; int n = all.Count; var up = Enumerable.Range(0, n).ToArray(); int Root(int k) { while (up[k] != k) k = up[k] = up[up[k]]; return k; }
             for (int a = 0; a < n; a++) for (int b = a + 1; b < n; b++) { double dx = all[a].x - all[b].x, dz = all[a].z - all[b].z, r = all[a].y + all[b].y + 3.4; if (dx * dx + dz * dz < r * r) up[Root(a)] = Root(b); }
             foreach (var g in Enumerable.Range(0, n).GroupBy(Root))
             {
@@ -246,7 +249,7 @@ namespace Overcrest.Lab
                     if (Gap[i] || P[i].x < x0 || P[i].x > x1 || P[i].z < z0 || P[i].z > z1) continue; var node = R[i].Sample(S[i]); if (!node.Open) continue; double tx = T[i].x, tz = T[i].z, tl = Math.Sqrt(tx * tx + tz * tz); if (tl < 0.3) continue; tx /= tl; tz /= tl;
                     foreach (int k in g)
                     {
-                        double dx = all[k].x - node.P.x, dz = all[k].z - node.P.z, ahead = Math.Abs(dx * tx + dz * tz), side = dx * tz - dz * tx, r = all[k].y; if (ahead > r + 3.0 || Math.Abs(side) > 60 || Math.Abs(R[i].B.Ground.At(all[k].x, all[k].z) - node.P.y) > 9) continue;
+                        double dx = all[k].x - node.P.x, dz = all[k].z - node.P.z, ahead = Math.Abs(dx * tx + dz * tz), side = dx * tz - dz * tx, r = all[k].y; if (ahead > r + 3.0 || Math.Abs(side) > 60 || Math.Abs(all[k].at - node.P.y) > 9) continue;
                         double w = ahead <= r ? r : r * 0.85; var had = reach.TryGetValue(i, out var q) ? q : (1e9, -1e9); reach[i] = (Math.Min(had.Item1, side - w), Math.Max(had.Item2, side + w));
                     }
                 }

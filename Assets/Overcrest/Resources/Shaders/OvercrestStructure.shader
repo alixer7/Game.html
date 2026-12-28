@@ -32,7 +32,7 @@ Shader "Overcrest/Structure"
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
-            #pragma multi_compile_local _PAT_PLAIN _PAT_PANEL _PAT_CURB _PAT_HAZARD _PAT_FACADE _PAT_PRINT _PAT_CORR _PAT_STREET _PAT_CROWD _PAT_LAWN
+            #pragma multi_compile_local _PAT_PLAIN _PAT_PANEL _PAT_CURB _PAT_HAZARD _PAT_FACADE _PAT_PRINT _PAT_CORR _PAT_STREET _PAT_CROWD _PAT_LAWN _PAT_BASALT
 
             TEXTURE2D(_DetailMap); SAMPLER(sampler_DetailMap);
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
@@ -122,6 +122,13 @@ Shader "Overcrest/Structure"
                 half mow = (OcStripes(i.aux.y / 22.0) - 0.5) * 0.36;
                 base = lerp(_Color.rgb, _Color2.rgb, saturate(i.color.g * 0.8 + (v1 - 0.2) * 1.2 - 0.3)) * (0.35 + v0 * 2.6) * (0.75 + v1 * 1.1) * (1 + mow * (1 - i.color.r));
                 base = lerp(base, half3(0.17, 0.145, 0.105) * (0.4 + v0 * 2.6), saturate(i.color.r * 1.7 - 0.55 + (v0 - 0.25))); s.rough = 0.92; s.specular = 0.5; dirt = 0;
+            #elif defined(_PAT_BASALT)
+                // columns of cooled lava: each a prism with a broad face and two that turn away, cracked across at its own heights, moss in the joints
+                float w = i.uv.x / _Look.y, c0 = floor(w), f = w - c0; half near = saturate(1.25 - fwidth(w) * 2.2), h0 = OcHash(float2(c0, 1.7)), h1 = OcHash(float2(c0, 5.3));
+                half turn = (OcStep((f - 0.75) * _Look.y) - OcStep((0.25 - f) * _Look.y)) * near; float tall = 1.3 + 2.4 * h0, y = i.uv.y / tall + h1 * 9.0; half k0 = OcHash(float2(floor(y), c0 + 3.1));
+                half joint = OcLine((abs(f - 0.5) - 0.5) * _Look.y, 0.07) * near, crack = OcLine((abs(frac(y) - 0.5) - 0.5) * tall, 0.035) * near;
+                nts.x += turn * 1.25; nts = normalize(nts); base *= (0.66 + 0.68 * lerp(0.5, h0, near)) * (0.86 + 0.28 * lerp(0.5, k0, near)) * (1 - 0.72 * joint) * (1 - 0.5 * crack);
+                base = lerp(base, _Color2.rgb * (0.6 + 0.8 * det.b), saturate(grime.r * 2.2 - 1.15) * (0.25 + 0.55 * joint)); s.occlusion = 1 - 0.55 * joint; s.rough += (k0 - 0.5) * 0.14 * near;
             #elif defined(_PAT_PRINT)
                 // printed sheets and crowds: uv addresses the sign atlas, aux.xy carries metres for the detail
                 base *= SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv).rgb; nts = half3(0, 0, 1); s.rough = 0.62; dirt = 0;

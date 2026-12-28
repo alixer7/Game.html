@@ -23,7 +23,7 @@ namespace Overcrest.Core
                     r.Mark("tilt").Tip("Grass turns late: aim uphill, and early", 30).Speed(220).Lanes(turf).Width(24).Edges(glass).Straight(20).Bank(-12, 30).Hole(8, 28, -12, -1.3).Straight(44).Bank(12, 56).Hole(8, 28, 1.3, 12).Straight(44).Bank(0, 28);
                     r.Mark("gap").Lanes(tech).Straight(26).Slope(4, 240).Jump(225, 150, 0.7, 2.5, 0.45, -5).Straight(20).CP().Launch(180);
                     // Polymer grips but does not slide: brake for this one, or run wide onto the slope.
-                    r.Mark("ring").Tip("Plastic grips but does not drift: brake first").Speed(200).Lanes(poly).Width(22).Edges(Low(Surf.Polymer), Berm(Surf.Polymer)).Turn(-196, 46, 2, -2).CP().Launch(150);
+                    r.Mark("ring").Tip("Plastic is fast, but slippery: steer early").Speed(200).Lanes(poly).Width(22).Edges(Low(Surf.Polymer), Berm(Surf.Polymer)).Turn(-196, 46, 2, -2).CP().Launch(150);
                     // Slalom between holes that overlap by five metres.
                     r.Mark("checkers").Speed(240).Slope(0, 260).Lanes(tech).Width(24).Edges(glass).Straight(16).Hole(4, 22, -12, 2.5).Hole(70, 22, -2.5, 12).Hole(136, 22, -12, 2.5).Straight(178);
                     r.Mark("sweep").Lanes(road).Width(14).Body(BodyKind.Slab).Boost(0).Straight(16).Edges(low, wall).Turn(-190, 74, 5, -2.2).Slope(0, 300).CP().Launch(210);

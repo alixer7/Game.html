@@ -184,13 +184,15 @@ namespace Overcrest.Core
             return a;
         }
 
+        /// <summary>What has been taken out of it: middle, and in y the radius.</summary>
+        public readonly List<V3> Holes = new List<V3>();
         /// <summary>What lies inside this area and outside a round or curved one, for example a ring around a pond.</summary>
         public Area Less(Area hole)
         {
             if (hole.Parts.Count != 1 || hole.Parts[0].Edges.Length != 1) throw new ArgumentException("only an area with a single border can be taken out of another");
             var a = new Area(); var h = new ShiftBorder(hole.Parts[0].Edges[0], 0, true);
             foreach (var p in Parts) { var e = new List<Border>(p.Edges) { h }; a.Parts.Add(new Part { Edges = e.ToArray(), X0 = p.X0, Z0 = p.Z0, X1 = p.X1, Z1 = p.Z1 }); }
-            return a;
+            var q = hole.Parts[0]; a.Holes.AddRange(Holes); a.Holes.Add(new V3((q.X0 + q.X1) * 0.5, (q.X1 - q.X0) * 0.5, (q.Z0 + q.Z1) * 0.5)); return a;
         }
 
         // ---------------------------------------------------------------- shapes
@@ -264,6 +266,41 @@ namespace Overcrest.Core
             }
             Add(pts); return a;
         }
+
+        private static readonly int[] HexU = { 1, 0, -1, -1, 0, 1 }, HexV = { 0, 1, 1, 0, -1, -1 };
+        /// <summary>
+        /// Cells of a honeycomb. pitch: metres from one side of a cell to the opposite one; the sides look towards yaw and every 60 degrees
+        /// from there. cells: pairs of numbers, steps from the first cell at (x, z) towards yaw and towards yaw + 60.
+        /// </summary>
+        public static Area Hex(double x, double z, double pitch, double yaw, params int[] cells)
+        {
+            var has = new HashSet<long>(); long Key(int u, int v) => ((long)(u + 10000) << 20) | (uint)(v + 10000); for (int i = 0; i + 1 < cells.Length; i += 2) has.Add(Key(cells[i], cells[i + 1]));
+            DM.SinCos(yaw * DM.DEG, out double su, out double cu); DM.SinCos((yaw + 60) * DM.DEG, out double sv, out double cv); double r = pitch / Math.Sqrt(3); var a = new Area();
+            for (int i = 0; i + 1 < cells.Length; i += 2)
+            {
+                int u = cells[i], v = cells[i + 1]; double cx = x + (u * su + v * sv) * pitch, cz = z + (u * cu + v * cv) * pitch; var p = new Part { Edges = new Border[6], Corners = new double[12], X0 = cx - r, Z0 = cz - r, X1 = cx + r, Z1 = cz + r };
+                for (int e = 0; e < 6; e++)
+                {
+                    int k = 5 - e; DM.SinCos((yaw + 60 * k) * DM.DEG, out double sn, out double cs); DM.SinCos((yaw + 60 * k + 30) * DM.DEG, out double s1, out double c1);
+                    p.Edges[e] = new LineBorder(cx + sn * pitch * 0.5, cz + cs * pitch * 0.5, sn, cs) { Inner = has.Contains(Key(u + HexU[k], v + HexV[k])) }; p.Corners[e * 2] = cx + s1 * r; p.Corners[e * 2 + 1] = cz + c1 * r;
+                }
+                a.Parts.Add(p);
+            }
+            return a;
+        }
+
+        /// <summary>
+        /// The cells of a honeycomb whose middles pass a test. has gets metres along yaw and to the right of it, both from (x, z), where the
+        /// middle of one cell lies. lattice: where the sides of the cells look. reach: how far from (x, z) cells are looked for.
+        /// </summary>
+        public static Area Cells(double x, double z, double yaw, double pitch, double lattice, double reach, Func<double, double, bool> has)
+        {
+            DM.SinCos(yaw * DM.DEG, out double s, out double c); DM.SinCos(lattice * DM.DEG, out double su, out double cu); DM.SinCos((lattice + 60) * DM.DEG, out double sv, out double cv); int n = (int)(reach / pitch * 1.3) + 3; var cells = new List<int>();
+            for (int u = -n; u <= n; u++) for (int v = -n; v <= n; v++) { double dx = (u * su + v * sv) * pitch, dz = (u * cu + v * cv) * pitch; if (dx * dx + dz * dz <= reach * reach && has(dx * s + dz * c, dx * c - dz * s)) { cells.Add(u); cells.Add(v); } }
+            return Hex(x, z, pitch, lattice, cells.ToArray());
+        }
+        /// <summary>A strip of a width from one distance to another along a line from (x, z) towards yaw.</summary>
+        public static Area Strip(double x, double z, double yaw, double from, double to, double width) { DM.SinCos(yaw * DM.DEG, out double s, out double c); double m = (from + to) * 0.5; return Box(x + s * m, z + c * m, width, to - from, yaw); }
 
         /// <summary>The ground along a road between two places, reaching some metres beyond its lane edges. The road has to be finished.</summary>
         public static Area Along(Road r, double s0, double s1, double left = 0, double right = 0) { return Lane(r, s0, s1, 0, 1, left, right); }
