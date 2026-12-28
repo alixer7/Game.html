@@ -105,6 +105,9 @@ Shader "Overcrest/Terrain"
 
                 half wr = saturate((max(slope, i.color.b * 0.9) + (fray.b - 0.5) * 0.16 + (OcLuma(r) - 0.3) * 0.12 - _Slope.x) / ((_Slope.y - _Slope.x) * (1 + 0.5 * far)));
                 half top = saturate((n.y - 0.62) * 4.0 + (mid.r - 0.5)); wr *= 1 - top * (1 - i.color.b * 0.35) * step(0.5, i.color.b); // boulders wear the ground on top
+            #if defined(_LAND_SNOW)
+                wr *= 1 - wc * 0.9; // ice stays ice on a steep face
+            #endif
 
                 OcSurface s; s.metallic = 0; s.emission = 0; s.specular = 1;
                 s.albedo = lerp(ground, r, wr) * (0.82 + 0.36 * macro.b);

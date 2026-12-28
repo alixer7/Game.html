@@ -16,11 +16,11 @@ namespace Overcrest.Core
                 Design = b =>
                 {
                     // The land is the coast itself: a headland a hundred metres high, a lagoon at its foot, a spit of sand between that and the sea.
-                    EdgeDef low = Low(), wall = Wall(), dune = Berm(Surf.Dirt); LaneDef road = new LaneDef(Surf.Asphalt, 1), paved = new LaneDef(Surf.Asphalt, 1, true);
+                    EdgeDef low = Low(), wall = Wall(Surf.Asphalt, 5), dune = Berm(Surf.Dirt); LaneDef road = new LaneDef(Surf.Asphalt, 1), paved = new LaneDef(Surf.Asphalt, 1, true);
                     var g = b.Country(); g.Beach = 3.2;
                     b.Open.Sea = Area.Blob(-478, 150, -486, 300, -480, 450, -462, 640, -410, 770, -290, 850, -120, 880, 110, 900, 340, 935, 540, 990, 900, 1250, 1500, 2200, 1500, 4500, -4500, 4500, -4500, -4500, 300, -4500, 250, -1500, 60, -600, -120, -270, -270, -160, -400, -60, -462, 50)
                         .Plus(Area.Blob(-330, 548, -240, 552, -150, 505, -60, 468, 30, 452, 62, 392, 18, 312, -70, 264, -190, 238, -300, 236, -366, 264, -370, 340, -350, 440));
-                    var r = b.Road("a", new V3(0, 108.8, 0), 0);
+                    var r = b.Road("a", new V3(46, 108.8, -18), 0);
                     r.Speed(200).Width(18).Now().Edges(low).Straight(24).Start().Straight(18).Slope(-9, 180).Straight(26).Boost(-20, 0);
 
                     // Swell: every bend lies in a dip, every change of direction on a crest. Turned over the top, the car slides wide.
@@ -31,17 +31,17 @@ namespace Overcrest.Core
                     for (int i = 0; i < 5; i++) { r.Turn(-12, 100, 0, -3).Gap(1, -2.4, 0, -3).Straight(28); if (i == 1) r.CP().Wide(20).Launch(200); }
 
                     // Cove: the first great wall. It carries the speed of the hill round the bay.
-                    r.Mark("cove").Tip("The wall carries your speed round the bay", 20).Speed(265).Width(18).Slope(-5, 220).Straight(20).Boost(-4, 0).CP().Wide(18).Edges(low, wall).Straight(24).Turn(-135, 64, 4, -2).Fold(low, low).CP().Wide(18).Launch(210);
+                    r.Mark("cove").Tip("The wall carries your speed round the bay", 20).Speed(265).Width(18).Slope(-5, 220).Straight(20).Boost(-4, 0).CP().Wide(18).Edges(low, wall).Straight(24).Turn(-135, 90, 4, -1.6).Fold(low, low).CP().Wide(18).Launch(210);
 
                     // Village: the street, the fountain on the square, and a gate that is on the left because the next bend goes right.
                     r.Mark("village").Speed(240).Width(16).Slope(2, 300).Straight(40).Lanes(paved).Mark("street").Turn(16, 170, 0, 1).Turn(-16, 170, 0, 0).Width(30).Mark("square").Straight(52).Width(18).Mark("gate").Straight(24).Lanes(road).Slope(-3, 220);
 
                     // Shelf: no slope to lean on, only the edge and the sea. It closes: brake late, turn late.
-                    r.Mark("shelf").Tip("This bend closes: brake late, turn late").Speed(220).CP().Wide(18).Compound(6, -4, 36, 26, 130, 44, 62);
+                    r.Mark("shelf").Tip("This bend closes: brake late, turn late").Speed(220).CP().Wide(18).Compound(6, -4, 36, 26, 140, 44, 76);
 
                     // Down to the beach over the edge of the dunes.
-                    r.Mark("dune").Speed(250).Slope(-9, 200).Straight(30).CP().Wide(18).Jump(240, 170, 0.62, 1.5, 0.45, -13).Surface(Surf.Dirt).Width(22).Slope(-13, 300).Straight(46).Slope(0, 200);
-                    r.Speed(225).Edges(low, dune).Turn(-110, 76, 5, 0).Fold(low, low);
+                    r.Mark("dune").Speed(250).Slope(-9, 200).Straight(30).CP().Wide(18).Jump(240, 170, 0.62, 1.5, 0.45, -13).Surface(Surf.Dirt).Width(22).Slope(-13, 300).Straight(16).Slope(0, 200);
+                    r.Speed(225).Edges(low, dune).Turn(-110, 104, 6, 0).Fold(low, low);
 
                     // Surf: the spit of sand. Water, boats and soft sand; a dry line exists, and it is not much wider than the car.
                     r.Mark("surf").Tip("Water, boats, soft sand: find the dry line", 10).Speed(240).Width(26).Straight(14).CP().Wide(22); double k = r.Length;

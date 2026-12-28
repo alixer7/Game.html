@@ -24,7 +24,7 @@ namespace Overcrest.Core
                     r.Surface(Surf.Dirt).Edges(low, berm).Mark("dust").Tip("Slide first, steer later").Slope(-5, 300).Turn(-70, 104, 5, -5).Edges(low).CP().Wide(18);
 
                     // Switchbacks: one long slide each, linked by a short straight. Late in, early out.
-                    r.Mark("switchbacks").Speed(200).Width(20).Slope(-7, 240).Straight(24).Edges(berm, low).Compound(7, -6, 30, 40, 74, 110, 52).Edges(low).Straight(14).CP().Wide(20).Straight(20).Edges(low, berm).Compound(8, -5, 30, -100, 56, -50, 84).Edges(low).CP().Wide(18);
+                    r.Mark("switchbacks").Speed(200).Width(20).Slope(-7, 240).Straight(24).Edges(berm, low).Compound(7, -6, 30, 40, 84, 110, 60).Edges(low).Straight(14).CP().Wide(20).Straight(20).Edges(low, berm).Compound(8, -5, 30, -100, 63, -50, 92).Edges(low).CP().Wide(18);
 
                     // Whoops in a gully: brake to keep the wheels down, or take the pad and fly from crest to crest.
                     r.Mark("whoops").Tip("Brake for the waves, or fly over them from the pad", 20).Speed(240).Width(15).Slope(0, 260).Edges(gully).Straight(26).Boost(-12, 4.5, 4);
@@ -46,11 +46,11 @@ namespace Overcrest.Core
 
                     // Dry river: the bed is sand and swallows speed, the clay on both banks does not.
                     r.Mark("river").Tip("Sand is slow: swing from bank to bank", 20).Speed(270).Width(13).Edges(bank).Slope(-1.5, 300).Straight(12);
-                    r.Lanes(bed).Turn(-64, 112, 0, -1.5).Surface(Surf.Dirt).Straight(10).CP().Straight(20).Lanes(bed).Turn(84, 112, 0, -1.5).CP().Surface(Surf.Dirt).Straight(40).Lanes(bed).Turn(-66, 118, 0, -1).Surface(Surf.Dirt).Straight(20);
+                    r.Lanes(bed).Turn(-64, 126, 0, -1.5).Surface(Surf.Dirt).Straight(10).CP().Straight(20).Lanes(bed).Turn(84, 124, 0, -1.5).CP().Surface(Surf.Dirt).Straight(40).Lanes(bed).Turn(-66, 132, 0, -1).Surface(Surf.Dirt).Straight(20);
 
                     // Ford: a dry plank on the left, but the last slide begins on that side.
                     r.Mark("ford").Edges(low).Width(18).CP().Wide(16).Surface(Surf.Asphalt).Pool(10, 26, -5, 9).Straight(44);
-                    r.Mark("last slide").Speed(210).Surface(Surf.Dirt).Edges(berm, low).Width(22).Compound(7, 3, 30, 44, 102, 84, 68);
+                    r.Mark("last slide").Speed(210).Surface(Surf.Dirt).Edges(berm, low).Width(22).Compound(7, 3, 30, 44, 112, 84, 76);
 
                     // Through the rock gate, off the last ledge, home.
                     r.Mark("arch").Speed(250).Lanes(tar).Edges(low).Width(18).Slope(5, 260).Boost(-10, -3).Straight(26).Slope(0, 260).Gap(1, -2.4, 0, -3).Straight(56).Slope(0, 300).Mark("finish").Finish().Wide(24).Straight(120);

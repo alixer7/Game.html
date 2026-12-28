@@ -24,7 +24,7 @@ namespace Overcrest.Core
             if (d.Ground != null) { Field(d.Ground); if (b.Open != null) _land.Mesh(_m, b.Collision); else if (b.Venue != null && b.Venue.Shaped) _land.Mesh(_m, null); } else _land.Mesh(_m, b.Collision); TrackBuilder.Step?.Invoke("land mesh");
             if (_theme.Id == 5) CityBlocks();
             Pads(); Gates(); CornerBoards(); WallRibs(7.5, Mat.PanelDark); Girders(8, Mat.Steel); if (_theme.Arena) Stilts(44); else if (_theme.Id == 4) Supports(84, SkyMast); else Supports(30, Pier);
-            TrackBuilder.Step?.Invoke("furniture"); Places(); TrackBuilder.Step?.Invoke("place"); if (_theme.Env.Night > 0) { d.Glow = GlowMap.Bake(d, _land.At); TrackBuilder.Step?.Invoke("lanterns"); }
+            TrackBuilder.Step?.Invoke("furniture"); Places(); TrackBuilder.Step?.Invoke("place"); if (_theme.Env.Night > 0) { d.Glow = GlowMap.Bake(d, b.Open != null && b.Open.Port ? new Func<double, double, double>(LandAt) : _land.At); TrackBuilder.Step?.Invoke("lanterns"); }
             if (d.Ground != null && (b.Open == null || double.IsNaN(spec.Water))) d.KillY = d.Min.y - 40; else if (!double.IsNaN(spec.Water)) d.KillY = spec.Water - 1.2; else d.KillY = d.Min.y - 40;
         }
 
@@ -44,8 +44,8 @@ namespace Overcrest.Core
             var w = _bowl; double r = 0; Func<double, double, bool> keep = null; double x0, z0, x1, z1;
             if (w != null) { x0 = w.X - w.A - 2; x1 = w.X + w.A + 2; z0 = w.Z - w.B - 2; z1 = w.Z + w.B + 2; r = 1 + 8 / Math.Min(w.A, w.B); keep = (x, z) => w.Reach(x, z) < r; }
             else { x0 = _d.Min.x - g.Margin; x1 = _d.Max.x + g.Margin; z0 = _d.Min.z - g.Margin; z1 = _d.Max.z + g.Margin; }
-            LandLook look = null; var open = _b.Open;
-            if (open != null)
+            LandLook look = null; var open = _b.Open; if (g.Afloat) g.Extent(20, ref x0, ref z0, ref x1, ref z1);
+            else if (open != null)
             {
                 double reach = open.Reach; x0 = _d.Min.x - reach - 20; x1 = _d.Max.x + reach + 20; z0 = _d.Min.z - reach - 20; z1 = _d.Max.z + reach + 20; keep = (x, z) => _field.Distance(x, z, reach + 40) < reach; var spec = _land.Spec; double sea = spec.Water;
                 look = (double x, double z, double y, in V3 n, out F4 aux, out C32 colour) =>
@@ -160,19 +160,27 @@ namespace Overcrest.Core
 
         private LandSpec GlacierLand()
         {
-            int sd = _seed;
+            int sd = _seed; var open = _b.Open;
             return new LandSpec
             {
                 Cutting = 1.3, Cell = 8, Soft = 10, Rough = 0.6,
                 Height = (x, z, g, d) =>
                 {
+                    if (open != null) return Mountains(open, x, z, d);
                     double follow = g - 3.5 - 12 * N01(x, z, 100, sd) * DM.Smooth((d - 2) / 26);
                     double walls = DM.Smooth((d - 24) / 150) * (18 + 70 * N01(x, z, 240, sd + 5, 4));
                     double peaks = DM.Smooth((d - 90) / 900) * 640 * Noise.Ridged(x / 1150, z / 1150, 6, sd + 9) + DM.Smooth((d - 60) / 260) * (1 - DM.Smooth((d - 380) / 420)) * 60 * Noise.Ridged(x / 240, z / 240, 4, sd + 11);
                     return follow + walls + peaks + 1.6 * Noise.Fbm(x / 26, z / 26, 2, sd + 1);
                 },
-                Paint = (x, z, h, s, d) => new F4((float)DM.Clamp01(DM.Smooth((s - 0.12) / 0.12) * 0.7 + Noise.Fbm(x / 60, z / 60, 2, sd + 7) * 0.5 - 0.1), 0, 0, 0)
+                Paint = (x, z, h, s, d) => { double ice = 0; if (open != null && open.Fallen(x, z, out ice) <= 0) ice = 0; return new F4((float)(DM.Clamp01(DM.Smooth((s - 0.12) / 0.12) * 0.7 + Noise.Fbm(x / 60, z / 60, 2, sd + 7) * 0.5 - 0.1) * (1 - ice)), (float)ice, 0, 0); }
             };
+        }
+
+        /// <summary>Mountains around a track in open country: slopes that rise from the snow it runs on, and peaks behind them.</summary>
+        private double Mountains(OpenCountry open, double x, double z, double d)
+        {
+            int sd = _seed; double off = d - open.Near, walls = DM.Smooth(off / 170) * (14 + 62 * N01(x, z, 240, sd + 5, 4)), ribs = DM.Smooth((off - 30) / 260) * (1 - DM.Smooth((d - 380) / 420)) * 60 * Noise.Ridged(x / 240, z / 240, 4, sd + 11);
+            return open.Level(x, z) + walls + ribs + DM.Smooth((off - 60) / 900) * 640 * Noise.Ridged(x / 1150, z / 1150, 6, sd + 9) + 1.6 * DM.Smooth(off / 30) * Noise.Fbm(x / 26, z / 26, 2, sd + 1);
         }
 
         private LandSpec CloudLand()

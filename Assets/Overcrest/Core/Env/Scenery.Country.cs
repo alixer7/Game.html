@@ -68,6 +68,33 @@ namespace Overcrest.Core
             _m.Box(Mat.Fabric, new Pose(mid + V3.Up * (deck + 0.15), q), new V3(open + 0.4, 0.18, 1.6), trim); for (int g = -1; g <= 1; g += 2) for (double x = -open + 0.5; x < open; x += 1.5) _m.Box(Mat.Fabric, new Pose(mid + V3.Up * (deck + 0.75) + side * x + f * (g * 1.35), q), new V3(0.46, 0.45, 0.2), wall);
         }
 
+        /// <summary>
+        /// An avalanche gallery along a road: a wall on the side of the mountain (hill -1 left, 1 right), columns behind a low wall on the
+        /// other, and a roof of concrete that carries the snow across. left and right: metres from the middle of the road to its sides.
+        /// </summary>
+        public void Gallery(Road r, double s0, double s1, int hill, double left, double right, double height = 8.4)
+        {
+            int n = Math.Max(1, (int)Math.Round((s1 - s0) / 7.5)); double step = (s1 - s0) / n; C32 wall = Kit.Paint(0xC9C6BE, 1.15), dark = Kit.Paint(0x8F8C86, 1.0), snow = Kit.Grey(1.05); var a = new V3[2, n + 1]; var up = new double[2]; for (int e = 0; e < 2; e++) up[e] = height + (e == (hill < 0 ? 0 : 1) ? 1.5 : 0);
+            for (int i = 0; i <= n; i++) { var q = r.Sample(s0 + i * step); V3 o = new V3(q.R.x, 0, q.R.z).Normalized; a[0, i] = q.P - o * left; a[1, i] = q.P + o * right; }
+            int h = hill < 0 ? 0 : 1, v = 1 - h; V3 Y(double y) { return V3.Up * y; } void Face(Mat m, in V3 p, in V3 q, in V3 s, in V3 t, C32 c, bool turn) { if (turn) _m.Quad(m, p, t, s, q, c); else _m.Quad(m, p, q, s, t, c); }
+            for (int i = 0; i < n; i++)
+            {
+                V3 l0 = a[0, i], l1 = a[0, i + 1], r0 = a[1, i], r1 = a[1, i + 1], mid = (l0 + l1 + r0 + r1) * 0.25, f = (l1 - l0 + r1 - r0).Normalized, side = (r0 - l0 + r1 - l1).Normalized; _m.At(mid + Y(height));
+                V3 L0 = l0 - side * 0.8, L1 = l1 - side * 0.8, R0 = r0 + side * 1.2, R1 = r1 + side * 1.2;
+                Face(Mat.Concrete, L0 + Y(up[0]), R0 + Y(up[1]), R1 + Y(up[1]), L1 + Y(up[0]), dark, false); Face(Mat.Fabric, L0 + Y(up[0] + 0.9), L1 + Y(up[0] + 0.9), R1 + Y(up[1] + 0.9), R0 + Y(up[1] + 0.9), snow, false);
+                Face(Mat.Concrete, L0 + Y(up[0]), L1 + Y(up[0]), L1 + Y(up[0] + 0.9), L0 + Y(up[0] + 0.9), wall, false); Face(Mat.Concrete, R1 + Y(up[1]), R0 + Y(up[1]), R0 + Y(up[1] + 0.9), R1 + Y(up[1] + 0.9), wall, false);
+                if (i == 0) Face(Mat.Concrete, R0 + Y(up[1]), L0 + Y(up[0]), L0 + Y(up[0] + 0.9), R0 + Y(up[1] + 0.9), wall, false); if (i == n - 1) Face(Mat.Concrete, L1 + Y(up[0]), R1 + Y(up[1]), R1 + Y(up[1] + 0.9), L1 + Y(up[0] + 0.9), wall, false);
+                // the side of the mountain: a wall with a stripe; the other: a parapet, and a column at every bay
+                V3 w0 = a[h, i], w1 = a[h, i + 1], c0 = a[v, i], c1 = a[v, i + 1], outH = side * (h == 0 ? -1 : 1), outV = -outH; bool t = h == 1; Face(Mat.Concrete, w0 - Y(1), w0 + Y(up[h]), w1 + Y(up[h]), w1 - Y(1), wall, t); Face(Mat.PanelAccent, w0 - outH * 0.03 + Y(1.5), w0 - outH * 0.03 + Y(1.9), w1 - outH * 0.03 + Y(1.9), w1 - outH * 0.03 + Y(1.5), Kit.W, t);
+                Face(Mat.Concrete, w1 + outH * 0.7 - Y(3), w1 + outH * 0.7 + Y(up[h]), w0 + outH * 0.7 + Y(up[h]), w0 + outH * 0.7 - Y(3), wall, t);
+                _m.Beam(Mat.Concrete, (c0 + outV * 0.35) + Y(-0.6), (c0 + outV * 0.35) + Y(up[v] + 0.1), f, 0.7, 0.9, wall); if (i == n - 1) _m.Beam(Mat.Concrete, (c1 + outV * 0.35) + Y(-0.6), (c1 + outV * 0.35) + Y(up[v] + 0.1), f, 0.7, 0.9, wall);
+                var q = Qd.Look(f, V3.Up); double half = (r1 - r0).Length * 0.25 + (l1 - l0).Length * 0.25 + 0.15; _m.Box(Mat.Concrete, new Pose((c0 + c1) * 0.5 + outV * 0.25 + Y(0.25), q), new V3(0.25, 0.85, half), wall);
+                _m.Box(Mat.LightWhite, new Pose(Lerp3(w0, w1, 0.5) - outH * 1.2 + Y(up[h] - 0.35), q), new V3(0.12, 0.06, 1.1), Kit.Paint(0xFFE2B8, 0.9));
+                Solid(new Pose((w0 + w1) * 0.5 + outH * 0.5 + Y(up[h] * 0.5), q), new V3(0.5, up[h] * 0.5 + 1, half)); Solid(new Pose((c0 + c1) * 0.5 + outV * 0.35 + Y(0.3), q), new V3(0.35, 0.9, half)); Solid(new Pose(mid + Y(height + 1.4), q), new V3((left + right) * 0.5 + 1, 0.3, half));
+            }
+        }
+        private static V3 Lerp3(in V3 a, in V3 b, double t) { return a + (b - a) * t; }
+
         /// <summary>Rows of vines along a road between two places, on the hillside beside the race's own land.</summary>
         public void Vines(Road road, double s0, double s1, int side, double from, int rows, double gap = 3.2)
         {

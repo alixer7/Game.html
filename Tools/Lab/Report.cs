@@ -160,6 +160,13 @@ namespace Overcrest.Lab
             return 0;
         }
 
+        /// <summary>marks TRACK: where the marked places of all roads lie, and where the roads end.</summary>
+        public static int Marks(string[] a)
+        {
+            foreach (var r in Dress(Find(a[0])).Roads) foreach (var m in r.Marks.Append(new KeyValuePair<string, double>("(end)", r.Length)).OrderBy(q => q.Value)) { var n = r.Sample(m.Value); Console.WriteLine($"{r.Name,-6} {m.Key,-14} s {m.Value,6:0}  x {n.P.x,7:0.0} z {n.P.z,7:0.0} y {n.P.y,6:0.0}  yaw {Math.Atan2(n.T.x, n.T.z) * 57.2958,6:0}"); }
+            return 0;
+        }
+
         /// <summary>spans TRACK [road]: what each stretch of the roads consists of.</summary>
         public static int Spans(string[] a)
         {

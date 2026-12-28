@@ -49,6 +49,14 @@ namespace Overcrest.Core
         /// <summary>Up to this height above the sea the open land is beach: loose sand.</summary>
         public double Beach;
 
+        /// <summary>There is no land at all, only what is built, standing in open water.</summary>
+        public bool Afloat;
+        /// <summary>Outline of everything that is built on this ground, grown by so many metres.</summary>
+        internal void Extent(double grow, ref double x0, ref double z0, ref double x1, ref double z1)
+        {
+            for (int k = 1; k < Sheets.Count; k++) { Box(Sheets[k].Area, grow, out double a, out double b, out double c, out double d); if (a > c) continue; x0 = Math.Min(x0, a); z0 = Math.Min(z0, b); x1 = Math.Max(x1, c); z1 = Math.Max(z1, d); }
+        }
+
         private double NodeX(int i) { return X0 + i * Cell; }
         private double NodeZ(int j) { return Z0 + j * Cell; }
 
@@ -90,7 +98,7 @@ namespace Overcrest.Core
             for (int k = Sheets.Count - 1; k > 0; k--) foreach (var p in Sheets[k].Area.Parts) if (Near(p)) c.Sheets.Add(new KeyValuePair<Sheet, Area.Part>(Sheets[k], p));
             for (int k = Paints.Count - 1; k >= 0; k--) foreach (var p in Paints[k].Area.Parts) if (Near(p)) c.Paints.Add(new KeyValuePair<Paint, Area.Part>(Paints[k], p));
             foreach (var w in Ponds) foreach (var p in w.Area.Parts) if (Near(p)) c.Ponds.Add(new KeyValuePair<Pond, Area.Part>(w, p));
-            c.Any = c.Sheets.Count + c.Paints.Count + c.Ponds.Count > 0; Split(c, bi * K, bj * K, K);
+            c.Any = c.Sheets.Count + c.Paints.Count + c.Ponds.Count > 0; if (Afloat && c.Sheets.Count == 0) return; Split(c, bi * K, bj * K, K);
         }
 
         private void Split(Cuts c, int i, int j, int k)
@@ -197,7 +205,7 @@ namespace Overcrest.Core
                     foreach (var r in rest) { var q = Cut(r, p.Value, next); if (q != null) { Walls(p.Key, p.Value, q); Lanes(c, p.Key, p.Value, q); _pool.Push(q); } }
                     rest = next; if (rest.Count == 0) break;
                 }
-                foreach (var r in rest) Lanes(c, _g.Land, null, r);
+                if (!_g.Afloat) foreach (var r in rest) Lanes(c, _g.Land, null, r);
             }
 
             /// <summary>The part of a piece inside an area; what is left goes to the list. Null when nothing is inside. The piece itself is not changed.</summary>

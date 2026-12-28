@@ -3,8 +3,8 @@ namespace Overcrest.Core
     public static partial class Campaign
     {
         /// <summary>
-        /// Down a glacier. Snow slides like dirt but forgives less speed. Ice hardly steers at all: only walls, slope and
-        /// where the nose points on arrival decide where the car goes.
+        /// Down a mountain, from the summit to the ski stadium. Snow gives half the grip of a road, ice almost none: there the walls do the
+        /// steering, and the only question is at which height one enters them.
         /// </summary>
         private static TrackInfo Whiteout()
         {
@@ -14,36 +14,54 @@ namespace Overcrest.Core
                 Surfaces = new[] { "Snow", "Ice", "Asphalt" },
                 Design = b =>
                 {
-                    EdgeDef rail = EdgeDef.Rail, glass = EdgeDef.Glass, low = Low(), drift = Berm(Surf.Snow), bank = Low(Surf.Snow);
-                    EdgeDef curl = EdgeDef.Quarter(6.5, 98, 2.0, Surf.Ice).With(EdgeKind.Glass, 1.4), run = EdgeDef.Quarter(6.5, 98, 3, Surf.Ice).With(EdgeKind.Glass, 1.6);
-                    LaneDef ice = new LaneDef(Surf.Ice, 1), road = new LaneDef(Surf.Asphalt, 1), snow = new LaneDef(Surf.Snow, 1);
-                    var r = b.Road("a", new V3(0, 250, 0), 0);
-                    // Summit gate and the cornice: three linked slides. The middle one hangs over the edge and decides both others.
-                    r.Speed(190).Width(16).Now().Lanes(snow).Edges(rail).Body(BodyKind.Ground).Straight(24).Start().Slope(-6, 160).Straight(56).Boost(-34, 0);
-                    r.Mark("cornice").Tip("Snow turns late: start the slide early").Speed(175).Edges(drift, bank).Turn(50, 88, 0, -5).Body(BodyKind.Slab).Edges(bank, EdgeDef.Curb).Turn(-105, 62, 0, -5).CP().Body(BodyKind.Ground).Edges(drift, bank).Turn(80, 58, 0, -4);
+                    EdgeDef low = Low(), drift = Berm(Surf.Snow), wall = EdgeDef.Quarter(10, 74, 3, Surf.Snow).With(EdgeKind.Curb), run = EdgeDef.Quarter(7, 76, 2.4, Surf.Ice).With(EdgeKind.Glass, 1.6);
+                    LaneDef ice = new LaneDef(Surf.Ice, 1), road = new LaneDef(Surf.Asphalt, 1), snow = new LaneDef(Surf.Snow, 1); var g = b.Country(34, 46, 3);
+                    var r = b.Road("a", new V3(0, 262, 0), 0);
+
+                    // Summit and cornice: three linked slides. The middle one hangs over the edge and decides both others.
+                    r.Speed(190).Width(18).Now().Lanes(snow).Edges(low).Straight(24).Start().Slope(-6, 160).Straight(40).Boost(-24, 0);
+                    r.Mark("cornice").Tip("Snow turns late: start the slide early").Speed(210).Edges(drift, low).Turn(40, 100, 3, -5).Straight(12).Edges(low).Turn(-84, 94, 2, -5).CP().Wide(18).Edges(drift, low).Turn(60, 100, 3, -4).Edges(low).CP().Wide(18);
+
                     // The first ice: one bend with room to spare. Turn in before the ice begins, then leave the wheel alone.
-                    r.Mark("curl").Tip("Turn in before the ice, then keep still", 60).Speed(215).Lanes(road).Width(12).Edges(low).Straight(30).Boost(-6, 0).Slope(-7, 240).Straight(14).Lanes(ice).Width(7).Edges(curl, curl).Slope(-3, 260).Straight(18);
-                    r.Compound(38, -3, 60, -115, 76).Straight(20).CP();
-                    // Mogul field. The easy lines between the humps are blocked in turns.
-                    r.Mark("moguls").Speed(215).Lanes(snow).Width(19).Edges(glass).Straight(34); double m = r.Length; r.Moguls(0, 4, 0.9, 38, 5).Straight(152);
-                    foreach (var q in new[] { (56.0, 2.5), (56, -8.2), (114, -2.5), (114, 8.2) }) b.Serac(r, m + q.Item1, q.Item2, 1.3, 3.6, q.Item2 > 0 ? -1 : 1);
+                    r.Mark("curl").Tip("Turn in before the ice, then keep still", 60).Speed(240).Lanes(road).Width(13).Straight(24).Boost(-6, 0).Slope(-7, 240).Straight(12).Lanes(ice).Width(4).Edges(run, run).Slope(-4, 260).Straight(14).Compound(42, -4, 100, -106, 104).Slope(-3, 240).Straight(16).CP();
+
+                    // The open slope: islands of rock and fir, and at every one the question left or right.
+                    r.Mark("slope").Tip("Pick your line between the islands early", 10).Speed(260).Lanes(snow).Edges(low).Width(26).Slope(-7, 300).Straight(36); double m = r.Length; r.Straight(36).Hill(1.4, 34).Hill(-1.4, 34).Straight(10).CP().Wide(24).Straight(20).Hill(1.4, 34).Hill(-1.4, 34).Straight(16);
+
                     // Crevasse.
-                    r.Mark("crevasse").Speed(240).Width(17).Straight(44).Slope(3, 200).Straight(8).Jump(240, 172, 0.72, 2, 0.45, -11).Width(24).Now().Slope(-13, 420).Straight(52).Slope(0, 240).CP();
+                    r.Mark("crevasse").Speed(260).Slope(3, 220).Straight(6).Mark("lip").Jump(270, 190, 0.86, 2, 0.45, -11).Width(28).Now().Mark("over").Slope(-10, 420).Straight(44).CP().Wide(22).Slope(0, 260);
+
                     // Frozen lake: steer on the snow, wait on the ice.
-                    r.Mark("lake").Tip("Steer on the snow, wait on the ice", 20).Speed(225).Lanes(ice).Width(26).Edges(bank).Straight(16); double k = r.Length;
-                    r.Patch(0, 32, -6.5, 6.5, Surf.Snow).Patch(92, 32, -12, -3.5, Surf.Snow).Patch(92, 32, 3.5, 12, Surf.Snow).Patch(184, 58, -2, 13, Surf.Snow).Straight(238);
-                    b.Serac(r, k + 74, 0, 2.2, 5); b.Serac(r, k + 166, -8.6, 2.0, 4.6, 1); b.Serac(r, k + 166, 8.6, 2.0, 4.6, -1);
-                    // The shore: ice inside, snow outside. Short and early, or long and in control.
-                    r.Mark("shore").Speed(165).Lanes(new LaneDef(Surf.Ice, 0.42), new LaneDef(Surf.Snow, 0.58)).Width(24).Edges(bank, drift).Turn(-110, 60, 0, 0, 0, 0.24).CP();
+                    r.Mark("lake").Tip("Steer on the snow, wait on the ice", 20).Speed(260).Lanes(ice).Width(28).Straight(14); double k = r.Length;
+                    r.Patch(0, 30, -7, 7, Surf.Snow).Patch(82, 32, -13, -3.5, Surf.Snow).Patch(82, 32, 3.5, 13, Surf.Snow).Patch(156, 60, 0, 14, Surf.Snow).Straight(158).Width(13).Straight(48);
+                    b.Serac(r, k + 62, -3, 2.2, 5); b.Serac(r, k + 142, 4.6, 2.0, 4.6); b.Serac(r, k + 142, -12.5, 2.0, 4.6, 1);
+
+                    // The shore: ice inside, a great wall of snow outside. It gives back all the speed that ice cannot turn.
+                    r.Mark("shore").Speed(280).Lanes(new LaneDef(Surf.Ice, 0.4), new LaneDef(Surf.Snow, 0.6)).Edges(low, wall).Turn(-112, 134, 0, -1, 0, 0.28).Edges(low).CP().Wide(18);
+
                     // Gallery: asphalt again, but every inside is frozen. Cutting there is quick and spoils the tyres for the next bend.
-                    r.Mark("gallery").Speed(230).Lanes(road).Width(14).Edges(low).Slope(2, 240).Straight(20).Boost(0, 0).Straight(20).Edges(EdgeDef.Curb).Tunnel(8.5);
-                    r.Patch(20, 34, -7, -0.6, Surf.Ice).Turn(-44, 76, 0, -3).Patch(24, 38, 0.6, 7, Surf.Ice).Turn(56, 66, 0, -4).Patch(20, 32, -7, -0.6, Surf.Ice).Turn(-42, 70, 0, -4).Tunnel(0).CP();
-                    // The bob run. Enter each bend at the right height; the last one tightens.
-                    r.Mark("bob run").Tip("Enter high and let the walls steer", 70).Width(12).Edges(low).Speed(250).Straight(34).Super(0, 0, 11, 10).Slope(-8, 240).Straight(20).Lanes(ice).Width(5).Edges(run, run).Slope(-3, 260).Straight(30);
-                    r.Compound(46, -3, 70, 170, 74).CP().Launch(225).Boost(2).Straight(36).Compound(44, -3, 62, -100, 70, -93, 58).Straight(24);
+                    r.Mark("gallery").Speed(260).Lanes(road).Width(15).Slope(-2, 240).Straight(20).Boost(0, 0).Straight(12).Mark("roof");
+                    r.Patch(22, 40, -7.5, -0.6, Surf.Ice).Turn(-46, 120, 0, -3).Patch(26, 46, 0.6, 7.5, Surf.Ice).Turn(58, 114, 0, -4).CP().Patch(22, 40, -7.5, -0.6, Surf.Ice).Turn(-46, 116, 0, -4).Mark("roof end");
+
+                    // The bob run through the wood. Enter each bend at the right height; the middle one turns almost back.
+                    r.Mark("bob run").Tip("Enter high and let the walls steer", 70).Width(13).Speed(260).Straight(20).Boost(-4, 0).Slope(-8, 240).Straight(16).CP().Lanes(ice).Width(4).Edges(run, run).Slope(-4, 260).Straight(14);
+                    r.Compound(42, -4, 96, 84, 104).CP().Launch(230).Straight(14).Compound(44, -3, 96, -150, 94).CP().Launch(230).Straight(16).Compound(42, -4, 96, 92, 104).Straight(14);
+
                     // Ski jump: straight down, a short table, and a landing slope that falls away under the flight.
-                    r.Mark("ski jump").Speed(320).Lanes(snow).Width(14).Edges(glass).Straight(30).CP().Slope(-21, 240).Straight(56).Slope(-7, 200).Straight(12).Gap(1.5, -2.4, 0, -9).Width(24).Now().Slope(-20, 300).Straight(110).Slope(0, 320).Straight(20).Mark("finish").Finish().Straight(130);
+                    r.Mark("ski jump").Speed(320).Lanes(snow).Width(16).Edges(low).Straight(20).CP().Wide(14).Slope(-20, 260).Straight(46).Slope(-7, 220).Straight(10).Mark("table").Gap(1.5, -2.4, 0, -9).Width(28).Now().Slope(-19, 320).Straight(84).Slope(0, 340).Straight(20).Mark("finish").Finish().Wide(24).Straight(150);
                     b.Route("main", (r, 24, -1));
+
+                    double S(string mark) => r.MarkS(mark);
+                    foreach (var q in new[] { (52.0, 9.5), (52, -9.5), (112, 0.5), (182, 11), (182, -8.5) }) b.Serac(r, m + q.Item1, q.Item2, 1.7, 4.6);
+                    b.Open.Chasm(Area.Blob(58, 168, 86, 206, 98, 256, 98, 300, 91, 346, 70, 388, 62, 440, 90, 520, 190, 640, 420, 660, 640, 440, 660, 100, 420, -120, 200, -90, 90, 60), 96, 70); // the middle bend hangs over this
+                    b.Open.Chasm(Area.Lane(r, S("lip") + 4, S("over") - 4, 0, 1, 130, 130), 46, 6);
+                    g.Paint(Area.Along(r, S("lake") + 6, S("shore") + 6, 34, 30), Surf.Ice);
+                    g.With(s =>
+                    {
+                        s.By(r, "cornice", -60, -38, (x, z, yaw) => s.Hut(x, z, yaw + 110, 14)); s.By(r, "bob run", 26, 0, (x, z, yaw) => s.RockGate(x, z, yaw, 26, 16));
+                        s.Gallery(r, S("roof") + 4, S("roof end") - 4, 1, 10, 10);
+                        foreach (var q in new[] { (58.0, 13.5), (55, -14.0), (118, 3.5), (187, 15), (186, -13.0) }) for (int i = 0; i < 3; i++) s.By(r, "slope", m - S("slope") + q.Item1 + 24 + i * 2.6, q.Item2 + (i - 1) * 2.4, (x, z, yaw) => s.Plant(Plant.Fir, x, z, 7 + i * 2.2));
+                    });
                 }
             };
         }

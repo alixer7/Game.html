@@ -11,6 +11,8 @@ namespace Overcrest.Core
     {
         /// <summary>Metres beside every road that are the race's own, and metres over which they turn into the wild land.</summary>
         public double Near = 34, Far = 46;
+        /// <summary>A port: nothing but water around what the track builds itself.</summary>
+        public bool Port;
         /// <summary>Where the sea is, seen from above. Only locations with a shore use it.</summary>
         public Area Sea;
 
@@ -24,7 +26,7 @@ namespace Overcrest.Core
 
         /// <summary>Height of the land that has settled around the roads, canyons included, also far away from any road.</summary>
         internal Func<double, double, double> Level;
-        private struct Rift { public Lattice Rim; public double Edge; public int Seed; }
+        private struct Rift { public Lattice Rim; public double Edge, Depth; public int Seed; }
         private struct Rise { public double X, Z, R, H; public int Seed; }
         private readonly List<Rift> _rifts = new List<Rift>(); private readonly List<Rise> _rises = new List<Rise>();
 
@@ -33,6 +35,19 @@ namespace Overcrest.Core
         /// ledge half way up. edge: metres from the rim to the foot of the wall.
         /// </summary>
         public OpenCountry Canyon(Area area, double edge = 17) { _rifts.Add(new Rift { Rim = new Lattice(area), Edge = edge, Seed = _rifts.Count * 7 + 3 }); return this; }
+        /// <summary>A place where the land simply falls away by so many metres: a crevasse, a cirque below a ridge. No road runs at its bottom.</summary>
+        public OpenCountry Chasm(Area area, double depth, double edge = 5) { _chasms.Add(new Rift { Rim = new Lattice(area), Edge = edge, Depth = depth, Seed = _chasms.Count * 9 + 4 }); return this; }
+        private readonly List<Rift> _chasms = new List<Rift>();
+        /// <summary>How deep the land lies below its surroundings at (x, z), and 0..1 how far down the wall that is.</summary>
+        internal double Fallen(double x, double z, out double part)
+        {
+            part = 0; double most = 0; foreach (var r in _chasms)
+            {
+                double depth = -r.Rim.At(x, z); if (depth <= 0) continue; depth -= Math.Min(2, r.Edge * 0.1) * (1 + Noise.Fbm(x / 21, z / 21, 3, r.Seed)); double t = DM.Smooth(depth / r.Edge); if (t * r.Depth <= most) continue; most = t * r.Depth; part = t;
+            }
+            return most;
+        }
+
         internal bool Split { get { return _rifts.Count > 0; } }
         /// <summary>Whether a place lies at the bottom of a canyon.</summary>
         internal bool Below(double x, double z) { foreach (var r in _rifts) if (r.Rim.At(x, z) < 0) return true; return false; }

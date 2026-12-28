@@ -24,7 +24,7 @@ namespace Overcrest.Core
         /// <summary>The land that has settled around the roads, without the wild land beyond it.</summary>
         internal double Smooth(double x, double z)
         {
-            if (_deep == null) return Smooth(_h, x, z); double k = Open.Sunk(x, z); return k <= 0 ? Smooth(_h, x, z) : k >= 1 ? Smooth(_deep, x, z) : DM.Lerp(Smooth(_h, x, z), Smooth(_deep, x, z), k);
+            if (Open == null) return Smooth(_h, x, z); double k = _deep == null ? 0 : Open.Sunk(x, z); return (k <= 0 ? Smooth(_h, x, z) : k >= 1 ? Smooth(_deep, x, z) : DM.Lerp(Smooth(_h, x, z), Smooth(_deep, x, z), k)) - Open.Fallen(x, z, out _);
         }
         private double Smooth(double[] h, double x, double z)
         {
@@ -179,5 +179,8 @@ namespace Overcrest.Core
         {
             Open = new OpenCountry { Near = near, Far = far }; var s = _settled = new Settled(this, 0, 90, wave, rails) { Open = Open }; Open.Level = s.Smooth; return Shape((x, z) => _settled.At(x, z));
         }
+
+        /// <summary>A port in open water: quays, piers and buildings are blocks and decks of the ground, and there is no land between them.</summary>
+        public Ground Port(double bed = -4) { Open = new OpenCountry { Near = 0, Far = 0, Port = true, Level = (x, z) => bed }; var g = Shape((x, z) => bed); g.Afloat = true; return g; }
     }
 }
