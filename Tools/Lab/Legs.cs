@@ -20,7 +20,7 @@ namespace Overcrest.Lab
             System.Threading.Tasks.Parallel.For(from - 1, Math.Min(to, gates.Count), new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 3 }, i =>
             {
                 var g = gates[i]; int at = 0; while (at < line.N - 1 && line.D[at] < g.Progress) at++; var text = new System.Text.StringBuilder(); double launch = g.Launch > 0 ? g.Launch : 0;
-                foreach (var (name, kmh) in own > 0 ? new[] { ("asked", own) } : new[] { ("respawn", launch), ("full", launch / 0.6) })
+                foreach (var (name, kmh) in own > 0 ? new[] { ("asked", own) } : new[] { ("respawn", launch), ("full", g.Planned) })
                 {
                     text.Append($"  {i + 1,2} at {g.Progress,5:0} m {name,-7} {kmh,4:0} km/h:"); bool ok = false;
                     foreach (double share in own > 0 ? new[] { first } : new[] { 1.0, 0.92, 0.84, 0.75, 0.65 })

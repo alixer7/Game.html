@@ -106,9 +106,9 @@ namespace Overcrest.Core
         }
         private Road Set(in EdgeDef left, in EdgeDef right)
         {
-            Begin(_left, left, ref _cur.QL, ref _next.QL, ref _cur.KL, ref _next.KL, ref _changeL);
-            Begin(_right, right, ref _cur.QR, ref _next.QR, ref _cur.KR, ref _next.KR, ref _changeR);
-            _left = left; _right = right; _dirty = true; return this;
+            Begin(_left, left, _lateL, ref _cur.QL, ref _next.QL, ref _cur.KL, ref _next.KL, ref _changeL);
+            Begin(_right, right, _lateR, ref _cur.QR, ref _next.QR, ref _cur.KR, ref _next.KR, ref _changeR);
+            _lateL = _lateR = 0; _left = left; _right = right; _dirty = true; return this;
         }
         public Road Edges(in EdgeDef both) { return Edges(both, both); }
         /// <summary>Changes the edges of a stretch that exists already, regardless of where its segments begin. Null keeps an edge.</summary>
@@ -151,7 +151,7 @@ namespace Overcrest.Core
         public Road Start() { B.AddGate(this, GateKind.Start, _s, _cur.WL, _cur.WR); return this; }
         /// <summary>visual: false when the place gives the finish a form of its own (Scenery.Goal).</summary>
         public Road Finish(bool visual = true) { B.AddGate(this, GateKind.Finish, _s, _cur.WL, _cur.WR, -1, visual); return _body == BodyKind.Trace ? Wide(_cur.WL, _cur.WR) : this; }
-        public Road CP(int group = -1, bool visual = true) { B.AddGate(this, GateKind.Checkpoint, _s, _cur.WL, _cur.WR, group, visual); Launch(_kmh * 0.6); return _body == BodyKind.Trace ? Wide(_cur.WL, _cur.WR) : this; }
+        public Road CP(int group = -1, bool visual = true) { B.AddGate(this, GateKind.Checkpoint, _s, _cur.WL, _cur.WR, group, visual); Launch(_kmh * 0.6); B.Gates[B.Gates.Count - 1].Planned = _kmh; return _body == BodyKind.Trace ? Wide(_cur.WL, _cur.WR) : this; }
         /// <summary>Sets the posts of the last gate on the land, so far to either side.</summary>
         public Road Wide(double left, double right) { var g = B.Gates[B.Gates.Count - 1]; g.Left = left; g.Right = right; g.HalfWidth = Math.Max(left, right); return this; }
         public Road Wide(double both) { return Wide(both, both); }

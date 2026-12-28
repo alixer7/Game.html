@@ -38,14 +38,18 @@ namespace Overcrest.Core
         /// <summary>Raises (1) or flattens (0) the slopes beside the road over the next segment. They begin by themselves; end them with Fold.</summary>
         public Road Deploy(double left, double right) { _next.QL = left; _next.QR = right; _changeL = _changeR = default(Change); return this; }
 
+        /// <summary>The slopes that the next Edges starts from level ground stand up that many metres further on: where another road leaves beside them.</summary>
+        public Road Late(double left, double right) { _lateL = left; _lateR = right; return this; }
+        private double _lateL, _lateR;
+
         /// <summary>Starts a slope: from level ground, or from the slope before it when that was lower.</summary>
-        private void Begin(in EdgeDef was, in EdgeDef now, ref double q0, ref double q1, ref double k0, ref double k1, ref Change c)
+        private void Begin(in EdgeDef was, in EdgeDef now, double late, ref double q0, ref double q1, ref double k0, ref double k1, ref Change c)
         {
             if (now.Kind != EdgeKind.Quarter) { q0 = q1 = 0; if (k0 != 1) _fresh = true; k0 = k1 = 1; c = default(Change); return; }
             bool stands = was.Kind == EdgeKind.Quarter && q1 > 0; if (stands && was.Same(now)) return;
             double from = Math.Min(now.Slope, stands ? was.Slope * k0 : Foot), share = from / now.Slope; if (was.Kind != EdgeKind.Quarter) q0 = 0;
             if (Math.Abs(k0 - share) > 1e-9) { k0 = share; _fresh = true; }
-            q1 = k1 = 1; c = new Change { S0 = _s, S1 = _s + Math.Max(stands ? 0 : RiseLength, (now.Slope - from) * _kmh / 3.6 * 0.045), K0 = share, K1 = 1, Rise = stands ? 0 : RiseLength };
+            q1 = k1 = 1; if (stands) late = 0; c = new Change { S0 = _s + late, S1 = _s + late + Math.Max(stands ? 0 : RiseLength, (now.Slope - from) * _kmh / 3.6 * 0.045), K0 = share, K1 = 1, Rise = stands ? 0 : RiseLength };
         }
 
         /// <summary>

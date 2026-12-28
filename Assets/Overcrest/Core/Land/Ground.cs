@@ -374,10 +374,16 @@ namespace Overcrest.Core
                 double sa = Joins(i - 1) ? road.Nodes[sp.I0].S : -1e9, sb = Joins(i + 1) ? road.Nodes[sp.I1].S : 1e9; double Off(double s) => 0.03 + 0.97 * DM.Smooth(Math.Min(s - sa, sb - s) / 6);
                 for (int k = sp.I0; k <= sp.I1; k++) { var n = road.Nodes[k]; if (n.S - last < 1.8 && k != sp.I1) continue; last = n.S; if (n.U.y < 0.15) continue; double f = Math.Max(0.05, Math.Sqrt(n.R.x * n.R.x + n.R.z * n.R.z)); Note(new Over { X = n.P.x, Z = n.P.z, RX = n.R.x / f, RZ = n.R.z / f, WL = n.WL * f + 0.6, WR = n.WR * f + 0.6, Y = n.P.y + Math.Min(0, road.LowestAt(n)) * Off(n.S), Tilt = n.R.y / f, Room = 0.30 * Off(n.S) + 0.01, Soft = 0.5 * Off(n.S) }); }
             }
+            // The land keeps below the path of the slowest car that is meant to make a leap, from the very edge of the lip on: a hill that reaches
+            // a hand's breadth above it there would throw every car that is not fast enough to clear it.
             foreach (var j in road.Jumps)
             {
-                double len = V3.Distance(j.Lip, j.Touch), time = len / Math.Max(10, j.Kmh / 3.6); int n = Math.Max(2, (int)(len / 3)); var a = road.Sample(j.S0); V3 t = (j.Touch - j.Lip).Normalized, right = V3.Cross(V3.Up, t).Normalized;
-                for (int i = 1; i < n; i++) { double u = i / (double)n; V3 p = V3.Lerp(j.Lip, j.Touch, u) + V3.Up * (12.0 * time * time * u * (1 - u)); /* the road may level out before the flight reaches the plane it was aimed at */ if (road.Plan.Nearest(p.x, p.z, j.S1, Math.Min(road.Length, j.S1 + 260), 12, out RoadPlan.Spot q) && q.S > j.S1 + 1 && road.Sample(q.S).P.y > p.y) break; Note(new Over { X = p.x, Z = p.z, RX = right.x, RZ = right.z, WL = a.WL + 2, WR = a.WR + 2, Y = p.y, Tilt = 0, Room = 2.2 * DM.Smooth(Math.Min(u, 1 - u) * 5), Soft = 0.5 }); }
+                var a = road.Sample(j.S0); var end = road.Sample(j.S1); V3 p = j.Lip, v = a.T * (j.MinKmh / 3.6); double along = 0.7, whole = Math.Max(4, V3.Dot(end.P - j.Lip, a.T)), done = 0;
+                for (int n = 0; n < 400 && along < whole; n++)
+                {
+                    road.B.Ballistic(p, v, (along - done) / Math.Max(8, v.Length), out p, out v); done = along; double left = whole - along; V3 right = V3.Cross(V3.Up, v.Normalized).Normalized;
+                    Note(new Over { X = p.x, Z = p.z, RX = right.x, RZ = right.z, WL = DM.Lerp(a.WL, end.WL, along / whole) + 2, WR = DM.Lerp(a.WR, end.WR, along / whole) + 2, Y = p.y, Tilt = 0, Room = 0.5 + 1.7 * DM.Smooth(Math.Min(along / 9, left / 12)), Soft = 0.25 }); along += along < 6 ? 1.5 : 3;
+                }
             }
         }
 

@@ -33,7 +33,7 @@ namespace Overcrest.Core
 
                     // Split. The tide stands in the drained dock: dry are only its walls. The boxes above it are dry, straight and full of gaps.
                     r.Mark("split").Tip("Right: over the boxes. Left: along the dock walls", 20).Speed(300).Width(16).Straight(20).Mark("fork").Straight(12);
-                    r.Mark("dock").Width(15).Dish(0.35).Edges(dock, dock).Turn(-24, 112, 0, -4.5).Turn(64, 108, 0, 0).Turn(-18, 124, 0, 4.5); r.Mark("rise").Straight(21).Dish(0).Fold(none, none).Slope(0, 200).Straight(6).Straight(14).CP().Wide(30).Straight(40).Mark("merge");
+                    r.Mark("dock").Width(15).Dish(0.35).Late(0, 34).Edges(dock, dock).Turn(-24, 112, 0, -4.5).Turn(64, 108, 0, 0).Turn(-18, 124, 0, 4.5); r.Fence(r.MarkS("dock"), r.MarkS("dock") + 33, null, none); r.Mark("rise").Straight(21).Dish(0).Fold(none, none).Slope(0, 200).Straight(6).Straight(14).CP().Wide(30).Straight(40).Mark("merge");
 
                     // Quay: a long slide along the water; the bend closes, so the throttle has to wait.
                     r.Mark("quay").Tip("The bend closes: lift before it does").Speed(280).Width(20).Turn(54, 126).Straight(24).CP().Wide(18, 24).Straight(36).Turn(82, 82).Straight(30).CP().Wide(18);

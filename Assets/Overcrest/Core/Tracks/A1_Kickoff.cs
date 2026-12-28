@@ -44,7 +44,7 @@ namespace Overcrest.Core
                     g.With(s =>
                     {
                         // the ring around the last leap: goal and landmark, seen from the start hill
-                        var lip = r.Sample(r.MarkS("lip") + 16); double yaw = DM.Atan2(lip.T.x, lip.T.z) * DM.RAD2DEG; s.Ring(lip.P.x, lip.P.z, yaw, 23, 3.5, 2.6); s.Flags(lip.P.x - 60, lip.P.z - 20, lip.P.x - 110, lip.P.z + 80, 14);
+                        var lip = r.Sample(r.MarkS("lip") + 16); double yaw = DM.Atan2(lip.T.x, lip.T.z) * DM.RAD2DEG; s.Ring(lip.P.x, lip.P.z, yaw, 26, 8.5, 2.6); s.Flags(lip.P.x - 60, lip.P.z - 20, lip.P.x - 110, lip.P.z + 80, 14);
                         s.Grove(Plant.Pine, Area.Blob(70, -330, 170, -290, 190, -190, 120, -200, 60, -260), 17, 8, 13); s.Grove(Plant.Pine, Area.Blob(-60, 140, 60, 150, 70, 250, -40, 300, -90, 230), 18, 8, 13); s.Grove(Plant.Bush, Area.Blob(20, -170, 110, -180, 130, -130, 40, -120), 12, 2, 3.4);
                         s.Alley(Plant.Cypress, -176, -326, -176, -236, 15, 11); s.Alley(Plant.Cypress, -108, -326, -108, -236, 15, 11); s.Tribune(4, -232, 325, 60, 8);
                     });

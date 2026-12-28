@@ -7,6 +7,7 @@ Shader "Overcrest/Water"
         _Deep ("Deep colour", Vector) = (0.01, 0.07, 0.14, 1)
         _Waves ("Tiling (1/m), speed, strength, clearness (1/m)", Vector) = (0.02, 0.02, 0.5, 0.55)
         _Foam ("Foam colour, amount", Vector) = (0.85, 0.9, 0.92, 1)
+        _Shore ("What stands around: its height as a sine, how much it darkens the mirror", Vector) = (0.001, 0, 0, 0)
         _WaveMap ("Wave normal, height", 2D) = "bump" {}
     }
     SubShader
@@ -24,7 +25,7 @@ Shader "Overcrest/Water"
             #pragma fragment Frag
             #include "OvercrestCore.hlsl"
             CBUFFER_START(UnityPerMaterial)
-            float4 _Shallow, _Deep, _Waves, _Foam;
+            float4 _Shallow, _Deep, _Waves, _Foam, _Shore;
             float4 _WaveMap_ST;
             CBUFFER_END
             TEXTURE2D(_WaveMap); SAMPLER(sampler_WaveMap);
@@ -49,6 +50,8 @@ Shader "Overcrest/Water"
                 half calm = 1 / (1 + dist * 0.0035); half3 n = normalize(half3(slope.x * calm, 1, slope.y * calm));
                 half nv = saturate(dot(n, v)); half f = 0.02 + 0.98 * pow(1 - nv, 5) * (0.55 + 0.45 * calm);
                 half3 r = reflect(-v, n); r.y = abs(r.y); half3 sky = OcSkyLod(r, 1.2 + 1.6 * (1 - calm)) * _OcSkyParams.y;
+                // Near the horizon a basin mirrors its banks and the houses behind them, not the sky.
+                sky *= 1 - _Shore.y * saturate(1.5 - r.y / _Shore.x);
                 half sun = i.light.a; half3 l = _MainLightPosition.xyz;
                 half3 glint = OcSpecular(n, l, v, 0.11 + 0.10 * (1 - calm)) * 0.02 * _MainLightColor.rgb * sun * saturate(l.y * 6);
                 half depth = max(i.depth + (w2.z - 0.5) * 0.5, 0);

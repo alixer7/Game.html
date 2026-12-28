@@ -277,8 +277,10 @@ namespace Overcrest.Core
         public double S;
         /// <summary>Distance along the reference route.</summary>
         public double Progress;
-        /// <summary>Speed of a clean start from here (km/h). Has to be enough for whatever comes next.</summary>
+        /// <summary>Speed of a clean start from here (km/h). Has to be enough for whatever comes next. Where the engine is off it must not be more than that, or going back would pay.</summary>
         public double Launch;
+        /// <summary>Speed the road was built for here (km/h).</summary>
+        public double Planned;
         public bool Visual = true;
     }
 

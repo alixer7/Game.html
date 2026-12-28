@@ -49,7 +49,7 @@ namespace Overcrest.Core
         public void Grove(Plant kind, Area a, double gap, double h0, double h1)
         {
             double x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; foreach (var p in a.Parts) { x0 = Math.Min(x0, p.X0); z0 = Math.Min(z0, p.Z0); x1 = Math.Max(x1, p.X1); z1 = Math.Max(z1, p.Z1); }
-            var r = new Rng(_seed * 53 + (int)(x0 * 3 + z0 * 7)); for (double z = z0; z < z1; z += gap) for (double x = x0; x < x1; x += gap) { double px = x + r.Next() * gap * 0.8, pz = z + r.Next() * gap * 0.8, h = r.Range(h0, h1); if (a.Outside(px, pz) <= 0) Plant(kind, px, pz, h); }
+            var r = new Rng(_seed * 53 + (int)(x0 * 3 + z0 * 7)); for (double z = z0; z < z1; z += gap) for (double x = x0; x < x1; x += gap) { double px = x + r.Next() * gap * 0.8, pz = z + r.Next() * gap * 0.8, h = r.Range(h0, h1); if (a.Outside(px, pz) <= 0 && Clear(px, pz, kind == Core.Plant.Bush ? 1.5 : 4)) Plant(kind, px, pz, h); }
         }
 
         /// <summary>Trees in a row.</summary>

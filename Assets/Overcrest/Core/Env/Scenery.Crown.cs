@@ -64,18 +64,22 @@ namespace Overcrest.Core
             }
         }
 
+        /// <summary>Lanterns, rims and glows shine in the second colour of the track instead of the first, until this is set back.</summary>
+        public bool Second;
+        private Mat Shine => Second ? Mat.Holo : Mat.LightAccent;
+
         /// <summary>A lantern on a slender post. bright: how much light falls below it, reach: metres to the end of its light.</summary>
         public void Lantern(double x, double z, double height = 5, double reach = 26, double bright = 1.3, bool solid = true)
         {
             V3 p = On(x, z); var o = new Pose(p, Qd.Identity); double k = Math.Sqrt(height / 5); _m.At(p); _m.Lathe(Mat.PanelDark, o, new[] { 0.34 * k, -0.6, 0.34 * k, 0.35, 0.13 * k, 0.6, 0.09 * k, height - 0.9 * k, 0.26 * k, height - 0.72 * k }, 8, Kit.W);
-            _m.Lathe(Mat.LightAccent, o, new[] { 0.24 * k, height - 0.72 * k, 0.34 * k, height - 0.05 * k }, 8, Kit.W); _m.Lathe(Mat.PanelDark, o, new[] { 0.42 * k, height - 0.05 * k, 0.40 * k, height + 0.04 * k, 0.10 * k, height + 0.30 * k, 0, height + 0.52 * k }, 8, Kit.W);
+            _m.Lathe(Shine, o, new[] { 0.24 * k, height - 0.72 * k, 0.34 * k, height - 0.05 * k }, 8, Kit.W); _m.Lathe(Mat.PanelDark, o, new[] { 0.42 * k, height - 0.05 * k, 0.40 * k, height + 0.04 * k, 0.10 * k, height + 0.30 * k, 0, height + 0.52 * k }, 8, Kit.W);
             Glow(p + V3.Up * height, reach, bright, p.y); if (!solid) return; Drum(p, 0.35 * k, 1, 3); Around(x, z, 0.5);
         }
 
         /// <summary>Light without a body in the first colour of the track, a little whiter than that. foot: height of the ground it falls on.</summary>
         public void Glow(V3 p, double reach, double bright, double foot = double.NaN)
         {
-            if (_theme.Env.Night <= 0) return; var c = MaterialDef.Colour(_theme.Accent); float m = Math.Max(c.x, Math.Max(c.y, c.z)), b = (float)bright; _d.Lamps.Add(new Lamp(p, -V3.Up, new F4((0.45f + 0.55f * c.x / m) * b, (0.40f + 0.55f * c.y / m) * b, (0.30f + 0.55f * c.z / m) * b, 1), 180, reach, foot));
+            if (_theme.Env.Night <= 0) return; var c = MaterialDef.Colour(Second ? _theme.Accent2 : _theme.Accent); float m = Math.Max(c.x, Math.Max(c.y, c.z)), b = (float)bright; _d.Lamps.Add(new Lamp(p, -V3.Up, new F4((0.45f + 0.55f * c.x / m) * b, (0.40f + 0.55f * c.y / m) * b, (0.30f + 0.55f * c.z / m) * b, 1), 180, reach, foot));
         }
 
         /// <summary>Lanterns beside a road, in turn on its left and right (both = on both sides), so many metres from its edge. On the inside of a bend they stand further back, where nobody cuts the corner.</summary>

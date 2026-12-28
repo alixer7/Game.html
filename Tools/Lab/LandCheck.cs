@@ -17,19 +17,20 @@ namespace Overcrest.Lab
             g.Mesh(set, col, x0, z0, x1, z1, null, null); long ms = sw.ElapsedMilliseconds; Console.WriteLine($"{info.Id}: ground {x1 - x0:0} x {z1 - z0:0} m in {ms} ms, {set.Parts.Sum(p => p.Idx.Count / 3)} triangles, {set.Parts.Sum(p => p.VertexCount)} vertices, {set.Parts.Count} parts, {col.Count} collision triangles");
             Console.WriteLine("  " + string.Join("  ", set.Parts.GroupBy(p => p.Material).OrderByDescending(p => p.Sum(q => q.Idx.Count)).Select(p => $"{p.Key} {p.Sum(q => q.Idx.Count / 3)}")));
             var mesh = col.Build(); int N = a.Length > 1 ? int.Parse(a[1]) : 400000, W = 4; var gaps = new List<string>[W]; var err = new List<double>[W]; var bad = new List<string>[W]; var tilt = new List<double>[W];
+            var whole = Report.Dress(info);
             Parallel.For(0, W, k =>
             {
-                var world = new CollisionWorld(mesh); var r = new Rng(17 + k * 101); gaps[k] = new List<string>(); err[k] = new List<double>(); bad[k] = new List<string>(); tilt[k] = new List<double>();
+                var world = new CollisionWorld(mesh); var full = whole.NewWorld(); var r = new Rng(17 + k * 101); gaps[k] = new List<string>(); err[k] = new List<double>(); bad[k] = new List<string>(); tilt[k] = new List<double>();
                 for (int i = 0; i < N / W; i++)
                 {
-                    double x = r.Range(x0 + 2, x1 - 2), z = r.Range(z0 + 2, z1 - 2); if (!world.Raycast(new V3(x, 400, z), -V3.Up, 900, out RayHit h)) { if (gaps[k].Count < 40) gaps[k].Add($"({x:0.000}, {z:0.000})"); continue; }
+                    double x = r.Range(x0 + 2, x1 - 2), z = r.Range(z0 + 2, z1 - 2); if (!world.Raycast(new V3(x, 400, z), -V3.Up, 900, out RayHit h)) { /* banks of earth belong to the road; a slit narrower than a wheel, as behind the rim of a steep wall, is no gap */ bool Has(double dx, double dz) => full.Raycast(new V3(x + dx, 400, z + dz), -V3.Up, 900, out _); if (!Has(0, 0) && !(Has(0.3, 0) && Has(-0.3, 0)) && !(Has(0, 0.3) && Has(0, -0.3))) gaps[k].Add($"({x:0.0}, {z:0.0})"); continue; }
                     var top = g.Top(x, z); double y = g.At(x, z); if (h.P.y > y + 0.5) { foreach (var s in g.Sheets) if (s.Thick > 0 && s.Area.Has(x, z)) { y = g.Height(s, x, z); break; } }
                     double e = h.P.y - y; if (Math.Abs(e) > 0.25) { double near = 1e9; foreach (var s in g.Sheets) if (s.Area != null) near = Math.Min(near, Math.Abs(s.Area.Outside(x, z) > 0 ? s.Area.Outside(x, z) : s.Area.Depth(x, z))); if (near < 0.05) continue; bad[k].Add($"({x:0.0}, {z:0.0}) {e:0.00} m, {near:0.00} m from an edge, {h.Surface}"); }
                     err[k].Add(Math.Abs(e)); tilt[k].Add(Math.Acos(Math.Min(1, V3.Dot(h.N, g.NormalAt(x, z)))) * DM.RAD2DEG);
                 }
             });
             var all = err.SelectMany(q => q).OrderBy(q => q).ToArray(); var ti = tilt.SelectMany(q => q).OrderBy(q => q).ToArray(); double P(double[] q, double p) => q[(int)Math.Min(q.Length - 1, p * q.Length)];
-            Console.WriteLine($"  gaps: {gaps.Sum(q => q.Count)} of {N} rays {string.Join(" ", gaps.SelectMany(q => q).Take(6))}"); Console.WriteLine($"  height error: half {P(all, 0.5) * 1000:0.0} mm, 99 % {P(all, 0.99) * 1000:0.0} mm, 99.9 % {P(all, 0.999) * 1000:0.0} mm, worst {all[^1] * 1000:0} mm; slope error: half {P(ti, 0.5):0.00}, 99 % {P(ti, 0.99):0.00}, 99.9 % {P(ti, 0.999):0.0} degrees");
+            Console.WriteLine($"  gaps: {gaps.Sum(q => q.Count)} of {N} rays {string.Join(" ", gaps.SelectMany(q => q).Take(14))}"); Console.WriteLine($"  height error: half {P(all, 0.5) * 1000:0.0} mm, 99 % {P(all, 0.99) * 1000:0.0} mm, 99.9 % {P(all, 0.999) * 1000:0.0} mm, worst {all[^1] * 1000:0} mm; slope error: half {P(ti, 0.5):0.00}, 99 % {P(ti, 0.99):0.00}, 99.9 % {P(ti, 0.999):0.0} degrees");
             Console.WriteLine($"  more than 25 cm off: {bad.Sum(q => q.Count)}  {string.Join("  ", bad.SelectMany(q => q).Take(8))}");
             foreach (bool soft in new[] { true, false })
             {

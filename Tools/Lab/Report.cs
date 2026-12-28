@@ -178,7 +178,8 @@ namespace Overcrest.Lab
         /// <summary>near TRACK ROAD S X Y RADIUS: the collision triangles around a point, in the road's own frame.</summary>
         public static int Near(string[] a)
         {
-            var t = Dress(Find(a[0])); var r = t.Roads.First(q => q.Name == a[1]); double D(int i) => double.Parse(a[i], System.Globalization.CultureInfo.InvariantCulture); double s = D(2), x = D(3), y = D(4), rad = D(5);
+            var t = Dress(Find(a[0])); double D(int i) => double.Parse(a[i], System.Globalization.CultureInfo.InvariantCulture); if (a[1] == "at") { var o = new RNode { P = new V3(D(2), D(3), D(4)), R = V3.Right, U = V3.Up, T = V3.Forward }; return Near(t, o.P, D(5), o); }
+            var r = t.Roads.First(q => q.Name == a[1]); double s = D(2), x = D(3), y = D(4), rad = D(5);
             var n = r.Sample(s); return Near(t, n.P + n.R * x + n.U * y, rad, n);
         }
 

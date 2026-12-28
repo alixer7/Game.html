@@ -46,7 +46,7 @@ namespace Overcrest.Core
                     g.With(s =>
                     {
                         // two rings on the leap, a tall blade in the middle of the quilt
-                        var lip = r.Sample(r.MarkS("lip") + 18); double yaw = DM.Atan2(lip.T.x, lip.T.z) * DM.RAD2DEG; s.Ring(lip.P.x, lip.P.z, yaw, 20, 3, 2.4); s.Spire(-46, -92, 46, 30, 8);
+                        var lip = r.Sample(r.MarkS("lip") + 18); double yaw = DM.Atan2(lip.T.x, lip.T.z) * DM.RAD2DEG; s.Ring(lip.P.x, lip.P.z, yaw, 24, 7.5, 2.4); s.Spire(-46, -92, 46, 30, 8);
                         // trees stand in the seams of the quilt
                         for (int i = -5; i <= 5; i++) for (int j = -7; j <= 7; j++) { double x = i * 46 + 23, z = j * 46 + 23; if (((i * 5 + j * 3) % 4 + 4) % 4 == 1 && s.Clear(x, z, 16)) s.Plant(Plant.Cypress, x, z, 10 + ((i * 3 + j) & 3), true); }
                         s.Grove(Plant.Pine, Area.Blob(-230, -300, -120, -350, -90, -290, -180, -230, -240, -200), 19, 8, 13); s.Alley(Plant.Bush, 60, -396, -60, -396, 12, 3);

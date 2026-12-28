@@ -3,7 +3,7 @@
 Working memory of the second major update. The request stands word for word at the top of `Requirements.md`; the research behind it, its
 principles and the rules S1 to S14 are in `Summer2026.md`. Tick things off here, newest findings at the end.
 
-## Audit of the fourteen existing tracks (measured with `lab measure`)
+## Audit of the fourteen existing tracks, as they were before the update (measured with `lab measure`)
 
 Left the range of the 25 campaign tracks (10 / 50 / 90 %), right our tracks before the update.
 
@@ -51,8 +51,9 @@ What was already right: density of events, surfaces and their changes, height ra
 - [x] **Decks**: squares, roofs, terraces and ramps of any outline (`Block`, `Deck`, `Ramp`).
 - [x] **Guides**: routes over open ground without a lane (`Trace`); race rules, line search and simulated drivers understand them.
 - [x] **Architecture**: venues designed as one composition (`Stadium`, `Venue`, `Scenery.Works`, `.Halls`, `.Basalt`, `.Alpine`), a landmark each.
-- [ ] **New tracks**: series "Open Grounds", see below. All ten built; longer line searches and the last measurements are left.
-- [ ] **Corrections** of the fourteen existing tracks after the table above.
+- [x] **New tracks**: series "Open Grounds", see below. Ten tracks.
+- [x] **Corrections** of the fourteen existing tracks after the table above, see "The fourteen older tracks, set into land".
+- [x] **Settled land**: ground that grows round finished roads (`Settle`), and open country that a theme's own landscape continues (`Country`, `Port`, `City`).
 - [ ] **Validation**: `measure`, `grade`, `crowd`, `crash`, drawing cost, phone player; medals, ghosts, documents; version 0.3 to the owner.
 
 ## The new tracks
@@ -69,6 +70,27 @@ What was already right: density of events, surfaces and their changes, height ra
 | 8 | Stepping Stones | flights from plate to plate in a lake; each landing decides the next flight | organ of basalt, 62 m | grass, asphalt, dirt, plastic |
 | 9 | Grand Tour | once through a country that is a single mountain | peak with cable car | all seven |
 | 10 | Crest Royal | one building, visited four times: up its inner wall, over its roof, round its outer wall on a magnet belt, through its gates and over a loop onto its plate | palace gardens by night, the Crown: eight glowing ribs that hold a plate 65 m high, goal and landmark from the first second | asphalt, grass, dirt, wet stone, plastic, magnet |
+
+## The fourteen older tracks, set into land
+
+Every one of them kept its idea and its best places, and lost its stilts, most of its fences and its plain bends.
+
+| Track | What it was | What it is now |
+| --- | --- | --- |
+| Kickoff | ribbons on stilts | down a hill of the stadium, over its plateau and into the valley; banks of earth instead of fences, the wall ride is an earth wall |
+| Clay Court | a clay road between rails | a field of clay from stand to stand: banks, moguls, rollers and a pit; whoever runs wide is still on clay |
+| Patchwork | decks with pieces missing | paved terraces with basins in them, laid across a quilt of lawn, clay and plastic that is open to drive on |
+| Wallflower | walls in the air | a flood channel sunk into a park, water where its floor should be; a magnet ribbon turns over above the lake |
+| Cold Shoulder | a bob run on stilts | a winter sports ground 88 m high; the bob run is dug into the snow between two hills |
+| Undertow | pipes and basins in the air | a park by the bay: water runs down from lake to lake and its arms reach across the road |
+| Needlework | narrow ribbons | a rolling landscape of hedges with giant sewing things as gates and marks; the finish lies in the eye of the needle |
+| Zenith | towers of loops | loops that stand on the land; the great one on a plateau in the middle, in sight from everywhere |
+| First Light | a coast road between rails | the coast itself, from a headland 100 m high down past terraces, bay and village to the surf |
+| Red Ribbon | a canyon road | off a table mountain, over the canyon and back through it; the dry river is as wide as the canyon |
+| Neon Tide | lanes in a harbour | one port: a dry terminal, whose roof the lap ends on, a yard, a wet dock with a magnet wall, barges; a low road and a high road of the same worth |
+| Whiteout | a road through snow | the mountain from the summit to the ski stadium: open slopes with islands of rock and fir, a frozen lake, a bob run through the wood |
+| Skyhook | ribbons in the sky | the tops of a ring of mountains above a sea of clouds, a dam with its lake, high pastures, a ridge |
+| Crown | neon ribbons over a city | the city: roofs, a building pit, a glass front 40 m high, a station, a fountain square, then engine off over three roofs into a dry canal whose banks turn the car for nothing |
 
 ## What building them taught
 
@@ -137,6 +159,44 @@ What was already right: density of events, surfaces and their changes, height ra
 - Fast laps of constant radius give the robot a still wheel (25 to 34 %), and flights count as still, too. Accepted on Long Shadow and Stepping Stones.
 - Checkpoints right behind a landing or the exit of a bend; 200 m of run-up from a checkpoint to a leap that needs 255 km/h. Behind the finish 60 m of flat
   ground, 110 m at 340 km/h, 150 m at 400.
+
+**Roads first, land afterwards** (`Settle`, `Country`)
+
+- `b.Settle(halfX, halfZ, …)` lets the ground of a stadium grow round roads that already stand; `b.Country(near, far, …)` does the same with the open landscape
+  of a theme. Every road node is *Land*, *Low* (a slab just above the ground) or *Bridge*. A road that crosses above another one, or one marked
+  `Carried()`, stays a bridge. That turned fourteen tracks on stilts into tracks on ground without losing a bend.
+- `b.Open` shapes the country: `Sea`, `Drop`, `Shelf`, `Ragged`, `Clouds`, `Canyon`, `Chasm`, `Cut`, `Butte`. `Cut(road, from, to, beside, edge)` digs a channel whose floor
+  follows the lean of the lane: this makes a canal with banks out of a banked road.
+- Land under a flight is kept clear only until the path meets the real road. Before that rule, trenches and lumps appeared beside landings that level out.
+- Land settles beside a lane that leans up to 37°. Steeper things are walls with their own body.
+- Whether a course takes its heights from `.Y` or from the land is decided where the course begins. Every course ends with `.End()`.
+- `Wave(a, at, half)` repeats every 360: made for angles. For distances use `Crest(s, at, half)`.
+- `Pivot(1)`, the default, keeps the inner edge of a banked road at the planned height; `Pivot(0)` turns it about its middle.
+- `Turn(…, pitch)` eases the slope over the whole bend. When height matters: `Slope(0, 170)` first, then the bend.
+- A name for two different building blocks is a trap: `Pipes` meant basalt columns and, with whole numbers, a stack of concrete tubes 322 m long.
+  `lab near TRACK at x y z radius` shows what stands in the way.
+
+**Leaning and rolling**
+
+- A wall is worth building only where the floor cannot hold the speed: `lab ride TRACK DIST wall` compares both.
+- A window in a wall sinks the car by 1.4 m at 385 km/h if it is 17 to 19 m long: one steers round it. Windows stand at least 70 m apart at 310 km/h.
+- A half roll at 350 to 380 km/h needs 150 m and a lane of 14 m; at 290 km/h 120 to 130 m. No booster right before it. `Barrel(254, 7, 1)` holds up to 460 km/h.
+- Waves of turf that lean from side to side want 140 m per wave above 240 km/h.
+- From crest to crest at 300 km/h: hills of 1.5 m every 56 m, the car touches each of them only at its top.
+- Steps of a stair at 420 to 460 km/h: 3 m on 58 m, at 330 km/h 1.7 m on 38 m.
+
+**Ice channels**
+
+- Floor 2.6 m, walls with a radius of 6 to 13 m, 70 to 88° high, glass on the rim, bends of 85 to 110 m eased over 100 m, bank 0 to 44°: the channel carries
+  a car from 180 to 280 km/h even when nobody steers. Mastery is not to touch the ice more than needed.
+
+**Silence** (engine off)
+
+- Without an engine the car loses about 12 % of its speed per kilometre, plus what the tyres scrub off in bends. Bends need 1.6 to 2 times the radius
+  of full lock: near full lock one bend of 46° cost 55 km/h, 66° on 131 m cost 5 % at 238 km/h.
+- Give the car height to spend and the way becomes a question of lines. A bank holds the car in the bend for nothing, a flat bend costs speed.
+- A respawn keeps the engine off and hands out only the speed that the next leap needs. Before that, going back to a checkpoint was the faster way.
+- A car that stands still in a silent section is taken back after half a second instead of being lost.
 
 **Night**
 

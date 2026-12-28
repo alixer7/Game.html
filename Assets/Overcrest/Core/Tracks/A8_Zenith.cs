@@ -56,7 +56,7 @@ namespace Overcrest.Core
                     {
                         s.Grove(Plant.Cypress, Area.Blob(226, 60, 262, 96, 272, 60, 240, 16, 216, 20), 13, 9, 14); s.Grove(Plant.Pine, Area.Blob(220, -210, 250, -180, 262, -120, 236, -100, 208, -160), 15, 9, 14); s.Grove(Plant.Pine, Area.Blob(-330, 60, -300, 130, -250, 170, -210, 160, -230, 120, -290, 40), 16, 9, 15);
                         s.Grove(Plant.Cypress, Area.Blob(-60, 90, -20, 130, 30, 90, 10, 20, -30, 10), 14, 9, 14); s.Grove(Plant.Pine, Area.Blob(-420, 40, -390, 100, -380, 20, -400, -60, -430, -20), 15, 9, 14); s.Grove(Plant.Pine, Area.Blob(-160, -250, -90, -220, -80, -280, -150, -300), 15, 9, 14);
-                        s.Alley(Plant.Cypress, -300, -190, -200, -166, 18, 12); s.Alley(Plant.Cypress, 40, -196, 96, -100, 18, 12); s.Fountain(-164, -28, 9); s.Rock(-226, -50, 5, 4, 20); s.Rock(-118, -10, 4, 3, 70); s.Flags(-250, 150, -170, 126, 16, 9); s.Flags(290, 200, 200, 262, 16, 9);
+                        s.Alley(Plant.Cypress, -300, -190, -200, -166, 18, 12); s.Alley(Plant.Cypress, 35, -193, 91, -97, 18, 12); s.Fountain(-164, -28, 9); s.Rock(-226, -50, 5, 4, 20); s.Rock(-118, -10, 4, 3, 70); s.Flags(-250, 150, -170, 126, 16, 9); s.Flags(290, 200, 200, 262, 16, 9);
                     });
                 }
             };

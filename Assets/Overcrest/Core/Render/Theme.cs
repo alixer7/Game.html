@@ -99,13 +99,13 @@ namespace Overcrest.Core
 
         private MaterialDef Sea(float sr, float sg, float sb, float dr, float dg, float db)
         {
-            return Add(Mat.Water, "Overcrest/Water", null).Set("_Shallow", sr, sg, sb).Set("_Deep", dr, dg, db).Set("_Waves", 0.021f, 0.030f, 0.34f, 0.55f).Set("_Foam", 0.82f, 0.87f, 0.9f, 1).Tex("_WaveMap", "Water_n").Alpha();
+            return Add(Mat.Water, "Overcrest/Water", null).Set("_Shallow", sr, sg, sb).Set("_Deep", dr, dg, db).Set("_Waves", 0.021f, 0.030f, 0.34f, 0.55f).Set("_Foam", 0.82f, 0.87f, 0.9f, 1).Set("_Shore", 0.001f, 0, 0, 0).Tex("_WaveMap", "Water_n").Alpha();
         }
 
         /// <summary>Water in the basins of a road: small ripples and a light floor that shows through.</summary>
         private MaterialDef Basin(float sr, float sg, float sb, float dr, float dg, float db)
         {
-            return Add(Mat.Pool, "Overcrest/Water", null).Set("_Shallow", sr, sg, sb, 0).Set("_Deep", dr, dg, db).Set("_Waves", 0.17f, 0.050f, 0.16f, 0.95f).Set("_Foam", 0.82f, 0.87f, 0.9f, 0.8f).Tex("_WaveMap", "Water_n").Alpha();
+            return Add(Mat.Pool, "Overcrest/Water", null).Set("_Shallow", sr, sg, sb, 0).Set("_Deep", dr, dg, db).Set("_Waves", 0.17f, 0.050f, 0.16f, 0.95f).Set("_Foam", 0.82f, 0.87f, 0.9f, 0.8f).Set("_Shore", 0.16f, 0.55f, 0, 0).Tex("_WaveMap", "Water_n").Alpha();
         }
 
         /// <summary>Falling water in the colour of the basins.</summary>
@@ -236,7 +236,7 @@ namespace Overcrest.Core
             var e = t.Env;
             e.Sky = "Dusk"; e.SkyScale = 1.422f; e.SunDir = Dir(60, 9); e.Sun = Rgb(1.35f, 0.70f, 0.55f); e.SunDisc = new F4(1, 0.62f, 0.5f, 0.00004f); e.AmbSky = Rgb(0.314f, 0.284f, 0.422f); e.AmbGround = Rgb(0.11f, 0.085f, 0.095f); e.Bounce = Rgb(0.12f, 0.09f, 0.09f);
             e.Fog = new F4(0.00042f, 0.0075f, -40, 0.92f); e.FogTint = Rgb(0.50f, 0.30f, 0.36f, 0.5f); e.FogSun = new F4(0.62f, 0.27f, 0.20f, 5); e.GroundTint = Rgb(0.20f, 0.15f, 0.19f); e.Night = 0.7f; e.Exposure = 0.979f; e.BloomIntensity = 0.5f;
-            t.Land("Asphalt", "Concrete", "Concrete", "Concrete").Key("_LAND_TOWN").Set("_Snow", 84, 20, 0, 0).Set("_TintA", 0.16f, 0.155f, 0.165f).Set("_TintB", 1.30f, 1.24f, 1.24f).Set("_TintC", 0.72f, 0.74f, 0.80f).Set("_TintR", 1.12f, 1.16f, 1.26f);
+            t.Sea(0.03f, 0.11f, 0.16f, 0.008f, 0.026f, 0.045f).Set("_Waves", 0.045f, 0.022f, 0.16f, 0.9f).Set("_Foam", 0.5f, 0.55f, 0.6f, 0.2f); t.Land("Asphalt", "Concrete", "Concrete", "Concrete").Key("_LAND_TOWN").Set("_Snow", 84, 20, 0, 0).Set("_TintA", 0.16f, 0.155f, 0.165f).Set("_TintB", 1.30f, 1.24f, 1.24f).Set("_TintC", 0.72f, 0.74f, 0.80f).Set("_TintR", 1.12f, 1.16f, 1.26f);
             return t;
         }
 

@@ -41,10 +41,10 @@ namespace Overcrest.Core
         public OpenCountry Canyon(Area area, double edge = 17) { _rifts.Add(new Rift { Rim = new Lattice(area), Edge = edge, Seed = _rifts.Count * 7 + 3 }); return this; }
         /// <summary>A cutting that people have made, with plain slopes: a canal, a building pit, the way down to a station. edge: metres from its rim to the foot of the slope.</summary>
         public OpenCountry Cut(Area area, double edge) { _rifts.Add(new Rift { Rim = new Lattice(area, 2), Edge = edge, Built = true }); return this; }
-        /// <summary>A cutting along a road whose floor lies level with the road all the way. beside: metres from the edges of the lane to the rim, edge: how many of them the slope takes.</summary>
+        /// <summary>A cutting along a road whose floor lies level with the edges of the road all the way: beside a banked lane it lies low on the inside and high on the outside. beside: metres from the edges of the lane to the rim, edge: how many of them the slope takes.</summary>
         public OpenCountry Cut(Road road, double s0, double s1, double beside, double edge)
         {
-            var area = Area.Along(road, s0, s1, beside, beside); double Bed(double x, double z) { return road.Sample(road.Plan.Nearest(x, z, s0, s1, 120, out RoadPlan.Spot p) ? DM.Clamp(p.S, s0, s1) : s0).P.y; }
+            var area = Area.Along(road, s0, s1, beside, beside); double Bed(double x, double z) { if (!road.Plan.Nearest(x, z, s0, s1, 120, out RoadPlan.Spot p)) return road.Sample(s0).P.y; var n = road.Sample(DM.Clamp(p.S, s0, s1)); return n.P.y + n.R.y * DM.Clamp(p.Lat, -n.WL, n.WR); }
             _rifts.Add(new Rift { Rim = new Lattice(area, 2), Floor = new Lattice(area, 3, Bed), Edge = edge, Built = true }); return this;
         }
         /// <summary>Whether the floor of a cutting has been laid out at a place, and how high it lies.</summary>

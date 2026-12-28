@@ -12,7 +12,7 @@ namespace Overcrest.Core
             return new TrackInfo
             {
                 Id = "skyhook", Name = "Skyhook", Tagline = "Never lift", Difficulty = 4, Theme = 4, Seed = 53,
-                Surfaces = new[] { "Asphalt", "Magnet", "Grass", "Polymer" },
+                Surfaces = new[] { "Asphalt", "Dirt", "Magnet", "Grass", "Polymer" },
                 Design = b =>
                 {
                     const double P = 262; var g = b.Country(44, 34, 3); var o = b.Open; o.Ragged = 24; o.Clouds = 186; EdgeDef none = EdgeDef.None, low = Low(), dam = EdgeDef.Quarter(13, 80, 12, Surf.Mag).With(EdgeKind.Glass, 1.4), lean = EdgeDef.Bank(52, 9, EdgeKind.Glass, 1.6);
@@ -21,7 +21,7 @@ namespace Overcrest.Core
                     // The station: round the foot of the cable, or straight through between its legs.
                     var r = b.Road("a", new V3(-50, P, 94), 180);
                     r.Speed(170).Width(20).Now().Land(plaza).Blend(3).Edges(none).Straight(24).Start().Straight(58);
-                    r.Mark("foot").Tip("Round the foot of the cable, or through its legs").Speed(190).Turn(-180, 50).CP().Wide(30, 24).Straight(54).Super(-20, 0);
+                    r.Mark("foot").Tip("Round the foot of the cable, or through its legs").Speed(190).Turn(-58, 50, 0, 0, 0, 0.2).Surface(Surf.Dirt).Turn(-68, 52, 0, 0, 0, 0.1).Surface(Surf.Asphalt).Turn(-54, 54, 0, 0, 0, 0.2).CP().Wide(30, 24).Straight(54).Super(-20, 0);
                     // A spur of rock, and nothing behind it.
                     r.Mark("spur").Speed(320).Straight(36).Land().Body(BodyKind.Slab).Edges(low).Slope(5, 460).Straight(8).Mark("lip").Jump(350, 240, 0.95, 2, 0.45, -8).Mark("summit").Width(30).Now().Speed(370).Straight(34).CP().Wide(20).Slope(-2, 500);
 
@@ -44,7 +44,7 @@ namespace Overcrest.Core
                     // The corkscrew carries the road over to the last summits.
                     r.Mark("corkscrew").Speed(410).Width(14).Edges(EdgeDef.Glass).Carried().Straight(20).Dish(1).Barrel(254, 7, 1).Mark("cork end").Dish(0).Straight(20).Carried(false).CP().Edges(none);
                     // Needle: a ridge thirteen metres wide with the clouds on both sides.
-                    r.Mark("needle").Speed(420).Width(13).Turn(-13, 190, 3, 2).Turn(13, 190, 4, 0.5).CP().Wide(12);
+                    r.Mark("needle").Speed(420).Width(13).Turn(-13, 190, 3, 2).Turn(13, 190, 4, 0.5);
                     // Hook: polymer in a hollow of the rock. It closes, then snaps to the other side on asphalt.
                     r.Mark("hook").Tip("The bend closes: start wide").Speed(410).Width(20).Edges(lean, low).Surface(Surf.Polymer).Compound(6, -1, 40, 50, 190, 62, 142).Fold(low, low).Surface(Surf.Asphalt).Straight(10).Edges(low).CP().Wide(20).Turn(-46, 134, 5, 4);
                     // Home: up to the last edge, over the clouds, and down between the lamps of the station.
@@ -63,7 +63,7 @@ namespace Overcrest.Core
                         foreach (double at in new[] { 96.0, 190, 292 }) for (int i = 0; i < 3; i++) { double d = S("dam") + at + i * 13; var n0 = r.Sample(d); var n1 = r.Sample(d + 13); V3 p0 = n0.Point(n0.WR + 0.4, 0), p1 = n1.Point(n1.WR + 0.4, 0); s.Fall(p0.x, p0.z, p1.x, p1.z, (p0.y + p1.y) * 0.5, 140, 7, false); }
                         // dry stone walls along the edges of the terraces, each with a gap for cattle and cars, and firs where they end
                         foreach (var q in new[] { ("terrace 1", 1), ("terrace 2", 1), ("terrace 3", 1) }) { var n = r.Sample(S(q.Item1) - 7); void Row(double x0, double x1) { V3 p0 = n.Point(q.Item2 * (n.WR + x0), 0), p1 = n.Point(q.Item2 * (n.WR + x1), 0); s.Dyke(p0.x, p0.z, p1.x, p1.z); } void Fir(double x, double ahead, double h) { V3 p = n.Point(q.Item2 * (n.WR + x), 0) + n.T * ahead; s.Plant(Plant.Fir, p.x, p.z, h); } Row(3, 11); Row(21, 40); Row(-2 * n.WR - 4, -2 * n.WR - 26); Fir(44, 1, 13); Fir(47, 8, 10); Fir(42, -7, 11); Fir(-2 * n.WR - 30, 2, 14); Fir(-2 * n.WR - 26, 9, 9); Fir(23.5, 6, 6); }
-                        s.Tether(3, -19, 27, 74); s.Hoop(r, "lip", 40, 34); s.Hoop(r, "gorge lip", 34, 34); s.Hoop(r, "last lip", 34, 34); s.Hoop(r, "corkscrew", 104, 27); s.Hoop(r, "corkscrew", 192, 27);
+                        s.Tether(10, -5, 27, 74); s.Hoop(r, "lip", 40, 34); s.Hoop(r, "gorge lip", 34, 34); s.Hoop(r, "last lip", 34, 34); s.Hoop(r, "corkscrew", 104, 27); s.Hoop(r, "corkscrew", 192, 27);
                     });
                 }
             };

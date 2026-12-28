@@ -132,7 +132,7 @@ namespace Overcrest.Core
         }
 
         /// <summary>Concrete pipes in a pile, so many beside each other in the lowest row. They lie along yaw.</summary>
-        public void Pipes(double x, double z, double yaw, int wide = 3, double radius = 1.15, double length = 7)
+        public void PipeStack(double x, double z, double yaw, int wide = 3, double radius = 1.15, double length = 7)
         {
             var q = Qd.AxisAngle(V3.Up, yaw * DM.DEG); V3 o = On(x, z), r = q * V3.Right, d = q * V3.Forward; _m.At(o); double top = 0;
             for (int row = 0; row < wide; row++) for (int i = 0; i < wide - row; i++) { V3 e = o + r * ((i - (wide - row - 1) * 0.5) * radius * 2.02) + V3.Up * (radius * (1 + row * 1.74)), h = d * (length * 0.5); top = Math.Max(top, radius * (2 + row * 1.74)); _m.Tube(Mat.Concrete, e - h, e + h, radius, radius, 14, Kit.Grey(0.95 - 0.12 * ((i + row) % 2)), true, true); _m.Disc(Mat.Rubber, e - h - d * 0.04, -d, radius * 0.76, 14, Kit.W); _m.Disc(Mat.Rubber, e + h + d * 0.04, d, radius * 0.76, 14, Kit.W); }
@@ -193,7 +193,19 @@ namespace Overcrest.Core
         public void Rim(Road road, double s0, double s1, int side, double off, double y)
         {
             int n = Math.Max(1, (int)Math.Round((s1 - s0) / 9)); V3 last = V3.Zero;
-            for (int i = 0; i <= n; i++) { var a = road.Sample(s0 + (s1 - s0) * i / n); V3 p = a.Point(side < 0 ? -a.WL - off : a.WR + off, 0); p = new V3(p.x, y, p.z); if (i > 0) { V3 d = (p - last).Normalized, o = V3.Cross(V3.Up, d) * side; _m.At((p + last) * 0.5); _m.Beam(Mat.PanelLight, last + V3.Up * 0.02, p + V3.Up * 0.02, V3.Up, 1.0, 0.24, Kit.W, 0.04); _m.Beam(Mat.LightAccent, last - o * 0.52 - V3.Up * 0.06, p - o * 0.52 - V3.Up * 0.06, V3.Up, 0.08, 0.10, Kit.W); } last = p; }
+            for (int i = 0; i <= n; i++) { var a = road.Sample(s0 + (s1 - s0) * i / n); V3 p = a.Point(side < 0 ? -a.WL - off : a.WR + off, 0); p = new V3(p.x, y, p.z); V3 low = a.Point(side < 0 ? -a.WL - off + 24 : a.WR + off - 24, 0); if (i > 0 && y - LandAt(low.x, low.z, y) > 2) { V3 d = (p - last).Normalized, o = V3.Cross(V3.Up, d) * side; _m.At((p + last) * 0.5); _m.Beam(Mat.PanelLight, last + V3.Up * 0.02, p + V3.Up * 0.02, V3.Up, 1.0, 0.24, Kit.W, 0.04); _m.Beam(Shine, last - o * 0.52 - V3.Up * 0.06, p - o * 0.52 - V3.Up * 0.06, V3.Up, 0.08, 0.10, Kit.W); } last = p; }
+        }
+
+        /// <summary>Rows of solar panels on low frames, tilted to one side. nx: panels in a row, nz: rows, one behind the other every 4.2 metres.</summary>
+        public void Solar(double x, double z, double yaw, int nx, int nz)
+        {
+            var q = Qd.AxisAngle(V3.Up, yaw * DM.DEG); V3 o = On(x, z), r = q * V3.Right, f = q * V3.Forward, u = V3.Up; double w = nx * 2.1; var lean = q * Qd.AxisAngle(V3.Right, -24 * DM.DEG); C32 blue = C32.From(0.10, 0.16, 0.34, 1);
+            for (int i = 0; i < nz; i++)
+            {
+                V3 m = o + f * ((i - (nz - 1) * 0.5) * 4.2); _m.At(m); V3 up = lean * V3.Up, back = lean * V3.Forward; _m.Bevel(Mat.Glass, new Pose(m + u * 0.98 + up * 0.05, lean), new V3(w * 0.5, 0.04, 1.35), 0.01, blue); _m.Bevel(Mat.PanelDark, new Pose(m + u * 0.95, lean), new V3(w * 0.5 + 0.05, 0.05, 1.42), 0.02, Kit.W);
+                for (int k = 0; k <= nx; k += 2) { V3 b = m + r * ((k - nx * 0.5) * 2.1); _m.Beam(Mat.Steel, b + back * 1.42 + u * 1.01 , b - back * 1.42 + u * 0.95, up, 0.07, 0.09, Kit.W); _m.Beam(Mat.Steel, b + back * 1.1 + u * 0.9, b + new V3(back.x, 0, back.z) * 1.1, f, 0.08, 0.08, Kit.W); _m.Beam(Mat.Steel, b - back * 1.1 + u * 0.9, b - new V3(back.x, 0, back.z) * 1.1, f, 0.08, 0.08, Kit.W); }
+                Solid(new Pose(m + u * 0.8, q), new V3(w * 0.5, 0.8, 1.3)); for (int k = 0; k <= nx; k += 2) { V3 b = m + r * ((k - nx * 0.5) * 2.1); Around(b.x, b.z, 1.6); }
+            }
         }
 
         /// <summary>The bare frame of a house that is being built: floors on columns, a shaft in the middle, steel that sticks out at the top. nx, nz: columns each way.</summary>

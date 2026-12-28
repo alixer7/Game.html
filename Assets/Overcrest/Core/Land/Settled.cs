@@ -84,6 +84,8 @@ namespace Overcrest.Core
                     var sp = road.Spans[k]; if (road.SpanGap[k] || sp.Body != BodyKind.Slab && sp.Body != BodyKind.Deck || sp.Tunnel > 0 || sp.Carried) continue;
                     double steep = sp.Left.Kind == EdgeKind.Quarter && sp.Right.Kind == EdgeKind.Quarter ? 0.70 : 0.80; for (int i = sp.I0; i <= sp.I1; i++) { var n = road.Nodes[i]; if (n.U.y < steep || Math.Abs(n.T.y) > 0.5) continue; land[i] = !Over(r, n, sp); }
                 }
+                // A road that rolls right over leaves the ground and comes back to it nearly level: its edge would cut through the land otherwise.
+                for (int i = 0; i < count; i++) if (Math.Abs(road.Nodes[i].R.y) > 0.9) { for (int j = i; j >= 0 && Math.Abs(road.Nodes[j].R.y) > 0.2; j--) land[j] = false; for (int j = i; j < count && Math.Abs(road.Nodes[j].R.y) > 0.2; j++) land[j] = false; }
                 double S(int i) { return road.Nodes[i].S; } var wide = (bool[])land.Clone(); var air = new bool[count];
                 for (int k = 0; k < road.Spans.Count; k++) if (road.SpanGap[k]) for (int i = road.Spans[k].I0; i <= road.Spans[k].I1; i++) air[i] = !land[i];
                 for (int i = 0; i < count; i++) if (!land[i] && !air[i]) { for (int j = i; j >= 0 && S(i) - S(j) < 3; j--) wide[j] = false; for (int j = i; j < count && S(j) - S(i) < 3; j++) wide[j] = false; }

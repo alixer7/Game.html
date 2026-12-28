@@ -225,7 +225,23 @@ namespace Overcrest.Core
         public void StartAt(Gate gate, double kmh)
         {
             Restart(true); for (int i = 0; i < Track.Gates.Count; i++) { var g = Track.Gates[i]; if (g.Kind == GateKind.Checkpoint && g.Progress <= gate.Progress + 1 && !Hit[g.Group]) { Hit[g.Group] = true; CheckpointsHit++; } }
-            VehicleState s = _startState; s.P = gate.Pose.p + gate.Pose.q.Up * Car.T.RideHeight; s.Q = gate.Pose.q; s.GroundN = gate.Pose.q.Up; s.V = gate.Pose.q.Forward * (kmh / 3.6); Car.S = s; Tracker.Place(gate); Window();
+            VehicleState s = _startState; s.P = gate.Pose.p + gate.Pose.q.Up * Car.T.RideHeight; s.Q = gate.Pose.q; s.GroundN = gate.Pose.q.Up; s.V = gate.Pose.q.Forward * (kmh / 3.6); s.EngineCut = Silent(gate) ? 60 : 0; Car.S = s; Tracker.Place(gate); Window();
+        }
+
+        /// <summary>Has the engine been switched off on the way to this gate?</summary>
+        private bool Silent(Gate gate)
+        {
+            foreach (var route in Track.Routes)
+            {
+                bool off = false;
+                foreach (var leg in route.Legs)
+                {
+                    bool here = leg.Road == gate.Road && gate.S >= leg.S0 - 0.5 && gate.S <= leg.S1 + 0.5; double last = -1e9; bool any = false, cut = false;
+                    foreach (var p in Track.Pads) if ((p.Kind == PadKind.Coast || p.Kind == PadKind.Reset) && p.Road == leg.Road && p.S >= leg.S0 && p.S <= (here ? gate.S : leg.S1) && p.S > last) { last = p.S; any = true; cut = p.Kind == PadKind.Coast; }
+                    if (any) off = cut; if (here) return off;
+                }
+            }
+            return false;
         }
 
         /// <summary>After the line the car looks after itself: it follows the road and stops within some 60 m.</summary>
@@ -250,7 +266,7 @@ namespace Overcrest.Core
             {
                 VehicleState s = _startState;
                 s.P = _cpPose.p + _cpPose.q.Up * Car.T.RideHeight; s.Q = _cpPose.q; s.GroundN = _cpPose.q.Up;
-                s.V = _cpPose.q.Forward * (_cpLaunch / 3.6);
+                s.V = _cpPose.q.Forward * (_cpLaunch / 3.6); s.EngineCut = _cpState.EngineCut;
                 Car.S = s;
             }
             else Car.S = _cpState;

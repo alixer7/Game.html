@@ -29,7 +29,7 @@ namespace Overcrest.Core
                     // ---- the land: gardens on three levels round a level court of honour
                     g.Change((x, z, h) => 2 + 2.2 * Noise.Fbm(x / 120, z / 120, 2, 5) * DM.Smooth((Far(x, z, 0, 0) - 120) / 60));
                     // the bank before the west front, on which the leap from the roof lands
-                    g.Change((x, z, h) => { Exit(x, z, out double u, out double w); double d = u - LipU; if (d < 8 || d > 130 || Math.Abs(w) > 64) return h; double y = Bastion + 0.015 * LipU - Soft(d, 0.015, 0.15, 116, 18.8), m = Far(x, z, 0, 0); return DM.Lerp(h, Math.Max(h, y), DM.Smooth((m - 113) / 14) * DM.Smooth((64 - Math.Abs(w)) / 34)); });
+                    g.Change((x, z, h) => { Exit(x, z, out double u, out double w); double d = u - LipU; if (d < -8 || d > 130 || Math.Abs(w) > 64) return h; double y = Bastion + 0.015 * LipU - Soft(d, 0.015, 0.15, 116, 18.8), m = Far(x, z, 0, 0); return DM.Lerp(h, Math.Max(h, y), DM.Smooth((m - 113) / 14) * DM.Smooth((64 - Math.Abs(w)) / 34) * DM.Smooth((d + 8) / 20)); });
                     // the riding ring in the west, the bend behind it, the terrace in the east that one climbs in a bend and leaves between hedges
                     double Rise(double d, double from, double over, double up) => up * DM.Smooth((d - from) / over);
                     g.Change((x, z, h) => { double d = Far(x, z, WX, WZ), a = Turn(x, z, WX, WZ); return h + Rise(d, 50, 58, 10) * Between(a, 146, 276, 44) * (1 - DM.Smooth((d - 112) / 34)); });
@@ -57,7 +57,8 @@ namespace Overcrest.Core
                     g.Block(Area.Poly(With(Arc((160, 171.5, Out - 0.5), (171.5, 147, In + 0.5)))), Under).Walls(Mat.Facade);
                     g.Block(Area.Ring(0, 0, In + 0.5, Out - 0.5, 188.5, 270), 22).Look(true).Walls(Mat.Facade);
                     g.Block(Area.Ring(0, 0, In + 0.5, Out - 0.5, 270, 351.5), Under).Walls(Mat.Facade);
-                    var roofA = g.Deck(Area.Ring(0, 0, In, Out, 8.5, 171.5), Roof, Surf.Asphalt, 1.5).Look(true);
+                    // over the passage the roof stands back, so that one sees the wall before one is on it
+                    var roofA = g.Deck(Area.Ring(0, 0, In, Out, 8.5, 104).Plus(Area.Ring(0, 0, 71, Out, 103.8, 141.2)).Plus(Area.Ring(0, 0, In, Out, 141, 171.5)), Roof, Surf.Asphalt, 1.5).Look(true);
                     var roofB = g.Deck(Area.Ring(0, 0, In, Out, 270, 351.5).Plus(Area.Strip(LX, LZ, 230, 4, LipU, 32)), Roof, Surf.Asphalt, 1.5).Look(true);
                     var plate = g.Deck(Area.Disc(0, 0, 47).Plus(Area.Box(0, 62, 24, 44)), (x, z) => 65.6, Surf.Asphalt, 2.4).Look(true);
 
