@@ -20,7 +20,7 @@ dotnet bin/Release/net8.0/lab.dll <command>
 | **Tracks** | |
 | `report <track> [seconds]` | headroom (`LOW`), what stands inside a lane (`INTRUDER`: every one of them must be meant), kinks, jumps, crossing roads. `0` seconds: the structure only |
 | `lips [track…]` | flies every gap at the slowest speed it is made for: does ground stick up into that path? A hand's breadth behind a lip throws a car metres into the air |
-| `seams [track…]`, `seams <track> at <road> <s0> <s1> <x>` | feels every road along five lines and lists steps above 6 cm and missing ground: joints between a road and a square, holes, thin posts |
+| `seams [track…]`, `seams <track> at <road> <s0> <s1> <x>` | feels every road along five lines and lists steps above 6 cm and missing ground: joints between a road and a square, holes, thin posts. It also names houses and walls that stand on a road's width |
 | `legs <track> [from cp] [to cp] [km/h] [corner scale] [every] [plain]` | drives every section from its checkpoint as after a respawn, at respawn speed and at the planned one. A section that fails here is a trap |
 | `coast <track> <checkpoint> <km/h>`, `channel <track>` | how a car rolls on without its engine; how an ice channel carries |
 | `measure <track> [detail]`, `measure rules [track…]` | the figures of the campaign study for one of our tracks; the rules S1 to S14 of `Summer2026.md` in one line per track |
@@ -34,7 +34,7 @@ dotnet bin/Release/net8.0/lab.dll <command>
 | `map <track> out.png [scale]` | the whole track from above with heights, grounds, roads, line and checkpoints |
 | `best <seconds> <threads> [track]`, `best time [track…]` | searches a faster line and stores it in `Lines/`; drives the stored lines on the tracks as they are now. A line that hits something stays there: look at its speeds (`line`) before believing the time |
 | `crowd [track…] [n=48] [seed=1]` | how beginners, average and good drivers get around with respawns, and where they lose it |
-| `crowd <track> show=<place> [skip=K] [rows=N]` | the last moments before the K-th driver fails at a named place, tick by tick |
+| `crowd <track> show=<place> [skip=K] [rows=N]`, `… one=K lines=N`, `… lane=S0-S1` | the last moments before the K-th driver fails at a named place, tick by tick; the whole run of one driver; where across the road all of them drive |
 | `medals [track…]`, `ghosts` | records the medal ghosts, lists them. The apex is the best line; the others are the same line at a lower pace or, where that fails, a clean run by one of the crowd |
 | **Pictures and the whole game** | |
 | `shot neon-tide -1 out.png 960x432 s:260` | a picture from any point: `s:` the driver's view at a distance, `r:` beside a road, `e:` from anywhere |
@@ -65,8 +65,9 @@ dotnet bin/Release/net8.0/lab.dll <command>
   never still. A single fall ends the run.
 - **The crowd** (`crowd`) are 48 people who race to the finish and use the checkpoints like anybody would. They react after 0.05 to
   0.13 s, misjudge every corner, keep away from edges the more the faster they go, commit to jumps, and after a mistake they plan
-  anew and take that place with more care. Half of them follow the lane, the others aim at a point ahead, because nobody knows
-  how people do it. The list of places shows both (`5 + 8`): where only one kind fails, it is the driving; where both do, it is
+  anew and take that place with more care. A beginner knows only the
+  plain course of the road, an average driver half of the expert's corrections, a good one all of them; nobody slides or brakes inside a loop.
+  Half of them follow the lane, the others aim at a point ahead, because nobody knows how people do it. The list of places shows both (`5 + 8`): where only one kind fails, it is the driving; where both do, it is
   the track. Goal: no respawns on the easy tracks, about one per run on the hardest, and no place that stops both kinds again
   and again.
 - The artificial driver never reverses. Standing in front of a block counts as stuck for it, a person would back out.

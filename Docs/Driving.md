@@ -98,7 +98,8 @@ The car is heavy. A wall swallows the speed that goes into it and gives little b
 The race keeps its own rules in `Core/Race/RaceSim.cs`. A car is brought back to the last checkpoint after 1.1 s on its roof, 0.3 s in
 deep water, 0.8 s on wild ground far from the route, or when it missed a checkpoint by 25 m. The first time it gets the speed it passed
 the checkpoint with, so that a small mistake costs little. If it fails again at once, it starts clean and slower, with a speed at which
-the next part can always be driven (`Road.Launch`).
+the next part can always be driven (`Road.Launch`). Where a leap follows within 260 m the builder raises that speed by itself until the
+leap can be made (`TrackBuilder.SendOff`), and it never counts on a booster that does not reach across the whole road.
 
 ## Always the same
 

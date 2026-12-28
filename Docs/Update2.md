@@ -173,6 +173,13 @@ Every one of them kept its idea and its best places, and lost its stilts, most o
 - `Wave(a, at, half)` repeats every 360: made for angles. For distances use `Crest(s, at, half)`.
 - `Pivot(1)`, the default, keeps the inner edge of a banked road at the planned height; `Pivot(0)` turns it about its middle.
 - `Turn(…, pitch)` eases the slope over the whole bend. When height matters: `Slope(0, 170)` first, then the bend.
+- The first crest of a track must not be a ramp. On Meadow Line a climb of 21° in 45 m threw everybody who did not brake 20 m into the air. The same
+  height on 150 m, never steeper than 10°, gave a faster and calmer track.
+- A road round the flank of a hill needs a shelf outside of it, or a wide line ends in the valley: ground at the road's height for 15 m, then a rim that
+  rises 7 m on 35 m. The rounded maximum of two shapes, (a + b + sqrt((a - b)² + k²)) / 2, joins such a shelf to a hill without a kink.
+- Painted water counts only below its own level (`Paint.Level`): a road or a hump that rises out of a pool is dry.
+- A house or a wall must not stand on the width of a road that crosses its square (`lab seams` lists it): the robot learns the way round, people do not.
+- A checkpoint on open land behind a leap needs ± 38 m, otherwise people pass beside it and drive on for nothing.
 - A name for two different building blocks is a trap: `Pipes` meant basalt columns and, with whole numbers, a stack of concrete tubes 322 m long.
   `lab near TRACK at x y z radius` shows what stands in the way.
 
@@ -192,6 +199,13 @@ Every one of them kept its idea and its best places, and lost its stilts, most o
 - A wall is worth building only where the floor cannot hold the speed: `lab ride TRACK DIST wall` compares both.
 - A window in a wall sinks the car by 1.4 m at 385 km/h if it is 17 to 19 m long: one steers round it. Windows stand at least 70 m apart at 310 km/h.
 - A half roll at 350 to 380 km/h needs 150 m and a lane of 14 m; at 290 km/h 120 to 130 m. No booster right before it. `Barrel(254, 7, 1)` holds up to 460 km/h.
+- A twist of 180° needs length: distance from the middle times change of the twist rate stays below the 62 m/s² of the magnets. 84 m hold from 230 to
+  300 km/h, 52 m were too short. A roll that starts upside down turns about the middle of the road (`Pivot(0)`), otherwise the road bends away from
+  the car faster than any magnet holds above 395 km/h.
+- A loop with missing floor: to change sides upside down at 430 km/h people need 120° of the loop between the two holes, and both holes leave a strip of
+  0.9 m beyond the middle. With 100° and 0.6 m every third fast driver fell out.
+- A wall in the line of a car at 400 km/h gets a glass rim: the fastest line always runs close to the upper edge, and people who follow it need the rim.
+- A skylight or hole on the inside of a bend stays short enough to be passed on either side.
 - Waves of turf that lean from side to side want 140 m per wave above 240 km/h.
 - From crest to crest at 300 km/h: hills of 1.5 m every 56 m, the car touches each of them only at its top.
 - Steps of a stair at 420 to 460 km/h: 3 m on 58 m, at 330 km/h 1.7 m on 38 m.
