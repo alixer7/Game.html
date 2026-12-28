@@ -782,7 +782,7 @@ namespace Overcrest.Core
 
         // ---------------------------------------------------------------- sweeping
 
-        private void Sweep(Road road, List<RNode> nodes, int i0, List<Seg[]> sec, int k, int a, int b, in V3 mid)
+        private void Sweep(Road road, NodeList nodes, int i0, List<Seg[]> sec, int k, int a, int b, in V3 mid)
         {
             Seg first = sec[a][k];
             if (first.Visible)

@@ -37,7 +37,7 @@ namespace Overcrest.Core
 
         public readonly TrackBuilder B;
         public readonly string Name;
-        public readonly List<RNode> Nodes = new List<RNode>(1024);
+        public readonly NodeList Nodes = new NodeList();
         public readonly List<Span> Spans = new List<Span>();
         public readonly List<bool> SpanGap = new List<bool>();
         public readonly List<JumpInfo> Jumps = new List<JumpInfo>();
@@ -816,25 +816,27 @@ namespace Overcrest.Core
 
         public int NodeIndex(double s)
         {
-            int lo = 0, hi = Nodes.Count - 1;
-            while (hi - lo > 1) { int m = (lo + hi) >> 1; if (Nodes[m].S <= s) lo = m; else hi = m; }
+            int lo = 0, hi = Nodes.Count - 1; var nodes = Nodes;
+            while (hi - lo > 1) { int m = (lo + hi) >> 1; if (nodes[m].S <= s) lo = m; else hi = m; }
             return lo;
         }
 
-        public RNode Sample(double s)
+        public RNode Sample(double s) { Sample(s, false, out RNode n); return n; }
+
+        /// <summary>A place between two nodes. smooth: the centre line is a curve through the nodes instead of a chain of straight pieces.</summary>
+        private void Sample(double s, bool smooth, out RNode n)
         {
-            if (Nodes.Count == 1) return Nodes[0];
-            int i = NodeIndex(s); var a = Nodes[i]; var b = Nodes[Math.Min(i + 1, Nodes.Count - 1)];
+            if (Nodes.Count == 1) { n = Nodes[0]; return; }
+            int i = NodeIndex(s); ref RNode a = ref Nodes[i]; ref RNode b = ref Nodes[Math.Min(i + 1, Nodes.Count - 1)];
             double d = b.S - a.S, t = d < 1e-9 ? 0 : DM.Clamp01((s - a.S) / d);
             V3 tt = V3.Lerp(a.T, b.T, t).Normalized, uu = V3.Reject(V3.Lerp(a.U, b.U, t), tt).Normalized;
-            return new RNode
-            {
-                S = a.S + d * t, P = V3.Lerp(a.P, b.P, t), T = tt, U = uu, R = V3.Cross(uu, tt),
-                WL = DM.Lerp(a.WL, b.WL, t), WR = DM.Lerp(a.WR, b.WR, t), Dish = DM.Lerp(a.Dish, b.Dish, t),
-                QL = DM.Lerp(a.QL, b.QL, t), QR = DM.Lerp(a.QR, b.QR, t), HL = DM.Lerp(a.HL, b.HL, t), HR = DM.Lerp(a.HR, b.HR, t),
-                KL = DM.Lerp(a.KL, b.KL, t), KR = DM.Lerp(a.KR, b.KR, t), BL = DM.Lerp(a.BL, b.BL, t), BR = DM.Lerp(a.BR, b.BR, t),
-                Kh = DM.Lerp(a.Kh, b.Kh, t), Kv = DM.Lerp(a.Kv, b.Kv, t), Open = a.Open && b.Open
-            };
+            n.S = a.S + d * t; n.T = tt; n.U = uu; n.R = V3.Cross(uu, tt);
+            n.WL = DM.Lerp(a.WL, b.WL, t); n.WR = DM.Lerp(a.WR, b.WR, t); n.Dish = DM.Lerp(a.Dish, b.Dish, t);
+            n.QL = DM.Lerp(a.QL, b.QL, t); n.QR = DM.Lerp(a.QR, b.QR, t); n.HL = DM.Lerp(a.HL, b.HL, t); n.HR = DM.Lerp(a.HR, b.HR, t);
+            n.KL = DM.Lerp(a.KL, b.KL, t); n.KR = DM.Lerp(a.KR, b.KR, t); n.BL = DM.Lerp(a.BL, b.BL, t); n.BR = DM.Lerp(a.BR, b.BR, t);
+            n.Kh = DM.Lerp(a.Kh, b.Kh, t); n.Kv = DM.Lerp(a.Kv, b.Kv, t); n.Open = a.Open && b.Open;
+            if (!smooth || d < 1e-6) { n.P = V3.Lerp(a.P, b.P, t); return; }
+            double len = V3.Distance(a.P, b.P); n.P = V3.Hermite(a.P, a.T * len, b.P, b.T * len, t);
         }
 
         public Span SpanAt(double s, out bool gap)

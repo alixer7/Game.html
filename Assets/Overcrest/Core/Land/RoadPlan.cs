@@ -47,22 +47,19 @@ namespace Overcrest.Core
         {
             int lo = 0, hi = _l.Length - 1; if (s <= _l[0].S) return _l[0]; if (s >= _l[hi].S) return _l[hi];
             while (hi - lo > 1) { int m = (lo + hi) >> 1; if (_l[m].S <= s) lo = m; else hi = m; }
-            double d = _l[hi].S - _l[lo].S; return Mix(lo, d < 1e-9 ? 0 : (s - _l[lo].S) / d);
+            double d = _l[hi].S - _l[lo].S; Mix(lo, d < 1e-9 ? 0 : (s - _l[lo].S) / d, out Line l); return l;
         }
 
         /// <summary>The first block that does not end before s.</summary>
         private int From(double s) { int lo = 0, hi = _b.Length - 1; while (lo < hi) { int m = (lo + hi) >> 1; if (_l[Math.Min(_l.Length - 1, (m + 1) * Block)].S < s) lo = m + 1; else hi = m; } return lo; }
 
         /// <summary>Between two lines: the middle follows a smooth curve, everything else changes evenly.</summary>
-        private Line Mix(int i, double t)
+        private void Mix(int i, double t, out Line o)
         {
             ref Line a = ref _l[i]; ref Line b = ref _l[i + 1]; double dx = b.X - a.X, dz = b.Z - a.Z, len = Math.Sqrt(dx * dx + dz * dz), t2 = t * t, t3 = t2 * t, h1 = t3 - 2 * t2 + t, h3 = t3 - t2, h2 = 3 * t2 - 2 * t3;
             double rx = a.RX + (b.RX - a.RX) * t, rz = a.RZ + (b.RZ - a.RZ) * t, l = Math.Sqrt(rx * rx + rz * rz); if (l < 1e-9) { rx = a.RX; rz = a.RZ; l = 1; } rx /= l; rz /= l;
-            return new Line
-            {
-                S = a.S + (b.S - a.S) * t, X = a.X + dx * h2 + (a.FX * h1 + b.FX * h3) * len, Z = a.Z + dz * h2 + (a.FZ * h1 + b.FZ * h3) * len, RX = rx, RZ = rz, FX = -rz, FZ = rx,
-                WL = a.WL + (b.WL - a.WL) * t, WR = a.WR + (b.WR - a.WR) * t, Flat = a.Flat + (b.Flat - a.Flat) * t
-            };
+            o.S = a.S + (b.S - a.S) * t; o.X = a.X + dx * h2 + (a.FX * h1 + b.FX * h3) * len; o.Z = a.Z + dz * h2 + (a.FZ * h1 + b.FZ * h3) * len; o.RX = rx; o.RZ = rz; o.FX = -rz; o.FZ = rx;
+            o.WL = a.WL + (b.WL - a.WL) * t; o.WR = a.WR + (b.WR - a.WR) * t; o.Flat = a.Flat + (b.Flat - a.Flat) * t;
         }
 
         /// <summary>
@@ -116,11 +113,11 @@ namespace Overcrest.Core
             double a = 0, b = 1, ga = g0, gb = g1, t = g0 / (g0 - g1); Line l = default(Line);
             for (int it = 0; it < 6; it++)
             {
-                l = Mix(i, t); double g = (x - l.X) * l.FX + (z - l.Z) * l.FZ; if (Math.Abs(g) < 1e-7) break;
+                Mix(i, t, out l); double g = (x - l.X) * l.FX + (z - l.Z) * l.FZ; if (Math.Abs(g) < 1e-7) break;
                 if (g >= 0) { a = t; ga = g; } else { b = t; gb = g; }
                 t = a + (b - a) * ga / (ga - gb);
             }
-            p = new Spot { S = l.S, Lat = (x - l.X) * l.RX + (z - l.Z) * l.RZ, WL = l.WL, WR = l.WR, Flat = l.Flat }; return true;
+            p.S = l.S; p.Lat = (x - l.X) * l.RX + (z - l.Z) * l.RZ; p.WL = l.WL; p.WR = l.WR; p.Flat = l.Flat; return true;
         }
 
         /// <summary>Box on the map around a stretch of the road with something added on both sides.</summary>

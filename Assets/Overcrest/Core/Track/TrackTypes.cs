@@ -161,6 +161,27 @@ namespace Overcrest.Core
         public V3 Point(double x, double y) { return P + R * x + U * y; }
     }
 
+    /// <summary>
+    /// The nodes of a road. They are looked at in place: one of them has 216 bytes, and an ordinary list copies all of them each time
+    /// somebody wants to know a single number.
+    /// </summary>
+    public sealed class NodeList
+    {
+        private RNode[] _n = new RNode[1024]; private int _count;
+        public int Count { get { return _count; } }
+        public ref RNode this[int i] { get { if ((uint)i >= (uint)_count) throw new ArgumentOutOfRangeException(nameof(i)); return ref _n[i]; } }
+        public void Add(in RNode n) { if (_count == _n.Length) Array.Resize(ref _n, _count * 2); _n[_count++] = n; }
+        public Walk GetEnumerator() { return new Walk(this); }
+
+        public struct Walk
+        {
+            private readonly NodeList _l; private int _i;
+            internal Walk(NodeList l) { _l = l; _i = -1; }
+            public bool MoveNext() { return ++_i < _l._count; }
+            public ref RNode Current { get { return ref _l._n[_i]; } }
+        }
+    }
+
     public enum ReliefKind : byte
     {
         /// <summary>Waves across the road.</summary>

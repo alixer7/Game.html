@@ -119,7 +119,7 @@ namespace Overcrest.Core
                         for (int k = _start[cell]; k < end; k++)
                         {
                             ref Edge s = ref _edges[k]; double dx = x - s.X, dz = z - s.Z, dd = dx * dx + dz * dz; if (dd > reach) continue;
-                            double d = Math.Max(0, Math.Sqrt(dd) - (dx * s.RX + dz * s.RZ < 0 ? s.WL : s.WR)); if (d < best) best = d;
+                            double w = dx * s.RX + dz * s.RZ < 0 ? s.WL : s.WR, m = best + w; if (dd > m * m * (1 + 1e-9)) continue; double d = Math.Max(0, Math.Sqrt(dd) - w); if (d < best) best = d;
                         }
                     }
                 }

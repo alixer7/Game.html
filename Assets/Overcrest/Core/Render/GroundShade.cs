@@ -12,7 +12,7 @@ namespace Overcrest.Core
     public static class GroundShade
     {
         /// <summary>Metres between two points of the height map, blocks of it that are skipped at once, size of the joined meshes.</summary>
-        private const double Finest = 2, Tile = 128; private const int Block = 16, Most = 1600000;
+        private const double Finest = 2, Tile = 128; private const int Block = 16, Few = 4, Most = 1600000;
         /// <summary>
         /// Beyond this distance from a road no shadows are drawn. Light that stays in the ground for longer than Reach metres counts as gone:
         /// a mountain does not darken the whole valley behind it.
@@ -68,7 +68,7 @@ namespace Overcrest.Core
         /// <summary>The lowest ground at every place that light can fall on. Where there is none, over water and clouds, no shadow can be seen either.</summary>
         private sealed class Lows
         {
-            private readonly float[] _y; private float[] _block; private readonly int _nx, _nz, _bx, _bz; private readonly double _x0, _z0, _cell, _inv; private double _dx, _dz, _drop, _bottom; private V3 _sun;
+            private readonly float[] _y; private float[] _block, _small; private int _sx; private readonly int _nx, _nz, _bx, _bz; private readonly double _x0, _z0, _cell, _inv; private double _dx, _dz, _drop, _bottom; private V3 _sun;
 
             public Lows(double x0, double z0, double x1, double z1)
             {
@@ -114,11 +114,16 @@ namespace Overcrest.Core
             public void Finish(V3 sun)
             {
                 double flat = Math.Max(1e-3, Math.Sqrt(sun.x * sun.x + sun.z * sun.z)); _sun = sun; _dx = -sun.x / flat; _dz = -sun.z / flat; _drop = Math.Max(0.02, sun.y / flat);
-                // The lowest ground of every block and its eight neighbours: light that is deeper stays below ground for a whole block.
-                var low = new float[_bx * _bz]; for (int i = 0; i < low.Length; i++) low[i] = float.PositiveInfinity;
-                for (int j = 0; j < _nz; j++) for (int i = 0; i < _nx; i++) { float y = _y[j * _nx + i]; ref float b = ref low[j / Block * _bx + i / Block]; if (float.IsPositiveInfinity(y)) b = float.NegativeInfinity; else if (y < b) b = y; }
-                _bottom = 1e9; foreach (float y in _y) if (y < _bottom) _bottom = y;
-                for (int j = 0; j < _bz; j++) for (int i = 0; i < _bx; i++) { float b = float.PositiveInfinity; for (int v = Math.Max(0, j - 1); v <= Math.Min(_bz - 1, j + 1); v++) for (int u = Math.Max(0, i - 1); u <= Math.Min(_bx - 1, i + 1); u++) b = Math.Min(b, low[v * _bx + u]); _block[j * _bx + i] = b; }
+                _block = Lowest(Block, out _); _small = Lowest(Few, out _sx); _bottom = 1e9; foreach (float y in _y) if (y < _bottom) _bottom = y;
+            }
+
+            /// <summary>The lowest ground of every block of so many cells and its eight neighbours: light that is deeper stays below ground for a whole block.</summary>
+            private float[] Lowest(int size, out int bx)
+            {
+                int nx = bx = (_nx + size - 1) / size, nz = (_nz + size - 1) / size; var low = new float[nx * nz]; var all = new float[nx * nz];
+                Rows.Run(nz, b => { for (int i = 0; i < nx; i++) low[b * nx + i] = float.PositiveInfinity; for (int j = b * size; j < Math.Min(_nz, b * size + size); j++) for (int i = 0; i < _nx; i++) { float y = _y[j * _nx + i]; ref float l = ref low[b * nx + i / size]; if (float.IsPositiveInfinity(y)) l = float.NegativeInfinity; else if (y < l) l = y; } });
+                Rows.Run(nz, j => { for (int i = 0; i < nx; i++) { float b = float.PositiveInfinity; for (int v = Math.Max(0, j - 1); v <= Math.Min(nz - 1, j + 1); v++) for (int u = Math.Max(0, i - 1); u <= Math.Min(nx - 1, i + 1); u++) b = Math.Min(b, low[v * nx + u]); all[j * nx + i] = b; } });
+                return all;
             }
 
             /// <summary>First index of every triangle that faces the sun and behind which its light comes out of the ground again.</summary>
@@ -155,6 +160,7 @@ namespace Overcrest.Core
                 {
                     double h = y - t * _drop, u = (x + _dx * t - _x0) * _inv, v = (z + _dz * t - _z0) * _inv; if (h < _bottom || u < 0 || v < 0 || u >= _nx - 1 || v >= _nz - 1) return false;
                     int i = (int)u, j = (int)v; if (h < _block[j / Block * _bx + i / Block]) { t += Block * _cell; continue; }
+                    if (t >= 2 && h < _small[j / Few * _sx + i / Few]) { t += Few * _cell; continue; }
                     int k = j * _nx + i; u -= i; v -= j; double low = (_y[k] * (1 - u) + _y[k + 1] * u) * (1 - v) + (_y[k + _nx] * (1 - u) + _y[k + _nx + 1] * u) * v; if (!(h <= low + Slack)) return true;
                     t += t < 2 ? 0.8 : _cell;
                 }

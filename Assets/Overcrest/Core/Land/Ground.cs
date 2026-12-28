@@ -198,7 +198,7 @@ namespace Overcrest.Core
         /// <summary>A road that passes above the land; the land keeps below it.</summary>
         private struct Over { public double X, Z, RX, RZ, WL, WR, Y, Tilt, Room, Soft; }
 
-        private readonly List<Over> _over = new List<Over>(); private const double OverCell = 24; private readonly Dictionary<long, List<int>> _overMap = new Dictionary<long, List<int>>();
+        private readonly List<Over> _over = new List<Over>(); private Over[] _overs; private const double OverCell = 24; private readonly Dictionary<long, List<int>> _overMap = new Dictionary<long, List<int>>();
         /// <summary>Furthest distance at which a road still pulls the land towards it.</summary>
         private const double Reach = 84, Exact = 12;
 
@@ -287,10 +287,10 @@ namespace Overcrest.Core
 
         private double Below(double x, double z, double h)
         {
-            int cx = (int)Math.Floor(x / OverCell), cz = (int)Math.Floor(z / OverCell); if (!_overMap.TryGetValue(((long)(cx + 100000) << 24) | (long)(cz + 100000), out var l)) return h; double top = 1e9, soft = 0.5;
+            int cx = (int)Math.Floor(x / OverCell), cz = (int)Math.Floor(z / OverCell); if (!_overMap.TryGetValue(((long)(cx + 100000) << 24) | (long)(cz + 100000), out var l)) return h; double top = 1e9, soft = 0.5; var overs = _overs; if (overs == null || overs.Length != _over.Count) _overs = overs = _over.ToArray();
             foreach (int k in l)
             {
-                var o = _over[k]; double dx = x - o.X, dz = z - o.Z, lat = DM.Clamp(dx * o.RX + dz * o.RZ, -o.WL, o.WR); dx -= o.RX * lat; dz -= o.RZ * lat; double e = Math.Sqrt(dx * dx + dz * dz), y = o.Y + o.Tilt * lat - o.Room + Math.Max(0, e - 1.5) * 0.9; if (y < top) { top = y; soft = o.Soft; }
+                ref Over o = ref overs[k]; double dx = x - o.X, dz = z - o.Z, lat = DM.Clamp(dx * o.RX + dz * o.RZ, -o.WL, o.WR); dx -= o.RX * lat; dz -= o.RZ * lat; double e = Math.Sqrt(dx * dx + dz * dz), y = o.Y + o.Tilt * lat - o.Room + Math.Max(0, e - 1.5) * 0.9; if (y < top) { top = y; soft = o.Soft; }
             }
             if (top > 1e8) return h; double q = h - top; return q > soft ? top : q > -soft ? h - (q + soft) * (q + soft) / (4 * soft) : h;
         }

@@ -12,7 +12,7 @@ namespace Overcrest.Core
         /// <summary>The road seen from above.</summary>
         public RoadPlan Plan
         {
-            get { Settle(); if (_plan == null || _planned != Nodes.Count) { _plan = new RoadPlan(this); _planned = Nodes.Count; } return _plan; }
+            get { if (_run >= 0) Settle(); if (_plan == null || _planned != Nodes.Count) { _plan = new RoadPlan(this); _planned = Nodes.Count; } return _plan; }
         }
 
         private Sheet _on; private bool _bare, _follow; private double _camber = 1, _soft = 0.05, _sink0, _sink1, _sinkS, _sinkL = 1;
@@ -128,11 +128,7 @@ namespace Overcrest.Core
         }
 
         /// <summary>Like Sample, but the centre line is a smooth curve through the nodes instead of a chain of straight pieces.</summary>
-        internal RNode SampleSmooth(double s)
-        {
-            int i = NodeIndex(s); var n = Sample(s); if (Nodes.Count < 2) return n; var a = Nodes[i]; var b = Nodes[Math.Min(i + 1, Nodes.Count - 1)]; double d = b.S - a.S; if (d < 1e-6) return n;
-            double len = V3.Distance(a.P, b.P); n.P = V3.Hermite(a.P, a.T * len, b.P, b.T * len, DM.Clamp01((s - a.S) / d)); return n;
-        }
+        internal RNode SampleSmooth(double s) { Sample(s, true, out RNode n); return n; }
 
         private bool? _earth;
         /// <summary>Whether banks of earth stand beside this road anywhere.</summary>
@@ -151,7 +147,7 @@ namespace Overcrest.Core
         /// </summary>
         internal double GroundAt(double s, double lat, double over, out double beyond)
         {
-            var n = SampleSmooth(s); double f = Math.Max(0.05, Math.Sqrt(n.R.x * n.R.x + n.R.z * n.R.z)); int side = lat < 0 ? -1 : 1; beyond = over; bool gap = true; var sp = Earthen ? SpanAt(s, out gap) : null; if (gap) sp = null;
+            Sample(s, true, out RNode n); double f = Math.Max(0.05, Math.Sqrt(n.R.x * n.R.x + n.R.z * n.R.z)); int side = lat < 0 ? -1 : 1; beyond = over; bool gap = true; var sp = Earthen ? SpanAt(s, out gap) : null; if (gap) sp = null;
             if (over > 0 && sp != null)
             {
                 var e = side < 0 ? sp.Left : sp.Right; double part = side < 0 ? n.KL : n.KR, up = side < 0 ? n.QL : n.QR;
