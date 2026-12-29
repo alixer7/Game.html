@@ -12,6 +12,7 @@ import com.aura.core.assistant.device.Sky
 import com.aura.core.assistant.device.SongRef
 import com.aura.core.assistant.device.WeatherRef
 import com.aura.core.assistant.exec.ActionResult
+import com.aura.core.assistant.exec.FailReason
 import com.aura.core.assistant.exec.UndoHandle
 import com.aura.core.assistant.nlu.DeviceSwitch
 import com.aura.core.assistant.nlu.MediaCommand
@@ -33,6 +34,9 @@ import kotlin.math.roundToInt
 /** What a tool found or did: [said] to the user in their language, [output] for a model that called it. */
 data class Report(val said: String, val output: String) {
     fun done(undo: UndoHandle? = null) = ActionResult.Done(Phrase("plain", "text" to said), undo, output)
+
+    /** For something that could not be done: the task stops here. */
+    fun failed(reason: FailReason = FailReason.Error, capability: String? = null) = ActionResult.Failed(reason, Phrase("plain", "text" to said), capability, output)
 }
 
 /**
@@ -150,6 +154,11 @@ class Reports(private val lang: Lang, private val now: ZonedDateTime, private va
             "Added \"${e.title}\" on ${if (e.allDay) DAY.format(e.start) + ", all day" else stamp(e.start)}${repeat?.let { ", " + Names.repeat(it, Lang.En) } ?: ""}.",
         )
     }
+
+    fun noCalendar(): Report = Report(
+        t("There's no calendar on this phone that I can add to. Add an account to your calendar app first.", "لا يوجد في هاتفك تقويم أستطيع الإضافة إليه. أضف حسابًا إلى تطبيق التقويم أولًا."),
+        "There is no calendar on this phone that Luma can add to.",
+    )
 
     /** How long until [date]; [moon] when sighting the moon settles it. */
     fun countdown(what: String, date: LocalDate, moon: Boolean = false): Report {
@@ -276,6 +285,14 @@ class Reports(private val lang: Lang, private val now: ZonedDateTime, private va
 
     fun replied(to: String): Report = Report(t("Replied to $to.", "أرسلت الرد إلى $to."), "Replied to $to.")
 
+    fun notificationGone(): Report = Report(t("That notification isn't there anymore.", "هذا الإشعار لم يعد موجودًا."), "No notification with that key; list the notifications again.")
+
+    /** [app]'s notification has nowhere to type an answer, or did not take it ([tried]). */
+    fun noReply(app: String, tried: Boolean = false): Report = Report(
+        if (tried) t("$app didn't take the reply. Open it to answer.", "لم يقبل $app الرد. افتحه للرد.") else t("$app doesn't take replies from its notifications. Open it to answer.", "لا يقبل $app الرد من الإشعار. افتحه للرد."),
+        if (tried) "$app did not accept the reply." else "That notification takes no reply; open it instead.",
+    )
+
     /** The latest message of each conversation, newest first. */
     fun conversations(items: List<MessageRef>): Report {
         if (items.isEmpty()) return Report(t("You have no messages.", "ليس لديك رسائل."), "No messages.")
@@ -391,6 +408,12 @@ class Reports(private val lang: Lang, private val now: ZonedDateTime, private va
         return Report(said, output)
     }
 
+    /** Only the user can agree to ask the weather service, by asking Luma about the weather. */
+    fun weatherOff(): Report = Report(t("The weather is off until you allow the weather service.", "الطقس متوقف حتى تسمح بخدمة الطقس."), "The weather is off: the user has not allowed the weather service. Search the web instead.")
+    fun weatherNoPlace(): Report = Report(t("I don't know which city you're in.", "لا أعرف في أي مدينة أنت."), "No home city is set; give a place.")
+    fun weatherUnreachable(): Report = Report(t("I can't reach the weather service right now.", "لا أستطيع الوصول إلى خدمة الطقس الآن."), "The weather service can't be reached.")
+    fun placeUnknown(place: String): Report = Report(t("I couldn't find a place called $place.", "لم أجد مكانًا باسم $place."), "No place called \"$place\".")
+
     // ---- Sound, screen and switches --------------------------------------------------------------------------------- //
 
     fun volume(stream: VolumeStream, percent: Int): Report {
@@ -422,14 +445,38 @@ class Reports(private val lang: Lang, private val now: ZonedDateTime, private va
         return Report(t("${name.cap()} is ${if (on) "on" else "off"}.", if (on) "شغّلت $name." else "أوقفت $name."), "${Names.switch(what, Lang.En)} is now ${if (on) "on" else "off"}.")
     }
 
+    /** Arabic words agree with the setting's name: "البيانات تعمل", "الواي فاي يعمل". */
+    private fun ar(what: DeviceSwitch, he: String, she: String) = if (what == DeviceSwitch.MobileData || what == DeviceSwitch.Hotspot) she else he
+
+    fun switchedAlready(what: DeviceSwitch, on: Boolean): Report {
+        val name = Names.switch(what, lang)
+        return Report(
+            if (on) t("${name.cap()} is already on.", "$name ${ar(what, "يعمل", "تعمل")} بالفعل.") else t("${name.cap()} is already off.", "$name ${ar(what, "متوقف", "متوقفة")} بالفعل."),
+            "${Names.switch(what, Lang.En)} is ${if (on) "on" else "off"} already.",
+        )
+    }
+
+    /** Its settings are in front, for the user to do it. [tip]: say how Luma could next time. */
+    fun switchOpened(what: DeviceSwitch, on: Boolean, tip: Boolean): Report {
+        val name = Names.switch(what, lang)
+        return Report(
+            t("Android leaves $name to you. I opened its settings: turn it ${if (on) "on" else "off"} there.", "يترك أندرويد $name لك. فتحت الإعدادات، ${if (on) ar(what, "شغّله", "شغّلها") else ar(what, "أوقفه", "أوقفها")} من هناك.") +
+                if (tip) t(" With Aura's accessibility service on, I can do it for you.", " إن فعّلت خدمة إمكانية الوصول لأورا فسأفعل ذلك بنفسي.") else "",
+            "Its settings are open; the user turns ${Names.switch(what, Lang.En)} ${if (on) "on" else "off"} there.",
+        )
+    }
+
+    fun switchMissing(what: DeviceSwitch): Report = Report(t("This phone has no ${Names.switch(what, lang)}.", "لا يوجد ${Names.switch(what, lang)} في هذا الهاتف."), "This phone has no ${Names.switch(what, Lang.En)}.")
+    fun switchFailed(what: DeviceSwitch): Report = Report(t("I couldn't change ${Names.switch(what, lang)}.", "تعذّر عليّ تغيير ${Names.switch(what, lang)}."), "${Names.switch(what, Lang.En)} could not be changed.")
+
     /** [on]: null when the phone doesn't say. */
     fun switchState(what: DeviceSwitch, on: Boolean?): Report {
         val name = Names.switch(what, lang)
         val en = Names.switch(what, Lang.En)
         return when (on) {
-            true -> Report(t("Yes, ${name} is on.", "نعم، $name يعمل."), "$en is on.")
-            false -> Report(t("No, ${name} is off.", "لا، $name متوقف."), "$en is off.")
-            null -> Report(t("Android doesn't tell me whether $name is on.", "لا يخبرني أندرويد إن كان $name يعمل."), "The state of $en is not available.")
+            true -> Report(t("Yes, ${name} is on.", "نعم، $name ${ar(what, "يعمل", "تعمل")}."), "$en is on.")
+            false -> Report(t("No, ${name} is off.", "لا، $name ${ar(what, "متوقف", "متوقفة")}."), "$en is off.")
+            null -> Report(t("Android doesn't tell me whether $name is on.", "لا يخبرني أندرويد إن ${ar(what, "كان", "كانت")} $name ${ar(what, "يعمل", "تعمل")}."), "The state of $en is not available.")
         }
     }
 
@@ -473,18 +520,61 @@ class Reports(private val lang: Lang, private val now: ZonedDateTime, private va
         )
     }
 
+    /** [playing]: sound came out within a few seconds of asking [app] (null: the phone's music app) for [query]. */
+    fun played(query: String?, app: String?, playing: Boolean): Report {
+        val what = query?.let(::quote)
+        val on = app?.let { t(" on $it", " في $it") }.orEmpty()
+        val model = query?.let { "\"$it\"" } ?: "music"
+        return if (playing) Report(t("Playing ${what ?: "music"}$on.", "أشغّل ${what ?: "الموسيقى"}$on."), "Playing $model${app?.let { " on $it" } ?: ""}.")
+        else Report(
+            t("I asked ${app ?: "your music app"} for ${what ?: "music"}, but nothing is playing yet. Pick it there.", "طلبت ${what ?: "الموسيقى"} من ${app ?: "تطبيق الموسيقى"} لكن لم يبدأ التشغيل بعد. اخترها من هناك."),
+            "Asked ${app ?: "the music app"} for $model, but nothing is playing yet.",
+        )
+    }
+
     // ---- Everything else ----------------------------------------------------------------------------------------------------- //
+
+    fun noApp(): Report = Report(t("No app on this phone does that.", "لا يوجد على هاتفك تطبيق لذلك."), "No app on this phone does that.")
+    fun notOpened(what: String): Report = Report(t("I couldn't open $what.", "تعذّر عليّ فتح $what."), "$what could not be opened.")
+
+    /** Android kept Luma from opening [what] over another app; a notification lets the user do it. */
+    fun openBlocked(what: String): Report = Report(t("Android didn't let me open $what from here. Tap my notification to open it.", "لم يسمح لي أندرويد بفتح $what من هنا. اضغط إشعاري لفتحه."), "Android blocked opening $what from the background; the user can tap a notification to open it.")
+
+    fun camera(mode: String): Report = when (mode) {
+        "selfie" -> Report(t("Here's the camera. Switch to the front one if it isn't on yet.", "تفضل الكاميرا. بدّل إلى الأمامية إن لم تكن مفعّلة."), "The camera is open for a selfie; the user takes it.")
+        "video" -> Report(t("Here's the camera. Press record when you're ready.", "تفضل الكاميرا. اضغط زر التسجيل حين تكون جاهزًا."), "The camera is open for a video; the user records it.")
+        else -> Report(t("Here's the camera.", "تفضل الكاميرا."), "The camera is open; the user takes the photo.")
+    }
+
+    /** [address]: null when [to] has none on this phone. */
+    fun email(to: String?, address: String?): Report = when {
+        address != null -> Report(t("Your email to $to is ready. Check it and tap Send.", "رسالتك إلى $to جاهزة. راجعها ثم اضغط إرسال."), "An email to $address is open; the user sends it.")
+        to != null -> Report(t("Your email is ready, but I have no address for $to. Add it, then tap Send.", "رسالتك جاهزة، لكن ليس لدي بريد $to. أضفه ثم اضغط إرسال."), "An email is open, without an address: none is known for $to. The user adds it and sends it.")
+        else -> Report(t("Your email is ready. Add who it's for and tap Send.", "رسالتك جاهزة. أضف المستلم ثم اضغط إرسال."), "An email is open; the user adds the recipient and sends it.")
+    }
+
+    fun copied(): Report = Report(t("Copied.", "نسخته."), "Copied.")
+
+    fun alarmCancelled(at: ZonedDateTime): Report = Report(t("Turned off your alarm for ${moment(at)}.", "أوقفت منبّه ${moment(at)}."), "The alarm for ${stamp(at)} is off.")
+
+    /** The clock app is showing them; [cancel]: for the user to turn one off there. */
+    fun clockShown(timers: Boolean, cancel: Boolean): Report = Report(
+        if (timers) t("Here are your timers.", "هذه مؤقتاتك.") + if (cancel) t(" Stop it there.", " أوقفه منها.") else ""
+        else t("Here are your alarms.", "هذه منبّهاتك.") + if (cancel) t(" Turn it off there.", " أوقفه منها.") else "",
+        "The clock app is showing the ${if (timers) "timers" else "alarms"}${if (cancel) "; the user turns it off there" else ""}.",
+    )
 
     fun nextAlarm(at: ZonedDateTime?): Report =
         if (at == null) Report(t("No alarm is set.", "لا يوجد منبه مضبوط."), "No alarm is set.")
         else Report(t("Your next alarm is ${moment(at)}.", "منبهك القادم ${moment(at)}."), "Next alarm: ${stamp(at)}.")
 
     /**
-     * The day ahead ([missed] false) or what came in meanwhile. Null parts could not be read (no
-     * permission, no weather consent) and are left out.
+     * The day ahead ([missed] false) or what came in meanwhile. Null parts could not be read and are
+     * left out; [blocked] names those the user has not allowed, by their capability.
      */
     fun briefing(
         weather: WeatherRef?, events: List<EventRef>?, reminders: List<ReminderRef>, notifications: List<NotificationRef>?, missedCalls: List<CallRef>?, batteryPercent: Int?, missed: Boolean,
+        blocked: List<String> = emptyList(),
     ): Report {
         val parts = ArrayList<String>()
         val output = ArrayList<String>()
@@ -518,8 +608,13 @@ class Reports(private val lang: Lang, private val now: ZonedDateTime, private va
             if (rest > 0) parts += t("${counted(rest, "other notification", "other notifications", "", "", "", "")} waiting.".let { if (people.isEmpty()) it.replace("other ", "") else it }, "و${counted(rest, "", "", "إشعار آخر", "إشعاران آخران", "إشعارات أخرى", "إشعارًا آخر")} بانتظارك.")
             output += if (all.isEmpty()) "No notifications." else notifications(all, null).output
         }
-        if (missed && parts.isEmpty()) return Report(t("You didn't miss anything.", "لم يفتك شيء."), "Nothing missed.")
+        val unseen = if (blocked.isEmpty()) null else {
+            output += "Not allowed to read: ${blocked.joinToString { Names.capability(it, Lang.En).removePrefix("your ") }}."
+            t("I'm not allowed to see ${Names.list(blocked.map { Names.capability(it, lang) }, lang)} yet. You can change that in Luma's settings.", "لا يُسمح لي بعد برؤية ${Names.list(blocked.map { Names.capability(it, lang) }, lang)}. يمكنك تغيير ذلك من إعدادات لوما.")
+        }
+        if (missed && parts.isEmpty()) return if (unseen == null) Report(t("You didn't miss anything.", "لم يفتك شيء."), "Nothing missed.") else Report(unseen, output.joinToString("\n"))
         batteryPercent?.takeIf { !missed && it <= 30 }?.let { parts += t("Your battery is at $it%, so charge before you go.", "بطاريتك $it%، فاشحنها قبل أن تخرج.") }
+        unseen?.let { parts += it }
         return Report(parts.joinToString("\n"), output.joinToString("\n"))
     }
 

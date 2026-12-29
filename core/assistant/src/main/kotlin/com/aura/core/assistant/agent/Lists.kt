@@ -40,8 +40,10 @@ object Lists {
     /** [title] inside a sentence: "your shopping list". Names with capitals of their own keep them. */
     fun inline(title: String): String = if (title.drop(1).any { it.isUpperCase() }) title else title.replaceFirstChar { it.lowercase() }
 
-    /** True when [n] is a list: a title and entries under it. */
-    fun isList(n: NoteRef): Boolean = n.text.lines().drop(1).any { it.startsWith(BULLET) }
+    private val bareTitle = Regex("(?i).{1,60} list|قائمة .{1,60}")
+
+    /** True when [n] is a list: a title and entries under it, or the title alone once all is ticked off. */
+    fun isList(n: NoteRef): Boolean = n.text.lines().let { l -> l.drop(1).any { it.startsWith(BULLET) } || (l.size == 1 && bareTitle.matches(l[0].trim())) }
 
     /** The list called [name], or the shopping list when none is named and there is one. */
     fun find(name: String?, notes: List<NoteRef>): NoteRef? {

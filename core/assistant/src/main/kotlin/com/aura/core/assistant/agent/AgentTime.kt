@@ -22,8 +22,8 @@ import java.util.Locale
  * day, one to six o'clock mean the afternoon.
  */
 object AgentTime {
-    /** A sentence split into the time it names and everything else ("call mum" + "tomorrow at 5"). */
-    data class Split(val rest: String, val time: String)
+    /** A sentence split into the time it names and everything else ("call mum" + "tomorrow at 5"). [parts]: in how many places the time stood. */
+    data class Split(val rest: String, val time: String, val parts: Int = 1)
 
     /** The moment [text] names, which must be a time and nothing else; null if it isn't one. */
     fun parse(text: String, now: ZonedDateTime): ZonedDateTime? {
@@ -47,7 +47,7 @@ object AgentTime {
             val range = mapped.originalRange(words[r.first].range.first, words[r.last].range.last + 1)
             out.replace(range.first, range.last + 1, " ")
         }
-        return Split(out.toString().replace(Regex("\\s+"), " ").trim(' ', ',', '،'), time)
+        return Split(out.toString().replace(Regex("\\s+"), " ").trim(' ', ',', '،'), time, runs.size)
     }
 
     /** The days [text] names, both ends included ("tomorrow", "this week", "يوم الاحد"); null if it names none. */
@@ -79,13 +79,15 @@ object AgentTime {
     /**
      * The time a model gave for something the user asked for in [said]. The user's own words win where
      * they are clear, since small models drop the day or get the sum wrong: one counted from now ("in
-     * half an hour") always; a named one when the model's shows the same clock, or no day at all.
+     * half an hour") unless they name another time besides; a named one when the model's shows the
+     * same clock, or no day at all.
      */
     fun forModel(given: String, said: String, now: ZonedDateTime): ZonedDateTime? {
-        val own = split(said)?.time
+        val split = split(said)
+        val own = split?.time
         val ownTime = own?.let { parse(it, now) }?.takeIf { it.isAfter(now) }
-        if (ownTime != null && Regex("^(?:in|after|بعد|خلال)\\s").containsMatchIn(own)) return ownTime
         val model = parse(given, now)
+        if (ownTime != null && Regex("^(?:in|after|بعد|خلال)\\s").containsMatchIn(own)) return if (split.parts == 1 || model == null) ownTime else model
         if (ownTime == null) return model
         if (model == null || !model.isAfter(now)) return ownTime
         val sameClock = model.hour % 12 == ownTime.hour % 12 && model.minute == ownTime.minute

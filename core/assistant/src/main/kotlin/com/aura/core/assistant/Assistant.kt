@@ -6,6 +6,8 @@ import com.aura.core.assistant.agent.AgentRouting
 import com.aura.core.assistant.agent.AgentTool
 import com.aura.core.assistant.agent.AgentTools
 import com.aura.core.assistant.agent.Exposure
+import com.aura.core.assistant.agent.ModelArguments
+import com.aura.core.assistant.agent.Repeat
 import com.aura.core.assistant.auth.ApprovalChannel
 import com.aura.core.assistant.auth.ApprovalRequest
 import com.aura.core.assistant.auth.AuthorizationLedger
@@ -49,6 +51,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Clock
+import java.time.DayOfWeek
+import java.time.ZonedDateTime
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Everything the assistant tells the presentation layer (Luma's character, chat panel, cards). */
@@ -84,6 +88,8 @@ class Assistant(
     private val agentHost: AgentHost? = null,
     /** Installed apps, to notice a request aimed at one ("message Sara on WhatsApp"). */
     private val appNames: () -> List<String> = { emptyList() },
+    /** The days off where the user lives, for a model's "weekdays". */
+    private val weekend: () -> Set<DayOfWeek> = { Repeat.WEEKEND },
     private val listener: (AssistantOutput) -> Unit,
 ) {
     /** Most tool calls an external provider may make for one request. */
@@ -425,7 +431,7 @@ class Assistant(
                         exchange += ExchangeItem.Calls(response.text.ifBlank { null }, response.toolCalls, response.opaque)
                         val results = ArrayList<ToolResult>()
                         for (call in response.toolCalls) {
-                            val (result, stop) = runToolCall(call, lang, p, external = !onDevice)
+                            val (result, stop) = runToolCall(call, text, lang, p, external = !onDevice)
                             results += result
                             // Luma asked the user a question on the device; the conversation continues locally.
                             if (stop) return
@@ -447,11 +453,12 @@ class Assistant(
         }
     }
 
-    private suspend fun runToolCall(call: ToolCall, lang: Lang, p: LumaPrefs, external: Boolean): Pair<ToolResult, Boolean> {
+    /** [said]: the user's request the model is working on. */
+    private suspend fun runToolCall(call: ToolCall, said: String, lang: Lang, p: LumaPrefs, external: Boolean): Pair<ToolResult, Boolean> {
         val intent = ToolBridge.toIntent(call)
         if (intent == null) {
             val tool = AgentTools.find(call.name) ?: return ToolResult(call.id, "error: unknown tool or invalid arguments", isError = true) to false
-            return runAgentTool(tool, call, lang, external) to false
+            return runAgentTool(tool, call, said, lang, external) to false
         }
         return when (val plan = planner.plan(intent, lang)) {
             is PlanResult.Answer -> {
@@ -477,18 +484,20 @@ class Assistant(
     }
 
     /**
-     * An agent tool call: checked against its schema and the user's sharing choices, previewed by
-     * the device (names resolved, risk assessed), then run as a task step, so a sensitive one waits
-     * for the user's approval like any other.
+     * An agent tool call: checked against its schema and the user's sharing choices, its times
+     * settled, previewed by the device (names resolved, risk assessed), then run as a task step, so
+     * a sensitive one waits for the user's approval like any other.
      */
-    private suspend fun runAgentTool(tool: AgentTool, call: ToolCall, lang: Lang, external: Boolean): ToolResult {
+    private suspend fun runAgentTool(tool: AgentTool, call: ToolCall, said: String, lang: Lang, external: Boolean): ToolResult {
         val host = agentHost ?: return ToolResult(call.id, "error: not available on this device", isError = true)
         if (external && !AgentTools.allowedExternally(tool.exposure, prefs().provider)) {
             return ToolResult(call.id, "not shared: the user has not allowed sharing this with an online assistant", isError = true)
         }
-        val args = AgentTools.clean(call.arguments)
-        AgentTools.validate(tool, args)?.let { return ToolResult(call.id, "error: $it", isError = true) }
-        val preview = host.preview(AgentCall(call.name, args))
+        val given = AgentTools.clean(call.arguments)
+        AgentTools.validate(tool, given)?.let { return ToolResult(call.id, "error: $it", isError = true) }
+        val settled = ModelArguments.settle(AgentCall(call.name, given), said, ZonedDateTime.now(clock), weekend())
+        settled.error?.let { return ToolResult(call.id, "error: $it", isError = true) }
+        val preview = host.preview(AgentCall(call.name, settled.args))
         preview.error?.let { return ToolResult(call.id, "error: $it", isError = true) }
         val risk = maxOf(preview.risk, tool.baseRisk)
         val action = Action.Agent(call.name, preview.call.args, preview.summary, risk, tool.capability, preview.voiceApprovable)
