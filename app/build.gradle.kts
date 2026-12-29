@@ -64,6 +64,8 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
 
     testImplementation(testFixtures(project(":core:widgets")))
+    testImplementation(testFixtures(project(":core:system")))
+    testImplementation(testFixtures(project(":core:assistant")))
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.robolectric)

@@ -48,7 +48,7 @@ class IntentParser {
         fun name(s: String) = words(s).trimEnd('.', '!', '?', '؟', '…', ' ')
         return when (intent) {
             // Without a body, the name may still hold one ("text Lina hello"): the planner takes them apart.
-            is Intent.Message -> intent.copy(who = intent.who?.let { if (intent.body == null) words(it) else it }, body = intent.body?.let(::words))
+            is Intent.Message -> intent.copy(who = intent.who?.let { if (intent.body == null) words(it) else name(it) }, body = intent.body?.let(::words))
             is Intent.Directions -> intent.copy(place = name(intent.place))
             is Everyday.TimeIn -> intent.mapText(::name)
             is Everyday.DaysUntil -> intent.mapText(::name)
@@ -212,20 +212,39 @@ class IntentParser {
     private val viaWordEn = "(?:on|via|using|through|over|in)"
     private val messengers = "(?:whatsapp|telegram|signal|messenger|viber)"
     private val sayAr = "(?:تقول|يقول|قل|قل له|قل لها|مفادها|ان|انه|انها|:)"
-    private val viaWordAr = "(?:علي|عبر|في|من خلال|باستخدام)"
+    private val viaWordAr = "(?:علي|عبر|في|من خلال|باستخدام|عن طريق|بواسطه)"
     private val messengerAr = "(?:واتساب|واتس اب|الواتساب|الواتس|واتس|تلجرام|التلجرام|تليجرام|التليجرام|تيليجرام|ماسنجر|الماسنجر|سيجنال|فايبر|انستا|الانستا|انستغرام|انستقرام|الانستقرام|سناب شات|سناب|السناب|تويتر)"
 
+    /** Who a message is for, in as many words as it takes: "Sara Ahmed", "my mom", "the family group". */
+    private val nameEn = "((?:(?:the|my|our)\\s+)?(?:\\S+\\s+){0,3}?group(?:\\s+chat)?|\\S+(?:\\s+\\S+)?)"
+
+    /** "message the work group on telegram": the app is named after who it is for. */
+    private val appAtEnd = Regex(
+        "(?<!\\b(?:i'm|im|am|is|are|was|were|be|been|me|you|us|it|him|her|them|online|active|here|there))\\s+$viaWordEn\\s+(?:my\\s+|the\\s+)?($messengers)$|" +
+            "(?<!(?:^|\\s)(?:انا|اني|انت|انتي|احنا|نحن|هو|هي|موجود|موجوده|كلمني|راسلني|رد|ردي))\\s+(?:(?:$viaWordAr|ع)\\s+)?($messengerAr)$",
+    )
+
     private fun message(s: String): Intent? {
+        val i = messageIn(s) as? Intent.Message ?: return null
+        val m = i.who?.takeIf { i.via == null }?.let(appAtEnd::find) ?: return i
+        return i.copy(who = i.who.substring(0, m.range.first), via = m.groupValues[1].ifEmpty { m.groupValues[2] })
+    }
+
+    private fun messageIn(s: String): Intent? {
         // "text Sara on WhatsApp saying hi", "whatsapp Sara saying hi", "send a WhatsApp to Sara that ...".
-        m("^(?:send )?(?:a )?(?:text|message|sms|msg)(?: to)?\\s+(\\S+(?:\\s+\\S+)?)\\s+$viaWordEn\\s+(?:the\\s+|my\\s+)?(\\S+(?:\\s+\\S+)?)\\s+$sayEn\\s+(.+)$", s)?.let { return Intent.Message(it.groupValues[1], it.groupValues[3], it.groupValues[2]) }
-        m("^(?:send )?(?:a )?$messengers(?: message)?(?: to)?\\s+(\\S+(?:\\s+\\S+)?)\\s+$sayEn\\s+(.+)$", s)?.let { r ->
+        m("^(?:send )?(?:a )?(?:text|message|msg)(?: to)?\\s+$nameEn\\s+$viaWordEn\\s+(?:the\\s+|my\\s+)?($messengers)(?:\\s*:|,?\\s+$sayEn)?\\s+(.+)$", s)?.let { return Intent.Message(it.groupValues[1], it.groupValues[3], it.groupValues[2]) }
+        m("^(?:send )?(?:a )?(?:text|message|sms|msg)(?: to)?\\s+$nameEn\\s+$viaWordEn\\s+(?:the\\s+|my\\s+)?(\\S+(?:\\s+\\S+)?)\\s+$sayEn\\s+(.+)$", s)?.let { return Intent.Message(it.groupValues[1], it.groupValues[3], it.groupValues[2]) }
+        m("^(?:send )?(?:a )?$messengers(?: message)?(?: to)?\\s+$nameEn\\s+$sayEn\\s+(.+)$", s)?.let { r ->
             return Intent.Message(r.groupValues[1], r.groupValues[2], Regex(messengers).find(s)?.value)
         }
-        m("^(?:send )?(?:a )?(?:text|message|msg)(?: to)?\\s+(\\S+(?:\\s+\\S+)?)\\s+$viaWordEn\\s+(?:the\\s+|my\\s+)?($messengers)$", s)?.let { return Intent.Message(it.groupValues[1], null, it.groupValues[2]) }
+        m("^(?:send )?(?:a )?(?:text|message|msg)(?: to)?\\s+$nameEn\\s+$viaWordEn\\s+(?:the\\s+|my\\s+)?($messengers)$", s)?.let { return Intent.Message(it.groupValues[1], null, it.groupValues[2]) }
+        // "send I'm on my way to Sara on Signal": what to say comes first.
+        m("^send\\s+(?!(?:it|this|that|them|these|those|an?|the|my|some|me|him|her)\\s)(.+)\\s+to\\s+$nameEn\\s+$viaWordEn\\s+(?:the\\s+|my\\s+)?($messengers)$", s)
+            ?.takeIf { fileKind(it.groupValues[1]) == null }?.let { return Intent.Message(it.groupValues[2], it.groupValues[1], it.groupValues[3]) }
         // "ارسل لسارة على الواتس اني متأخر", "ابعث رسالة واتساب لأحمد تعال".
         m("^(?:ارسل|ابعث|ابعت|اكتب)\\s+(?:رساله|مسج)?\\s*(?:الي\\s*|ل)(\\S+)\\s+$viaWordAr\\s+($messengerAr|[a-z][a-z0-9.]*)(?:\\s+$sayAr)?(?:\\s+(.+))?$", s)?.let { return Intent.Message(it.groupValues[1], it.groupValues[3].ifBlank { null }, it.groupValues[2]) }
         m("^(?:ارسل|ابعث|ابعت)\\s+(?:رساله|مسج)?\\s*($messengerAr)\\s+(?:الي\\s*|ل)(\\S+)(?:\\s+$sayAr)?(?:\\s+(.+))?$", s)?.let { return Intent.Message(it.groupValues[2], it.groupValues[3].ifBlank { null }, it.groupValues[1]) }
-        m("^(?:send )?(?:a )?(?:text|message|sms|msg)(?: to)?\\s+(\\S+(?:\\s+\\S+)?)\\s+$sayEn\\s+(.+)$", s)?.let { return Intent.Message(it.groupValues[1], it.groupValues[2]) }
+        m("^(?:send )?(?:a )?(?:text|message|sms|msg)(?: to)?\\s+$nameEn\\s+$sayEn\\s+(.+)$", s)?.let { return Intent.Message(it.groupValues[1], it.groupValues[2]) }
         m("^($messengers)\\s+(?!(?:web|status|call|calls|business|settings|groups?|video|update|updates|messages?|channels?|stories|chats?|app|and|is|isn't|not|won't|doesn't|was|for|on|in)(?:\\s|$))(?:to\\s+)?(.+)$", s)?.let { return Intent.Message(it.groupValues[2], null, it.groupValues[1]) }
         m("^(?:text|message|sms)\\s+(.+?)(?:\\s*:\\s*(.+))?$", s)?.let { return Intent.Message(it.groupValues[1].trim(), it.groupValues[2].ifBlank { null }) }
         m("^send (?:a )?(?:text|message|sms)(?: to)?\\s+(.+)$", s)?.let { return Intent.Message(it.groupValues[1].trim(), null) }
@@ -237,14 +256,37 @@ class IntentParser {
 
     private val onSpeaker = Regex("\\s+(?:on\\s+(?:the\\s+)?(?:loud)?speaker(?:phone)?|(?:علي|ع)\\s*(?:ال)?(?:سبيكر|سماعه الخارجيه|مكبر(?: الصوت)?))$")
 
+    /** Apps people call each other with, besides those they write in. */
+    private val callersEn = "(?:$messengers|google meet|meet|duo|imo|botim|instagram|skype|teams|zoom)"
+    private val callersAr = "(?:$messengerAr|(?:ال)?(?:ايمو|بوتيم|بوتم|سكايب|تيمز|زووم|زوم|ميت|جوجل ميت))"
+    private val video = "(?:video|فيديو|الفيديو|مرييه|مريي|صوت وصوره|صوره وصوت)"
+
+    private val callEn = Regex("^(?:(?:make|start|place|do)\\s+(?:me\\s+)?(?:an?\\s+)?)?(?:($callersEn)\\s+)?(?:($video)\\s+|(?:voice|audio|phone)\\s+)?call\\s+(?:(?:to|with)\\s+)?(.+)$")
+    private val ringEn = Regex("^(?:phone|dial|ring(?: up)?|give\\s+a\\s+call\\s+to)\\s+(.+)$")
+    private val giveACallEn = Regex("^give\\s+(.+?)\\s+(?:an?\\s+)?(?:($callersEn)\\s+)?(?:($video)\\s+)?(?:call|ring)$")
+    private val callAr = Regex(
+        "^(?:(?:اتصل|كلم|رن|دق)(?:\\s+(?:مكالمه|اتصال))?|(?:(?:اعمل|سوي|سو|اجري|اجر|ابدا|ابدي|افتح)\\s+(?:لي\\s+)?)?(?:مكالمه|اتصال))\\s+" +
+            "(?:(?:ب(?:ال)?)?($video)\\s+|(?:صوتي|صوتيه)\\s+)?(?:($callersAr)\\s+)?(?:(?:علي|مع|ب|ل|الي)\\s+)?(.+)$",
+    )
+    /** What may follow the name, in either order: "on WhatsApp", "بالفيديو". */
+    private val callOn = Regex("\\s+(?:(?:on|via|using|through|over|with|by|from|in)\\s+(?:my\\s+|the\\s+)?($callersEn)(?:\\s+app)?|(?:(?:$viaWordAr|من|ع)\\s+|ب)?($callersAr))$")
+    private val callVideo = Regex("\\s+(?:(?:on|with|by|via|using)\\s+|ب(?:ال)?|(?:مكالمه|اتصال)\\s+(?:ب(?:ال)?)?)?$video$")
+
     private fun call(s: String): Intent? {
         val quiet = s.replace(onSpeaker, "").trim()
-        m("^(?:call|phone|dial|ring(?: up)?|video call|give)\\s+(?:a call to\\s+)?(.+?)(?:\\s+(?:a call|up))?$", quiet)?.let {
-            val who = it.groupValues[1].removePrefix("to ").trim()
-            if (who.isNotEmpty()) return Intent.Call(who, speaker = quiet != s)
+        var video = false
+        var via: String? = null
+        var who = callEn.find(quiet)?.groupValues?.let { via = it[1].ifEmpty { null }; video = it[2].isNotEmpty(); it[3] }
+            ?: giveACallEn.find(quiet)?.groupValues?.let { via = it[2].ifEmpty { null }; video = it[3].isNotEmpty(); it[1] }
+            ?: ringEn.find(quiet)?.groupValues?.get(1)
+            ?: callAr.find(quiet)?.groupValues?.let { video = it[1].isNotEmpty(); via = it[2].ifEmpty { null }; it[3] }
+            ?: return null
+        repeat(2) {
+            callOn.find(who)?.let { m -> via = m.groupValues[1].ifEmpty { m.groupValues[2] }; who = who.substring(0, m.range.first) }
+            callVideo.find(who)?.let { m -> video = true; who = who.substring(0, m.range.first) }
         }
-        m("^(?:اتصل|كلم|رن|دق|اتصال)\\s+(?:(?:علي|مع|ب)\\s+)?(.+)$", quiet)?.let { return Intent.Call(it.groupValues[1].trim(), speaker = quiet != s) }
-        return null
+        who = who.replace(Regex("\\s+up$"), "").trim()
+        return if (who.isEmpty()) null else Intent.Call(who, speaker = quiet != s, via = via, video = video)
     }
 
     private fun findContact(s: String): Intent? {

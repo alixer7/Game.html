@@ -10,6 +10,7 @@ import android.provider.AlarmClock
 import android.provider.Settings
 import com.aura.core.assistant.agent.AgentCall
 import com.aura.core.assistant.agent.AgentHost
+import com.aura.core.assistant.agent.Repeat
 import com.aura.core.assistant.exec.ActionHandler
 import com.aura.core.assistant.exec.ActionResult
 import com.aura.core.assistant.exec.FailReason
@@ -79,7 +80,8 @@ class AndroidActionHandler(
         is Action.OpenApp -> openApp(action)
         is Action.SearchInApp -> inApp.search(action.packageName, action.label, action.query)
         is Action.SendViaApp -> inApp.send(action)
-        is Action.Directions -> inApp.directions(action.place, action.walking)
+        is Action.CallInApp -> inApp.call(action)
+        is Action.Directions -> inApp.directions(action.place, action.walking, action.packageName, action.packageName?.let { catalog.forPackage(it).firstOrNull()?.label })
         is Action.Agent -> agent.run(AgentCall(action.tool, action.args))
         is Action.Navigate -> navigate(action.destination, action.argument)
         is Action.OpenPanel -> openPanel(action.panel)
@@ -100,7 +102,8 @@ class AndroidActionHandler(
                 .putExtra(AlarmClock.EXTRA_HOUR, action.hour)
                 .putExtra(AlarmClock.EXTRA_MINUTES, action.minute)
                 .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
-                .apply { action.label?.let { putExtra(AlarmClock.EXTRA_MESSAGE, it) } },
+                .apply { action.label?.let { putExtra(AlarmClock.EXTRA_MESSAGE, it) } }
+                .apply { action.days?.let(::alarmDays)?.let { putIntegerArrayListExtra(AlarmClock.EXTRA_DAYS, it) } },
         )
         is Action.ApplyTheme -> applyTheme(action)
         is Action.SetDarkMode -> setDarkMode(action.dark)
@@ -184,13 +187,16 @@ class AndroidActionHandler(
         }
     }
 
+    /** The weekdays in [code] ("mon,wed", "daily") as the clock app counts them, from Sunday as 1. */
+    private fun alarmDays(code: String): ArrayList<Int>? = Repeat.parse(code)?.weekdays()?.let { days -> ArrayList(days.map { it.value % 7 + 1 }.sorted()) }
+
     private suspend fun clock(intent: Intent): ActionResult =
         if (start(intent)) ActionResult.Done() else ActionResult.Failed(FailReason.Unsupported, Phrase("no_clock_app"))
 
     // ---- Calls and messages (approved by the user before they reach here) ------------------- //
 
     private suspend fun call(a: Action.PlaceCall): ActionResult {
-        val placed = withContext(main) { CommsSystem.get(app).phone.placeCall(a.number) }
+        val placed = withContext(main) { CommsSystem.get(app).phone.placeCall(a.number, speaker = a.speaker) }
         return if (placed) ActionResult.Done() else ActionResult.Failed(FailReason.Error, Phrase("call_failed", "name" to a.displayName))
     }
 

@@ -4,7 +4,6 @@ import android.app.Application
 import android.app.Notification
 import android.content.Context
 import android.content.pm.ApplicationInfo
-import android.text.format.DateFormat
 import com.aura.app.AuraGraph
 import com.aura.core.assistant.Assistant
 import com.aura.core.assistant.plan.PlannerSettings
@@ -26,7 +25,6 @@ import com.aura.core.assistant.text.Lang
 import com.aura.core.data.SecretKeys
 import com.aura.core.model.config.LumaPrefs
 import com.aura.core.model.config.ProviderKind
-import com.aura.core.system.agent.ScreenControl
 import com.aura.core.system.agent.LumaNotebook
 import com.aura.core.system.notify.NotificationHub
 import com.aura.core.system.notify.NotificationItem
@@ -84,38 +82,26 @@ class LumaEngine(private val app: Application, private val graph: AuraGraph) {
         activityRef = activity?.let { WeakReference(it) }
     }
 
-    private val directory = AndroidDeviceDirectory(
-        app, graph.config, graph.catalog, graph.capabilities, graph.contacts, graph.media, graph.themes, graph.device, graph.monitor,
-    )
-    /** Reading and operating other apps on screen (needs the accessibility service). */
-    val screen = ScreenControl(app) { prefs().agent.blockedApps }
-    val notebook = LumaNotebook(app)
-    private val inApp = InAppActions(app, graph.opener, screen)
-    private val agentHost = AndroidAgentHost(
-        app, screen, inApp, graph.opener, graph.catalog, directory, graph.calendar, notebook,
-        prefs = { prefs().agent }, lang = { currentLang() },
-    )
-    private val handler = AndroidActionHandler(
-        app, graph.config, graph.themes, graph.catalog, graph.opener, graph.capabilities, graph.tasks, graph.tools, inApp, agentHost,
-        lang = { currentLang() }, activity = { activityRef?.get() },
-    )
+    private val phone = LumaPhone(app, graph, ::prefs, lang = { currentLang() }, activity = { activityRef?.get() })
+    private val directory = phone.directory
     private val ledger = AuthorizationLedger(clock)
     private val planner = Planner(directory, clock) {
         val p = prefs()
-        PlannerSettings(style = p.style, use24h = DateFormat.is24HourFormat(app), temperatureWarnC = p.temperatureWarnC)
+        PlannerSettings(style = p.style, use24h = phone.use24h, temperatureWarnC = p.temperatureWarnC, weekend = phone.weekend())
     }
     private val assistant = Assistant(
         parser = IntentParser(),
         planner = planner,
-        runner = TaskRunner(handler, ledger, graph.capabilities),
+        runner = TaskRunner(phone.handler, ledger, graph.capabilities),
         ledger = ledger,
         scope = work,
         clock = clock,
         prefs = ::prefs,
         providerFor = ::providerFor,
         contextFor = ::contextFor,
-        agentHost = agentHost,
+        agentHost = phone.host,
         appNames = { directory.apps().map { it.label } },
+        weekend = phone::weekend,
         listener = session::onOutput,
     )
     private val policy = ProactivePolicy(clock, prefs())
@@ -166,6 +152,7 @@ class LumaEngine(private val app: Application, private val graph: AuraGraph) {
             }
         }
         scope.launch { NotificationHub.posted.collect { notification(it) } }
+        scope.launch { LumaNotebook.fired.collect { signal(DeviceSignal.Reminder(it.text)) } }
         scope.launch { AuraAccessibilityService.foreground.collect { pkg -> setForeground(pkg, _foreground.value.fullscreen) } }
         // Memory and storage change slowly: a cheap check every few minutes, only with the screen on.
         scope.launch {

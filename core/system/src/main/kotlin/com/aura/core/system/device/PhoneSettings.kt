@@ -1,6 +1,5 @@
 package com.aura.core.system.device
 
-import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -13,6 +12,7 @@ import android.nfc.NfcAdapter
 import android.os.PowerManager
 import android.provider.Settings
 import android.telephony.TelephonyManager
+import com.aura.core.assistant.agent.ScreenDriver
 import com.aura.core.assistant.nlu.DeviceSwitch
 import com.aura.core.assistant.nlu.RingerMode
 import com.aura.core.assistant.nlu.VolumeStream
@@ -227,10 +227,11 @@ class PhoneSettings(
             if (opener.start(i, s.name) == AppOpener.Outcome.Failed) continue
             val e = screen.findSwitch(NAMES.getValue(s)) ?: continue
             if (screen.isOn(e) == on) continue
-            if (screen.tap(e) !is ScreenControl.Outcome.Done) continue
+            if (screen.tap(e) !is ScreenDriver.Outcome.Done) continue
+            delay(SWITCH_MS)
             val done = if (state(s) == null) screen.isOn(e) == on else settles(s, on)
             if (done) {
-                screen.global(AccessibilityService.GLOBAL_ACTION_BACK, "Went back")
+                screen.back()
                 return true
             }
             // It moved but the setting did not follow, so it was a switch for something else.
@@ -263,6 +264,8 @@ class PhoneSettings(
 
     private companion object {
         const val MAX_BRIGHTNESS = 255
+        /** A tapped switch takes this long to show it. */
+        const val SWITCH_MS = 900L
         const val AP_STATE_CHANGED = "android.net.wifi.WIFI_AP_STATE_CHANGED"
         const val AP_ENABLED = 13
         const val TETHER_SETTINGS = "android.settings.TETHER_SETTINGS"

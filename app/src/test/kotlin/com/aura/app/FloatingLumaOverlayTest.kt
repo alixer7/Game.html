@@ -70,6 +70,8 @@ class FloatingLumaOverlayTest {
         ShadowChoreographer.setPaused(true)
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
         waitUntil("the configuration is loaded") { graph.config.isLoaded }
+        // The edge panel has windows of its own over other apps.
+        graph.config.update { it.copy(edgePanel = it.edgePanel.copy(enabled = false)) }
     }
 
     @After fun switchOff() {

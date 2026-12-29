@@ -135,9 +135,10 @@ object ToolBridge {
         tool("open_system_settings", "Open an Android settings screen or panel.", listOf("panel"), mapOf("panel" to enumSchema(SystemPanel.entries.map { it.name }))),
         tool("quick_tool", "Run a quick tool such as the flashlight, screenshot or Do Not Disturb.", listOf("tool"),
             mapOf("tool" to enumSchema(QuickToolId.entries.map { it.name }), "on" to bool("For toggles: true to turn on, false to turn off"))),
-        tool("call_contact", "Place a phone call. The user must approve it on the device.", listOf("who"), mapOf("who" to str("Contact name or phone number"), "speaker" to bool("true to put it on speaker"))),
+        tool("call_contact", "Place a phone call, or a call in an app such as WhatsApp when 'app' is given. The user must approve it on the device.", listOf("who"),
+            mapOf("who" to str("Contact name or phone number"), "app" to str("App to call with, empty for a phone call"), "video" to bool("true for a video call"), "speaker" to bool("true to put it on speaker"))),
         tool("send_message", "Send a message: by SMS, or through a messaging app when 'app' is given (WhatsApp, Telegram...). The user approves the exact text on the device.", listOf("who", "body"),
-            mapOf("who" to str("Contact name or phone number"), "body" to str("Message text"), "app" to str("Messaging app, empty for SMS"))),
+            mapOf("who" to str("Contact name, phone number, or the name of a group chat"), "body" to str("Message text"), "app" to str("Messaging app, empty for SMS"))),
         tool("show_contact", "Show a contact card.", listOf("who"), mapOf("who" to str("Contact name"))),
         tool("find_files", "Open the file manager filtered to matching files.", emptyList(),
             mapOf("query" to str("Part of the file name"), "kind" to enumSchema(FileKind.entries.map { it.name }), "range" to enumSchema(TimeRange.entries.map { it.name }))),
@@ -168,7 +169,7 @@ object ToolBridge {
                 "open_aura_screen" -> e("screen", AuraDestination.entries)?.let { Intent.Navigate(it) }
                 "open_system_settings" -> e("panel", SystemPanel.entries)?.let { Intent.OpenPanel(it) }
                 "quick_tool" -> e("tool", QuickToolId.entries)?.let { Intent.Tool(it, b("on")) }
-                "call_contact" -> s("who")?.let { Intent.Call(it, b("speaker") == true) }
+                "call_contact" -> s("who")?.let { Intent.Call(it, b("speaker") == true, s("app"), b("video") == true) }
                 "send_message" -> s("who")?.let { who -> s("body")?.let { Intent.Message(who, it, s("app")) } }
                 "show_contact" -> s("who")?.let { Intent.FindContact(it) }
                 "find_files" -> Intent.FindFiles(s("query"), e("kind", FileKind.entries) ?: FileKind.Any, e("range", TimeRange.entries))

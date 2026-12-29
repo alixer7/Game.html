@@ -6,6 +6,8 @@ plugins {
 android {
     buildFeatures { aidl = true }
     defaultConfig { consumerProguardFiles("consumer-rules.pro") }
+    // The pretend contacts and calendar databases are shared with the app's tests.
+    testFixtures { enable = true }
 }
 
 dependencies {

@@ -16,10 +16,14 @@ object LumaCapabilities {
         "storage.read" -> Capability.Media
         "storage.all" -> Capability.AllFiles
         "notification.policy" -> Capability.NotificationPolicy
-        "accessibility.global_action" -> Capability.Accessibility
+        "accessibility.global_action", "accessibility.screen" -> Capability.Accessibility
         "settings.write" -> Capability.WriteSettings
         "usage.access" -> Capability.UsageAccess
-        "notification.access" -> Capability.NotificationAccess
+        "notifications.read" -> Capability.NotificationAccess
+        "sms.read" -> Capability.Sms
+        "calllog.read" -> Capability.CallLog
+        "calendar.read", "calendar.write" -> Capability.Calendar
+        "location" -> Capability.Location
         "overlay" -> Capability.Overlay
         "shizuku" -> Capability.Shizuku
         "microphone" -> Capability.Microphone
@@ -36,7 +40,10 @@ object LumaCapabilities {
         Capability.Accessibility -> "accessibility.global_action"
         Capability.WriteSettings -> "settings.write"
         Capability.UsageAccess -> "usage.access"
-        Capability.NotificationAccess -> "notification.access"
+        Capability.NotificationAccess -> "notifications.read"
+        Capability.CallLog -> "calllog.read"
+        Capability.Calendar -> "calendar.read"
+        Capability.Location -> "location"
         Capability.Overlay -> "overlay"
         Capability.Shizuku -> "shizuku"
         Capability.Microphone -> "microphone"

@@ -105,7 +105,8 @@ internal object EverydayRules {
         re("^what\\s+(?:do i need|do we need|should i|should we|am i supposed)\\s+to\\s+(buy|do)$|^what\\s+should\\s+(?:i|we)\\s+(buy)$"),
     )
     private val showListAr = listOf(
-        re("^(?:وش|ايش|شو|ايه|شنو|ماذا|اعرض|اقرا|وريني|افتح|هات|اعطني)\\s+(?:لي\\s+)?(?:(?:اللي\\s+)?(?:في|ب)\\s*)?$LIST_AR(?:\\s+(.+))?$"),
+        re("^(?:وش|ايش|شو|ايه|شنو|ما(?:ذا)?(?:\\s+الذي)?|اعرض|اقرا|وريني|ورني|افتح|هات|اعطني)\\s+(?:لي\\s+)?(?:(?:(?:اللي|(?:ال)?موجود|يوجد|هناك|عندي|باقي)\\s+)?(?:في|علي|ع|ب)\\s*)?$LIST_AR(?:\\s+(.+))?$"),
+        re("^$LIST_AR(?:\\s+(.+?))?\\s+(?:فيها|عليها)\\s+(?:ايه|شو|ايش|وش|شنو|ماذا)$"),
         re("^قايمه\\s+(التسوق|المشتريات|المقاضي|المهام|الاغراض)$|^(?:وش|ايش|شو|ايه)\\s+(?:لازم\\s+|المفروض\\s+)?(?:اشتري|نشتري|ناقصنا)$"),
     )
     private val removeFromListEn = re("^(?:remove|delete|take|cross|strike|check|tick|drop)\\s+(?:off\\s+)?(.+?)\\s+(?:off\\s+of|off|from|on)\\s+$THE_EN(?:(.+?)\\s+)?list$")
@@ -435,14 +436,15 @@ internal object EverydayRules {
     private const val CHAT_AR = "(?:ال)?(?:واتساب|واتس اب|واتس|تلجرام|تليجرام|تيليجرام|ماسنجر|سيجنال|فايبر|انستا|انستغرام|انستقرام|سناب شات|سناب|ديسكورد|رسايل|رساله نصيه)"
     private const val NOT_ME = "(?!me\\b|us\\b|it\\b|an?\\b|the time\\b|some\\b|another\\b|jokes?\\b|stor(?:y|ies)\\b)"
     private val tellVia = re("^(?:tell|let|ask)\\s+$NOT_ME(.+?)\\s+(?:on|via|in|through|by|over)\\s+(?:the\\s+|my\\s+)?($CHAT_EN)\\s+(?:know\\s+)?(?:that\\s+|to\\s+)?(.+)$")
-    private val tellThat = re("^(?:tell|let)\\s+$NOT_ME(\\S+(?:\\s+\\S+)?)\\s+(?:that|know that|know|to)\\s+(.+)$")
-    private val tellSaid = re("^tell\\s+$NOT_ME((?!the\\s)\\S+(?:\\s+(?!$SAID_EN\\b)\\S+)?)\\s+($SAID_EN\\b.*)$")
+    private const val GROUP_EN = "(?:(?:the|my|our)\\s+)?(?:\\S+\\s+){0,3}?group(?:\\s+chat)?"
+    private val tellThat = re("^(?:tell|let)\\s+$NOT_ME($GROUP_EN|\\S+(?:\\s+\\S+)?)\\s+(?:that|know that|know|to)\\s+(.+)$")
+    private val tellSaid = re("^tell\\s+$NOT_ME($GROUP_EN|(?!the\\s)\\S+(?:\\s+(?!$SAID_EN\\b)\\S+)?)\\s+($SAID_EN\\b.*)$")
     /** Neither: the planner looks for a contact at the start. */
     private val tellPlain = re("^tell\\s+$NOT_ME(?!the\\s|about\\s|if\\s|whether\\s)(\\S+\\s+\\S.*)$")
     private val tellAr = re("^(?:قل|قول|قولي|خبر|خبري|بلغ|بلغي|ابلغ|علم|علمي|اخبر|كلم)\\s+(?:ل\\s*|الي\\s+)?(\\S+)(?:\\s+(?:علي|في|عبر|ب)\\s*($CHAT_AR))?\\s+$SAY_AR\\s*(.+)$")
     /** "قول لساره تجيب خبز": no "that", so the name must carry the "ل". */
     private val tellToAr = re("^(?:قل|قول|قولي|بلغ|اخبر|خبر)\\s+ل(?!ي\\s|نا\\s|ك\\s)(\\S{2,})\\s+(.+)$")
-    private val writeInGroupAr = re("^(?:اكتب|ارسل|ارسلي|ابعث|ابعت|اكتبي)\\s+(?:رساله\\s+)?(?:في|ل|لل|الي|علي)\\s*((?:ال)?(?:جروب|قروب|كروب|مجموعه)(?:\\s+(?!علي|في|عبر|اني|ان\\s)\\S+){0,3}?)(?:\\s+(?:علي|في|عبر|ب)\\s*($CHAT_AR))?\\s+$SAY_AR\\s*(.+)$")
+    private val writeInGroupAr = re("^(?:اكتب|ارسل|ارسلي|ابعث|ابعت|اكتبي)\\s+(?:رساله\\s+)?(?:في|ل|لل|الي|علي)\\s*((?:ال)?(?:جروب|قروب|كروب|مجموعه)(?:\\s+(?!علي|في|عبر|اني|ان\\s)\\S+){0,3}?)(?:\\s+(?:(?:علي|في|عبر|ب)\\s*)?($CHAT_AR)(?=\\s|:)(?:\\s*$SAY_AR)?|\\s*$SAY_AR)\\s*(.+)$")
 
     /** "tell Sara I'm late" is a message; "tell me a joke" is not. */
     private fun tell(s: String): Intent? {

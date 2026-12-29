@@ -25,6 +25,7 @@ class FakeDesk(private val directory: FakeDirectory, private val clock: Clock) :
     private val now: ZonedDateTime get() = ZonedDateTime.now(clock)
 
     var calendar = true
+    var alertMinutes: Int? = null
     val repeats = LinkedHashMap<String, Repeat>()
     var events: List<EventRef>
         get() = (directory.events as? Lookup.Ok)?.items.orEmpty()
@@ -61,11 +62,11 @@ class FakeDesk(private val directory: FakeDirectory, private val clock: Clock) :
 
     override suspend fun events(days: ClosedRange<LocalDate>) =
         events.filter { it.start.toLocalDate() <= days.endInclusive && it.end.minusNanos(1).toLocalDate() >= days.start }.sortedBy { it.start }
-    override suspend fun addEvent(event: EventRef, repeat: Repeat?): UndoHandle? {
+    override suspend fun addEvent(event: EventRef, repeat: Repeat?): Desk.Added? {
         if (!calendar) return null
         events = events + event
         repeat?.let { repeats[event.title] = it }
-        return UndoHandle { events = events - event; true }
+        return Desk.Added(UndoHandle { events = events - event; true }, alertMinutes.takeIf { !event.allDay })
     }
 
     override fun openNotification(key: String) = opened.add(key)

@@ -9,29 +9,40 @@ import com.aura.core.assistant.device.AppRef
 import com.aura.core.assistant.device.ContactRef
 import com.aura.core.assistant.device.DeviceDirectory
 import com.aura.core.assistant.device.DeviceSnapshot
+import com.aura.core.assistant.device.EventRef
 import com.aura.core.assistant.device.FileQuery
 import com.aura.core.assistant.device.FileRef
 import com.aura.core.assistant.device.Lookup
+import com.aura.core.assistant.device.NoteRef
+import com.aura.core.assistant.device.NotificationRef
+import com.aura.core.assistant.device.ReminderRef
 import com.aura.core.assistant.device.ThemeRef
 import com.aura.core.assistant.device.ThermalLevel
+import com.aura.core.assistant.device.WeatherAccess
 import com.aura.core.assistant.nlu.FileKind
 import com.aura.core.data.ConfigStore
 import com.aura.core.data.ThemeLibrary
+import com.aura.core.model.config.WeatherSource
+import com.aura.core.system.agent.LumaNotebook
 import com.aura.core.system.apps.AppCatalog
 import com.aura.core.system.capability.Capability
 import com.aura.core.system.capability.CapabilityRegistry
+import com.aura.core.system.content.CalendarRepository
 import com.aura.core.system.content.ContactsRepository
 import com.aura.core.system.content.MediaCategory
 import com.aura.core.system.content.MediaFilter
 import com.aura.core.system.content.MediaRepository
 import com.aura.core.system.device.DeviceState
 import com.aura.core.system.monitor.MonitorRepository
-import kotlinx.coroutines.runBlocking
+import com.aura.core.system.notify.NotificationHub
+import com.aura.core.system.notify.NotificationItem
 import kotlin.math.roundToInt
+import kotlinx.coroutines.runBlocking
 
 /**
  * What Luma can look up on this device, read from the same sources as the rest of Aura: the app
- * catalog, Contacts, the media index, the theme library and the live device state. Lookups that
+ * catalog, Contacts, the media index, the theme library, the calendar, the notification shade, her
+ * own notebook and the live device state. Lookups that
  * need a permission the user has not granted say so instead of returning an empty result.
  *
  * The planner calls these from the assistant's background thread, so the blocking reads below
@@ -47,6 +58,8 @@ class AndroidDeviceDirectory(
     private val themes: ThemeLibrary,
     private val device: DeviceState,
     private val monitor: MonitorRepository,
+    private val notebook: LumaNotebook,
+    private val calendar: CalendarRepository,
     private val now: () -> Long = System::currentTimeMillis,
 ) : DeviceDirectory {
     private val app = context.applicationContext
@@ -83,6 +96,31 @@ class AndroidDeviceDirectory(
         ThemeRef(e.theme.id, listOf(name, name.removePrefix("Aura ").trim()).distinct())
     }
 
+    // ---- The user's day ------------------------------------------------------------------------- //
+
+    override fun reminders(): List<ReminderRef> = notebook.reminders().map { it.ref() }
+    override fun notes(): List<NoteRef> = notebook.notes().map { it.ref() }
+
+    /** What the user would call their notifications: not Aura's own, lasting ones or summaries of others. */
+    fun shown(): List<NotificationItem> = NotificationHub.items.value.filter { !it.ongoing && !it.groupSummary && it.packageName != app.packageName }
+
+    fun appName(packageName: String): String = catalog.forPackage(packageName).firstOrNull()?.label
+        ?: runCatching { app.packageManager.let { pm -> pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString() } }.getOrDefault(packageName)
+
+    override fun notifications(): Lookup<NotificationRef> {
+        if (!capabilities.has(Capability.NotificationAccess)) return Lookup.PermissionMissing("notifications.read")
+        return Lookup.Ok(shown().map { NotificationRef(it.key, appName(it.packageName), it.title, it.text, it.replyAction != null, time(it.postedMs)) })
+    }
+
+    override fun events(days: Int): Lookup<EventRef> {
+        if (!capabilities.has(Capability.Calendar)) return Lookup.PermissionMissing("calendar.read")
+        return Lookup.Ok(runCatching { runBlocking { calendar.upcoming(days, MAX_EVENTS, now()) } }.getOrDefault(emptyList()).map { it.ref() })
+    }
+
+    override fun weather(): WeatherAccess = config.current.weather.let { w ->
+        WeatherAccess(w.consented, if (w.source == WeatherSource.City) w.latitude != null && w.longitude != null else capabilities.has(Capability.Location))
+    }
+
     override fun snapshot(): DeviceSnapshot {
         val battery = device.battery.value
         val mem = runCatching { ActivityManager.MemoryInfo().also { activityManager.getMemoryInfo(it) } }.getOrNull()
@@ -109,6 +147,7 @@ class AndroidDeviceDirectory(
     companion object {
         private const val CONTACT_CACHE_MS = 30_000L
         private const val CPU_SAMPLE_MAX_AGE_MS = 30_000L
+        private const val MAX_EVENTS = 400
 
         fun categoryOf(kind: FileKind): MediaCategory? = when (kind) {
             FileKind.Image -> MediaCategory.Images

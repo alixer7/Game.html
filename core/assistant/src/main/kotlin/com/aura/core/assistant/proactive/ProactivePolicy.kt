@@ -24,6 +24,9 @@ sealed interface DeviceSignal {
     data class Storage(val usedPercent: Int, val freeBytes: Long) : DeviceSignal
     data class Notification(val app: String, val title: String, val isMessage: Boolean, val important: Boolean) : DeviceSignal
 
+    /** Something the user asked to be reminded of is due. */
+    data class Reminder(val text: String) : DeviceSignal
+
     /** The app in front, and whether it is fullscreen or categorised as a game. */
     data class Foreground(val packageName: String?, val fullscreen: Boolean, val isGame: Boolean) : DeviceSignal
 }
@@ -75,9 +78,10 @@ class ProactivePolicy(private val clock: Clock, var prefs: LumaPrefs = LumaPrefs
             is DeviceSignal.Memory -> memory(signal)
             is DeviceSignal.Storage -> storage(signal)
             is DeviceSignal.Notification -> notification(signal)
+            is DeviceSignal.Reminder -> decision("reminder", Severity.High, Phrase("reminder_due", "text" to signal.text), Emotion.Happy)
         } ?: return null
         // With monitoring off, only safety-critical device warnings get through.
-        if (!prefs.proactiveMonitoring && raw.kind != "notification" && raw.severity < Severity.Critical) return null
+        if (!prefs.proactiveMonitoring && raw.kind != "notification" && raw.kind != "reminder" && raw.severity < Severity.Critical) return null
         return raw.copy(presentation = present(raw))
     }
 

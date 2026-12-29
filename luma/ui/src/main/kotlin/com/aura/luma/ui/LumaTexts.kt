@@ -25,6 +25,7 @@ class LumaTexts(private val res: Resources) {
             null -> Names.tool(a.tool, lang)
         }
         is Action.PlaceCall -> res.getString(R.string.luma_act_call, a.displayName)
+        is Action.CallInApp -> res.getString(if (a.video) R.string.luma_act_video_call_app else R.string.luma_act_call_app, a.displayName, a.label)
         is Action.SendMessage -> res.getString(R.string.luma_act_sms, a.displayName)
         is Action.ShowContact -> res.getString(R.string.luma_act_contact, a.displayName)
         is Action.FindFiles -> res.getString(R.string.luma_act_find, Names.files(a.query, a.kind, a.range, lang))

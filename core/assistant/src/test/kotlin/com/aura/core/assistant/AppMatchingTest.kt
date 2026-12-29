@@ -7,6 +7,7 @@ import com.aura.core.assistant.plan.PlanResult
 import com.aura.core.assistant.plan.Planner
 import com.aura.core.assistant.plan.Resolution
 import com.aura.core.assistant.plan.Resolvers
+import com.aura.core.assistant.text.Lang
 import com.aura.core.assistant.text.Phonetic
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -207,16 +208,39 @@ class AppMatchingTest {
         assertEquals("restaurants in london", plain.argument)
     }
 
+    @Test fun callsGoThroughTheAppNamed() {
+        val mom = Action.CallInApp("com.whatsapp", "WhatsApp", 1, "Mom ❤", "+15550001")
+        for (said in listOf("call mom on whatsapp", "whatsapp call mom", "make a call to mom with WhatsApp", "give mom a whatsapp call", "اتصل بأمي على الواتساب", "اتصل بأمي واتساب", "كلم امي عن طريق الواتس"))
+            assertEquals(mom, planned(said), said)
+        for (said in listOf("video call mom", "make a video call to mom", "call mom on video", "video call mom on whatsapp", "call mom on whatsapp video", "اتصل بأمي فيديو", "كلم امي بالفيديو على الواتساب", "مكالمة فيديو مع أمي", "اتصال فيديو بأمي", "اعمل مكالمة فيديو مع امي"))
+            assertEquals(mom.copy(video = true), planned(said), said)
+        // Which number only matters for a phone call; an app that isn't there is an answer.
+        assertEquals(Action.CallInApp("org.telegram.messenger", "Telegram", 4, "Omar", null), planned("ring Omar on telegram"))
+        assertEquals("app_not_found", (Planner(FakeDirectory().also { it.apps = englishPhone }, MutableClock()).plan(parser.parse("call mom on signal").single, Lang.En) as PlanResult.Answer).phrase.key)
+        assertEquals("video_needs_app", (Planner(FakeDirectory().also { it.apps = emptyList() }, MutableClock()).plan(parser.parse("video call mom").single, Lang.En) as PlanResult.Answer).phrase.key)
+        assertEquals(Action.PlaceCall("+15550001", "Mom ❤", speaker = true), planned("call mom on speaker"))
+        assertEquals(Action.PlaceCall("+15550001", "Mom ❤"), planned("give mom a call"))
+    }
+
     @Test fun messagesGoThroughTheAppNamed() {
-        assertEquals(Action.SendViaApp("com.whatsapp", "WhatsApp", "Sara Ahmed", "+15550002", "hi"), planned("text Sara Ahmed on whatsapp saying hi"))
-        assertEquals(Action.SendViaApp("com.whatsapp", "WhatsApp", "خالد", "+966500000002", "اني متأخر"), planned("ارسل لخالد على الواتس اني متأخر"))
+        assertEquals(Action.SendViaApp("com.whatsapp", "WhatsApp", "Sara Ahmed", "+15550002", "hi", contactId = 2), planned("text Sara Ahmed on whatsapp saying hi"))
+        assertEquals(Action.SendViaApp("com.whatsapp", "WhatsApp", "خالد", "+966500000002", "اني متأخر", contactId = 5), planned("ارسل لخالد على الواتس اني متأخر"))
         // Apps that pick the chat themselves need no number.
-        assertEquals(Action.SendViaApp("org.telegram.messenger", "Telegram", "Lina", null, "hi"), planned("text Lina on telegram saying hi"))
+        assertEquals(Action.SendViaApp("org.telegram.messenger", "Telegram", "Lina", null, "hi", contactId = 6), planned("text Lina on telegram saying hi"))
         // WhatsApp opens chats by number: someone without one is an answer, not a guess.
         val dir = FakeDirectory().also { it.apps = englishPhone }
         val u = parser.parse("whatsapp Lina saying hi")
         assertEquals("whatsapp", (u.single as com.aura.core.assistant.nlu.Intent.Message).via)
         assertIs<PlanResult.Answer>(Planner(dir, MutableClock()).plan(u.single, u.lang))
+        // Someone who is no contact, and a group, go by the name of their chat there.
+        assertEquals(Action.SendViaApp("org.telegram.messenger", "Telegram", "Coach Pete", null, "hi"), planned("message Coach Pete on telegram: hi"))
+        assertEquals(Action.SendViaApp("com.whatsapp", "WhatsApp", "the family group", null, "I'll be late"), planned("send a message to the family group on whatsapp saying I'll be late"))
+        assertEquals(Action.SendViaApp("com.whatsapp", "WhatsApp", "my family group", null, "hello everyone"), planned("text my family group hello everyone"))
+        assertEquals(Action.SendViaApp("com.whatsapp", "WhatsApp", "قروب العائلة", null, "انا وصلت"), planned("ارسل في قروب العائلة واتساب انا وصلت"))
+        assertEquals(Action.SendViaApp("com.whatsapp", "WhatsApp", "مجموعة العائلة", null, "أنا وصلت"), planned("ارسل لمجموعة العائلة أنا وصلت"))
+        assertEquals(Action.SendViaApp("org.telegram.messenger", "Telegram", "Omar", null, "I'm on my way", contactId = 4), planned("send I'm on my way to Omar on Telegram"))
+        // Being on an app is something to say, not where to say it.
+        assertEquals(Action.SendMessage("+15550002", "Sara Ahmed", "I'm on whatsapp"), planned("text Sara Ahmed I'm on whatsapp"))
         // "in the morning" is not an app: a plain SMS.
         assertIs<Action.SendMessage>(planned("text Sara Ahmed in the morning saying hi"))
     }

@@ -55,12 +55,13 @@ class IntentParserTest {
         // Attached prepositions are kept; the contact resolver tries both "بامي" and "امي".
         check(Intent.Call("بامي"), "اتصل بأمي")
         // Bodies keep the user's exact casing, spelling and closing punctuation.
-        check(Intent.Message("sara", "I'm running late"), "text sara saying I'm running late", "send a message to Sara saying I'm running late")
-        check(Intent.Message("sara", "See you at 7.30!"), "text Sara saying See you at 7.30!")
+        check(Intent.Message("sara", "I'm running late"), "text sara saying I'm running late")
+        check(Intent.Message("Sara", "I'm running late"), "send a message to Sara saying I'm running late")
+        check(Intent.Message("Sara", "See you at 7.30!"), "text Sara saying See you at 7.30!")
         check(Intent.Message("john", null), "message john", "send a text to john")
         check(Intent.Call("omar"), "ring up omar", "ring omar up", "give omar a call")
         check(Intent.Message("احمد", "اني متأخر"), "ارسل رسالة الى احمد تقول اني متأخر")
-        check(Intent.Message("احمد", "سأصل بعد ساعة."), "ارسل رسالة إلى أحمد تقول سأصل بعد ساعة.")
+        check(Intent.Message("أحمد", "سأصل بعد ساعة."), "ارسل رسالة إلى أحمد تقول سأصل بعد ساعة.")
         check(Intent.Message("احمد", null), "ارسل رساله الى احمد")
     }
 

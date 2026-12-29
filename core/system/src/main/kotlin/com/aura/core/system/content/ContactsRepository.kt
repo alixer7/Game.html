@@ -3,11 +3,14 @@ package com.aura.core.system.content
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract
 import com.aura.core.assistant.device.ContactRef
 import com.aura.core.assistant.device.PhoneRef
 import com.aura.core.assistant.device.PhoneType
+import com.aura.core.comms.PhoneNumbers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -25,6 +28,7 @@ data class ContactCard(
 /** Reads contacts through ContactsContract (requires READ_CONTACTS; callers check the capability). */
 class ContactsRepository(context: Context) {
     private val resolver: ContentResolver = context.applicationContext.contentResolver
+    private val packages = context.applicationContext.packageManager
 
     /** Starred contacts first, then frequently contacted ones (the system's "strequent" list). */
     suspend fun favorites(limit: Int = 12): List<ContactCard> = withContext(Dispatchers.IO) {
@@ -133,4 +137,39 @@ class ContactsRepository(context: Context) {
     }
 
     fun contactUri(id: Long): Uri = ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id)
+
+    /**
+     * What the app [packageName] has put on the card of the contact [id]: the "Message", "Voice call"
+     * and "Video call" lines the Contacts app shows, which any app may open. [number] picks the line
+     * of that number when the contact has several.
+     */
+    suspend fun appLinks(id: Long, packageName: String, number: String? = null): Map<AppLink, Intent> = withContext(Dispatchers.IO) {
+        class Row(val link: AppLink, val intent: Intent, val matches: Boolean)
+        val rows = ArrayList<Row>()
+        resolver.query(
+            ContactsContract.Data.CONTENT_URI, arrayOf(ContactsContract.Data._ID, ContactsContract.Data.MIMETYPE, ContactsContract.Data.DATA1),
+            "${ContactsContract.Data.CONTACT_ID} = ?", arrayOf(id.toString()), null,
+        )?.use { c ->
+            while (c.moveToNext()) {
+                val type = c.getString(1)?.takeIf { packageName in it } ?: continue
+                val kind = type.substringAfter(packageName)
+                val link = when {
+                    "video" in kind -> AppLink.VideoCall
+                    // Google Meet's plain line is a video call; the one without a picture says so.
+                    packageName == MEET -> if ("audio" in kind) AppLink.Call else AppLink.VideoCall
+                    "call" in kind -> AppLink.Call
+                    else -> AppLink.Chat
+                }
+                val intent = Intent(Intent.ACTION_VIEW).setDataAndType(ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, c.getLong(0)), type).setPackage(packageName)
+                // "com.whatsapp" also stands in the lines of WhatsApp Business, which only that app opens.
+                if (packages.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong())).isEmpty()) continue
+                rows += Row(link, intent, number != null && PhoneNumbers.same(c.getString(2).orEmpty().substringBefore('@'), number))
+            }
+        }
+        rows.sortedByDescending { it.matches }.distinctBy { it.link }.associate { it.link to it.intent }
+    }
+
+    enum class AppLink { Chat, Call, VideoCall }
+
+    private companion object { const val MEET = "com.google.android.apps.tachyon" }
 }

@@ -245,7 +245,7 @@ class EverydayPlannerTest {
         check(
             "text mom dinner is ready" to "SendMessage(number=+15550001, displayName=Mom ❤, body=dinner is ready) ?",
             "ارسل لسارة احمد انا في الطريق" to "SendMessage(number=+15550002, displayName=Sara Ahmed, body=انا في الطريق) ?",
-            "whatsapp Khaled where are you" to "SendViaApp(packageName=com.whatsapp, label=WhatsApp, recipient=خالد, number=+966500000002, body=where are you) ?",
+            "whatsapp Khaled where are you" to "SendViaApp(packageName=com.whatsapp, label=WhatsApp, recipient=خالد, number=+966500000002, body=where are you, contactId=5) ?",
             "text 0501234567 5 minutes late" to "SendMessage(number=0501234567, displayName=0501234567, body=5 minutes late) ?",
             "ارسل ل ٠٥٠١٢٣٤٥٦٧ وصلت" to "SendMessage(number=0501234567, displayName=0501234567, body=وصلت) ?",
             "text mom and khaled dinner is ready" to

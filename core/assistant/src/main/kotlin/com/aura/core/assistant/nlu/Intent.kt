@@ -24,7 +24,8 @@ sealed interface Intent {
     data class Navigate(val destination: AuraDestination) : Intent
     data class OpenPanel(val panel: SystemPanel) : Intent
     data class Tool(val tool: QuickToolId, val on: Boolean? = null) : Intent
-    data class Call(val who: String, val speaker: Boolean = false) : Intent
+    /** [via]: the app to call with ("call mom on WhatsApp"), null for an ordinary phone call. */
+    data class Call(val who: String, val speaker: Boolean = false, val via: String? = null, val video: Boolean = false) : Intent
     /** [via]: the app named for it ("on WhatsApp"); null means a plain SMS. */
     data class Message(val who: String?, val body: String?, val via: String? = null) : Intent
     data class FindContact(val who: String) : Intent

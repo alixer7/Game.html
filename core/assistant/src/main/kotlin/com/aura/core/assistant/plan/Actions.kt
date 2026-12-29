@@ -32,12 +32,12 @@ sealed interface Action {
     data class SearchInApp(val packageName: String, val label: String, val query: String) : Action
 
     /**
-     * Send [body] to [recipient] through a messaging app. [number] is used by apps that open a chat
-     * from a phone number (WhatsApp's click-to-chat link); others get the text and the user, or
-     * Luma's screen control, picks the chat.
+     * Send [body] to [recipient], a contact ([contactId]) or a chat by its name, through a messaging
+     * app. [number] is used by apps that open a chat from a phone number (WhatsApp's click-to-chat
+     * link); in others Luma's screen control finds the chat, or the user picks it.
      */
     @Serializable @SerialName("send_via_app")
-    data class SendViaApp(val packageName: String, val label: String, val recipient: String, val number: String?, val body: String) : Action {
+    data class SendViaApp(val packageName: String, val label: String, val recipient: String, val number: String?, val body: String, val contactId: Long? = null) : Action {
         companion object {
             /** Apps whose public click-to-chat link opens a chat from a phone number with the text filled in. */
             val NUMBER_LINK_APPS = setOf("com.whatsapp", "com.whatsapp.w4b")
@@ -59,6 +59,10 @@ sealed interface Action {
 
     @Serializable @SerialName("call")
     data class PlaceCall(val number: String, val displayName: String, val speaker: Boolean = false) : Action
+
+    /** A voice or video call in a messaging app, through what the app added to the contact. */
+    @Serializable @SerialName("app_call")
+    data class CallInApp(val packageName: String, val label: String, val contactId: Long, val displayName: String, val number: String?, val video: Boolean = false) : Action
 
     @Serializable @SerialName("sms")
     data class SendMessage(val number: String, val displayName: String, val body: String) : Action
@@ -119,7 +123,7 @@ object Actions {
 
     fun risk(a: Action): Risk = when (a) {
         is Action.Agent -> a.risk
-        is Action.PlaceCall, is Action.SendMessage, is Action.SendViaApp, is Action.DeleteFiles, is Action.ForceStop -> Risk.Sensitive
+        is Action.PlaceCall, is Action.CallInApp, is Action.SendMessage, is Action.SendViaApp, is Action.DeleteFiles, is Action.ForceStop -> Risk.Sensitive
         is Action.ApplyTheme, is Action.SetDarkMode, is Action.SetPerformance -> Risk.Undoable
         else -> Risk.Safe
     }
@@ -128,7 +132,7 @@ object Actions {
      * Sensitive actions that may be approved by saying "yes". Deleting files and force-stopping apps
      * always need a tap on the approval card.
      */
-    fun voiceApprovable(a: Action): Boolean = a is Action.PlaceCall || a is Action.SendMessage || a is Action.SendViaApp || (a is Action.Agent && a.voiceApprovable)
+    fun voiceApprovable(a: Action): Boolean = a is Action.PlaceCall || a is Action.CallInApp || a is Action.SendMessage || a is Action.SendViaApp || (a is Action.Agent && a.voiceApprovable)
 
     /**
      * Runtime capability an action cannot run without (checked by the Android capability registry
@@ -137,7 +141,8 @@ object Actions {
      */
     fun capability(a: Action): String? = when (a) {
         is Action.Agent -> a.capability
-        is Action.PlaceCall -> "phone.call"
+        // Apps only take calls from others that may place calls themselves.
+        is Action.PlaceCall, is Action.CallInApp -> "phone.call"
         is Action.SendMessage -> "sms.send"
         is Action.ShowContact -> "contacts.read"
         is Action.FindFiles, is Action.DeleteFiles, Action.CleanupScan -> "storage.read"

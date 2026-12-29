@@ -53,8 +53,10 @@ interface Desk {
 
     // The calendar
     suspend fun events(days: ClosedRange<LocalDate>): List<EventRef>
+    /** [alertMinutes]: how long before it the calendar alerts the user, if it does. */
+    class Added(val undo: UndoHandle, val alertMinutes: Int? = null)
     /** Null when the phone has no calendar to add to. */
-    suspend fun addEvent(event: EventRef, repeat: Repeat?): UndoHandle?
+    suspend fun addEvent(event: EventRef, repeat: Repeat?): Added?
 
     // Notifications, by their full key
     fun openNotification(key: String): Boolean
@@ -281,8 +283,9 @@ class DeskTools(
             ?: if (allDay) from.plusDays(1) else from.plusHours(1)
         val event = EventRef(c.str("title").orEmpty(), from, end, allDay, c.str("location"))
         val repeat = c.str("repeat")?.let { Repeat.parse(it) }
-        val undo = desk.addEvent(event, repeat) ?: return r.noCalendar().failed(FailReason.Unsupported)
-        return r.eventAdded(event, repeat).done(undo)
+        if (repeat != null && repeat.rrule() == null) return ActionResult.Failed(FailReason.Unsupported, output = "a calendar event can't come back within a day; use add_reminder for that")
+        val added = desk.addEvent(event, repeat) ?: return r.noCalendar().failed(FailReason.Unsupported)
+        return r.eventAdded(event, repeat, added.alertMinutes).done(added.undo)
     }
 
     // ---- Notifications ---------------------------------------------------------------------------------------- //

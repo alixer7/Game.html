@@ -218,7 +218,7 @@ class CapabilityRegistry(
         "calendar.read", "calendar.write" -> state(Capability.Calendar)
         "settings.write" -> state(Capability.WriteSettings)
         "usage.access" -> state(Capability.UsageAccess)
-        "notification.access" -> state(Capability.NotificationAccess)
+        "location" -> state(Capability.Location)
         "overlay" -> state(Capability.Overlay)
         else -> CapabilityState.Available
     }

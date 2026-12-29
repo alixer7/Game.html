@@ -233,6 +233,7 @@ object Names {
         "sms.read" -> pick(lang, "your messages", "رسائلك")
         "calllog.read" -> pick(lang, "your call history", "سجل مكالماتك")
         "usage.access" -> pick(lang, "app usage", "استخدام التطبيقات")
+        "location" -> pick(lang, "your location", "موقعك")
         "overlay" -> pick(lang, "showing over other apps", "الظهور فوق التطبيقات")
         else -> pick(lang, "this feature", "هذه الميزة")
     }

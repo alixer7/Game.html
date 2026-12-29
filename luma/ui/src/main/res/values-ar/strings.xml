@@ -99,5 +99,7 @@
     </plurals>
     <string name="luma_act_search_in">البحث في %2$s عن «%1$s»</string>
     <string name="luma_act_message_app">مراسلة %1$s على %2$s</string>
+    <string name="luma_act_call_app">الاتصال بـ%1$s على %2$s</string>
+    <string name="luma_act_video_call_app">مكالمة فيديو مع %1$s على %2$s</string>
     <string name="luma_act_directions">الاتجاهات إلى %1$s</string>
 </resources>

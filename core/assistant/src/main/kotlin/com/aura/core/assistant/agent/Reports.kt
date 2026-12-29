@@ -146,11 +146,13 @@ class Reports(private val lang: Lang, private val now: ZonedDateTime, private va
     private fun eventModel(e: EventRef): String =
         (if (e.allDay) "${DAY.format(e.start)} (all day)" else "${stamp(e.start)}–${HM.format(e.end)}") + " · ${e.title}" + (e.place?.let { " · $it" } ?: "")
 
-    fun eventAdded(e: EventRef, repeat: Repeat? = null): Report {
+    /** [alertMinutes]: how long before it the calendar alerts the user, if it does. */
+    fun eventAdded(e: EventRef, repeat: Repeat? = null, alertMinutes: Int? = null): Report {
         val at = if (e.allDay) day(e.start.toLocalDate()) else moment(e.start)
         val often = repeat?.let { t(", ", "، ") + Names.repeat(it, lang) }.orEmpty()
+        val alert = alertMinutes?.let { Phrases.duration(it * 60, lang) }?.let { t(" You'll be alerted $it before.", " سيصلك تنبيه قبله بـ$it.") }.orEmpty()
         return Report(
-            t("Added to your calendar: ${e.title}, $at$often${e.place?.let { ", $it" } ?: ""}.", "أضفت إلى تقويمك: ${e.title}، $at$often${e.place?.let { "، $it" } ?: ""}."),
+            t("Added to your calendar: ${e.title}, $at$often${e.place?.let { ", $it" } ?: ""}.", "أضفت إلى تقويمك: ${e.title}، $at$often${e.place?.let { "، $it" } ?: ""}.") + alert,
             "Added \"${e.title}\" on ${if (e.allDay) DAY.format(e.start) + ", all day" else stamp(e.start)}${repeat?.let { ", " + Names.repeat(it, Lang.En) } ?: ""}.",
         )
     }
