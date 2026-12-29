@@ -112,5 +112,25 @@ class ContactsRepository(context: Context) {
         byId.map { (id, t) -> ContactRef(id, t.first, t.third.distinctBy { it.number.filter(Char::isDigit) }, nicknames[id].orEmpty(), t.second) }
     }
 
+    /** Contacts that have an email address, each with its addresses (the preferred one first). */
+    suspend fun emails(): List<Pair<ContactRef, List<String>>> = withContext(Dispatchers.IO) {
+        val byId = LinkedHashMap<Long, Pair<ContactRef, ArrayList<String>>>()
+        resolver.query(
+            ContactsContract.CommonDataKinds.Email.CONTENT_URI,
+            arrayOf(
+                ContactsContract.CommonDataKinds.Email.CONTACT_ID, ContactsContract.CommonDataKinds.Email.DISPLAY_NAME_PRIMARY,
+                ContactsContract.CommonDataKinds.Email.ADDRESS, ContactsContract.CommonDataKinds.Email.STARRED,
+            ),
+            null, null, "${ContactsContract.CommonDataKinds.Email.IS_SUPER_PRIMARY} DESC, ${ContactsContract.CommonDataKinds.Email.IS_PRIMARY} DESC",
+        )?.use { c ->
+            while (c.moveToNext()) {
+                val name = c.getString(1) ?: continue
+                val address = c.getString(2)?.trim()?.takeIf { '@' in it } ?: continue
+                byId.getOrPut(c.getLong(0)) { ContactRef(c.getLong(0), name, emptyList(), starred = c.getInt(3) == 1) to ArrayList() }.second += address
+            }
+        }
+        byId.values.map { (contact, addresses) -> contact to addresses.distinct() }
+    }
+
     fun contactUri(id: Long): Uri = ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id)
 }

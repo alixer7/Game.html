@@ -58,6 +58,9 @@ import com.aura.core.system.capability.Capability
 import com.aura.core.system.content.AgendaEvent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
+import java.time.Instant
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.Calendar
 import kotlin.math.PI
 import kotlin.math.cos
@@ -307,10 +310,14 @@ fun AgendaWidget(spec: WidgetSpec, layer: LayerSpec?, modifier: Modifier = Modif
 
 @Composable
 private fun AgendaRow(e: AgendaEvent, now: Long, h24: Boolean, ink: WidgetInk, onClick: () -> Unit) {
-    val dayLabel = when (dayDiff(now, e.beginMs)) {
-        0 -> null
-        1 -> stringResource(R.string.widget_tomorrow)
-        else -> WidgetFormat.date(e.beginMs, "EEEd")
+    val zone = ZoneId.systemDefault()
+    val day = e.firstDay(zone)
+    val ahead = ChronoUnit.DAYS.between(Instant.ofEpochMilli(now).atZone(zone).toLocalDate(), day)
+    val dayLabel = when {
+        // Today, or several days long and begun already.
+        ahead <= 0 -> null
+        ahead == 1L -> stringResource(R.string.widget_tomorrow)
+        else -> WidgetFormat.date(day.atStartOfDay(zone).toInstant().toEpochMilli(), "EEEd")
     }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).press(onClick = onClick),
@@ -324,12 +331,6 @@ private fun AgendaRow(e: AgendaEvent, now: Long, h24: Boolean, ink: WidgetInk, o
             Text(listOfNotNull(dayLabel, time, e.location).joinToString(" · "), style = Aura.typography.caption, color = ink.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
-}
-
-private fun dayDiff(a: Long, b: Long): Int {
-    val ca = Calendar.getInstance().apply { timeInMillis = a; set(Calendar.HOUR_OF_DAY, 12) }
-    val cb = Calendar.getInstance().apply { timeInMillis = b; set(Calendar.HOUR_OF_DAY, 12) }
-    return ((cb.timeInMillis - ca.timeInMillis) / 86_400_000L).toInt()
 }
 
 // ---------------------------------------------------------------------------------------------

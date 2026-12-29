@@ -9,6 +9,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- System utilities (each granted by the user in system settings). -->
@@ -146,13 +147,14 @@
             android:name="com.aura.core.system.comms.CallActionReceiver"
             android:exported="false" />
 
-        <!-- Luma's reminders: the alarm itself, and rescheduling after a restart or app update. -->
+        <!-- Luma's reminders: the alarm itself, and rescheduling after a restart, an app update or a new time zone. -->
         <receiver
             android:name="com.aura.core.system.agent.ReminderReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
     </application>

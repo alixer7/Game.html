@@ -132,4 +132,5 @@
     <string name="luma_tap_to_open_body">Android didn\'t let Luma open it from the background.</string>
     <string name="luma_reminders_channel">Luma reminders</string>
     <string name="luma_reminder_title">Reminder from Luma</string>
+    <string name="luma_reminder_snooze">Remind me again in %1$d minutes</string>
 </resources>

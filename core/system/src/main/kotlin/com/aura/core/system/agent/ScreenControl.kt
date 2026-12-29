@@ -260,6 +260,36 @@ class ScreenControl(
         return null
     }
 
+    /**
+     * The switch for the setting called [names] on the settings screen in front, once it is there:
+     * one so labelled, the one on the row so labelled, or, on a screen about that one setting, its
+     * main switch ("On", "Off", "Use location"). Null when none can be told for certain.
+     */
+    internal suspend fun findSwitch(names: Regex, timeoutMs: Long = 4_000): Element? {
+        val until = System.currentTimeMillis() + timeoutMs
+        while (true) {
+            read()?.let { switchFor(it.elements, names) }?.let { return it }
+            if (System.currentTimeMillis() >= until) return null
+            delay(400)
+        }
+    }
+
+    private fun switchFor(all: List<Element>, names: Regex): Element? {
+        val switches = all.filter { it.node.isCheckable && it.node.isEnabled }
+        fun named(e: Element) = names.containsMatchIn(TextNormalizer.normalize(e.label))
+        switches.firstOrNull(::named)?.let { return it }
+        for (row in all) if (!row.node.isCheckable && named(row)) {
+            switches.firstOrNull { it.bounds.centerY() in row.bounds.top..row.bounds.bottom }?.let { return it }
+        }
+        return switches.singleOrNull() ?: switches.minByOrNull { it.bounds.top }?.takeIf { MAIN_SWITCH.containsMatchIn(TextNormalizer.normalize(it.label)) }
+    }
+
+    /** Whether a switch is on now. */
+    internal fun isOn(e: Element): Boolean {
+        e.node.refresh()
+        return e.node.isChecked
+    }
+
     fun describe(e: Element): String = if (e.label.isEmpty()) e.role else "${e.role} \"${e.label}\""
 
     private fun currentLabel(e: Element): String {
@@ -345,6 +375,7 @@ class ScreenControl(
     }
 
     companion object {
+        private val MAIN_SWITCH = Regex("^(?:on|off|use|تشغيل|ايقاف|متوقف|مفعل|معطل|استخدام|قيد التشغيل)(?=\\s|$)")
         private const val MAX_ELEMENTS = 80
         private const val MAX_NODES = 2500
         private const val LABEL_MAX = 90

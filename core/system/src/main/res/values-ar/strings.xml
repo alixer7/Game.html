@@ -140,4 +140,5 @@
     <string name="luma_tap_to_open_body">لم يسمح أندرويد للوما بفتحه من الخلفية.</string>
     <string name="luma_reminders_channel">تذكيرات لوما</string>
     <string name="luma_reminder_title">تذكير من لوما</string>
+    <string name="luma_reminder_snooze">ذكّرني بعد %1$d دقائق</string>
 </resources>

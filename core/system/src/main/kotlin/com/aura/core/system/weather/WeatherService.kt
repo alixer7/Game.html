@@ -56,9 +56,11 @@ data class WeatherReport(
 data class Place(val name: String, val country: String?, val latitude: Double, val longitude: Double)
 
 /**
- * Weather from Open-Meteo (no account, no key). Requests are made only after the user agreed in
- * Settings and only while a weather widget is shown, at most every 30 minutes. They contain only
- * coordinates rounded to two decimals (≈1 km); the last report is cached on the device.
+ * Weather from Open-Meteo (no account, no key). Requests are made only after the user agreed, in
+ * Settings or when Luma asked, and only while a weather widget is shown or when the user asks
+ * Luma about the weather. For the user's own place that is at most every 30 minutes: the last
+ * report is cached on the device. They contain only coordinates rounded to two decimals (≈1 km),
+ * and the name of a city that is looked up.
  */
 class WeatherService(private val context: Context) {
     private val cache = AtomicFile(File(context.filesDir, "weather/last.json"))
@@ -69,7 +71,8 @@ class WeatherService(private val context: Context) {
     /** Returns a fresh-enough report, fetching when the cache is older than [maxAgeMs]. */
     suspend fun report(prefs: WeatherPrefs, maxAgeMs: Long = 30 * 60_000L): Result<WeatherReport> {
         if (!prefs.consented) return Result.failure(IllegalStateException("consent"))
-        cached()?.let { if (System.currentTimeMillis() - it.fetchedMs < maxAgeMs) return Result.success(it) }
+        val own = prefs.city.takeIf { prefs.source == WeatherSource.City }
+        cached()?.let { if (it.place == own && System.currentTimeMillis() - it.fetchedMs < maxAgeMs) return Result.success(it) }
         val coords = when (prefs.source) {
             WeatherSource.City -> prefs.latitude?.let { lat -> prefs.longitude?.let { lon -> Triple(lat, lon, prefs.city) } }
             WeatherSource.Device -> deviceLocation()?.let { Triple(it.latitude, it.longitude, null) }
@@ -83,10 +86,13 @@ class WeatherService(private val context: Context) {
         }
     }
 
+    /** The forecast for another place the user asked about; it is not kept. */
+    suspend fun forecast(place: Place): Result<WeatherReport> = withContext(Dispatchers.IO) { runCatching { fetch(place.latitude, place.longitude, place.name) } }
+
     private fun fetch(lat: Double, lon: Double, place: String?): WeatherReport {
         val q = "latitude=${round(lat)}&longitude=${round(lon)}" +
             "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m" +
-            "&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=auto&forecast_days=5"
+            "&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=auto&forecast_days=$FORECAST_DAYS"
         val root = json.parseToJsonElement(get("https://api.open-meteo.com/v1/forecast?$q")).jsonObject
         val cur = root.getValue("current").jsonObject
         val daily = root["daily"]?.jsonObject
@@ -155,6 +161,9 @@ class WeatherService(private val context: Context) {
     }
 
     companion object {
+        /** Far enough for "how will it be next weekend?". */
+        private const val FORECAST_DAYS = 10
+
         private fun round(v: Double) = (v * 100).roundToInt() / 100.0
 
         /** WMO weather interpretation codes. */

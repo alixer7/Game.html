@@ -28,13 +28,16 @@ class PhoneControl(context: Context) {
     private fun has(permission: String) = app.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
     /**
-     * Places a call to [number] (the user pressed call). Returns false without CALL_PHONE; the
-     * caller then asks for the permission or offers the system dialer.
+     * Places a call to [number] (the user pressed call), on the loudspeaker if [speaker]. Returns
+     * false without CALL_PHONE; the caller then asks for the permission or offers the system dialer.
      */
     @SuppressLint("MissingPermission")
-    fun placeCall(number: String, account: PhoneAccountHandle? = null): Boolean {
+    fun placeCall(number: String, account: PhoneAccountHandle? = null, speaker: Boolean = false): Boolean {
         if (number.isBlank() || !has(Manifest.permission.CALL_PHONE) || telecom == null) return false
-        val extras = Bundle().apply { account?.let { putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it) } }
+        val extras = Bundle().apply {
+            account?.let { putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it) }
+            if (speaker) putBoolean(TelecomManager.EXTRA_START_CALL_WITH_SPEAKERPHONE, true)
+        }
         return runCatching { telecom.placeCall(Uri.fromParts("tel", number, null), extras) }.isSuccess
     }
 

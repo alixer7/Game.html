@@ -9,13 +9,18 @@ import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
+import android.os.Parcelable
 import android.service.notification.StatusBarNotification
+import androidx.core.os.BundleCompat
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+
+/** One message of a chat notification. [sender]: null when the user wrote it. */
+data class ChatLine(val sender: String?, val text: String, val atMs: Long)
 
 data class NotificationAction(val title: String, val acceptsReply: Boolean, internal val action: Notification.Action)
 
@@ -36,6 +41,8 @@ data class NotificationItem(
     val largeIcon: Icon?,
     val actions: List<NotificationAction>,
     internal val contentIntent: PendingIntent?,
+    /** For a chat app's notification, the messages it lists, oldest first. */
+    val chat: List<ChatLine> = emptyList(),
 ) {
     val replyAction: NotificationAction? get() = actions.firstOrNull { it.acceptsReply }
 }
@@ -134,6 +141,14 @@ object NotificationHub {
                 NotificationAction(a.title.toString(), a.remoteInputs?.any { it.allowFreeFormInput } == true, a)
             },
             contentIntent = n.contentIntent,
+            chat = chat(extras),
         )
     }
+
+    private fun chat(extras: Bundle): List<ChatLine> = runCatching {
+        val bundles = BundleCompat.getParcelableArray(extras, Notification.EXTRA_MESSAGES, Parcelable::class.java) ?: return emptyList()
+        Notification.MessagingStyle.Message.getMessagesFromBundleArray(bundles).mapNotNull { m ->
+            m.text?.toString()?.takeIf { it.isNotBlank() }?.let { ChatLine(m.senderPerson?.name?.toString(), it, m.timestamp) }
+        }
+    }.getOrDefault(emptyList())
 }

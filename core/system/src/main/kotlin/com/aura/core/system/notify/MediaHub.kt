@@ -106,6 +106,8 @@ object MediaHub {
         if (c.playbackState?.state == PlaybackState.STATE_PLAYING) c.transportControls.pause() else c.transportControls.play()
     }
 
+    fun play() = controller?.transportControls?.play()
+    fun pause() = controller?.transportControls?.pause()
     fun next() = controller?.transportControls?.skipToNext()
     fun previous() = controller?.transportControls?.skipToPrevious()
     fun seekTo(ms: Long) = controller?.transportControls?.seekTo(ms)
