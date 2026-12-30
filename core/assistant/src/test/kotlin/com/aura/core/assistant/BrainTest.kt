@@ -5,7 +5,9 @@ import com.aura.core.assistant.agent.AgentHost
 import com.aura.core.assistant.agent.AgentPreview
 import com.aura.core.assistant.agent.AgentRouting
 import com.aura.core.assistant.agent.AgentTools
+import com.aura.core.assistant.agent.DeskTools
 import com.aura.core.assistant.auth.AuthorizationLedger
+import com.aura.core.assistant.brain.BrainTools
 import com.aura.core.assistant.brain.ChatMl
 import com.aura.core.assistant.brain.ContentMarks
 import com.aura.core.assistant.brain.GenerationOptions
@@ -26,6 +28,7 @@ import com.aura.core.assistant.provider.ProviderRequest
 import com.aura.core.assistant.provider.ProviderResponse
 import com.aura.core.assistant.provider.SharedContext
 import com.aura.core.assistant.provider.ToolBridge
+import com.aura.core.assistant.provider.ToolCall
 import com.aura.core.assistant.text.Lang
 import com.aura.core.model.config.AiProviderPrefs
 import com.aura.core.model.config.LumaPrefs
@@ -35,9 +38,12 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.time.ZonedDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -52,17 +58,19 @@ class ScriptedLlm(private val answers: MutableList<String>, override val context
     override val name = "scripted"
     override fun formatChat(messages: List<LlmMessage>, addAssistantStart: Boolean): String? = null
     override fun countTokens(text: String): Int = text.length / 4
-    override suspend fun generate(prompt: String, options: GenerationOptions, onToken: (String) -> Unit): GenerationResult {
+    override suspend fun generate(prompt: String, options: GenerationOptions): GenerationResult {
         prompts += prompt
         grammars += options.grammar
         return GenerationResult(answers.removeAt(0), StopReason.End)
     }
-    override fun cancel() = Unit
 }
 
 /** A phone with WhatsApp open on a chat list, then a chat with Sara. */
 class FakeAgentHost : AgentHost {
     val ran = mutableListOf<AgentCall>()
+
+    /** What the tools without a part in the story report. */
+    var answer: () -> String = { "ok" }
     var screen = "WhatsApp — Chats\n[1] Button \"Search\"\n[2] Text \"Sara Ahmed\" (tap)\n[3] Text \"Work group\" (tap)"
 
     override suspend fun preview(call: AgentCall): AgentPreview = when (call.tool) {
@@ -84,7 +92,7 @@ class FakeAgentHost : AgentHost {
                 ActionResult.Done(output = "tapped ${call.str("label")}")
             }
             "type_text" -> ActionResult.Done(output = "typed")
-            else -> ActionResult.Done(output = "ok")
+            else -> ActionResult.Done(output = answer())
         }
     }
 }
@@ -149,7 +157,7 @@ class BrainTest {
         assertEquals("Send", h.host.ran.last().str("label"))
         assertTrue(h.said().last().startsWith("Sent Sara"), h.said().toString())
         // Every step's prompt starts with the same fixed instructions and tools.
-        val system = LocalModelProvider.systemPrompt(ToolBridge.specs + AgentTools.all.map { it.spec })
+        val system = LocalModelProvider.systemPrompt(h.assistant.toolsFor(onDevice = true))
         val start = ChatMl.format(listOf(LlmMessage("system", system)), addAssistantStart = false)
         assertTrue(llm.prompts.all { it.startsWith(start) })
         // Answers were constrained by the tool grammar.
@@ -188,12 +196,39 @@ class BrainTest {
     }
 
     @Test fun aModelRepeatingItselfIsStopped() = runTest {
-        val same = """{"thought": "again", "tool": "go_back", "args": {}}"""
-        val llm = ScriptedLlm(mutableListOf(same, same, same, same))
+        val same = """{"thought": "again", "tool": "go_back", "args": {}, "done": false}"""
+        val llm = ScriptedLlm(MutableList(6) { same })
         val h = Harness(backgroundScope, llm, onDevice)
-        say(h, "go back three screens or so")
-        assertEquals(2, h.host.ran.size)
+        say(h, "keep going back until it works")
+        assertEquals(4, h.host.ran.size)
         assertTrue(h.said().last().contains("same step"), h.said().toString())
+        // It is told from the second time on, before it is stopped.
+        assertEquals(listOf(false, false, true, true), llm.prompts.map { "The same as before" in it })
+    }
+
+    @Test fun goingBackScreenByScreenIsNotRepeatingOneself() = runTest {
+        val back = """{"thought": "one more", "tool": "go_back", "args": {}, "done": false}"""
+        val h = Harness(backgroundScope, ScriptedLlm(MutableList(6) { back }.apply { add("""{"thought": "", "reply": "That was six."}""") }), onDevice)
+        var screens = 6
+        h.host.answer = { "Pressed Back. ${screens--} left." }
+        say(h, "press back six times please")
+        assertEquals(6, h.host.ran.size)
+        assertEquals("That was six.", h.said().last())
+    }
+
+    @Test fun anotherScriptIsPossibleOnlyWhereItIsCalledFor() = runTest {
+        suspend fun TestScope.grammarFor(said: String): String {
+            val llm = ScriptedLlm(mutableListOf("""{"thought": "", "reply": "Fine."}"""))
+            val h = Harness(backgroundScope, llm, onDevice)
+            say(h, said)
+            return llm.grammars.single()!!.lines().single { it.startsWith("char ::=") }
+        }
+        val arabic = "\\u0600-\\u06FF"
+        val chinese = "\\u2E80-\\u9FFF"
+        grammarFor("tell me something nice about cats").let { assertTrue(arabic in it && chinese in it, it) }
+        grammarFor("احكي لي شي حلو عن القطط").let { assertTrue(arabic !in it && chinese in it, it) }
+        grammarFor("how do I say thank you in Arabic").let { assertTrue(arabic !in it && chinese in it, it) }
+        grammarFor("how do I say thank you in Japanese").let { assertTrue(arabic in it && chinese !in it, it) }
     }
 
     @Test fun invalidArgumentsGoBackToTheModelAsAnError() = runTest {
@@ -213,7 +248,7 @@ class BrainTest {
         val provider = FakeProvider({ r ->
             assertTrue(r.tools.none { it.name == "read_screen" || it.name == "read_messages" })
             assertTrue(r.tools.any { it.name == "add_reminder" })
-            ProviderResponse.Reply("", listOf(com.aura.core.assistant.provider.ToolCall("1", "read_screen", buildJsonObject {})))
+            ProviderResponse.Reply("", listOf(ToolCall("1", "read_screen", buildJsonObject {})))
         }, { r ->
             assertTrue("not shared" in (r.exchange.last() as com.aura.core.assistant.provider.ExchangeItem.Results).results.single().content)
             ProviderResponse.Reply("I can't see your screen.")
@@ -320,7 +355,7 @@ class BrainTest {
                 """{"thought": "done", "reply": "Seen it."}""",
             ),
             // Room for the instructions, one whole reading and a shortened one, not two whole ones.
-            contextTokens = LocalModelProvider.systemPrompt(ToolBridge.specs + AgentTools.all.map { it.spec }).length / 4 + 320 + 64 + big.length / 4 + 400,
+            contextTokens = LocalModelProvider.systemPrompt(BrainTools.all).length / 4 + 320 + 64 + big.length / 4 + 400,
         )
         val h = Harness(backgroundScope, llm, onDevice, host)
         say(h, "read my screen twice")
@@ -328,6 +363,94 @@ class BrainTest {
         // The latest reading is whole, the earlier one cut to its first line.
         assertEquals(1, Regex("\\[60] Text").findAll(last).count())
         assertTrue("RESULT: [1] Text \"item number 1 with a long description\" …" in last)
+    }
+
+    @Test fun theLastStepIsReportedInLumasOwnWords() = runTest {
+        val clock = MutableClock()
+        val dir = FakeDirectory()
+        val desk = FakeDesk(dir, clock)
+        val tools = DeskTools(desk, dir, { ZonedDateTime.now(clock) }, { Lang.En })
+        val host = object : AgentHost {
+            override suspend fun preview(call: AgentCall) = tools.preview(call)
+            override suspend fun run(call: AgentCall) = tools.run(call)
+        }
+        val llm = ScriptedLlm(
+            mutableListOf(
+                // It leaves the day out, and says that this is all there is to do.
+                """{"thought": "a reminder", "tool": "add_reminder", "args": {"text": "call the dentist", "at": "10:00", "repeat": null}, "done": true}""",
+                // Not the last step, so the result goes back to it.
+                """{"thought": "look it up", "tool": "contact_details", "args": {"who": "Omar"}, "done": false}""",
+                """{"thought": "the second one", "reply": "Omar's work number is +15550005."}""",
+                // Something is wrong with the last step: it gets another try.
+                """{"thought": "a sum", "tool": "calculate", "args": {"expression": "two apples"}, "done": true}""",
+                """{"thought": "a sum", "tool": "calculate", "args": {"expression": "18% of 95"}, "done": true}""",
+            ),
+        )
+        val out = mutableListOf<AssistantOutput>()
+        val handler = RecordingHandler { a -> if (a is Action.Agent) kotlinx.coroutines.runBlocking { host.run(AgentCall(a.tool, a.args)) } else ActionResult.Done() }
+        val ledger = AuthorizationLedger(clock)
+        val provider = LocalModelProvider({ llm })
+        val assistant = Assistant(IntentParser(), Planner(dir, clock), TaskRunner(handler, ledger), ledger, backgroundScope, clock, prefs = { onDevice }, providerFor = { provider }, agentHost = host, listener = { out += it })
+        fun ask(text: String): String { assistant.submit(text, toBrain = true); runCurrent(); return out.filterIsInstance<AssistantOutput.Say>().last().text }
+
+        assertEquals("Okay, I'll remind you tomorrow at 10:00 AM: call the dentist.", ask("remind me to call the dentist tomorrow at 10"))
+        assertEquals(1, llm.prompts.size)
+        assertEquals("Omar's work number is +15550005.", ask("what's Omar's work number?"))
+        assertTrue("Omar: mobile +15550004, work +15550005" in llm.prompts.last())
+        // What was said before is in the form its answers take.
+        assertTrue("""{"thought": "", "reply": "Okay, I'll remind you tomorrow at 10:00 AM: call the dentist."}""" in llm.prompts.last())
+        assertEquals("That's 17.1.", ask("a tip of eighteen percent on 95"))
+        assertEquals(5, llm.prompts.size)
+    }
+
+    @Test fun aPermissionLumaNeedsOrARefusalEndsTheLastStep() = runTest {
+        val llm = ScriptedLlm(mutableListOf("""{"thought": "press it", "tool": "tap", "args": {"label": "Send", "element": 2}, "done": true}"""))
+        val h = Harness(backgroundScope, llm, onDevice)
+        say(h, "press send in whatsapp for me")
+        h.assistant.deny(h.approvals().single().request.id)
+        runCurrent()
+        assertEquals(1, llm.prompts.size)
+        assertEquals("Okay, I won't do that.", h.said().last())
+    }
+
+    @Test fun theExamplesUseTheToolsAsTheyAre() {
+        val turns = BrainTools.examples.flatMap { it.turns.toList() }.filterNot { it.startsWith("RESULT") }
+        for (turn in turns) {
+            val o = Json.parseToJsonElement(turn).jsonObject
+            val name = o["tool"]?.jsonPrimitive?.content ?: continue
+            val spec = assertNotNull(BrainTools.all.find { it.name == name }, name)
+            assertEquals(spec.schema.getValue("properties").jsonObject.keys.toList(), o.getValue("args").jsonObject.keys.toList(), turn)
+            assertEquals(listOf("thought", "tool", "args", "done"), o.keys.toList(), turn)
+        }
+        // Without the screen's tools, no example speaks of them.
+        val prompt = LocalModelProvider.systemPrompt(BrainTools.all.filterNot { BrainTools.needsScreen(it.name) })
+        assertFalse("Amazon" in prompt || "type_text" in prompt, prompt)
+        assertTrue("- tap(" !in prompt && "my locker is number 214" in prompt)
+    }
+
+    @Test fun everyToolOfTheModelIsOneLumaHas() {
+        for (t in BrainTools.all) {
+            val name = if (t.name == BrainTools.SEARCH_IN_APP) "search" else t.name
+            val source = assertNotNull((ToolBridge.specs + AgentTools.all.map { it.spec }).find { it.name == name }, t.name)
+            assertTrue(source.schema.getValue("properties").jsonObject.keys.containsAll(t.schema.getValue("properties").jsonObject.keys), t.name)
+        }
+        assertEquals(BrainTools.all.size, BrainTools.all.map { it.name }.toSet().size)
+        val search = ToolBridge.toIntent(ToolCall("1", BrainTools.SEARCH_IN_APP, buildJsonObject { put("app", JsonPrimitive("YouTube")); put("query", JsonPrimitive("cats")) }))
+        assertEquals(Intent.Search("cats", "YouTube"), search)
+    }
+
+    @Test fun whatACommandToolCannotDoIsExplained() {
+        val now = ZonedDateTime.now(MutableClock())
+        fun problem(name: String, vararg args: Pair<String, Any?>) = ToolBridge.problemWith(ToolCall("1", name, buildJsonObject { for ((k, v) in args) put(k, when (v) { null -> kotlinx.serialization.json.JsonNull; is Int -> JsonPrimitive(v); is Boolean -> JsonPrimitive(v); else -> JsonPrimitive(v.toString()) }) }), now)
+        assertEquals(null, problem("set_alarm", "hour" to 6, "minute" to 45, "days" to "weekdays", "label" to null))
+        // It is 10:30: ten o'clock comes round tomorrow, eleven o'clock today.
+        assertEquals(null, problem("set_alarm", "hour" to 10, "minute" to 0, "days" to "tomorrow"))
+        assertTrue("add_reminder" in problem("set_alarm", "hour" to 11, "minute" to 0, "days" to "tomorrow").orEmpty())
+        assertTrue("weekdays" in problem("set_alarm", "hour" to 11, "minute" to 0, "days" to "often").orEmpty())
+        assertEquals("missing argument 'who'", problem("send_message", "body" to "hi"))
+        assertEquals("argument 'hour' must be between 0 and 23", problem("set_alarm", "hour" to 25, "minute" to 0))
+        assertEquals("missing argument 'query'", problem(BrainTools.SEARCH_IN_APP, "app" to "YouTube"))
+        assertEquals(null, problem("read_screen"))
     }
 
     @Test fun parsingKeepsTheRawAnswerForReplay() {
@@ -354,7 +477,7 @@ class BrainTest {
     }
 
     @Test fun grammarDefinesEveryRuleItUses() {
-        val g = ToolGrammar.build(ToolBridge.specs + AgentTools.all.map { it.spec })
+        val g = ToolGrammar.build(BrainTools.all)
         val defined = Regex("^([a-z0-9-]+) ::=", RegexOption.MULTILINE).findAll(g).map { it.groupValues[1] }.toSet()
         val bodies = g.lines().filter { "::=" in it }.map { it.substringAfter("::=") }
         // Rule references are bare words outside quotes and character classes.

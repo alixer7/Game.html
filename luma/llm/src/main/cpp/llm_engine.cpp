@@ -400,7 +400,6 @@ int Engine::read(const std::vector<int32_t> & tokens, std::string & error) {
 }
 
 bool Engine::prime(const std::string & a, const std::string & b, std::string & error) {
-    cancel_.store(false);
     std::vector<int32_t> tokens = tokenize(a);
     const std::vector<int32_t> other = tokenize(b);
     size_t shared = 0;
@@ -419,7 +418,6 @@ bool Engine::prime(const std::string & a, const std::string & b, std::string & e
 
 GenResult Engine::generate(const std::string & prompt, const GenOptions & o) {
     GenResult r;
-    cancel_.store(false);
 
     const std::vector<int32_t> tokens = tokenize(prompt);
     r.prompt_tokens = static_cast<int>(tokens.size());
@@ -520,6 +518,8 @@ GenResult Engine::generate(const std::string & prompt, const GenOptions & o) {
     r.gen_ms = ms_since(t0);
     return r;
 }
+
+void Engine::arm() { cancel_.store(false); }
 
 void Engine::cancel() { cancel_.store(true); }
 

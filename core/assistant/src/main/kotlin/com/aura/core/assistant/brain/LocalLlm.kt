@@ -62,15 +62,20 @@ interface LocalLlm {
 
     /**
      * Gets ready for prompts that start with these instructions, so that the next [generate] only
-     * reads what follows them. Quick when nothing changed.
+     * reads what follows them. Quick when nothing changed. Without this, they are read with the
+     * first prompt.
      */
     suspend fun prepare(system: String) {}
 
-    suspend fun generate(prompt: String, options: GenerationOptions, onToken: (String) -> Unit = {}): GenerationResult
-
-    /** Stops a running [generate] as soon as possible. */
-    fun cancel()
+    /**
+     * Answers [prompt]. Cancelling the coroutine stops the model as soon as possible. Throws
+     * [ModelGoneException] if there is no model any more, as the other functions do.
+     */
+    suspend fun generate(prompt: String, options: GenerationOptions): GenerationResult
 }
+
+/** The model is gone from memory, e.g. because Android ended its process. Loading it again helps. */
+class ModelGoneException(cause: Throwable? = null) : IllegalStateException("the model's process ended", cause)
 
 /** ChatML, the format most small instruct models understand when their template can't be applied. */
 object ChatMl {

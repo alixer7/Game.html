@@ -4,6 +4,7 @@ import com.aura.core.assistant.exec.ActionResult
 import com.aura.core.assistant.nlu.DeviceSwitch
 import com.aura.core.assistant.plan.Risk
 import com.aura.core.assistant.provider.ToolSpec
+import com.aura.core.assistant.provider.problemWith
 import com.aura.core.model.config.AiProviderPrefs
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -120,13 +121,13 @@ object AgentTools {
 
     val all: List<AgentTool> = listOf(
         // ---- Working in other apps ----
-        tool("read_screen", "List what is on screen now, in the app in front: numbered elements with their text. Do this after opening an app and after every change, before tapping or typing.", Exposure.Screen, SCREEN),
-        tool("tap", "Tap element number `element` from the latest read_screen. `label` is its text as listed.", Exposure.Screen, SCREEN,
-            required = listOf("element", "label"), props = mapOf("element" to int("Element number", 1, 400), "label" to str("The element's text"))),
-        tool("long_press", "Long-press element number `element` from the latest read_screen.", Exposure.Screen, SCREEN,
-            required = listOf("element", "label"), props = mapOf("element" to int("Element number", 1, 400), "label" to str("The element's text"))),
-        tool("type_text", "Type into text field number `element` (replaces its text). submit=true also presses the keyboard's action key (search, go, send).", Exposure.Screen, SCREEN,
-            required = listOf("element", "text"), props = mapOf("element" to int("Element number", 1, 400), "text" to str("Text to type"), "submit" to bool("Press the keyboard action key afterwards"))),
+        tool("read_screen", "List what is on screen now, in the app in front: numbered elements with their text. Tools that change the screen already return it; use this when you have not seen it yet, or it changed by itself.", Exposure.Screen, SCREEN),
+        tool("tap", "Tap the element that says `label`, number `element` in the latest list of the screen.", Exposure.Screen, SCREEN,
+            required = listOf("label", "element"), props = mapOf("label" to str("The element's text as listed"), "element" to int("Its number", 1, 400))),
+        tool("long_press", "Press and hold the element that says `label`, number `element` in the latest list of the screen.", Exposure.Screen, SCREEN,
+            required = listOf("label", "element"), props = mapOf("label" to str("The element's text as listed"), "element" to int("Its number", 1, 400))),
+        tool("type_text", "Type into a text field, replacing what is in it. submit=true also presses the keyboard's action key (search, go, send).", Exposure.Screen, SCREEN,
+            required = listOf("text"), props = mapOf("text" to str("Text to type"), "label" to str("The field's text as listed; not needed when there is only one field"), "element" to int("Its number", 1, 400), "submit" to bool("Press the keyboard's action key afterwards"))),
         tool("scroll", "Scroll the screen, or scrollable element `element`, to see more.", Exposure.Screen, SCREEN,
             required = listOf("direction"), props = mapOf("direction" to enum("Where the content should move from", listOf("down", "up", "left", "right")), "element" to int("Scrollable element number", 1, 400))),
         tool("go_back", "Press Back.", capability = "accessibility.global_action", showsScreen = true),
@@ -243,29 +244,6 @@ object AgentTools {
     /** Arguments with JSON nulls removed (the on-device grammar writes null for unused ones). */
     fun clean(args: JsonObject): JsonObject = JsonObject(args.filterValues { it !is JsonNull && !(it is JsonPrimitive && it.isString && it.content.isBlank()) })
 
-    /** Checks the call against the tool's schema: required arguments present, numbers in range, enums valid. */
-    fun validate(tool: AgentTool, args: JsonObject): String? {
-        val schema = tool.spec.schema
-        val props = schema["properties"] as? JsonObject ?: JsonObject(emptyMap())
-        val required = (schema["required"] as? kotlinx.serialization.json.JsonArray)?.map { it.jsonPrimitive.content }.orEmpty()
-        for (r in required) if (args[r] == null) return "missing argument '$r'"
-        for ((k, v) in args) {
-            val p = props[k] as? JsonObject ?: return "unknown argument '$k'"
-            val prim = v as? JsonPrimitive ?: return "argument '$k' must be a single value"
-            when (p["type"]?.jsonPrimitive?.content) {
-                "integer" -> {
-                    val n = prim.intOrNull ?: prim.contentOrNull?.toDoubleOrNull()?.toInt() ?: return "argument '$k' must be a whole number"
-                    val min = p["minimum"]?.jsonPrimitive?.intOrNull
-                    val max = p["maximum"]?.jsonPrimitive?.intOrNull
-                    if ((min != null && n < min) || (max != null && n > max)) return "argument '$k' must be between $min and $max"
-                }
-                "boolean" -> if (prim.booleanOrNull == null) return "argument '$k' must be true or false"
-                else -> {
-                    val values = (p["enum"] as? kotlinx.serialization.json.JsonArray)?.map { it.jsonPrimitive.content }
-                    if (values != null && prim.content !in values) return "argument '$k' must be one of ${values.joinToString()}"
-                }
-            }
-        }
-        return null
-    }
+    /** What is wrong with [args] by the tool's schema, or null. */
+    fun validate(tool: AgentTool, args: JsonObject): String? = tool.spec.problemWith(args)
 }

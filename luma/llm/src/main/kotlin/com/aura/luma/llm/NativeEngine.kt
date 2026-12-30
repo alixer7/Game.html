@@ -21,6 +21,7 @@ internal object NativeEngine {
     external fun generate(
         handle: Long, prompt: ByteArray, maxTokens: Int, temperature: Float, topP: Float, seed: Int, grammar: ByteArray?, stats: LongArray,
     ): ByteArray
+    external fun arm(handle: Long)
     external fun cancel(handle: Long)
     external fun saveState(handle: Long, fd: Int): Boolean
     external fun loadState(handle: Long, fd: Int): Boolean
@@ -35,7 +36,8 @@ internal class LoadedModel private constructor(private val handle: Long) : AutoC
     private val lock = Any()
     /** Held while cancelling and while freeing, so that a late [cancel] never reaches a freed model. */
     private val lifeLock = Any()
-    @Volatile private var closed = false
+    @Volatile private var closing = false
+    private var freed = false
 
     val description: String
     val contextTokens: Int
@@ -69,7 +71,9 @@ internal class LoadedModel private constructor(private val handle: Long) : AutoC
         return use { NativeEngine.prime(handle, a, b) }
     }
 
-    fun generate(prompt: String, o: GenerationOptions): GenerationResult = use {
+    /** [begin] is asked once it is this call's turn, after which [cancel] is meant for it; nothing is generated if it says no. */
+    fun generate(prompt: String, o: GenerationOptions, begin: () -> Boolean = { true }): GenerationResult = use {
+        if (!begin()) return GenerationResult("", StopReason.Cancelled)
         val stats = LongArray(6)
         val bytes = NativeEngine.generate(handle, prompt.encodeToByteArray(), o.maxTokens, o.temperature, o.topP, o.seed, o.grammar?.encodeToByteArray(), stats)
         val stop = StopReason.entries[stats[0].toInt()]
@@ -86,25 +90,28 @@ internal class LoadedModel private constructor(private val handle: Long) : AutoC
         )
     }
 
-    fun cancel() = synchronized(lifeLock) { if (!closed) NativeEngine.cancel(handle) }
+    fun cancel() = synchronized(lifeLock) { if (!freed) NativeEngine.cancel(handle) }
 
     fun saveState(fd: Int): Boolean = use { NativeEngine.saveState(handle, fd) }
 
     fun loadState(fd: Int): Boolean = use { NativeEngine.loadState(handle, fd) }
 
     override fun close() {
+        closing = true
         cancel()
         synchronized(lock) {
             synchronized(lifeLock) {
-                if (closed) return
-                closed = true
+                if (freed) return
+                freed = true
                 NativeEngine.free(handle)
             }
         }
     }
 
     private inline fun <T> use(block: () -> T): T = synchronized(lock) {
-        check(!closed) { "the model was unloaded" }
+        // First ready for a new call, then checked: a close() in between either shows here or stops the call.
+        synchronized(lifeLock) { if (!freed) NativeEngine.arm(handle) }
+        check(!closing) { "the model was unloaded" }
         block()
     }
 

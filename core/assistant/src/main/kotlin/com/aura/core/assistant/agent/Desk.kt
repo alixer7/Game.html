@@ -20,7 +20,6 @@ import com.aura.core.assistant.plan.Risk
 import com.aura.core.assistant.text.Lang
 import com.aura.core.assistant.text.TextMatch
 import com.aura.core.assistant.text.TextNormalizer
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
@@ -198,10 +197,10 @@ class DeskTools(
                 r.calls(if (missed) calls.filter { it.at.toLocalDate() >= today.minusDays(MISSED_DAYS) } else calls, missed).done()
             }
             "contact_details" -> when (val found = Resolvers.resolveContact(c.str("who").orEmpty(), directory.contacts())) {
-                is Resolution.Found -> out("${found.item.name}: " + found.item.phones.joinToString(", ") { "${it.type.name.lowercase()} ${it.number}" }.ifEmpty { "no phone numbers" })
+                is Resolution.Found -> r.contact(found.item).done()
                 is Resolution.Ambiguous -> out("Several contacts match: ${found.candidates.joinToString(", ") { it.name }}. Ask the user which one.")
                 is Resolution.PermissionMissing -> ActionResult.Failed(FailReason.PermissionMissing, capability = found.capability)
-                is Resolution.NotFound -> out("No contact named ${c.str("who")}.")
+                is Resolution.NotFound -> r.noContact(c.str("who").orEmpty()).done()
             }
 
             // The weather and the day
@@ -212,15 +211,15 @@ class DeskTools(
             "briefing" -> briefing(c.bool("missed") == true, r, now)
 
             // Looking things up
-            "list_files" -> listFiles(c)
+            "list_files" -> listFiles(c, r)
             "list_apps" -> {
                 val q = c.str("query")
                 val all = directory.apps()
                 val found = if (q == null) all else all.filter { TextNormalizer.normalize(q) in TextNormalizer.normalize(it.label) }.ifEmpty { listOfNotNull(Resolvers.appNamed(q, all)) }
-                out(found.map { it.label }.distinct().sorted().take(150).joinToString(", ").ifEmpty { "No matching apps." })
+                r.apps(found.map { it.label }.distinct().sorted().take(MAX_APPS)).done()
             }
             "calculate" -> try {
-                out("= ${Calculator.evaluate(c.str("expression").orEmpty())}")
+                r.sum(Calculator.solve(c.str("expression").orEmpty())).done()
             } catch (e: Calculator.Error) {
                 ActionResult.Failed(FailReason.Error, output = e.message ?: "can't calculate that")
             }
@@ -348,7 +347,7 @@ class DeskTools(
 
     // ---- Files ------------------------------------------------------------------------------------------------------------- //
 
-    private fun listFiles(c: AgentCall): ActionResult {
+    private fun listFiles(c: AgentCall, r: Reports): ActionResult {
         val kind = c.str("kind")
         val k = when (kind) {
             null, "any" -> FileKind.Any
@@ -359,10 +358,7 @@ class DeskTools(
         val after = c.int("days")?.takeIf { it > 0 }?.let { now.minusDays(it.toLong()).toInstant().toEpochMilli() }
         return when (val l = directory.files(FileQuery(c.str("query") ?: if (kind == "screenshot") "screenshot" else null, k, modifiedAfterMs = after))) {
             is Lookup.PermissionMissing -> ActionResult.Failed(FailReason.PermissionMissing, capability = l.capability)
-            is Lookup.Ok -> out(
-                l.items.sortedByDescending { it.modifiedMs }.take(MAX_FILES)
-                    .joinToString("\n") { f -> "${f.path} · ${f.sizeBytes / 1024} KB · ${Reports.date(Instant.ofEpochMilli(f.modifiedMs).atZone(now.zone))}" }.ifEmpty { "No matching files." },
-            )
+            is Lookup.Ok -> r.files(l.items.sortedByDescending { it.modifiedMs }.take(MAX_FILES)).done()
         }
     }
 
@@ -380,5 +376,6 @@ class DeskTools(
         const val MAX_EVENTS = 40
         const val MAX_NOTIFICATIONS = 20
         const val MAX_FILES = 30
+        const val MAX_APPS = 150
     }
 }

@@ -92,6 +92,24 @@ class ScreenToolsTest {
     }
 
     @Test
+    fun `part of a long text is enough to name what shows it`() {
+        screen = {
+            listOf(
+                El("Text", "Primary · 2 unread"), El("Item", "Unread · Noon Weekly · Big deals this week · Up to 60% off everything."),
+                El("Item", "Unread · Lina Park · Contract draft · Hi, please check section 4 before you send it."), El("Item", "Khaled · typing"), El("Item", "Khaled"), El("Button", "Send"),
+            )
+        }
+        out(call("read_screen"))
+        fun found(vararg args: Pair<String, Any>) = tools.preview(call("tap", *args)).let { it.error ?: it.call.str("element") }
+        assertEquals("3", found("label" to "Lina Park"))
+        assertEquals("3", found("label" to "Lina Park", "element" to 1), "a wrong number gives way to the text")
+        assertEquals("2", found("label" to "Unread · Noon Weekly · Big deals…", "element" to 2))
+        assertEquals("5", found("label" to "khaled"), "the one that says just that comes first")
+        assertEquals("6", found("label" to "Send", "element" to 3), "a mail that mentions sending is not the Send button")
+        assertEquals("nothing on screen says \"Omar\"; read the screen again", found("label" to "Omar", "element" to 3))
+    }
+
+    @Test
     fun `text goes into the only field there is, never into a password`() {
         out(call("read_screen"))
         assertEquals("4", tools.preview(call("type_text", "element" to 2, "label" to "Sara Ahmed", "text" to "hi")).call.str("element"))

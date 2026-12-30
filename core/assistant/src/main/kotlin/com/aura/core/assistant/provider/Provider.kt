@@ -1,6 +1,9 @@
 package com.aura.core.assistant.provider
 
+import com.aura.core.assistant.agent.AgentTime
+import com.aura.core.assistant.agent.AgentTools
 import com.aura.core.assistant.agent.Repeat
+import com.aura.core.assistant.brain.BrainTools
 import com.aura.core.assistant.device.AppRef
 import com.aura.core.assistant.device.DeviceSnapshot
 import com.aura.core.assistant.nlu.FileKind
@@ -17,22 +20,51 @@ import com.aura.core.model.config.AiProviderPrefs
 import com.aura.core.model.config.AssistantEffort
 import com.aura.core.model.config.PerformanceProfile
 import com.aura.core.model.config.SpeakingStyle
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import java.time.LocalTime
+import java.time.ZonedDateTime
 
 enum class Role { User, Assistant }
 
 data class ChatTurn(val role: Role, val text: String)
 
 data class ToolSpec(val name: String, val description: String, val schema: JsonObject)
+
+/** What is wrong with [args] by the tool's schema: a required one missing, a number out of range, an unknown choice. Null if nothing is. */
+fun ToolSpec.problemWith(args: JsonObject): String? {
+    val props = schema["properties"] as? JsonObject ?: JsonObject(emptyMap())
+    val required = (schema["required"] as? JsonArray)?.map { it.jsonPrimitive.content }.orEmpty()
+    for (r in required) if (args[r] == null) return "missing argument '$r'"
+    for ((k, v) in args) {
+        val p = props[k] as? JsonObject ?: return "unknown argument '$k'"
+        val prim = v as? JsonPrimitive ?: return "argument '$k' must be a single value"
+        when (p["type"]?.jsonPrimitive?.content) {
+            "integer" -> {
+                val n = prim.intOrNull ?: prim.contentOrNull?.toDoubleOrNull()?.toInt() ?: return "argument '$k' must be a whole number"
+                val min = p["minimum"]?.jsonPrimitive?.intOrNull
+                val max = p["maximum"]?.jsonPrimitive?.intOrNull
+                if ((min != null && n < min) || (max != null && n > max)) return "argument '$k' must be between $min and $max"
+            }
+            "boolean" -> if (prim.booleanOrNull == null) return "argument '$k' must be true or false"
+            else -> {
+                val values = (p["enum"] as? JsonArray)?.map { it.jsonPrimitive.content }
+                if (values != null && prim.content !in values) return "argument '$k' must be one of ${values.joinToString()}"
+            }
+        }
+    }
+    return null
+}
 
 data class ToolCall(val id: String, val name: String, val arguments: JsonObject)
 
@@ -68,7 +100,8 @@ data class ProviderRequest(
 )
 
 sealed interface ProviderResponse {
-    data class Reply(val text: String, val toolCalls: List<ToolCall> = emptyList(), val opaque: Any? = null) : ProviderResponse
+    /** [last]: these calls complete the request, so if they succeed Luma tells the user what came of them herself. */
+    data class Reply(val text: String, val toolCalls: List<ToolCall> = emptyList(), val opaque: Any? = null, val last: Boolean = false) : ProviderResponse
     data class Refused(val message: String? = null) : ProviderResponse
     data class Failure(val message: String, val retryable: Boolean) : ProviderResponse
 }
@@ -156,6 +189,21 @@ object ToolBridge {
         tool("directions", "Start directions to a place in the maps app.", listOf("place"), mapOf("place" to str("Address or place name"), "walking" to bool("true for walking, otherwise driving"))),
     )
 
+    /** Why [call] can't be carried out as given, told so that a model can put it right; null if it can, or is not one of these tools. */
+    fun problemWith(call: ToolCall, now: ZonedDateTime): String? {
+        val spec = specs.firstOrNull { it.name == if (call.name == BrainTools.SEARCH_IN_APP) "search" else call.name } ?: return null
+        val args = AgentTools.clean(call.arguments)
+        spec.problemWith(args)?.let { return it }
+        val days = (args["days"] as? JsonPrimitive)?.contentOrNull
+        if (call.name != "set_alarm" || days == null || Repeat.parse(days) != null) return null
+        // Clock apps take a time of day and weekdays, never a date.
+        val at = now.with(LocalTime.of(args.getValue("hour").jsonPrimitive.int, args.getValue("minute").jsonPrimitive.int))
+        val rings = if (at.isAfter(now)) at else at.plusDays(1)
+        val wanted = AgentTime.days(days, now) ?: return "days must be like daily, weekdays or mon,wed, or null for once"
+        return if (wanted.start == rings.toLocalDate() && wanted.endInclusive == wanted.start) null
+        else "an alarm rings the next time it is that hour, or every week on its days; for one time on another day use add_reminder"
+    }
+
     /** Maps a proposed tool call to an intent, or null if it is malformed or unknown. */
     fun toIntent(call: ToolCall): Intent? {
         val a = call.arguments
@@ -184,7 +232,7 @@ object ToolBridge {
                 "set_dark_mode" -> b("dark")?.let { Intent.DarkMode(it) }
                 "set_performance_profile" -> e("profile", PerformanceProfile.entries)?.let { Intent.Performance(it) }
                 "close_app" -> s("name")?.let { Intent.CloseApp(it, b("force") == true) }
-                "search" -> s("query")?.let { Intent.Search(it, s("app")) }
+                "search", BrainTools.SEARCH_IN_APP -> s("query")?.let { Intent.Search(it, s("app")) }
                 "directions" -> s("place")?.let { Intent.Directions(it, b("walking") == true) }
                 else -> null
             }

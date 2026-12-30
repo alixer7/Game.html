@@ -229,8 +229,8 @@ data class LocalModelPrefs(
     /** CPU threads; 0 picks from the phone's fast cores. */
     val threads: Int = 0,
     val temperature: Float = 0.2f,
-    /** Load the model when Aura starts, so the first request is quick (uses memory). */
-    val loadOnStart: Boolean = true,
+    /** Keep the model in memory instead of unloading it after a few idle minutes. */
+    val keepLoaded: Boolean = false,
     /** Most tool calls Luma makes for one request. */
     val maxSteps: Int = 16,
 )

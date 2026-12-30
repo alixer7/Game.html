@@ -132,10 +132,17 @@ class ScreenTools(private val screen: ScreenDriver, private val prefs: () -> Age
     private fun resolve(number: Int?, label: String?): Pair<ScreenElement?, String?> {
         if (number == null && label == null) return null to "say which element: give its label or number from the screen"
         val view = screen.latest() ?: screen.read() ?: return null to "the screen can't be read right now"
-        number?.let { view.elements.getOrNull(it - 1) }?.let { e -> screen.labelNow(e)?.let { shown -> if (label == null || same(shown, label)) return e to null } }
+        number?.let { view.elements.getOrNull(it - 1) }?.let { e ->
+            screen.labelNow(e)?.let { shown ->
+                val fits = if (label == null) SAME else likeness(shown, label)
+                // The number of a message that has "send" in it, given for the Send button: the text decides.
+                if (fits == SAME || fits > 0 && view.elements.none { likeness(it.label, label!!) == SAME }) return e to null
+            }
+        }
         if (label == null) return null to "element $number is not on screen any more; read the screen again"
         val now = screen.read() ?: return null to "the screen can't be read right now"
-        val matches = now.elements.filter { same(it.label, label) }.let { found -> found.filter { exact(it.label, label) }.ifEmpty { found } }
+        val best = now.elements.maxOfOrNull { likeness(it.label, label) } ?: 0
+        val matches = if (best == 0) emptyList() else now.elements.filter { likeness(it.label, label) == best }
         return when {
             matches.isEmpty() -> null to "nothing on screen says \"$label\"; read the screen again"
             matches.size == 1 -> matches[0] to null
@@ -163,15 +170,25 @@ class ScreenTools(private val screen: ScreenDriver, private val prefs: () -> Age
     companion object {
         private val TOOLS = setOf("read_screen", "tap", "long_press", "type_text", "scroll", "go_back", "go_home", "wait")
 
+        private const val SAME = 4
+
         fun describe(e: ScreenElement): String = "[${e.number}] ${e.role}" + if (e.label.isEmpty()) "" else " \"${e.label}\""
 
-        private fun exact(a: String, b: String) = TextNormalizer.normalize(a) == TextNormalizer.normalize(b)
-
-        private fun same(a: String, b: String): Boolean {
-            val x = TextNormalizer.normalize(a)
-            val y = TextNormalizer.normalize(b)
-            if (x.isEmpty() || y.isEmpty()) return x == y
-            return x == y || x.startsWith(y) || y.startsWith(x) || Fuzzy.score(y, x) >= 0.85f
+        /**
+         * How well what an element says now fits what a model calls it, or 0. Lists often show a
+         * sender, a subject and a preview as one text, of which models name the part that matters.
+         */
+        private fun likeness(shown: String, called: String): Int {
+            val x = TextNormalizer.normalize(shown)
+            val y = TextNormalizer.normalize(called.trimEnd('…', '.'))
+            if (x.isEmpty() || y.isEmpty()) return if (x == y) SAME else 0
+            return when {
+                x == y -> SAME
+                x.startsWith(y) || " $y " in " $x " -> 3
+                Fuzzy.score(y, x) >= 0.85f -> 2
+                " $x " in " $y " -> 1
+                else -> 0
+            }
         }
     }
 }

@@ -215,6 +215,11 @@ class DeskToolsTest {
         // Mondays and Wednesdays: the coming one, whatever day the model put.
         assertEquals("2026-12-21 18:00:00", reminder("gym on mondays and wednesdays at 6pm", "text" to "gym", "at" to "2026-12-19 18:00", "repeat" to "mon,wed").str("at"))
         assertContains(settle("add_reminder", "", "text" to "x", "at" to "soonish").error!!, "at must be")
+        // Counted from something else than now: when that is has to be looked up first.
+        for (at in listOf("1 hour before", "one hour before the dentist", "30 minutes prior", "قبل الموعد بساعة", "قبل ساعة من الموعد", "قبل الاجتماع بنص ساعة")) {
+            assertContains(settle("add_reminder", "remind me one hour before my dentist appointment", "text" to "dentist", "at" to at).error ?: "taken as a time: $at", "list_events")
+        }
+        assertNull(settle("add_reminder", "", "text" to "x", "at" to "الساعة 5").error)
         assertContains(settle("add_reminder", "", "text" to "x", "at" to "2026-12-17 09:00").error!!, "has passed")
         assertContains(settle("add_reminder", "", "text" to "x", "at" to "2026-12-19 09:00", "repeat" to "sometimes").error!!, "repeat must be")
     }

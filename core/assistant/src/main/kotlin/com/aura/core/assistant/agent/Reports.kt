@@ -2,11 +2,14 @@ package com.aura.core.assistant.agent
 
 import com.aura.core.assistant.device.CallKind
 import com.aura.core.assistant.device.CallRef
+import com.aura.core.assistant.device.ContactRef
 import com.aura.core.assistant.device.DayWeather
 import com.aura.core.assistant.device.EventRef
+import com.aura.core.assistant.device.FileRef
 import com.aura.core.assistant.device.MessageRef
 import com.aura.core.assistant.device.NoteRef
 import com.aura.core.assistant.device.NotificationRef
+import com.aura.core.assistant.device.PhoneType
 import com.aura.core.assistant.device.ReminderRef
 import com.aura.core.assistant.device.Sky
 import com.aura.core.assistant.device.SongRef
@@ -24,6 +27,7 @@ import com.aura.core.assistant.reply.Phrases
 import com.aura.core.assistant.text.Lang
 import com.aura.core.assistant.text.TextNormalizer
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -314,7 +318,7 @@ class Reports(private val lang: Lang, private val now: ZonedDateTime, private va
 
     /** One conversation, newest first: what [who] wrote since the user's own last message, or their latest. */
     fun messagesWith(who: String, items: List<MessageRef>): Report {
-        if (items.isEmpty()) return Report(t("I don't see any messages from $who.", "لا أرى أي رسائل من $who."), "No messages with $who.")
+        if (items.isEmpty()) return Report(t("I don't see any messages from $who.", "لا أرى أي رسائل من $who."), "No messages with $who among the texts and the chats that are still in the notifications. Older chats are only in their app: open it, tap the chat, and read the screen.")
         val sorted = items.sortedByDescending { it.at }
         val output = sorted.reversed().joinToString("\n") { m -> "${if (m.outgoing) "Me" else m.with}${m.via?.let { " on $it" } ?: ""} · ${agoModel(m.at)}: ${m.text.take(300)}" }
         val theirs = sorted.takeWhile { !it.outgoing }.ifEmpty { listOfNotNull(sorted.firstOrNull { !it.outgoing }) }.take(3).reversed()
@@ -535,6 +539,39 @@ class Reports(private val lang: Lang, private val now: ZonedDateTime, private va
     }
 
     // ---- Everything else ----------------------------------------------------------------------------------------------------- //
+
+    fun contact(c: ContactRef): Report {
+        val numbers = c.phones.joinToString(t(", ", "، ")) { p -> (if (p.type == PhoneType.Other) "" else Names.phoneType(p.type, lang) + " ") + p.number }
+        return Report(
+            if (c.phones.isEmpty()) t("${c.name} has no phone number in your contacts.", "لا يوجد رقم لـ${c.name} في جهات اتصالك.") else "${c.name}: $numbers.",
+            "${c.name}: " + c.phones.joinToString(", ") { "${it.type.name.lowercase()} ${it.number}" }.ifEmpty { "no phone numbers" },
+        )
+    }
+
+    fun noContact(who: String): Report = Report(t("I couldn't find $who in your contacts.", "لم أجد $who في جهات اتصالك."), "No contact named $who.")
+
+    /** [items], newest first. */
+    fun files(items: List<FileRef>): Report {
+        if (items.isEmpty()) return Report(t("I found no files like that.", "لم أجد ملفات كهذه."), "No matching files.")
+        fun on(f: FileRef) = Instant.ofEpochMilli(f.modifiedMs).atZone(now.zone)
+        val found = counted(items.size, "file", "files", "ملفًا واحدًا", "ملفين", "ملفات", "ملفًا")
+        return Report(
+            t("I found $found:\n", "وجدت $found:\n") + lines(items.map { "${it.name}${t(",", "،")} ${day(on(it).toLocalDate()).removePrefix("on ")}" }),
+            items.joinToString("\n") { "${it.path} · ${it.sizeBytes / 1024} KB · ${date(on(it))}" },
+        )
+    }
+
+    fun apps(names: List<String>): Report {
+        if (names.isEmpty()) return Report(t("No app like that is installed.", "لا يوجد تطبيق كهذا على هاتفك."), "No matching apps.")
+        val count = counted(names.size, "app", "apps", "تطبيقًا واحدًا", "تطبيقين", "تطبيقات", "تطبيقًا")
+        return Report(t("You have $count: ", "لديك $count: ") + names.take(8).joinToString(t(", ", "، ")) + if (names.size > 8) t(" and ${names.size - 8} more.", " و${names.size - 8} غيرها.") else ".", names.joinToString(", "))
+    }
+
+    fun sum(value: String): Report = Report(t("That's $value.", "الناتج $value."), "= $value")
+
+    fun clipboard(text: String?): Report =
+        if (text == null) Report(t("Your clipboard is empty, or Android hides it from me right now.", "الحافظة فارغة، أو يخفيها أندرويد عني الآن."), "The clipboard is empty, or Android hides it because Aura is not in front.")
+        else Report(t("On your clipboard: ${quote(text.take(300))}", "في الحافظة: ${quote(text.take(300))}"), "On the clipboard: ${text.take(2000)}")
 
     fun noApp(): Report = Report(t("No app on this phone does that.", "لا يوجد على هاتفك تطبيق لذلك."), "No app on this phone does that.")
     fun notOpened(what: String): Report = Report(t("I couldn't open $what.", "تعذّر عليّ فتح $what."), "$what could not be opened.")

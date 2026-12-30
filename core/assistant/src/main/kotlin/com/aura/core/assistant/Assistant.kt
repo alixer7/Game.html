@@ -12,6 +12,7 @@ import com.aura.core.assistant.auth.ApprovalChannel
 import com.aura.core.assistant.auth.ApprovalRequest
 import com.aura.core.assistant.auth.AuthorizationLedger
 import com.aura.core.assistant.auth.Decision
+import com.aura.core.assistant.brain.BrainTools
 import com.aura.core.assistant.exec.ActionResult
 import com.aura.core.assistant.exec.FailReason
 import com.aura.core.assistant.exec.TaskEvent
@@ -273,12 +274,14 @@ class Assistant(
     }
 
     /**
-     * The tools a brain may call: all of them on the phone; externally, only what the user shares.
+     * The tools a brain may call: on the phone, those a small model handles well; externally, only
+     * what the user shares.
      * Those for other apps' screens are left out while the user keeps Luma off them.
      */
     fun toolsFor(onDevice: Boolean): List<ToolSpec> {
         val p = prefs()
-        val agent = if (agentHost == null) emptyList() else if (onDevice) AgentTools.all else AgentTools.forExternal(p.provider)
+        if (onDevice && agentHost != null) return BrainTools.all.filter { p.agent.screenControl || !BrainTools.needsScreen(it.name) }
+        val agent = if (agentHost == null) emptyList() else AgentTools.forExternal(p.provider)
         return ToolBridge.specs + agent.filter { p.agent.screenControl || !it.needsScreenControl }.map { it.spec }
     }
 
@@ -386,8 +389,10 @@ class Assistant(
         val tools = toolsFor(onDevice)
         val rounds = if (onDevice) p.localModel.maxSteps.coerceIn(1, 40) else maxToolRounds
         val exchange = ArrayList<ExchangeItem>()
-        val recentCalls = ArrayDeque<String>()
+        // How often each call came to the same result: a model that goes round in circles is told so, then stopped.
+        val outcomes = HashMap<String, Int>()
         var final: String? = null
+        var mood = Emotion.Neutral
         // Fixed for the whole exchange: every round must resend exactly the same prefix, or a provider
         // that replays its own reasoning (Claude's thinking blocks) would see an edited history.
         val context = contextFor(lang)
@@ -420,22 +425,25 @@ class Assistant(
                             final = response.text.ifBlank { if (round == rounds) render(Phrase("agent_step_limit"), lang) else response.text }
                             break
                         }
-                        // A model stuck repeating the same call gets stopped rather than looping.
-                        val signature = response.toolCalls.joinToString { it.name + it.arguments }
-                        recentCalls.addLast(signature)
-                        if (recentCalls.size > 3) recentCalls.removeFirst()
-                        if (recentCalls.size == 3 && recentCalls.all { it == signature }) {
-                            final = render(Phrase("agent_stuck"), lang)
+                        exchange += ExchangeItem.Calls(response.text.ifBlank { null }, response.toolCalls, response.opaque)
+                        val ran = ArrayList<Ran>()
+                        for (call in response.toolCalls) {
+                            ran += runToolCall(call, text, lang, p, external = !onDevice)
+                            // Luma asked the user a question on the device; the conversation continues locally.
+                            if (ran.last().waiting) return
+                        }
+                        // That was all there was to do: what came of it needs no more of the model.
+                        if (response.last && ran.all { it.told != null }) {
+                            final = ran.mapNotNull { it.told }.filter { it.isNotBlank() }.joinToString("\n")
+                            mood = if (ran.any { it.result.isError }) Emotion.Neutral else Emotion.Happy
                             break
                         }
-                        exchange += ExchangeItem.Calls(response.text.ifBlank { null }, response.toolCalls, response.opaque)
-                        val results = ArrayList<ToolResult>()
-                        for (call in response.toolCalls) {
-                            val (result, stop) = runToolCall(call, text, lang, p, external = !onDevice)
-                            results += result
-                            // Luma asked the user a question on the device; the conversation continues locally.
-                            if (stop) return
+                        val results = response.toolCalls.zip(ran) { call, r ->
+                            val times = outcomes.merge("${call.name}${call.arguments}\n${r.result.content}", 1, Int::plus)!!
+                            if (times == MAX_SAME_OUTCOME) final = render(Phrase("agent_stuck"), lang)
+                            if (times == 1) r.result else r.result.copy(content = r.result.content + "\n" + SAME_AGAIN)
                         }
+                        if (final != null) break
                         exchange += ExchangeItem.Results(results)
                     }
                 }
@@ -444,7 +452,7 @@ class Assistant(
             listener(AssistantOutput.Thinking(false))
         }
         final?.takeIf { it.isNotBlank() }?.let { reply ->
-            listener(AssistantOutput.Say(reply, lang, Emotion.Neutral))
+            listener(AssistantOutput.Say(reply, lang, mood))
             synchronized(history) {
                 history.addLast(ChatTurn(Role.User, text))
                 history.addLast(ChatTurn(Role.Assistant, reply))
@@ -453,34 +461,52 @@ class Assistant(
         }
     }
 
+    /**
+     * What came of a tool call. [told]: the same in Luma's words, for the user; empty if they were
+     * told already, null if only the model can make something of it. [waiting]: the user is being asked.
+     */
+    private class Ran(val result: ToolResult, val told: String? = null, val waiting: Boolean = false)
+
     /** [said]: the user's request the model is working on. */
-    private suspend fun runToolCall(call: ToolCall, said: String, lang: Lang, p: LumaPrefs, external: Boolean): Pair<ToolResult, Boolean> {
+    private suspend fun runToolCall(call: ToolCall, said: String, lang: Lang, p: LumaPrefs, external: Boolean): Ran {
+        ToolBridge.problemWith(call, ZonedDateTime.now(clock))?.let { return Ran(ToolResult(call.id, "error: $it", isError = true)) }
         val intent = ToolBridge.toIntent(call)
         if (intent == null) {
-            val tool = AgentTools.find(call.name) ?: return ToolResult(call.id, "error: unknown tool or invalid arguments", isError = true) to false
-            return runAgentTool(tool, call, said, lang, external) to false
+            val tool = AgentTools.find(call.name) ?: return Ran(ToolResult(call.id, "error: unknown tool or invalid arguments", isError = true))
+            return runAgentTool(tool, call, said, lang, external)
         }
         return when (val plan = planner.plan(intent, lang)) {
             is PlanResult.Answer -> {
-                val content = if (external && intent is Intent.Status && !p.provider.shareDeviceStatus) "not shared: the user has not allowed sharing device status"
-                else render(plan.phrase, lang)
-                ToolResult(call.id, content) to false
+                val answer = render(plan.phrase, lang)
+                val content = if (external && intent is Intent.Status && !p.provider.shareDeviceStatus) "not shared: the user has not allowed sharing device status" else answer
+                Ran(ToolResult(call.id, content), told = answer)
             }
             is PlanResult.Clarify -> {
                 inputLock.withLock { ask(plan, emptyList(), emptyList(), lang) }
-                ToolResult(call.id, "waiting: the user is choosing on the device") to true
+                Ran(ToolResult(call.id, "waiting: the user is choosing on the device"), waiting = true)
             }
             is PlanResult.Steps -> {
                 val o = execute(plan.steps, lang, narrate = false)
                 val opened = plan.steps.any { it.action is Action.OpenApp || it.action is Action.SearchInApp || it.action is Action.OpenPanel }
+                val notes = plan.notes.map { render(it, lang) }
                 val content = when {
                     // What happened as the device reports it, else as Luma would have told the user.
-                    o.completed == o.total -> "done: " + (plan.notes.map { render(it, lang) } + o.outputs.ifEmpty { o.texts }).joinToString(" ") + if (opened) screenNote(external) else ""
+                    o.completed == o.total -> "done: " + (notes + o.outputs.ifEmpty { o.texts }).joinToString(" ") + if (opened) screenNote(external) else ""
                     else -> why(o)
                 }
-                ToolResult(call.id, content, isError = o.completed != o.total) to false
+                Ran(ToolResult(call.id, content, isError = o.completed != o.total), told(o, notes))
             }
         }
+    }
+
+    /** What the user hears of [o] when nothing comes after it; null when they should hear it from the model. */
+    private fun told(o: Outcome, notes: List<String> = emptyList()): String? = when (o.failure?.reason) {
+        null -> (notes + o.texts).joinToString(" ").takeIf { it.isNotBlank() }
+        // They were told as it happened: it takes something of them.
+        FailReason.PermissionMissing, FailReason.CapabilityUnavailable -> ""
+        FailReason.Denied, FailReason.Expired, FailReason.Cancelled -> o.texts.lastOrNull()
+        // The model may know another way.
+        else -> null
     }
 
     /**
@@ -488,17 +514,16 @@ class Assistant(
      * settled, previewed by the device (names resolved, risk assessed), then run as a task step, so
      * a sensitive one waits for the user's approval like any other.
      */
-    private suspend fun runAgentTool(tool: AgentTool, call: ToolCall, said: String, lang: Lang, external: Boolean): ToolResult {
-        val host = agentHost ?: return ToolResult(call.id, "error: not available on this device", isError = true)
-        if (external && !AgentTools.allowedExternally(tool.exposure, prefs().provider)) {
-            return ToolResult(call.id, "not shared: the user has not allowed sharing this with an online assistant", isError = true)
-        }
+    private suspend fun runAgentTool(tool: AgentTool, call: ToolCall, said: String, lang: Lang, external: Boolean): Ran {
+        fun refused(why: String) = Ran(ToolResult(call.id, why, isError = true))
+        val host = agentHost ?: return refused("error: not available on this device")
+        if (external && !AgentTools.allowedExternally(tool.exposure, prefs().provider)) return refused("not shared: the user has not allowed sharing this with an online assistant")
         val given = AgentTools.clean(call.arguments)
-        AgentTools.validate(tool, given)?.let { return ToolResult(call.id, "error: $it", isError = true) }
+        AgentTools.validate(tool, given)?.let { return refused("error: $it") }
         val settled = ModelArguments.settle(AgentCall(call.name, given), said, ZonedDateTime.now(clock), weekend())
-        settled.error?.let { return ToolResult(call.id, "error: $it", isError = true) }
+        settled.error?.let { return refused("error: $it") }
         val preview = host.preview(AgentCall(call.name, settled.args))
-        preview.error?.let { return ToolResult(call.id, "error: $it", isError = true) }
+        preview.error?.let { return refused("error: $it") }
         val risk = maxOf(preview.risk, tool.baseRisk)
         val action = Action.Agent(call.name, preview.call.args, preview.summary, risk, tool.capability, preview.voiceApprovable)
         val o = execute(listOf(PlannedStep(action, confirm = Phrase("agent_confirm", "summary" to preview.summary))), lang, narrate = false)
@@ -506,7 +531,7 @@ class Assistant(
             o.completed == o.total -> o.outputs.joinToString("\n").ifBlank { "done" } + if (tool.showsScreen) screenNote(external) else ""
             else -> why(o)
         }
-        return ToolResult(call.id, content, isError = o.completed != o.total)
+        return Ran(ToolResult(call.id, content, isError = o.completed != o.total), told(o))
     }
 
     /** Why a task stopped, for the model that asked for it. */
@@ -569,6 +594,9 @@ class Assistant(
     companion object {
         private const val OFFER_TTL_MS = 120_000L
         private const val MAX_HISTORY = 12
+        /** A call that came to the same result this often is not going to come to another. */
+        private const val MAX_SAME_OUTCOME = 4
+        private const val SAME_AGAIN = "(The same as before. If that doesn't help, do something else, or say what is missing.)"
         private val QUESTION_WORDS = setOf(
             "what", "what's", "why", "how", "how's", "who", "who's", "when", "when's", "where", "where's", "which", "is", "are", "can", "could", "do", "does", "did", "was", "were", "tell", "explain",
             "translate", "define", "meaning", "definition", "synonym", "spell", "convert", "compare", "recommend", "suggest", "recipe",

@@ -86,8 +86,10 @@ public:
 
     GenResult generate(const std::string & prompt, const GenOptions & options);
 
-    /// Stops generate() or prime() from any thread.
+    /// Stops generate() or prime() from any thread, also if they begin only now. arm() makes them
+    /// possible again: call it before each, at a point from which on a cancel() is meant for it.
     void cancel();
+    void arm();
 
     /// Writes what is in memory to an open file; meant for right after prime().
     bool save_state(int fd) const;

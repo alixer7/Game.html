@@ -139,7 +139,7 @@ class PhoneTools(
             "uninstall_app" -> appFor(c.str("name"))?.let { a -> opened(packageIntent(Intent.ACTION_DELETE, a), a.label, r) { Report("", "Android is asking the user to confirm uninstalling ${a.label}.") } } ?: noSuchApp(c)
             "read_clipboard" -> {
                 val text = withContext(Dispatchers.Main) { runCatching { clipboard.primaryClip?.getItemAt(0)?.coerceToText(app)?.toString() }.getOrNull() }
-                ActionResult.Done(output = text?.take(2000)?.let { "On the clipboard: $it" } ?: "The clipboard is empty, or Android hides it because Aura is not in front.")
+                r.clipboard(text).done()
             }
             "copy_text" -> {
                 withContext(Dispatchers.Main) { clipboard.setPrimaryClip(ClipData.newPlainText("Luma", c.str("text").orEmpty())) }

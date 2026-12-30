@@ -135,6 +135,8 @@ JNIEXPORT jbyteArray JNICALL JNI(generate)(JNIEnv * env, jobject, jlong handle, 
     return to_bytes(env, r.stop == luma::Stop::Error ? r.error : r.text);
 }
 
+JNIEXPORT void JNICALL JNI(arm)(JNIEnv *, jobject, jlong handle) { engine(handle)->arm(); }
+
 JNIEXPORT void JNICALL JNI(cancel)(JNIEnv *, jobject, jlong handle) { engine(handle)->cancel(); }
 
 JNIEXPORT jboolean JNICALL JNI(saveState)(JNIEnv *, jobject, jlong handle, jint fd) { return engine(handle)->save_state(fd); }

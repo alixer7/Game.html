@@ -40,7 +40,7 @@ dependencies {
 // BrainBench runs only when it is given a model and the native library built for this machine:
 //   ./gradlew :luma:llm:testDebugUnitTest --tests '*BrainBench*' -Paura.llm.lib=... -Paura.llm.model=...
 tasks.withType<Test>().configureEach {
-    val given = listOf("aura.llm.lib", "aura.llm.model", "aura.llm.only", "aura.llm.report", "aura.llm.context")
+    val given = listOf("aura.llm.lib", "aura.llm.model", "aura.llm.only", "aura.llm.report", "aura.llm.context", "aura.llm.commands")
         .mapNotNull { key -> (findProperty(key) as String?)?.let { key to it } }
     given.forEach { (key, value) -> systemProperty(key, value) }
     if (given.isNotEmpty()) outputs.upToDateWhen { false }

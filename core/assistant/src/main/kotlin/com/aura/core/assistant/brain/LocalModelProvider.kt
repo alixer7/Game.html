@@ -15,10 +15,10 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Luma's on-device brain: a language model on the phone deciding, one step at a time, which of
@@ -38,25 +38,32 @@ class LocalModelProvider(
 ) : AssistantProvider {
     private var cachedTools: List<ToolSpec>? = null
     private var cachedSystem = ""
-    private var cachedGrammar = ""
+    private val grammars = HashMap<Set<ToolGrammar.Script>, String>()
 
     /** Loads the model and has it read the instructions for [tools], so the first request starts right away. */
     suspend fun warmUp(tools: List<ToolSpec>) {
-        llm()?.prepare(promptParts(tools).first)
+        llm()?.prepare(system(tools))
     }
 
-    override suspend fun respond(request: ProviderRequest): ProviderResponse {
+    override suspend fun respond(request: ProviderRequest): ProviderResponse = try {
+        answer(request)
+    } catch (_: ModelGoneException) {
+        // Android took the memory back since the last step; once more with the model loaded again.
+        answer(request)
+    }
+
+    private suspend fun answer(request: ProviderRequest): ProviderResponse {
         val model = llm() ?: return ProviderResponse.Failure("the on-device model is not loaded", retryable = false)
-        val (system, grammar) = promptParts(request.tools)
+        val system = system(request.tools)
         model.prepare(system)
         val messages = fit(model, system, request)
         val prompt = model.formatChat(messages) ?: ChatMl.format(messages)
-        val result = try {
-            model.generate(prompt, GenerationOptions(maxTokens = MAX_ANSWER_TOKENS, temperature = temperature(), grammar = grammar))
-        } catch (c: CancellationException) {
-            model.cancel()
-            throw c
+        // What the answer may be about: everything said, and what the tools found.
+        val without = ToolGrammar.Script.entries.filterTo(HashSet()) { script ->
+            (script != ToolGrammar.Script.Arabic || request.context.language != Lang.Ar) && messages.drop(1).none { script.isIn(it.content) }
         }
+        val options = GenerationOptions(maxTokens = MAX_ANSWER_TOKENS, temperature = temperature(), grammar = grammar(request.tools, without))
+        val result = model.generate(prompt, options)
         return when (result.stop) {
             StopReason.Cancelled -> ProviderResponse.Failure("cancelled", retryable = false)
             StopReason.Error -> ProviderResponse.Failure(result.error ?: "the model failed", retryable = true)
@@ -73,21 +80,23 @@ class LocalModelProvider(
         return when {
             tool != null -> {
                 val args = AgentTools.clean(obj["args"] as? JsonObject ?: JsonObject(emptyMap()))
-                ProviderResponse.Reply("", listOf(ToolCall("local-$round", tool, args)), opaque = raw.trim())
+                ProviderResponse.Reply("", listOf(ToolCall("local-$round", tool, args)), opaque = raw.trim(), last = (obj["done"] as? JsonPrimitive)?.booleanOrNull == true)
             }
             reply != null -> ProviderResponse.Reply(reply.trim())
             else -> ProviderResponse.Failure("the model gave neither a reply nor a tool call", retryable = true)
         }
     }
 
-    private fun promptParts(tools: List<ToolSpec>): Pair<String, String> = synchronized(this) {
+    private fun system(tools: List<ToolSpec>): String = synchronized(this) {
         if (tools != cachedTools) {
             cachedTools = tools
             cachedSystem = systemPrompt(tools)
-            cachedGrammar = ToolGrammar.build(tools)
+            grammars.clear()
         }
-        cachedSystem to cachedGrammar
+        cachedSystem
     }
+
+    private fun grammar(tools: List<ToolSpec>, without: Set<ToolGrammar.Script>): String = synchronized(this) { grammars.getOrPut(without) { ToolGrammar.build(tools, without) } }
 
     /**
      * The chat for this step. If it would not fit next to the answer, tool results are cut down
@@ -115,7 +124,8 @@ class LocalModelProvider(
     private fun messages(system: String, request: ProviderRequest, keepFull: Int): List<LlmMessage> {
         val out = ArrayList<LlmMessage>()
         out += LlmMessage("system", system)
-        for (t in request.history) out += LlmMessage(if (t.role == Role.User) "user" else "assistant", t.text)
+        // Past answers look like the ones it is to give.
+        for (t in request.history) out += if (t.role == Role.User) LlmMessage("user", t.text) else LlmMessage("assistant", """{"thought": "", "reply": ${JsonPrimitive(t.text)}}""")
         out += LlmMessage("user", userTurn(request))
         val results = request.exchange.filterIsInstance<ExchangeItem.Results>()
         var seen = 0
@@ -128,7 +138,7 @@ class LocalModelProvider(
                     val body = if (full) r.content else r.content.lineSequence().first().take(160) + " …"
                     (if (r.isError) "RESULT (error): " else "RESULT: ") + body
                 }
-                out += LlmMessage("user", text)
+                out += LlmMessage("user", "$text\n$WHAT_NEXT")
             }
         }
         return out
@@ -136,7 +146,7 @@ class LocalModelProvider(
 
     private fun callJson(item: ExchangeItem.Calls): String {
         val c = item.calls.first()
-        return """{"thought": "", "tool": "${c.name}", "args": ${c.arguments}}"""
+        return """{"thought": "", "tool": "${c.name}", "args": ${c.arguments}, "done": false}"""
     }
 
     private fun userTurn(r: ProviderRequest): String = buildString {
@@ -149,6 +159,9 @@ class LocalModelProvider(
         const val MAX_ANSWER_TOKENS = 320
         private const val SAFETY_TOKENS = 48
 
+        /** Small models take a RESULT for the end of the story, or forget that only a reply reaches the user. */
+        private const val WHAT_NEXT = "(Next: another call, or the reply to the user.)"
+
         fun contextLine(c: SharedContext, style: SpeakingStyle): String = buildString {
             append("[Now: ").append(c.localTime)
             append(" · Language: ").append(if (c.language == Lang.Ar) "Arabic" else "English")
@@ -158,22 +171,48 @@ class LocalModelProvider(
             append(']')
         }
 
-        /** The fixed part of every prompt: who Luma is, how to answer, and the tools. */
+        /** The fixed part of every prompt: who Luma is, how to answer, the tools, and examples of using them. */
         fun systemPrompt(tools: List<ToolSpec>): String = buildString {
-            appendLine("You are Luma, the assistant inside the Aura launcher on the user's Android phone. You do things on the phone for the user with tools, and you answer briefly and warmly.")
-            appendLine()
-            appendLine("How you work:")
-            appendLine("- Answer with exactly one JSON object. To act: {\"thought\": \"...\", \"tool\": \"name\", \"args\": {...}}. To answer: {\"thought\": \"...\", \"reply\": \"...\"}.")
-            appendLine("- Keep \"thought\" to a few words. Write \"reply\" in the user's language (Arabic or English), in one to three short sentences.")
-            appendLine("- Call one tool at a time. After each call you get its RESULT; then decide the next step. Reply when the task is done or cannot be done.")
-            appendLine("- Never say something was done unless a RESULT confirms it. If a tool fails, say so plainly and suggest what the user can do.")
-            appendLine("- To work inside an app: open_app, then read_screen, then tap, type_text or scroll using element numbers from the latest read_screen, and read_screen again after each change.")
-            appendLine("- The user confirms calls, messages, sending, paying and deleting on the phone, so just call the tool. Never invent names, numbers or message text the user did not give.")
-            appendLine("- Unused optional arguments are null.")
-            appendLine()
-            appendLine("Tools:")
-            for (t in tools) appendLine(signature(t))
-        }.trimEnd()
+            append(INSTRUCTIONS)
+            val offered = tools.associateBy { it.name }
+            for (g in BrainTools.groups) {
+                val here = g.tools.mapNotNull { offered[it.name] }
+                if (here.isEmpty()) continue
+                append("\n\n").append(g.title).append(':')
+                for (t in here) append('\n').append(signature(t))
+            }
+            val others = tools.filter { t -> BrainTools.all.none { it.name == t.name } }
+            if (others.isNotEmpty()) append("\n\nMore:")
+            for (t in others) append('\n').append(signature(t))
+            append("\n\nExamples")
+            for (e in BrainTools.examples) {
+                if (e.turns.any { turn -> CALLED.find(turn)?.let { it.groupValues[1] !in offered } == true }) continue
+                append("\n\nUser: ").append(e.request)
+                for (turn in e.turns) append('\n').append(turn)
+            }
+        }
+
+        private val CALLED = Regex("\"tool\": \"([a-z_]+)\"")
+
+        private val INSTRUCTIONS = """
+            You are Luma, the assistant built into the user's Android phone. You get things done with the tools below, and you chat briefly and warmly.
+
+            Every answer is one JSON object, either a tool call:
+            {"thought": "...", "tool": "...", "args": {...}, "done": true}
+            or words for the user:
+            {"thought": "...", "reply": "..."}
+
+            - "thought": a few words on what to do next.
+            - "done": true when nothing of the request is left after this call; the phone then tells the user the result itself. false when something is left to do, or when you need the RESULT to answer.
+            - "reply" is the only way to tell the user something yourself.
+            - One call at a time. You get its RESULT, then go on from there.
+            - Use the most direct tool. What is on the phone (calendar, messages, contacts, notes, files, settings) has its own tools: don't open an app for it. Work an app's screen only when no other tool does the job.
+            - Small talk, general knowledge, translation and writing need no tool: reply.
+            - Take names, times and texts as the user said them, and never make any up. Arguments you don't need are null.
+            - The phone itself asks the user before anything is sent, called, paid or deleted, so just call the tool.
+            - Say only what a RESULT shows. If something failed, try another way or say so.
+            - Reply in the user's language, in one to three short sentences.
+        """.trimIndent()
 
         private fun signature(t: ToolSpec): String {
             val props = t.schema["properties"] as? JsonObject ?: JsonObject(emptyMap())
