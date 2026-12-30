@@ -3,6 +3,7 @@ package com.aura.feature.settings
 import android.net.Uri
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
+import com.aura.core.assistant.brain.BrainControl
 import com.aura.core.model.config.LanguagePref
 import com.aura.core.system.apps.AppEntry
 import com.aura.core.system.capability.Capability
@@ -62,8 +63,11 @@ enum class SystemPage(val key: String) {
 interface SettingsHost {
     val capabilities: StateFlow<Map<Capability, CapabilityInfo>>
 
-    /** Asks Android for a capability (permission dialog, role request, or settings after an explanation). */
-    fun request(capability: Capability)
+    /**
+     * Asks Android for a capability (permission dialog, role request, or a settings screen).
+     * [explained]: the user has just read what it is for, so nothing comes in between.
+     */
+    fun request(capability: Capability, explained: Boolean = false)
 
     /** Opens the Android screen where a granted capability can be changed or turned off. */
     fun manage(capability: Capability)
@@ -99,6 +103,9 @@ interface SettingsHost {
     fun hasApiKey(): Boolean
     fun saveApiKey(key: String)
     fun clearApiKey()
+
+    /** Luma's on-device brain and its models. */
+    val brain: BrainControl
 
     suspend fun searchPlaces(query: String): Result<List<Place>>
 

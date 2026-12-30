@@ -42,6 +42,9 @@
     <string name="cap_overlay_title">Display over other apps</string>
     <string name="cap_overlay_why">Shows the edge panel and floating Luma on top of other apps, and lets Luma open the app you ask for wherever you are.</string>
     <string name="cap_overlay_enables">Edge panel, floating Luma, opening apps from anywhere</string>
+    <string name="cap_assistant_title">The phone\'s assistant app</string>
+    <string name="cap_assistant_why">Android then opens Luma when you call the assistant: with a swipe from a lower corner, or by holding the side button, depending on your phone. On the next screen, choose Aura as the digital assistant app.</string>
+    <string name="cap_assistant_enables">Calling Luma from any app, without a floating figure</string>
     <string name="cap_notification_access_title">Notification access</string>
     <string name="cap_notification_access_why">Lets Aura show your notifications in widgets, lets Luma announce and answer them, and controls music playback. Their contents stay on this device unless you allow sharing them with an online AI provider.</string>
     <string name="cap_notification_access_enables">Notification cards, Luma announcements and replies, music control</string>

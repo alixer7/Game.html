@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -69,7 +68,6 @@ import com.aura.core.design.components.StatusPill
 import com.aura.core.design.icons.AuraIcons
 import com.aura.core.design.material.auraSurface
 import com.aura.core.design.theme.Aura
-import com.aura.core.model.config.ProviderKind
 import com.aura.core.model.theme.MaterialRoles
 import com.aura.core.model.theme.MotionCategory
 import com.aura.core.system.capability.Capability
@@ -124,6 +122,9 @@ fun SettingsScreen(
                 SettingsPage.HomeAndMenu -> HomeAndMenuPage(controller, back, bottomInset)
                 SettingsPage.Performance -> PerformancePage(controller, back, bottomInset)
                 SettingsPage.Assistant -> AssistantPage(controller, back, bottomInset)
+                SettingsPage.Brain -> BrainPage(controller, back, bottomInset)
+                SettingsPage.Abilities -> AbilitiesPage(controller, back, bottomInset)
+                is SettingsPage.LumaSetup -> LumaSetupPage(controller, page.steps, back, bottomInset)
                 SettingsPage.IntegratedApps -> IntegratedAppsPage(controller, back, bottomInset)
                 SettingsPage.Weather -> WeatherPage(controller, back, bottomInset)
                 SettingsPage.Language -> LanguagePage(controller, back, bottomInset)
@@ -196,7 +197,8 @@ private fun Overview(controller: SettingsController, bottomInset: Dp) {
         val isHome = caps[Capability.HomeRole]?.granted == true
         val edgeHosting by controller.edgePanel.collectAsState()
         val themeName = config.theme.name
-        val providerLabel = stringResource(if (config.luma.provider.kind == ProviderKind.Claude && config.luma.provider.consentGiven) R.string.set_provider_claude else R.string.set_provider_local)
+        val models by controller.brain.installed.collectAsState()
+        val providerLabel = brainLabel(controller.providerInUse(config.luma), models.find { it.file == config.luma.localModel.file })
 
         LazyColumn(
             Modifier.fillMaxWidth().weight(1f),
@@ -347,7 +349,10 @@ private fun rememberSearchEntries(controller: SettingsController): List<SearchEn
         page(R.string.set_clock_24h, R.string.set_language, R.string.kw_clock, AuraIcons.Clock, SettingsPage.Language)
         page(R.string.set_weather, personal, R.string.kw_weather, AuraIcons.Sun, SettingsPage.Weather)
         page(R.string.set_assistant, personal, R.string.kw_assistant, AuraIcons.Luma, SettingsPage.Assistant)
-        page(R.string.set_api_key, R.string.set_assistant, R.string.kw_api_key, AuraIcons.Key, SettingsPage.Assistant)
+        page(R.string.set_abilities, R.string.set_assistant, R.string.kw_abilities, AuraIcons.Spark, SettingsPage.Abilities)
+        page(R.string.set_agent, R.string.set_assistant, R.string.kw_agent, AuraIcons.Hand, SettingsPage.Abilities)
+        page(R.string.set_brain, R.string.set_assistant, R.string.kw_brain, AuraIcons.Cpu, SettingsPage.Brain)
+        page(R.string.set_api_key, R.string.set_assistant, R.string.kw_api_key, AuraIcons.Key, SettingsPage.Brain)
         page(R.string.set_quiet_hours, R.string.set_assistant, R.string.kw_quiet, AuraIcons.Moon, SettingsPage.Assistant)
         page(R.string.set_apps, apps, R.string.kw_apps, AuraIcons.Apps, SettingsPage.Apps)
         page(R.string.set_integrated, apps, R.string.kw_integrated, AuraIcons.Folder, SettingsPage.IntegratedApps)

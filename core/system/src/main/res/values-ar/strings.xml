@@ -42,6 +42,9 @@
     <string name="cap_overlay_title">الظهور فوق التطبيقات الأخرى</string>
     <string name="cap_overlay_why">يعرض اللوحة الجانبية ولوما العائمة فوق التطبيقات الأخرى، ويتيح للوما فتح التطبيق الذي تطلبه أينما كنت.</string>
     <string name="cap_overlay_enables">اللوحة الجانبية، لوما العائمة، فتح التطبيقات من أي مكان</string>
+    <string name="cap_assistant_title">تطبيق المساعد في الهاتف</string>
+    <string name="cap_assistant_why">يفتح أندرويد لوما عندئذ كلما استدعيت المساعد: بالسحب من زاوية الشاشة السفلية أو بالضغط المطوّل على الزر الجانبي، بحسب هاتفك. في الشاشة التالية اختر Aura تطبيقًا للمساعد الرقمي.</string>
+    <string name="cap_assistant_enables">استدعاء لوما من أي تطبيق دون شكل عائم</string>
     <string name="cap_notification_access_title">الوصول إلى الإشعارات</string>
     <string name="cap_notification_access_why">يسمح لـ Aura بعرض إشعاراتك في الأدوات، وللوما بالإعلان عنها والرد عليها، وبالتحكم في تشغيل الموسيقى. يبقى محتواها على هذا الجهاز ما لم تسمح بمشاركته مع مزود ذكاء اصطناعي عبر الإنترنت.</string>
     <string name="cap_notification_access_enables">بطاقات الإشعارات، إعلانات لوما وردودها، التحكم في الموسيقى</string>

@@ -28,6 +28,7 @@ import android.provider.Settings
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.aura.app.AuraGraph
+import com.aura.core.assistant.brain.BrainControl
 import com.aura.core.data.SecretKeys
 import com.aura.core.data.SecretStore
 import com.aura.core.model.config.LanguagePref
@@ -58,14 +59,16 @@ class AndroidSettingsHost(
     private val activity: Activity,
     private val graph: AuraGraph,
     private val secrets: SecretStore,
-    private val request: (Capability) -> Unit,
+    private val request: (Capability, explained: Boolean) -> Unit,
 ) : SettingsHost {
     private val app = activity.applicationContext
     private val pm = app.packageManager
 
     override val capabilities: StateFlow<Map<Capability, CapabilityInfo>> get() = graph.capabilities.state
 
-    override fun request(capability: Capability) = request.invoke(capability)
+    override fun request(capability: Capability, explained: Boolean) = request.invoke(capability, explained)
+
+    override val brain: BrainControl get() = graph.brain
 
     override fun manage(capability: Capability) {
         val route = graph.capabilities.info(capability).route

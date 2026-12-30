@@ -1,11 +1,12 @@
 package com.aura.feature.settings
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -33,12 +34,10 @@ import com.aura.core.design.components.AuraBottomSheet
 import com.aura.core.design.components.AuraButton
 import com.aura.core.design.components.AuraButtonStyle
 import com.aura.core.design.components.AuraCard
-import com.aura.core.design.components.AuraDialog
 import com.aura.core.design.components.AuraIconButton
 import com.aura.core.design.components.AuraListRow
 import com.aura.core.design.components.AuraSearchBar
 import com.aura.core.design.components.AuraSegmented
-import com.aura.core.design.components.AuraTextField
 import com.aura.core.design.components.IconBadge
 import com.aura.core.design.components.NavRow
 import com.aura.core.design.components.SliderRow
@@ -47,10 +46,8 @@ import com.aura.core.design.components.ToggleRow
 import com.aura.core.design.icons.AuraIcons
 import com.aura.core.design.theme.Aura
 import com.aura.core.model.config.AppVisibility
-import com.aura.core.model.config.AssistantEffort
 import com.aura.core.model.config.EdgeSide
 import com.aura.core.model.config.InterruptionLevel
-import com.aura.core.model.config.ProviderKind
 import com.aura.core.model.config.SpeakingStyle
 import com.aura.core.model.theme.MaterialRoles
 import com.aura.core.system.capability.Capability
@@ -59,24 +56,16 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-/** Models offered for the Claude provider (the first is the default). */
-internal val CLAUDE_MODELS = listOf("claude-opus-5-5" to "Claude Opus 5.5", "claude-sonnet-5-5" to "Claude Sonnet 5.5", "claude-haiku-5-5" to "Claude Haiku 5.5")
-
 /**
- * Luma: voice and personality, when it may speak up, the floating companion, and where its
- * intelligence runs. Device functions never need an external service; Claude is used only after
- * explicit consent, with a key stored encrypted on the device and per-category sharing switches.
+ * Luma: what she can do and what she thinks with (each a page of its own), voice and personality,
+ * when she may speak up, and the floating companion.
  */
 @Composable
 internal fun AssistantPage(controller: SettingsController, onBack: () -> Unit, bottomInset: Dp) {
     val config by controller.config.collectAsState()
     val caps by controller.capabilities.collectAsState()
-    val hasKey by controller.hasApiKey.collectAsState()
+    val models by controller.brain.installed.collectAsState()
     val luma = config.luma
-    val provider = luma.provider
-    var askConsent by remember { mutableStateOf(false) }
-    var editKey by remember { mutableStateOf(false) }
-    val claude = provider.kind == ProviderKind.Claude && provider.consentGiven
     val floating by controller.floatingLuma.collectAsState()
     val accessibility = caps[Capability.Accessibility]?.granted == true
     val overlay = caps[Capability.Overlay]?.granted == true
@@ -97,6 +86,19 @@ internal fun AssistantPage(controller: SettingsController, onBack: () -> Unit, b
         item {
             SettingsGroup(null) {
                 ToggleRow(stringResource(R.string.set_luma_enabled), luma.enabled, { on -> controller.updateLuma { it.copy(enabled = on) } }, icon = AuraIcons.Luma)
+            }
+        }
+        item {
+            Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val everyday = LumaAbility.everyday
+                LumaCard(
+                    stringResource(R.string.set_abilities), stringResource(R.string.set_abilities_ready, everyday.count { it.ready(caps, config.weather) }, everyday.size),
+                    AuraIcons.Spark, Aura.colors.violet, Modifier.weight(1f).fillMaxHeight(),
+                ) { controller.open(SettingsPage.Abilities) }
+                LumaCard(
+                    stringResource(R.string.set_brain), brainLabel(controller.providerInUse(luma), models.find { it.file == luma.localModel.file }),
+                    AuraIcons.Cpu, Aura.colors.cyan, Modifier.weight(1f).fillMaxHeight(),
+                ) { controller.open(SettingsPage.Brain) }
             }
         }
         item {
@@ -163,82 +165,13 @@ internal fun AssistantPage(controller: SettingsController, onBack: () -> Unit, b
                 onAdd = { pickingRule = true },
             )
         }
-        item {
-            SettingsGroup(stringResource(R.string.set_luma_brain)) {
-                SegmentedSetting(
-                    stringResource(R.string.set_provider), ProviderKind.entries, if (claude) ProviderKind.Claude else ProviderKind.Local,
-                    { stringResource(if (it == ProviderKind.Local) R.string.set_provider_local else R.string.set_provider_claude) },
-                    { k -> if (k == ProviderKind.Claude && !provider.consentGiven) askConsent = true else controller.setProvider(k) },
-                    subtitle = stringResource(if (claude) R.string.set_provider_claude_sub else R.string.set_provider_local_sub),
-                )
-                if (claude) {
-                    NavRow(
-                        stringResource(R.string.set_api_key), { editKey = true },
-                        subtitle = stringResource(if (hasKey) R.string.set_api_key_saved else R.string.set_api_key_missing), icon = AuraIcons.Key,
-                        trailing = { if (!hasKey) StatusPill(stringResource(R.string.set_needed), Aura.colors.warning) },
-                    )
-                    ChipSetting(stringResource(R.string.set_model), CLAUDE_MODELS.map { it.first }, provider.model, { id -> CLAUDE_MODELS.first { it.first == id }.second }, { m -> controller.updateSharing { it.copy(model = m) } })
-                    SegmentedSetting(
-                        stringResource(R.string.set_effort), AssistantEffort.entries, provider.effort,
-                        { stringResource(when (it) { AssistantEffort.Low -> R.string.set_effort_low; AssistantEffort.Medium -> R.string.set_effort_medium; AssistantEffort.High -> R.string.set_effort_high }) },
-                        { e -> controller.updateSharing { it.copy(effort = e) } }, subtitle = stringResource(R.string.set_effort_sub),
-                    )
-                }
-                Note(stringResource(R.string.set_local_always), icon = AuraIcons.Shield)
-            }
-        }
-        if (claude) {
-            item {
-                SettingsGroup(stringResource(R.string.set_sharing)) {
-                    Note(stringResource(R.string.set_sharing_intro))
-                    ToggleRow(stringResource(R.string.set_share_device), provider.shareDeviceStatus, { on -> controller.updateSharing { it.copy(shareDeviceStatus = on) } }, subtitle = stringResource(R.string.set_share_device_sub))
-                    ToggleRow(stringResource(R.string.set_share_apps), provider.shareAppNames, { on -> controller.updateSharing { it.copy(shareAppNames = on) } })
-                    ToggleRow(stringResource(R.string.set_share_notifications), provider.shareNotifications, { on -> controller.updateSharing { it.copy(shareNotifications = on) } }, subtitle = stringResource(R.string.set_share_notifications_sub))
-                    ToggleRow(stringResource(R.string.set_share_contacts), provider.shareContactNames, { on -> controller.updateSharing { it.copy(shareContactNames = on) } })
-                    ToggleRow(stringResource(R.string.set_share_files), provider.shareFileNames, { on -> controller.updateSharing { it.copy(shareFileNames = on) } })
-                    Box(Modifier.padding(start = 20.dp, top = 4.dp, bottom = 12.dp)) {
-                        AuraButton(stringResource(R.string.set_withdraw), controller::revokeProviderConsent, style = AuraButtonStyle.Outline, compact = true, icon = AuraIcons.Close)
-                    }
-                }
-            }
-        }
     }
     if (pickingRule) {
-        AppRulePicker(
-            controller, luma.appRules.keys,
+        AppPickerSheet(
+            controller, stringResource(R.string.set_luma_rules_add), luma.appRules.keys,
             onPick = { pkg -> controller.updateLuma { it.copy(appRules = it.appRules + (pkg to AppVisibility.Hidden)) } },
             onDismiss = { pickingRule = false },
         )
-    }
-    if (askConsent) {
-        AuraDialog(
-            onDismissRequest = { askConsent = false },
-            title = stringResource(R.string.set_consent_title),
-            icon = AuraIcons.Shield,
-            message = stringResource(R.string.set_consent_body),
-            confirmText = stringResource(R.string.set_consent_agree),
-            onConfirm = { askConsent = false; controller.setProvider(ProviderKind.Claude, consent = true) },
-            dismissText = stringResource(R.string.set_cancel),
-        )
-    }
-    if (editKey) {
-        var text by remember { mutableStateOf("") }
-        AuraDialog(
-            onDismissRequest = { editKey = false },
-            title = stringResource(R.string.set_api_key),
-            icon = AuraIcons.Key,
-            confirmText = stringResource(R.string.set_save),
-            onConfirm = { editKey = false; controller.saveApiKey(text) },
-            dismissText = stringResource(if (hasKey) R.string.set_api_key_remove else R.string.set_cancel),
-        ) {
-            Text(stringResource(R.string.set_api_key_body), style = Aura.typography.bodySmall, color = Aura.colors.onSurfaceMuted)
-            Spacer(Modifier.height(10.dp))
-            AuraTextField(text, { text = it.trim() }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.set_api_key_hint), singleLine = true, secret = true)
-            if (hasKey) {
-                Spacer(Modifier.height(8.dp))
-                AuraButton(stringResource(R.string.set_api_key_remove), { editKey = false; controller.clearApiKey() }, style = AuraButtonStyle.Danger, compact = true, icon = AuraIcons.Trash)
-            }
-        }
     }
 }
 
@@ -328,8 +261,9 @@ private fun AppRulesGroup(
     }
 }
 
+/** A searchable list of the apps that aren't in [taken] yet. */
 @Composable
-private fun AppRulePicker(controller: SettingsController, taken: Set<String>, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun AppPickerSheet(controller: SettingsController, title: String, taken: Set<String>, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     var query by remember { mutableStateOf("") }
     val all = controller.allApps.collectAsState().value
     val apps = remember(all, query, taken) {
@@ -341,7 +275,7 @@ private fun AppRulePicker(controller: SettingsController, taken: Set<String>, on
             .toList()
     }
     AuraBottomSheet(onDismiss) {
-        Text(stringResource(R.string.set_luma_rules_add), style = Aura.typography.headline, color = Aura.colors.onSurface, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp))
+        Text(title, style = Aura.typography.headline, color = Aura.colors.onSurface, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp))
         AuraSearchBar(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), placeholder = stringResource(R.string.set_apps_search))
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
             items(apps, key = { it.first.key }) { (entry, label) ->

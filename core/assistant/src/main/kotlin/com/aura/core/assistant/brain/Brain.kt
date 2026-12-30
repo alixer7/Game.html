@@ -118,6 +118,9 @@ interface BrainControl {
     val memoryBytes: Long
     fun freeBytes(): Long
 
+    /** Whether a model of [sizeBytes] can run in this phone's memory next to everything else. */
+    fun fits(sizeBytes: Long): Boolean
+
     /** Looks at the folder and the downloads again. */
     fun refresh()
 

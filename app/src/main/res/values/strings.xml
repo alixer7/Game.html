@@ -23,6 +23,7 @@
     <string name="pending_open_files">Open the files app</string>
     <string name="shell_continue">Continue</string>
     <string name="shell_not_now">Not now</string>
+    <string name="shell_app_info">Open App info</string>
     <string name="shell_cannot_open">%1$s could not be opened</string>
     <string name="shell_app_missing">That app is not installed</string>
     <string name="shell_shortcut_missing">That shortcut is no longer available</string>

@@ -1,5 +1,9 @@
 package com.aura.app.shell
 
+import com.aura.core.design.components.AuraButton
+import com.aura.core.design.components.AuraButtonStyle
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -61,6 +65,7 @@ import com.aura.core.model.config.PerformancePrefs
 import com.aura.core.model.action.AuraDestination
 import com.aura.core.model.theme.MaterialRoles
 import com.aura.core.model.theme.MotionCategory
+import com.aura.core.system.R as SystemR
 import com.aura.core.system.capability.CapabilityText
 import com.aura.core.widgets.LocalWidgetEnvironment
 import com.aura.core.widgets.LocalLumaAvatar
@@ -185,11 +190,17 @@ internal fun ExplanationDialog(shell: ShellState) {
         onDismissRequest = { shell.explanation = null },
         title = stringResource(CapabilityText.title(e.capability)),
         icon = AuraIcons.Shield,
-        message = stringResource(CapabilityText.why(e.capability)) +
-            (if (e.restrictedHint) "\n\n" + stringResource(com.aura.core.system.R.string.cap_restricted_hint) else ""),
+        message = stringResource(CapabilityText.why(e.capability)),
         confirmText = stringResource(R.string.shell_continue),
         onConfirm = e.proceed,
         dismissText = stringResource(R.string.shell_not_now),
+        content = if (!e.restrictedHint) null else {
+            {
+                Text(stringResource(SystemR.string.cap_restricted_hint), style = Aura.typography.bodySmall, color = Aura.colors.onSurfaceMuted)
+                Spacer(Modifier.height(10.dp))
+                AuraButton(stringResource(R.string.shell_app_info), e.appInfo, style = AuraButtonStyle.Tonal, compact = true, icon = AuraIcons.Info)
+            }
+        },
     )
 }
 

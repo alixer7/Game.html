@@ -31,7 +31,12 @@ class FakeSettingsHost(granted: Set<Capability> = setOf(Capability.HomeRole, Cap
     )
     val requested = mutableListOf<Capability>()
     val managed = mutableListOf<Capability>()
-    override fun request(capability: Capability) { requested += capability }
+    /** Those asked for right away, without an explanation in between. */
+    val explained = mutableListOf<Capability>()
+    override fun request(capability: Capability, explained: Boolean) { requested += capability; if (explained) this.explained += capability }
+
+    /** What the user does in Android's own dialog or screen. */
+    fun grant(capability: Capability) { capabilities.value += capability to capabilities.value.getValue(capability).copy(status = CapStatus.Granted) }
     override fun manage(capability: Capability) { managed += capability }
 
     override val shizuku = MutableStateFlow<ShizukuManager.Status>(ShizukuManager.Status.NotInstalled)
@@ -102,6 +107,8 @@ class FakeSettingsHost(granted: Set<Capability> = setOf(Capability.HomeRole, Cap
     override fun hasApiKey(): Boolean = savedKey != null
     override fun saveApiKey(key: String) { savedKey = key }
     override fun clearApiKey() { savedKey = null }
+
+    override val brain = FakeBrain()
 
     val searches = mutableListOf<String>()
     var placeResult: Result<List<Place>> = Result.success(listOf(Place("Amman", "Jordan", 31.95, 35.93), Place("Amsterdam", "Netherlands", 52.37, 4.89)))

@@ -33,7 +33,8 @@ class CapabilityRequester(
     private val permissionLauncher = activity.registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { registry.refresh() }
     private val activityLauncher = activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { registry.refresh() }
 
-    fun request(capability: Capability) {
+    /** [explained]: the user has just read what it is for, so no explanation comes in between. */
+    fun request(capability: Capability, explained: Boolean = false) {
         val info = registry.info(capability)
         if (info.granted) return
         val status = info.status
@@ -57,10 +58,9 @@ class CapabilityRequester(
                 runCatching { activityLauncher.launch(roles.createRequestRoleIntent(route.role)) }
                     .onFailure { openSystemDefaults() }
             }
-            is GrantRoute.SystemSettings -> explain(capability, route.restrictedSettingHint) {
-                val ok = runCatching { activityLauncher.launch(route.intent) }.isSuccess ||
-                    (route.fallback != null && runCatching { activityLauncher.launch(route.fallback!!) }.isSuccess)
-                if (!ok) openAppDetails()
+            is GrantRoute.SystemSettings -> {
+                val open = { openSettings(route) }
+                if (explained) open() else explain(capability, route.restrictedSettingHint, open)
             }
             GrantRoute.ShizukuPrompt -> {
                 // Shizuku shows its own permission dialog when it is running; otherwise the
@@ -72,8 +72,14 @@ class CapabilityRequester(
         }
     }
 
+    private fun openSettings(route: GrantRoute.SystemSettings) {
+        val ok = runCatching { activityLauncher.launch(route.intent) }.isSuccess ||
+            route.fallback?.let { runCatching { activityLauncher.launch(it) }.isSuccess } == true
+        if (!ok) openAppDetails()
+    }
+
     private fun explain(capability: Capability, restricted: Boolean, proceed: () -> Unit) {
-        shell.explanation = Explanation(capability, restricted) { shell.explanation = null; proceed() }
+        shell.explanation = Explanation(capability, restricted, appInfo = ::openAppDetails) { shell.explanation = null; proceed() }
     }
 
     private fun openAppDetails() {

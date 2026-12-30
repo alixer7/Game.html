@@ -23,6 +23,7 @@
     <string name="pending_open_files">فتح تطبيق الملفات</string>
     <string name="shell_continue">متابعة</string>
     <string name="shell_not_now">ليس الآن</string>
+    <string name="shell_app_info">فتح معلومات التطبيق</string>
     <string name="shell_cannot_open">تعذّر فتح %1$s</string>
     <string name="shell_app_missing">هذا التطبيق غير مثبت</string>
     <string name="shell_shortcut_missing">هذا الاختصار لم يعد متاحًا</string>

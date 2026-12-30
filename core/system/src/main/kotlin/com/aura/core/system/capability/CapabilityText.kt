@@ -16,6 +16,7 @@ object CapabilityText {
         Capability.Sms -> R.string.cap_sms_permission_title
         Capability.Microphone -> R.string.cap_microphone_title
         Capability.Overlay -> R.string.cap_overlay_title
+        Capability.AssistantRole -> R.string.cap_assistant_title
         Capability.NotificationAccess -> R.string.cap_notification_access_title
         Capability.Calendar -> R.string.cap_calendar_title
         Capability.Location -> R.string.cap_location_title
@@ -41,6 +42,7 @@ object CapabilityText {
         Capability.Sms -> R.string.cap_sms_permission_why
         Capability.Microphone -> R.string.cap_microphone_why
         Capability.Overlay -> R.string.cap_overlay_why
+        Capability.AssistantRole -> R.string.cap_assistant_why
         Capability.NotificationAccess -> R.string.cap_notification_access_why
         Capability.Calendar -> R.string.cap_calendar_why
         Capability.Location -> R.string.cap_location_why
@@ -66,6 +68,7 @@ object CapabilityText {
         Capability.Sms -> R.string.cap_sms_permission_enables
         Capability.Microphone -> R.string.cap_microphone_enables
         Capability.Overlay -> R.string.cap_overlay_enables
+        Capability.AssistantRole -> R.string.cap_assistant_enables
         Capability.NotificationAccess -> R.string.cap_notification_access_enables
         Capability.Calendar -> R.string.cap_calendar_enables
         Capability.Location -> R.string.cap_location_enables

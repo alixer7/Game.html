@@ -6,10 +6,13 @@ import com.aura.core.data.ConfigStore
 import com.aura.core.data.LoadReport
 import com.aura.core.data.ThemeEntry
 import com.aura.core.data.ThemeLibrary
+import com.aura.core.assistant.brain.BrainControl
+import com.aura.core.model.config.AgentPrefs
 import com.aura.core.model.config.AiProviderPrefs
 import com.aura.core.model.config.AuraConfig
 import com.aura.core.model.config.ContextMenuPrefs
 import com.aura.core.model.config.LanguagePref
+import com.aura.core.model.config.LocalModelPrefs
 import com.aura.core.model.config.LumaPrefs
 import com.aura.core.model.config.PerformanceProfile
 import com.aura.core.model.config.ProviderKind
@@ -49,6 +52,12 @@ sealed interface SettingsPage {
     data object EdgePanel : SettingsPage
     data object QuickTiles : SettingsPage
     data object Assistant : SettingsPage
+    /** What Luma thinks with: her built-in commands, a model on this phone, or Claude. */
+    data object Brain : SettingsPage
+    /** What Luma can do, and what each of these things needs. */
+    data object Abilities : SettingsPage
+    /** The permissions Luma lacks, one after the other. */
+    data class LumaSetup(val steps: List<Capability>) : SettingsPage
     data object IntegratedApps : SettingsPage
     data object Weather : SettingsPage
     data object Language : SettingsPage
@@ -173,8 +182,8 @@ class SettingsController(
 
     /**
      * Opens a page from a navigation argument: "permissions[:key]", "apps[:package]",
-     * "system[:page]", "appearance", "home", "performance", "assistant", "apps-prefs",
-     * "weather", "language", "advanced", "data", "about".
+     * "system[:page]", "appearance", "home", "performance", "assistant", "brain", "abilities",
+     * "setup", "apps-prefs", "weather", "language", "advanced", "data", "about".
      */
     fun handle(argument: String) {
         val kind = argument.substringBefore(':')
@@ -197,6 +206,9 @@ class SettingsController(
             "edge" -> setPages(listOf(SettingsPage.EdgePanel))
             "tiles" -> setPages(listOf(SettingsPage.QuickTiles))
             "assistant", "luma" -> setPages(listOf(SettingsPage.Assistant))
+            "brain" -> setPages(listOf(SettingsPage.Assistant, SettingsPage.Brain))
+            "abilities" -> setPages(listOf(SettingsPage.Assistant, SettingsPage.Abilities))
+            "setup" -> { setPages(listOf(SettingsPage.Assistant, SettingsPage.Abilities)); startLumaSetup() }
             "apps-prefs", "files", "phone" -> setPages(listOf(SettingsPage.IntegratedApps))
             "weather" -> setPages(listOf(SettingsPage.Weather))
             "language" -> setPages(listOf(SettingsPage.Language))
@@ -285,7 +297,7 @@ class SettingsController(
 
     // Permissions and privileged access ------------------------------------------------------
 
-    fun request(capability: Capability) = host.request(capability)
+    fun request(capability: Capability, explained: Boolean = false) = host.request(capability, explained)
 
     fun manage(capability: Capability) = host.manage(capability)
 
@@ -391,17 +403,41 @@ class SettingsController(
 
     // Assistant ------------------------------------------------------------------------------
 
-    /** Claude is used only after the user agreed to send requests to Anthropic (the screen asks first). */
+    val brain: BrainControl get() = host.brain
+
+    /** What answers the user now: the choice, as far as what it needs is there. */
+    fun providerInUse(luma: LumaPrefs): ProviderKind = when (luma.provider.kind) {
+        ProviderKind.Claude -> if (luma.provider.consentGiven) ProviderKind.Claude else ProviderKind.Local
+        ProviderKind.OnDevice -> if (luma.localModel.file != null) ProviderKind.OnDevice else ProviderKind.Local
+        ProviderKind.Local -> ProviderKind.Local
+    }
+
+    /**
+     * What stays on the phone needs no consent. Claude is used only after the user agreed to send
+     * requests to Anthropic (the screen asks first).
+     */
     fun setProvider(kind: ProviderKind, consent: Boolean = false) = updateProvider { p ->
         when {
-            kind == ProviderKind.Local -> p.copy(kind = ProviderKind.Local)
+            kind != ProviderKind.Claude -> p.copy(kind = kind)
             consent || p.consentGiven -> p.copy(kind = kind, consentGiven = true)
             else -> p
         }
     }
 
     /** Withdraws consent: Luma goes back to working on the device only. */
-    fun revokeProviderConsent() = updateProvider { it.copy(kind = ProviderKind.Local, consentGiven = false) }
+    fun revokeProviderConsent() = updateLuma {
+        it.copy(provider = it.provider.copy(kind = if (it.localModel.file != null) ProviderKind.OnDevice else ProviderKind.Local, consentGiven = false))
+    }
+
+    /** Thinks with the model in [file] from now on. */
+    fun chooseModel(file: String) = updateLuma { it.copy(localModel = it.localModel.copy(file = file), provider = it.provider.copy(kind = ProviderKind.OnDevice)) }
+
+    fun updateLocalModel(transform: (LocalModelPrefs) -> LocalModelPrefs) = updateLuma { it.copy(localModel = transform(it.localModel)) }
+
+    fun updateAgent(transform: (AgentPrefs) -> AgentPrefs) = updateLuma { it.copy(agent = transform(it.agent)) }
+
+    /** Walks through everything Luma still lacks, the most useful first. */
+    fun startLumaSetup() = open(SettingsPage.LumaSetup(LumaAbility.missing(capabilities.value)))
 
     fun updateSharing(transform: (AiProviderPrefs) -> AiProviderPrefs) = updateProvider(transform)
 

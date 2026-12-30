@@ -15,8 +15,11 @@ import com.aura.core.system.capability.Capability
 /** A page above the tabs; [serial] changes whenever an argument is delivered to it again. */
 data class ShellEntry(val destination: AuraDestination, val argument: String?, val id: Long, val serial: Long = 0)
 
-/** An explanation shown before Aura sends the user to a system screen to grant [capability]. */
-data class Explanation(val capability: Capability, val restrictedHint: Boolean, val proceed: () -> Unit)
+/**
+ * An explanation shown before Aura sends the user to a system screen to grant [capability]. With
+ * [restrictedHint] Android may keep the switch closed until it is opened on [appInfo]'s page.
+ */
+data class Explanation(val capability: Capability, val restrictedHint: Boolean, val appInfo: () -> Unit, val proceed: () -> Unit)
 
 /**
  * Where the launcher is: the selected tab of the five-destination bar, the pages stacked above

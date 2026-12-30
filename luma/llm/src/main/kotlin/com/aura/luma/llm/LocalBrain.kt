@@ -66,6 +66,7 @@ class LocalBrain(
 
     override fun newsRead() = store.newsRead()
     override fun freeBytes(): Long = store.freeBytes()
+    override fun fits(sizeBytes: Long): Boolean = LlamaEngine.fits(sizeBytes, memoryBytes)
     override fun refresh() = store.refresh()
     override fun fetch(model: KnownModel, mobileData: Boolean) = store.fetch(model, mobileData)
     override fun fetchLink(link: String, mobileData: Boolean) = store.fetchLink(link, mobileData)

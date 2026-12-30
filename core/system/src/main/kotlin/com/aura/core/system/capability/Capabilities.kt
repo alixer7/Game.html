@@ -7,6 +7,7 @@ import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -44,6 +45,7 @@ enum class Capability(val key: String, val group: CapabilityGroup) {
     Sms("sms_permission", CapabilityGroup.Communication),
     Microphone("microphone", CapabilityGroup.Assistant),
     Overlay("overlay", CapabilityGroup.Assistant),
+    AssistantRole("assistant", CapabilityGroup.Assistant),
     NotificationAccess("notification_access", CapabilityGroup.Assistant),
     Calendar("calendar", CapabilityGroup.Assistant),
     Location("location", CapabilityGroup.Assistant),
@@ -106,6 +108,16 @@ class CapabilityRegistry(
 
     fun has(c: Capability): Boolean = evaluate(c).granted
 
+    /**
+     * Whether Aura came from a file rather than a store. Android 13 and later then keep some switches
+     * ("restricted settings") closed until the user opens them on Aura's App info page.
+     */
+    private val sideloaded: Boolean by lazy {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && runCatching {
+            app.packageManager.getInstallSourceInfo(pkg).packageSource in listOf(PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE, PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE)
+        }.getOrDefault(false)
+    }
+
     /** Runtime permissions declared for [c] that are still denied. */
     fun missingPermissions(c: Capability): List<String> =
         (evaluate(c).route as? GrantRoute.Runtime)?.permissions?.filter { !granted(it) } ?: emptyList()
@@ -117,6 +129,12 @@ class CapabilityRegistry(
         Capability.HomeRole -> role(c, RoleManager.ROLE_HOME)
         Capability.DialerRole -> role(c, RoleManager.ROLE_DIALER)
         Capability.SmsRole -> role(c, RoleManager.ROLE_SMS)
+        // An app may not ask for this role with a dialog; Android's own screen for it does.
+        Capability.AssistantRole -> if (!roles.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
+            CapabilityInfo(c, CapStatus.Unavailable("role_unavailable"), null)
+        } else {
+            settings(c, roles.isRoleHeld(RoleManager.ROLE_ASSISTANT), Intent(Settings.ACTION_VOICE_INPUT_SETTINGS), Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+        }
         Capability.PostNotifications -> runtime(c, listOf(Manifest.permission.POST_NOTIFICATIONS))
         Capability.Contacts -> runtime(c, listOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS))
         Capability.CallLog -> runtime(c, listOf(Manifest.permission.READ_CALL_LOG, Manifest.permission.WRITE_CALL_LOG))
@@ -133,10 +151,10 @@ class CapabilityRegistry(
             c, NotificationManagerCompat.getEnabledListenerPackages(app).contains(pkg),
             Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
                 .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, notificationListener.flattenToString()),
-            fallback = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), restricted = true,
+            fallback = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), restricted = sideloaded,
         )
         Capability.UsageAccess -> settings(c, usageAccess(), packageIntent(Settings.ACTION_USAGE_ACCESS_SETTINGS), Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-        Capability.Accessibility -> settings(c, accessibilityEnabled(), Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), restricted = true)
+        Capability.Accessibility -> settings(c, accessibilityEnabled(), Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), restricted = sideloaded)
         Capability.NotificationPolicy -> settings(
             c, app.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted,
             Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS),

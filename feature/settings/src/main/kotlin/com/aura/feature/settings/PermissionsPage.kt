@@ -158,6 +158,7 @@ internal fun capabilityIcon(cap: Capability): ImageVector = when (cap) {
     Capability.Sms -> AuraIcons.Send
     Capability.Microphone -> AuraIcons.Mic
     Capability.Overlay -> AuraIcons.Window
+    Capability.AssistantRole -> AuraIcons.Luma
     Capability.NotificationAccess -> AuraIcons.Eye
     Capability.Calendar -> AuraIcons.Calendar
     Capability.Location -> AuraIcons.Globe
