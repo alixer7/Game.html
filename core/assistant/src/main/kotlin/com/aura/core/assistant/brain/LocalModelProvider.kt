@@ -1,6 +1,7 @@
 package com.aura.core.assistant.brain
 
 import com.aura.core.assistant.agent.AgentTools
+import com.aura.core.assistant.agent.ScreenView
 import com.aura.core.assistant.provider.AssistantProvider
 import com.aura.core.assistant.provider.ExchangeItem
 import com.aura.core.assistant.provider.ProviderRequest
@@ -35,10 +36,11 @@ class LocalModelProvider(
     /** The model, loaded first if it isn't; null if there is none or it cannot be loaded. */
     private val llm: suspend () -> LocalLlm?,
     private val temperature: () -> Float = { 0.2f },
+    /** What went wrong the last time the model was needed, if anything. */
+    private val problem: () -> BrainProblem? = { null },
 ) : AssistantProvider {
     private var cachedTools: List<ToolSpec>? = null
     private var cachedSystem = ""
-    private val grammars = HashMap<Set<ToolGrammar.Script>, String>()
 
     /** Loads the model and has it read the instructions for [tools], so the first request starts right away. */
     suspend fun warmUp(tools: List<ToolSpec>) {
@@ -49,11 +51,15 @@ class LocalModelProvider(
         answer(request)
     } catch (_: ModelGoneException) {
         // Android took the memory back since the last step; once more with the model loaded again.
-        answer(request)
+        try {
+            answer(request)
+        } catch (_: ModelGoneException) {
+            ProviderResponse.Failure("the model's process ended twice", retryable = false, problem = BrainProblem.Crashed)
+        }
     }
 
     private suspend fun answer(request: ProviderRequest): ProviderResponse {
-        val model = llm() ?: return ProviderResponse.Failure("the on-device model is not loaded", retryable = false)
+        val model = llm() ?: return ProviderResponse.Failure("the on-device model is not loaded", retryable = false, problem = problem() ?: BrainProblem.Missing)
         val system = system(request.tools)
         model.prepare(system)
         val messages = fit(model, system, request)
@@ -62,7 +68,13 @@ class LocalModelProvider(
         val without = ToolGrammar.Script.entries.filterTo(HashSet()) { script ->
             (script != ToolGrammar.Script.Arabic || request.context.language != Lang.Ar) && messages.drop(1).none { script.isIn(it.content) }
         }
-        val options = GenerationOptions(maxTokens = MAX_ANSWER_TOKENS, temperature = temperature(), grammar = grammar(request.tools, without))
+        // Taps and typing go to what the model has seen last.
+        val results = request.exchange.filterIsInstance<ExchangeItem.Results>().flatMap { it.results }
+        val screen = results.asReversed().firstNotNullOfOrNull { ScreenView.listed(it.content) }
+        val options = GenerationOptions(
+            maxTokens = MAX_ANSWER_TOKENS, temperature = temperature(),
+            grammar = ToolGrammar.build(request.tools, without, screen, request.spent),
+        )
         val result = model.generate(prompt, options)
         return when (result.stop) {
             StopReason.Cancelled -> ProviderResponse.Failure("cancelled", retryable = false)
@@ -91,12 +103,9 @@ class LocalModelProvider(
         if (tools != cachedTools) {
             cachedTools = tools
             cachedSystem = systemPrompt(tools)
-            grammars.clear()
         }
         cachedSystem
     }
-
-    private fun grammar(tools: List<ToolSpec>, without: Set<ToolGrammar.Script>): String = synchronized(this) { grammars.getOrPut(without) { ToolGrammar.build(tools, without) } }
 
     /**
      * The chat for this step. If it would not fit next to the answer, tool results are cut down
@@ -151,6 +160,7 @@ class LocalModelProvider(
 
     private fun userTurn(r: ProviderRequest): String = buildString {
         append(contextLine(r.context, r.style))
+        r.namedApp?.let { append("\n[Named app: ").append(it).append(". If no tool does this directly, open it or search in it, then work on its screen.]") }
         append("\n\n")
         append(r.userText)
     }
@@ -160,7 +170,7 @@ class LocalModelProvider(
         private const val SAFETY_TOKENS = 48
 
         /** Small models take a RESULT for the end of the story, or forget that only a reply reaches the user. */
-        private const val WHAT_NEXT = "(Next: another call, or the reply to the user.)"
+        private const val WHAT_NEXT = "(Now the next call, or \"reply\" with what the user wants to know.)"
 
         fun contextLine(c: SharedContext, style: SpeakingStyle): String = buildString {
             append("[Now: ").append(c.localTime)

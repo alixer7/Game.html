@@ -105,7 +105,7 @@ class LlamaEngine(
             loading.withLock {
                 val s = session
                 val p = prefs()
-                if (s != null && s.file == model() && s.askedContext == p.contextTokens && s.threads == p.threads) return@withLock
+                if (s != null && s.file == model() && s.askedContext == p.contextTokens && s.threads == p.threads) return@withLock restLater()
                 close()
                 _state.value = resting()
             }
@@ -195,6 +195,8 @@ class LlamaEngine(
         private val connected = CompletableDeferred<ILlmService?>()
         @Volatile private var remote: ILlmService? = null
         private val calls = AtomicInteger()
+        /** How many calls the model is working on. */
+        private val busy = AtomicInteger()
         private var prepared: String? = null
         private val preparing = Mutex()
         @Volatile var alive = true
@@ -228,10 +230,11 @@ class LlamaEngine(
 
         private fun died() {
             if (!alive) return
+            val needed = busy.get() > 0
             close()
             if (session === this) {
                 session = null
-                _state.value = resting()
+                _state.value = if (needed) BrainState.Failed(BrainProblem.Crashed, "the model's process ended") else resting()
             }
         }
 
@@ -245,11 +248,13 @@ class LlamaEngine(
         /** A call into the model. */
         private inline fun <T> call(block: ILlmService.() -> T): T {
             lastUse = System.nanoTime()
+            busy.incrementAndGet()
             return try {
                 (remote?.takeIf { alive } ?: throw ModelGoneException()).block()
             } catch (e: RemoteException) {
                 throw ModelGoneException(e)
             } finally {
+                busy.decrementAndGet()
                 lastUse = System.nanoTime()
             }
         }

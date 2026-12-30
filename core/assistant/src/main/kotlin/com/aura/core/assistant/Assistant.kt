@@ -12,6 +12,7 @@ import com.aura.core.assistant.auth.ApprovalChannel
 import com.aura.core.assistant.auth.ApprovalRequest
 import com.aura.core.assistant.auth.AuthorizationLedger
 import com.aura.core.assistant.auth.Decision
+import com.aura.core.assistant.brain.BrainProblem
 import com.aura.core.assistant.brain.BrainTools
 import com.aura.core.assistant.exec.ActionResult
 import com.aura.core.assistant.exec.FailReason
@@ -391,6 +392,8 @@ class Assistant(
         val exchange = ArrayList<ExchangeItem>()
         // How often each call came to the same result: a model that goes round in circles is told so, then stopped.
         val outcomes = HashMap<String, Int>()
+        val spent = ArrayList<ToolCall>()
+        val namedApp = if (onDevice) AgentRouting.appMentioned(text, appNames()) else null
         var final: String? = null
         var mood = Emotion.Neutral
         // Fixed for the whole exchange: every round must resend exactly the same prefix, or a provider
@@ -403,6 +406,7 @@ class Assistant(
                 val request = ProviderRequest(
                     history = pastTurns, userText = text, context = context,
                     tools = tools, exchange = exchange.toList(), model = p.provider.model, effort = p.provider.effort, style = p.style,
+                    namedApp = namedApp, spent = spent.toList(),
                 )
                 val response = try {
                     provider.respond(request)
@@ -417,7 +421,7 @@ class Assistant(
                         return
                     }
                     is ProviderResponse.Failure -> {
-                        say(Phrase(if (onDevice) "brain_failed" else "external_ai_error"), Emotion.Sad, lang)
+                        say(Phrase(if (onDevice) brainTrouble(response.problem) else "external_ai_error"), Emotion.Sad, lang)
                         return
                     }
                     is ProviderResponse.Reply -> {
@@ -428,7 +432,7 @@ class Assistant(
                         exchange += ExchangeItem.Calls(response.text.ifBlank { null }, response.toolCalls, response.opaque)
                         val ran = ArrayList<Ran>()
                         for (call in response.toolCalls) {
-                            ran += runToolCall(call, text, lang, p, external = !onDevice)
+                            ran += runToolCall(call, text, lang, p, external = !onDevice, before = exchange)
                             // Luma asked the user a question on the device; the conversation continues locally.
                             if (ran.last().waiting) return
                         }
@@ -440,6 +444,8 @@ class Assistant(
                         }
                         val results = response.toolCalls.zip(ran) { call, r ->
                             val times = outcomes.merge("${call.name}${call.arguments}\n${r.result.content}", 1, Int::plus)!!
+                            // Something new: what led nowhere before may lead somewhere now.
+                            if (times == 1) spent.clear() else spent += call
                             if (times == MAX_SAME_OUTCOME) final = render(Phrase("agent_stuck"), lang)
                             if (times == 1) r.result else r.result.copy(content = r.result.content + "\n" + SAME_AGAIN)
                         }
@@ -461,19 +467,27 @@ class Assistant(
         }
     }
 
+    private fun brainTrouble(problem: BrainProblem?): String = when (problem) {
+        null -> "brain_failed"
+        BrainProblem.Missing -> "brain_not_ready"
+        BrainProblem.NotEnoughMemory -> "brain_no_memory"
+        BrainProblem.BadFile -> "brain_bad_file"
+        BrainProblem.Crashed -> "brain_crashed"
+    }
+
     /**
      * What came of a tool call. [told]: the same in Luma's words, for the user; empty if they were
      * told already, null if only the model can make something of it. [waiting]: the user is being asked.
      */
     private class Ran(val result: ToolResult, val told: String? = null, val waiting: Boolean = false)
 
-    /** [said]: the user's request the model is working on. */
-    private suspend fun runToolCall(call: ToolCall, said: String, lang: Lang, p: LumaPrefs, external: Boolean): Ran {
+    /** [said]: the user's request the model is working on; [before]: its calls so far and what came of them. */
+    private suspend fun runToolCall(call: ToolCall, said: String, lang: Lang, p: LumaPrefs, external: Boolean, before: List<ExchangeItem>): Ran {
         ToolBridge.problemWith(call, ZonedDateTime.now(clock))?.let { return Ran(ToolResult(call.id, "error: $it", isError = true)) }
         val intent = ToolBridge.toIntent(call)
         if (intent == null) {
             val tool = AgentTools.find(call.name) ?: return Ran(ToolResult(call.id, "error: unknown tool or invalid arguments", isError = true))
-            return runAgentTool(tool, call, said, lang, external)
+            return runAgentTool(tool, call, said, lang, external, before)
         }
         return when (val plan = planner.plan(intent, lang)) {
             is PlanResult.Answer -> {
@@ -514,13 +528,14 @@ class Assistant(
      * settled, previewed by the device (names resolved, risk assessed), then run as a task step, so
      * a sensitive one waits for the user's approval like any other.
      */
-    private suspend fun runAgentTool(tool: AgentTool, call: ToolCall, said: String, lang: Lang, external: Boolean): Ran {
+    private suspend fun runAgentTool(tool: AgentTool, call: ToolCall, said: String, lang: Lang, external: Boolean, before: List<ExchangeItem>): Ran {
         fun refused(why: String) = Ran(ToolResult(call.id, why, isError = true))
         val host = agentHost ?: return refused("error: not available on this device")
         if (external && !AgentTools.allowedExternally(tool.exposure, prefs().provider)) return refused("not shared: the user has not allowed sharing this with an online assistant")
         val given = AgentTools.clean(call.arguments)
         AgentTools.validate(tool, given)?.let { return refused("error: $it") }
-        val settled = ModelArguments.settle(AgentCall(call.name, given), said, ZonedDateTime.now(clock), weekend())
+        val lookedUp = before.any { i -> i is ExchangeItem.Calls && i.calls.any { it.name == "list_events" || it.name == "list_reminders" } }
+        val settled = ModelArguments.settle(AgentCall(call.name, given), said, ZonedDateTime.now(clock), weekend(), lookedUp)
         settled.error?.let { return refused("error: $it") }
         val preview = host.preview(AgentCall(call.name, settled.args))
         preview.error?.let { return refused("error: $it") }

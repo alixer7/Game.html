@@ -2,6 +2,7 @@ package com.aura.app
 
 import android.app.Application
 import android.content.Context
+import android.os.Process
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -14,6 +15,9 @@ class AuraApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Luma's language model runs in a process of its own, which is locked off from everything
+        // these services work with, and needs none of them.
+        if (Process.isIsolated()) return
         CommsRouting.intents = CommsIntents
         graph.start()
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
@@ -24,7 +28,7 @@ class AuraApp : Application() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        graph.trimMemory(level)
+        if (!Process.isIsolated()) graph.trimMemory(level)
     }
 }
 

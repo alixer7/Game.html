@@ -4,6 +4,8 @@
     <string name="luma_status_ready">Here to help</string>
     <string name="luma_status_listening">Listening…</string>
     <string name="luma_status_thinking">Thinking…</string>
+    <string name="luma_status_waking">Waking my brain… %1$d%%</string>
+    <string name="luma_status_learning">Getting to know my tools, only this once…</string>
     <string name="luma_status_working">Working on it…</string>
     <string name="luma_status_speaking">Speaking</string>
     <string name="luma_status_sleeping">Napping. Tap her to wake her up</string>

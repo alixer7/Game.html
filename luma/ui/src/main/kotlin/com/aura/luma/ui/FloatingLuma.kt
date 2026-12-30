@@ -429,9 +429,7 @@ fun FloatingChatPanel(
     val texts = remember(context.resources.configuration) { LumaTexts(context.resources) }
     val items by session.items.collectAsState()
     val listening by session.listening.collectAsState()
-    val thinking by session.thinking.collectAsState()
     val busy by session.busy.collectAsState()
-    val state by session.puppet.state.collectAsState()
     val voiceError by session.voiceError.collectAsState()
     var draft by rememberSaveable { mutableStateOf("") }
 
@@ -446,13 +444,7 @@ fun FloatingChatPanel(
     }
 
     val c = Aura.colors
-    val status = when {
-        listening != null -> stringResource(R.string.luma_status_listening)
-        thinking || state == LumaState.Thinking -> stringResource(R.string.luma_status_thinking)
-        busy -> stringResource(R.string.luma_status_working)
-        state == LumaState.Speaking -> stringResource(R.string.luma_status_speaking)
-        else -> stringResource(R.string.luma_status_ready)
-    }
+    val status = lumaStatus(session)
     Column(modifier.auraSurface(Aura.theme.material(MaterialRoles.PANEL).overOtherApps(), RoundedCornerShape(28.dp))) {
         Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             IconBadge(AuraIcons.Luma, c.primary, size = 32.dp)

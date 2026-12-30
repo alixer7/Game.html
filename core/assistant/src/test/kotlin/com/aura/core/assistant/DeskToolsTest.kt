@@ -219,6 +219,15 @@ class DeskToolsTest {
         for (at in listOf("1 hour before", "one hour before the dentist", "30 minutes prior", "قبل الموعد بساعة", "قبل ساعة من الموعد", "قبل الاجتماع بنص ساعة")) {
             assertContains(settle("add_reminder", "remind me one hour before my dentist appointment", "text" to "dentist", "at" to at).error ?: "taken as a time: $at", "list_events")
         }
+        // A time given without having looked is a guess.
+        val guess = AgentCall("add_reminder", args("text" to "dentist", "at" to "2026-12-18 16:00"))
+        for (said in listOf("remind me one hour before my dentist appointment", "ذكرني قبل موعد الاسنان بساعة", "remind me to pack the day before my flight")) {
+            assertContains(ModelArguments.settle(guess, said, now, lookedUp = false).error ?: "taken: $said", "list_events")
+            assertNull(ModelArguments.settle(guess, said, now, lookedUp = true).error)
+        }
+        for (said in listOf("remind me an hour before the dentist at 5pm", "remind me at 4 to call the dentist", "ذكرني الساعة 4 اكلم الدكتور")) {
+            assertNull(ModelArguments.settle(guess, said, now, lookedUp = false).error, said)
+        }
         assertNull(settle("add_reminder", "", "text" to "x", "at" to "الساعة 5").error)
         assertContains(settle("add_reminder", "", "text" to "x", "at" to "2026-12-17 09:00").error!!, "has passed")
         assertContains(settle("add_reminder", "", "text" to "x", "at" to "2026-12-19 09:00", "repeat" to "sometimes").error!!, "repeat must be")

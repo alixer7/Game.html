@@ -55,7 +55,7 @@ object BrainTools {
                 tool("show_list", "The shopping list, or another list."),
                 tool("read_messages", "Texts and chats that came in, not whole chats in an app. who: only from one person."),
                 tool("recent_calls", "Phone calls. missed=true: only missed ones."),
-                tool("list_notifications", "Notifications waiting, with keys like n1."),
+                tool("list_notifications", "Notifications waiting, with keys like n1. Not what is unread inside an app."),
                 tool("contact_details", "Someone's phone numbers."),
                 tool("list_files", "Files: photos, PDFs, downloads. Returns their paths."),
                 tool("list_apps", "Which apps are installed."),
@@ -97,7 +97,7 @@ object BrainTools {
         Group(
             "Sound, screen and settings",
             listOf(
-                tool("set_volume", "How loud. percent: a level; change: louder or quieter."),
+                tool("set_volume", "How loud. stream: media, unless they name another. percent: a level; change: louder or quieter."),
                 tool("set_ringer", "Ring, vibrate or silent."),
                 tool("set_brightness", "How bright. percent: a level; change: brighter or darker."),
                 tool("set_screen_timeout", "How long the screen stays on by itself."),

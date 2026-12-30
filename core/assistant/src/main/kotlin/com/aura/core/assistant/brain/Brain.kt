@@ -26,6 +26,9 @@ sealed interface BrainState {
 }
 
 enum class BrainProblem {
+    /** There is no model, or the chosen one is gone. */
+    Missing,
+
     /** The phone has too little memory for this model. */
     NotEnoughMemory,
 

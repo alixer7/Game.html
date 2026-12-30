@@ -10,6 +10,7 @@ import com.aura.core.data.ConfigStore
 import com.aura.core.data.SecretStore
 import com.aura.core.data.ThemeLibrary
 import com.aura.core.model.config.AuraConfig
+import com.aura.core.model.config.ProviderKind
 import com.aura.core.system.apps.AppCatalog
 import com.aura.core.system.apps.AppOpener
 import com.aura.core.system.apps.ForegroundWatcher
@@ -31,6 +32,7 @@ import com.aura.core.system.weather.WeatherService
 import com.aura.core.widgets.host.AuraAppWidgetHost
 import com.aura.feature.home.HomeController
 import com.aura.feature.library.LibraryController
+import com.aura.luma.llm.LocalBrain
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -91,11 +93,25 @@ class AuraGraph(private val app: Application) {
     val home = HomeController(config, appWidgetHost)
     val library = LibraryController(config)
 
+    /** The language model Luma can run on this phone, and the models the user has added for it. */
+    val brain = LocalBrain(app, scope, slice { it.luma.localModel }, ::chooseModel, tools = { luma.brainTools() })
+
     /** Luma: one conversation, character and voice for her page, the floating assistant and widgets. */
     val luma = LumaEngine(app, this)
 
     /** Luma floating above other apps (accessibility overlay or app overlay). */
     val floatingLuma = FloatingLumaManager(app, this, scope)
+
+    /** The first model is added to be used; without any, Luma is left with her built-in commands. */
+    private fun chooseModel(file: String?) = config.update { c ->
+        val kind = c.luma.provider.kind
+        val next = when {
+            file == null && kind == ProviderKind.OnDevice -> ProviderKind.Local
+            file != null && kind == ProviderKind.Local -> ProviderKind.OnDevice
+            else -> kind
+        }
+        c.copy(luma = c.luma.copy(localModel = c.luma.localModel.copy(file = file), provider = c.luma.provider.copy(kind = next)))
+    }
 
     private var started = false
 

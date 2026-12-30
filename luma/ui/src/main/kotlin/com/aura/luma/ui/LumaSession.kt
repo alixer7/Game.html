@@ -2,6 +2,7 @@ package com.aura.luma.ui
 
 import com.aura.core.assistant.AssistantOutput
 import com.aura.core.assistant.auth.Decision
+import com.aura.core.assistant.brain.BrainState
 import com.aura.core.assistant.exec.FailReason
 import com.aura.core.assistant.exec.TaskEvent
 import com.aura.core.assistant.plan.Action
@@ -93,6 +94,9 @@ class LumaSession(
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     var brain: LumaBrain? = null
+
+    /** Whether her language model is loaded or still waking up, where she has one on the phone. */
+    var brainState: StateFlow<BrainState> = MutableStateFlow(BrainState.NoModel)
 
     private var nextId = 1L
     private val _items = MutableStateFlow<List<ChatItem>>(emptyList())

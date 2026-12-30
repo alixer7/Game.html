@@ -4,6 +4,8 @@
     <string name="luma_status_ready">جاهزة للمساعدة</string>
     <string name="luma_status_listening">أستمع…</string>
     <string name="luma_status_thinking">أفكر…</string>
+    <string name="luma_status_waking">أوقظ عقلي… %1$d%%</string>
+    <string name="luma_status_learning">أتعرف على أدواتي، هذه المرة فقط…</string>
     <string name="luma_status_working">أعمل على ذلك…</string>
     <string name="luma_status_speaking">تتحدث</string>
     <string name="luma_status_sleeping">في قيلولة. المسها لتوقظها</string>

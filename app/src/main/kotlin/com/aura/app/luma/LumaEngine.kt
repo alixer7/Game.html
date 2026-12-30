@@ -4,6 +4,7 @@ import android.app.Application
 import android.app.Notification
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import android.os.PowerManager
 import com.aura.app.AuraGraph
 import com.aura.core.assistant.Assistant
 import com.aura.core.assistant.plan.PlannerSettings
@@ -21,6 +22,7 @@ import com.aura.core.assistant.proactive.ProactivePolicy
 import com.aura.core.assistant.provider.AssistantProvider
 import com.aura.core.assistant.provider.ContextSharing
 import com.aura.core.assistant.provider.SharedContext
+import com.aura.core.assistant.provider.ToolSpec
 import com.aura.core.assistant.text.Lang
 import com.aura.core.data.SecretKeys
 import com.aura.core.model.config.LumaPrefs
@@ -66,6 +68,7 @@ data class ForegroundApp(val packageName: String?, val fullscreen: Boolean, val 
  */
 class LumaEngine(private val app: Application, private val graph: AuraGraph) {
     private val clock: Clock = Clock.systemDefaultZone()
+    private val power = app.getSystemService(PowerManager::class.java)
     private val work = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private fun prefs(): LumaPrefs = graph.config.current.luma
@@ -126,6 +129,7 @@ class LumaEngine(private val app: Application, private val graph: AuraGraph) {
             override fun undo() { assistant.undo() }
             override fun cancel() = assistant.cancel()
         }
+        session.brainState = graph.brain.state
     }
 
     private var started = false
@@ -165,11 +169,17 @@ class LumaEngine(private val app: Application, private val graph: AuraGraph) {
         }
     }
 
-    /** Starts the voice ahead of the first reply (a Luma screen appeared). */
+    /** Starts the voice and the language model ahead of the first request (a conversation with Luma opened). */
     fun warmUp() {
         val p = prefs()
-        if (p.enabled && p.voice) voice.warmUp()
+        if (!p.enabled) return
+        if (p.voice) voice.warmUp()
+        // Loading a model takes some seconds and quite some power: with little left, not on suspicion.
+        if (p.provider.kind == ProviderKind.OnDevice && graph.brain.hasModel && !power.isPowerSaveMode) graph.brain.wake()
     }
+
+    /** The tools her language model works with, as the user's settings allow. */
+    fun brainTools(): List<ToolSpec> = assistant.toolsFor(onDevice = true)
 
     /**
      * The floating assistant reports whether the app in front hides the status bar (its window
@@ -218,20 +228,34 @@ class LumaEngine(private val app: Application, private val graph: AuraGraph) {
         if (used != null && free != null) signal(DeviceSignal.Storage(used, free))
     }
 
-    // ---- External provider (only with the user's consent and their own key) ----------------- //
+    // ---- Her brain: a model on the phone, or a service (with the user's consent and their own key) -------- //
 
     private var provider: Pair<Int, AssistantProvider>? = null
 
-    private fun providerFor(kind: ProviderKind): AssistantProvider? {
-        if (kind != ProviderKind.Claude || !prefs().provider.consentGiven) return null
+    private fun providerFor(kind: ProviderKind): AssistantProvider? = when (kind) {
+        ProviderKind.Local -> null
+        ProviderKind.OnDevice -> graph.brain.provider.takeIf { graph.brain.hasModel }
+        ProviderKind.Claude -> claude()
+    }
+
+    private fun claude(): AssistantProvider? {
+        if (!prefs().provider.consentGiven) return null
         val key = runCatching { graph.secrets.get(SecretKeys.CLAUDE_API_KEY) }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         provider?.takeIf { it.first == key.hashCode() }?.let { return it.second }
         return ClaudeProvider(AnthropicTransport(key)).also { provider = key.hashCode() to it }
     }
 
-    /** What may go to the provider: only what the user allowed in Luma › Privacy. */
+    /** What the brain is told with a request. A service gets only what the user allowed in Luma › Privacy. */
     private fun contextFor(lang: Lang): SharedContext {
         val p = prefs().provider
+        if (p.kind == ProviderKind.OnDevice) {
+            val battery = graph.device.battery.value
+            val front = _foreground.value.packageName?.takeUnless { it == app.packageName || it in prefs().agent.blockedApps }
+            return ContextSharing.onDevice(
+                ZonedDateTime.now(clock), lang, battery?.percent, battery?.charging == true,
+                foregroundApp = front?.let { graph.catalog.forPackage(it).firstOrNull()?.label },
+            )
+        }
         val time = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.FULL, FormatStyle.SHORT)
             .withLocale(localeFor(lang)).format(ZonedDateTime.now(clock))
         val notifications = if (p.shareNotifications) {

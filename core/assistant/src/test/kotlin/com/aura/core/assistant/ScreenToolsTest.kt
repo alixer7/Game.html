@@ -92,6 +92,16 @@ class ScreenToolsTest {
     }
 
     @Test
+    fun `a long text may be named by its beginning`() {
+        val mail = "Unread · Lina Park · Contract draft · Hi, can you review section 4 before Thursday and tell me what you think?"
+        var opened = false
+        screen = { listOf(El("Button", "Search in mail"), El("Item", mail, tap = { opened = true }), El("Item", "Lina Park · Lunch? · 12:30")) }
+        out(call("read_screen"))
+        out(call("tap", "label" to "Unread · Lina Park · Contract draft · Hi, can…", "element" to 2))
+        assertTrue(opened)
+    }
+
+    @Test
     fun `part of a long text is enough to name what shows it`() {
         screen = {
             listOf(

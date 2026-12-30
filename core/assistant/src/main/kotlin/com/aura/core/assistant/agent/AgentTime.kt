@@ -84,15 +84,27 @@ object AgentTime {
      */
     fun forModel(given: String, said: String, now: ZonedDateTime): ZonedDateTime? {
         val split = split(said)
-        val own = split?.time
+        // "An hour before the dentist" is no time to go by.
+        val own = split?.time.takeUnless { beforeSomething(said) }
         val ownTime = own?.let { parse(it, now) }?.takeIf { it.isAfter(now) }
         val model = parse(given, now)
-        if (ownTime != null && Regex("^(?:in|after|بعد|خلال)\\s").containsMatchIn(own)) return if (split.parts == 1 || model == null) ownTime else model
+        if (ownTime != null && Regex("^(?:in|after|بعد|خلال)\\s").containsMatchIn(own)) return if (split!!.parts == 1 || model == null) ownTime else model
         if (ownTime == null) return model
         if (model == null || !model.isAfter(now)) return ownTime
         val sameClock = model.hour % 12 == ownTime.hour % 12 && model.minute == ownTime.minute
         return if (sameClock || Regex("\\d{1,2}(?::\\d{2})?(?:\\s*[ap]m)?").matches(TextNormalizer.normalize(given))) ownTime else model
     }
+
+    /** Whether [text] counts back from something else than now: "an hour before the dentist", "قبل الموعد بساعة". */
+    fun beforeSomething(text: String): Boolean = BEFORE.containsMatchIn(TextNormalizer.normalize(text))
+
+    /** The time in [text] besides one that counts back from it: "5pm" in "an hour before the dentist at 5pm". */
+    fun clockIn(text: String): String? = split(TextNormalizer.normalize(text).replace(BEFORE, " "))?.time
+
+    private val BEFORE = Regex(
+        "(?:\\S+\\s+)?(?:minutes?|mins?|hours?|days?|weeks?)\\s+(?:before|prior to|prior|earlier than|earlier|ahead of|ahead)(?=\\s|$)" +
+            "|(?:^|\\s)قبل\\s+(?:\\S+\\s+){0,4}?(?:ب?(?:ساعه|ساعتين|يوم|يومين|اسبوع)|ب?\\S+\\s+(?:ساعه|ساعات|دقيقه|دقايق|دقائق|ايام))(?=\\s|$)",
+    )
 
     /** What to put on the calendar: the words left, when it starts, and when it ends if that was said. */
     data class Span(val rest: String, val time: String, val start: ZonedDateTime, val end: ZonedDateTime?)

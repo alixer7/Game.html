@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application />
+
+    <application>
+        <!-- Luma's language model, in a process of its own that has no permissions, no network and
+             no files but the ones Aura hands it open. It exists only while the model is loaded. -->
+        <service
+            android:name="com.aura.luma.llm.LlmService"
+            android:exported="false"
+            android:isolatedProcess="true"
+            android:process=":brain" />
+    </application>
 </manifest>

@@ -56,6 +56,7 @@ dependencies {
     implementation(project(":feature:edge"))
     implementation(project(":feature:studio"))
     implementation(project(":luma:ui"))
+    implementation(project(":luma:llm"))
     implementation(project(":core:assistant-claude"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

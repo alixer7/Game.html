@@ -58,6 +58,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.aura.core.assistant.brain.BrainState
 import com.aura.core.design.components.AuraButton
 import com.aura.core.design.components.AuraButtonStyle
 import com.aura.core.design.components.AuraChip
@@ -89,7 +90,6 @@ fun LumaScreen(
     val texts = remember(context.resources.configuration) { LumaTexts(context.resources) }
     val items by session.items.collectAsState()
     val listening by session.listening.collectAsState()
-    val thinking by session.thinking.collectAsState()
     val busy by session.busy.collectAsState()
     val state by session.puppet.state.collectAsState()
     val voiceError by session.voiceError.collectAsState()
@@ -114,14 +114,7 @@ fun LumaScreen(
     }
     BackHandler(enabled = listening != null) { session.cancelListening() }
 
-    val status = when {
-        listening != null -> stringResource(R.string.luma_status_listening)
-        thinking || state == LumaState.Thinking -> stringResource(R.string.luma_status_thinking)
-        busy -> stringResource(R.string.luma_status_working)
-        state == LumaState.Speaking -> stringResource(R.string.luma_status_speaking)
-        state == LumaState.Sleeping -> stringResource(R.string.luma_status_sleeping)
-        else -> stringResource(R.string.luma_status_ready)
-    }
+    val status = lumaStatus(session)
     val keyboard = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
     Column(modifier.fillMaxSize().imePadding()) {
@@ -160,6 +153,27 @@ fun LumaScreen(
             onMic = { micPressed(session, host) },
             onCancelListening = { session.cancelListening() },
         )
+    }
+}
+
+/** What Luma is doing, in a few words. */
+@Composable
+internal fun lumaStatus(session: LumaSession): String {
+    val listening by session.listening.collectAsState()
+    val thinking by session.thinking.collectAsState()
+    val busy by session.busy.collectAsState()
+    val state by session.puppet.state.collectAsState()
+    val brain by session.brainState.collectAsState()
+    val waking = brain
+    return when {
+        listening != null -> stringResource(R.string.luma_status_listening)
+        thinking && waking is BrainState.Loading -> stringResource(R.string.luma_status_waking, (waking.progress * 100).toInt())
+        thinking && waking == BrainState.Learning -> stringResource(R.string.luma_status_learning)
+        thinking || state == LumaState.Thinking -> stringResource(R.string.luma_status_thinking)
+        busy -> stringResource(R.string.luma_status_working)
+        state == LumaState.Speaking -> stringResource(R.string.luma_status_speaking)
+        state == LumaState.Sleeping -> stringResource(R.string.luma_status_sleeping)
+        else -> stringResource(R.string.luma_status_ready)
     }
 }
 

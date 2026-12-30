@@ -7,6 +7,7 @@ import com.aura.core.assistant.agent.AgentRouting
 import com.aura.core.assistant.agent.AgentTools
 import com.aura.core.assistant.agent.DeskTools
 import com.aura.core.assistant.auth.AuthorizationLedger
+import com.aura.core.assistant.brain.BrainProblem
 import com.aura.core.assistant.brain.BrainTools
 import com.aura.core.assistant.brain.ChatMl
 import com.aura.core.assistant.brain.ContentMarks
@@ -31,6 +32,7 @@ import com.aura.core.assistant.provider.ToolBridge
 import com.aura.core.assistant.provider.ToolCall
 import com.aura.core.assistant.text.Lang
 import com.aura.core.model.config.AiProviderPrefs
+import com.aura.core.model.config.AssistantEffort
 import com.aura.core.model.config.LumaPrefs
 import com.aura.core.model.config.ProviderKind
 import com.aura.core.model.config.SpeakingStyle
@@ -192,7 +194,7 @@ class BrainTest {
     @Test fun withoutALoadedModelLumaSaysSo() = runTest {
         val h = Harness(backgroundScope, null, onDevice)
         say(h, "plan a picnic for my family")
-        assertTrue(h.said().single().contains("isn't loaded"), h.said().toString())
+        assertTrue(h.said().single().contains("has no model yet"), h.said().toString())
     }
 
     @Test fun aModelRepeatingItselfIsStopped() = runTest {
@@ -214,6 +216,48 @@ class BrainTest {
         say(h, "press back six times please")
         assertEquals(6, h.host.ran.size)
         assertEquals("That was six.", h.said().last())
+    }
+
+    @Test fun whyTheBrainFailedIsSaidInPlainWords() = runTest {
+        for ((problem, words) in mapOf(
+            BrainProblem.Missing to "has no model yet", BrainProblem.NotEnoughMemory to "memory", BrainProblem.BadFile to "file", BrainProblem.Crashed to "again",
+        )) {
+            val provider = LocalModelProvider({ null }, problem = { problem })
+            val answer = provider.respond(ProviderRequest(emptyList(), "hi", SharedContext("now", Lang.En), emptyList(), emptyList(), "", AssistantEffort.Low, SpeakingStyle.Calm))
+            assertEquals(problem, assertIs<ProviderResponse.Failure>(answer).problem)
+            val h = Harness(backgroundScope, null, onDevice)
+            val assistant = Assistant(
+                IntentParser(), Planner(h.dir, h.clock), TaskRunner(h.handler, h.ledger), h.ledger, backgroundScope, h.clock,
+                prefs = { onDevice }, providerFor = { provider }, agentHost = h.host, listener = { h.out += it },
+            )
+            assistant.submit("plan a picnic for my family")
+            runCurrent()
+            assertTrue(words in h.said().single().lowercase(), "$problem: ${h.said()}")
+        }
+    }
+
+    @Test fun anAppTheRequestNamesIsPointedOut() = runTest {
+        suspend fun TestScope.promptFor(said: String): String {
+            val llm = ScriptedLlm(mutableListOf("""{"thought": "", "reply": "Fine."}"""))
+            say(Harness(backgroundScope, llm, onDevice), said, toBrain = true)
+            return llm.prompts.single()
+        }
+        assertTrue("[Named app: WhatsApp." in promptFor("switch whatsapp to the dark theme"))
+        assertTrue("[Named app: WhatsApp." in promptFor("حول الواتساب للوضع الداكن"))
+        // Everyday words are not apps, even where an app is called that.
+        assertFalse("[Named app:" in promptFor("what's on my calendar and in my messages"))
+        assertFalse("[Named app:" in promptFor("take a picture with the camera"))
+    }
+
+    @Test fun aCallThatLedNowhereIsPossibleAgainOnceSomethingChanged() = runTest {
+        val read = """{"thought": "", "tool": "read_messages", "args": {"who": "Work", "count": null}, "done": false}"""
+        val back = """{"thought": "", "tool": "go_back", "args": {}, "done": false}"""
+        val llm = ScriptedLlm(mutableListOf(read, read, back, """{"thought": "", "reply": "Nothing there."}"""))
+        val h = Harness(backgroundScope, llm, onDevice)
+        say(h, "what did the Work group say last night in there", toBrain = true)
+        assertEquals("Nothing there.", h.said().last())
+        // Not before it was tried twice, and not after going back brought another screen.
+        assertEquals(listOf(true, true, false, true), llm.grammars.map { "call-read-messages ::=" in it!! })
     }
 
     @Test fun anotherScriptIsPossibleOnlyWhereItIsCalledFor() = runTest {
@@ -490,8 +534,8 @@ class BrainTest {
         // Optional arguments may be null; required ones may not.
         val ringer = g.lines().first { it.startsWith("call-set-ringer ::=") }
         assertFalse("null" in ringer)
-        val scroll = g.lines().first { it.startsWith("call-scroll ::=") }
-        assertTrue("( integer | \"null\" )" in scroll)
+        val volume = g.lines().first { it.startsWith("call-set-volume ::=") }
+        assertTrue("( integer | \"null\" )" in volume)
     }
 
     @Test fun requestsAimedAtAnAppGoToTheBrain() {

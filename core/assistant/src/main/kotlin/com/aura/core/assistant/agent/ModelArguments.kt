@@ -17,13 +17,16 @@ internal object ModelArguments {
     /** [error]: what is wrong with them, for the model to try again. */
     data class Settled(val args: JsonObject, val error: String? = null)
 
-    /** [said]: what the user asked for. */
-    fun settle(call: AgentCall, said: String, now: ZonedDateTime, weekend: Set<DayOfWeek> = Repeat.WEEKEND): Settled {
+    /** [said]: what the user asked for. [lookedUp]: whether the model has looked at the calendar or the reminders for it. */
+    fun settle(call: AgentCall, said: String, now: ZonedDateTime, weekend: Set<DayOfWeek> = Repeat.WEEKEND, lookedUp: Boolean = true): Settled {
         fun wrong(why: String) = Settled(call.args, why)
         return when (call.tool) {
             "add_reminder" -> {
                 val repeat = call.str("repeat")?.takeUnless(::none)?.let { Repeat.parse(it, weekend) ?: return wrong(HOW_OFTEN) }
-                if (UNTIL_SOMETHING.containsMatchIn(TextNormalizer.normalize(call.str("at").orEmpty()))) return wrong("at must be the time itself: find out when that is with list_events, and work it out from there")
+                // "An hour before the dentist": a small model makes a time up rather than look when that is.
+                if (AgentTime.beforeSomething(call.str("at").orEmpty()) || (!lookedUp && AgentTime.beforeSomething(said) && AgentTime.clockIn(said) == null)) {
+                    return wrong("first find out when that is with list_events, then give at as the time itself")
+                }
                 val at = moment(call.str("at").orEmpty(), said, repeat, now) ?: return wrong("at must be a date and time like 2026-12-21 09:30, or 'in 20 minutes'")
                 if (!at.isAfter(now)) return wrong("that time has passed; it is ${EverydayPlanner.STAMP.format(now)} now")
                 Settled(call.args.with("at" to EverydayPlanner.STAMP.format(at), "repeat" to repeat?.toString(), "text" to untimed(call.str("text").orEmpty(), at, now)))
@@ -58,9 +61,6 @@ internal object ModelArguments {
 
     private const val HOW_OFTEN = "repeat must be like daily, weekdays, weekly, monthly, yearly, mon,wed or every 2 hours"
     private val ANY_TIME = Regex("now|right now|current|currently|any|anytime|all|upcoming|soon|الان|الحين|القادمه")
-
-    /** "1 hour before (the dentist)", "قبل الموعد بساعة": counted from something else than now. */
-    private val UNTIL_SOMETHING = Regex("(?:minutes?|hours?|days?|weeks?)\\s+(?:before|prior|earlier|ahead)(?=\\s|$)|(?:^|\\s)قبل\\s+(?:\\S+\\s+){0,4}(?:ب?(?:ساعه|ساعتين|يوم|يومين)|ب\\S+\\s+(?:ساعه|ساعات|دقيقه|دقايق|دقائق|ايام))(?=\\s|$)")
 
     private fun none(repeat: String) = repeat.trim().lowercase() in setOf("none", "no", "never", "once", "one time", "null")
 

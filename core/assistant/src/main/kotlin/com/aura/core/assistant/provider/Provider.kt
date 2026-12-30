@@ -3,6 +3,7 @@ package com.aura.core.assistant.provider
 import com.aura.core.assistant.agent.AgentTime
 import com.aura.core.assistant.agent.AgentTools
 import com.aura.core.assistant.agent.Repeat
+import com.aura.core.assistant.brain.BrainProblem
 import com.aura.core.assistant.brain.BrainTools
 import com.aura.core.assistant.device.AppRef
 import com.aura.core.assistant.device.DeviceSnapshot
@@ -34,6 +35,8 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import java.time.LocalTime
 import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 enum class Role { User, Assistant }
 
@@ -97,13 +100,19 @@ data class ProviderRequest(
     val model: String,
     val effort: AssistantEffort,
     val style: SpeakingStyle,
+    /** An installed app that the request names. */
+    val namedApp: String? = null,
+    /** Calls of [exchange] that came to the same result more than once: making them again leads nowhere. */
+    val spent: List<ToolCall> = emptyList(),
 )
 
 sealed interface ProviderResponse {
     /** [last]: these calls complete the request, so if they succeed Luma tells the user what came of them herself. */
     data class Reply(val text: String, val toolCalls: List<ToolCall> = emptyList(), val opaque: Any? = null, val last: Boolean = false) : ProviderResponse
     data class Refused(val message: String? = null) : ProviderResponse
-    data class Failure(val message: String, val retryable: Boolean) : ProviderResponse
+
+    /** [message] is for the log; [problem]: why the on-device model could not even start, if that was it. */
+    data class Failure(val message: String, val retryable: Boolean, val problem: BrainProblem? = null) : ProviderResponse
 }
 
 /**
@@ -136,6 +145,19 @@ object ContextSharing {
             recentNotifications = if (prefs.shareNotifications) notifications.take(10) else null,
         )
     }
+
+    /**
+     * What the model on the phone is told with each request. It stays there, so the sharing choices
+     * don't apply; and it is in English like the instructions, which small models follow best.
+     */
+    fun onDevice(now: ZonedDateTime, lang: Lang, batteryPercent: Int?, charging: Boolean, foregroundApp: String?) = SharedContext(
+        localTime = ON_DEVICE_TIME.format(now),
+        language = lang,
+        deviceStatus = batteryPercent?.let { "battery $it%" + if (charging) ", charging" else "" },
+        foregroundApp = foregroundApp,
+    )
+
+    private val ON_DEVICE_TIME = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, HH:mm", Locale.ENGLISH)
 }
 
 /**

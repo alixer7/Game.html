@@ -16,7 +16,7 @@ import com.aura.core.assistant.nlu.RingerMode
 import com.aura.core.assistant.nlu.VolumeStream
 import com.aura.core.assistant.plan.Action
 import com.aura.core.assistant.plan.Planner
-import com.aura.core.assistant.provider.SharedContext
+import com.aura.core.assistant.provider.ContextSharing
 import com.aura.core.assistant.text.Lang
 import com.aura.core.assistant.text.TextNormalizer
 import com.aura.core.model.action.QuickToolId
@@ -37,9 +37,7 @@ import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.time.Instant
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import java.util.Collections
-import java.util.Locale
 import kotlin.test.Test
 
 /** One request and how to tell, from the phone's state and what Luma said, that it was done. */
@@ -182,7 +180,7 @@ class BrainBench {
             prefs = { prefs }, providerFor = { provider },
             contextFor = { l ->
                 phone.lang = l
-                SharedContext(Instant.ofEpochMilli(phone.clock.ms).atZone(ZoneOffset.UTC).format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, HH:mm", Locale.ENGLISH)), l, deviceStatus = "battery 76%", foregroundApp = phone.app)
+                ContextSharing.onDevice(Instant.ofEpochMilli(phone.clock.ms).atZone(ZoneOffset.UTC), l, batteryPercent = 76, charging = false, foregroundApp = phone.app)
             },
             agentHost = phone, appNames = { phone.directory.apps.map { it.label } },
             listener = { o -> if (o is AssistantOutput.Say) said += o.text; if (o is AssistantOutput.ApprovalNeeded) asked += o.request.id },

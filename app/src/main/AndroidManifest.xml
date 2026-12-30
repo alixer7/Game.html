@@ -132,6 +132,15 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User-enabled windows above other apps: an edge handle and app sidebar, and the assistant's floating character" />
         </service>
+        <!-- A model for Luma's brain has been downloaded. Exported because the message comes from Android's
+             download app; all it can do is have Aura look at the downloads she asked for herself. -->
+        <receiver
+            android:name="com.aura.app.luma.ModelDownloadReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
+            </intent-filter>
+        </receiver>
         <!-- Quick Settings: "Aura Tools" and three shortcut tiles. They only run while the shade shows them. -->
         <service
             android:name="com.aura.app.tiles.AuraToolsTileService"

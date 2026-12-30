@@ -44,7 +44,24 @@ interface ScreenView {
             }
             if (more) append("(more on screen than listed; scroll to see the rest)")
         }.trimEnd()
+
+        /** The elements of a listing that was written into [text], or null if there is none in it. */
+        fun listed(text: String): List<Listed>? {
+            val lines = text.lineSequence().dropWhile { !HEAD.matches(it) }.drop(1).toList()
+            if (lines.isEmpty()) return null
+            return lines.mapNotNull { line ->
+                val (number, label, notes) = LINE.matchEntire(line)?.destructured ?: return@mapNotNull null
+                val marks = notes.split(", ")
+                Listed(number.toInt(), label, field = "text field" in marks, scrollable = "scrollable" in marks)
+            }
+        }
+
+        private val HEAD = Regex("App: .* \\([\\w.?]+\\)")
+        private val LINE = Regex("\\[(\\d+)] [A-Z][a-z]+(?: \"(.*)\")?(?: \\(([a-z, ]+)\\))?")
     }
+
+    /** An element as a reader of the listing knows it. */
+    data class Listed(val number: Int, val label: String, val field: Boolean, val scrollable: Boolean)
 }
 
 /** Luma's eyes and hands in the app in front; on a phone, Aura's accessibility service. */
